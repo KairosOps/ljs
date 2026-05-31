@@ -235,6 +235,21 @@ test("min: no args → +Infinity", function()
   assert_eq(eval_js("Math.min()"), math.huge)
 end)
 
+test("min: NaN returns NaN", function()
+  local r = eval_js("Math.min(1, NaN)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("min: NaN in middle returns NaN", function()
+  local r = eval_js("Math.min(5, NaN, 3)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("min: -0 vs +0 returns -0", function()
+  local r = eval_js("Object.is(Math.min(-0, 0), -0)")
+  assert_eq(r, true)
+end)
+
 -- ============================================================================
 -- Math.max
 -- ============================================================================
@@ -253,6 +268,21 @@ end)
 
 test("max: no args → -Infinity", function()
   assert_eq(eval_js("Math.max()"), -math.huge)
+end)
+
+test("max: NaN returns NaN", function()
+  local r = eval_js("Math.max(NaN, 5)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("max: NaN in middle returns NaN", function()
+  local r = eval_js("Math.max(5, NaN, 3)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("max: +0 vs -0 returns +0", function()
+  local r = eval_js("Object.is(Math.max(0, -0), 0)")
+  assert_eq(r, true)
 end)
 
 -- ============================================================================

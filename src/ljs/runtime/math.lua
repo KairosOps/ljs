@@ -50,17 +50,45 @@ Math.sign = _ljs_fn(function(_ljs_this, x)
 end)
 
 Math.min = _ljs_fn(function(_ljs_this, ...)
-  if select("#", ...) == 0 then
+  local args = { ... }
+  local n = #args
+  if n == 0 then
     return math.huge
   end
-  return math.min(...)
+  for i = 1, n do
+    if args[i] ~= args[i] then
+      return 0 / 0
+    end
+  end
+  local lowest = args[1]
+  for i = 2, n do
+    local v = args[i]
+    if v < lowest or (v == 0 and lowest == 0 and (1 / v == -math.huge)) then
+      lowest = v
+    end
+  end
+  return lowest
 end)
 
 Math.max = _ljs_fn(function(_ljs_this, ...)
-  if select("#", ...) == 0 then
+  local args = { ... }
+  local n = #args
+  if n == 0 then
     return -math.huge
   end
-  return math.max(...)
+  for i = 1, n do
+    if args[i] ~= args[i] then
+      return 0 / 0
+    end
+  end
+  local highest = args[1]
+  for i = 2, n do
+    local v = args[i]
+    if v > highest or (v == 0 and highest == 0 and (1 / v ~= -math.huge)) then
+      highest = v
+    end
+  end
+  return highest
 end)
 
 Math.random = _ljs_fn(function(_ljs_this)
