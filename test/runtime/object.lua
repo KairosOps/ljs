@@ -449,6 +449,21 @@ test("Object.getPrototypeOf on number returns Number.prototype", function()
   assert_eq(exec_js("return Object.getPrototypeOf(42) === Number.prototype;"), true)
 end)
 
+test("Object.getPrototypeOf on string returns String.prototype", function()
+  assert_eq(exec_js("return Object.getPrototypeOf('hello') === String.prototype;"), true)
+end)
+
+test("Object.getPrototypeOf on new String returns String.prototype", function()
+  assert_eq(
+    exec_js("return Object.getPrototypeOf(new String('hello')) === String.prototype;"),
+    true
+  )
+end)
+
+test("Object.getPrototypeOf on boolean returns Boolean.prototype", function()
+  assert_eq(exec_js("return Object.getPrototypeOf(true) === Boolean.prototype;"), true)
+end)
+
 -- ============================================================================
 -- Object.setPrototypeOf
 -- ============================================================================

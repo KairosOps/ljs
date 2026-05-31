@@ -202,6 +202,9 @@ Object.getPrototypeOf = _ljs_fn(function(_ljs_this, obj)
     return _ljs_null
   end
   local proto = mt.__index
+  if proto == _ljs_string_box_index then
+    return _ljs_string_prototype
+  end
   if type(proto) ~= "table" then
     proto = mt.__ljs_proto
   end
