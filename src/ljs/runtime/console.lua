@@ -155,21 +155,166 @@ local function _ljs_inspect(x, depth, ctx)
   return "{ " .. table.concat(parts, ", ") .. " }"
 end
 
-local function _console_write(handle, ...)
-  local n = select("#", ...)
-  local parts = {}
-  for i = 1, n do
-    local x = select(i, ...)
-    local ctx = { refs = {}, path = {}, counter = 0 }
-    ctx.has_circular = false
-    local s = _ljs_inspect(x, 0, ctx)
-    if type(x) == "table" then
-      if ctx.has_circular and ctx.refs[x] then
-        s = "<ref *" .. ctx.refs[x] .. "> " .. s
+local function _ljs_json_stringify(x)
+  if x == _ljs_null then
+    return "null"
+  end
+  if _ljs_is_undef(x) then
+    return "undefined"
+  end
+  if type(x) == "boolean" then
+    return tostring(x)
+  end
+  if type(x) == "number" then
+    return _ljs_tostring(x)
+  end
+  if type(x) == "string" then
+    local s = x:gsub("\\", "\\\\")
+      :gsub('"', '\\"')
+      :gsub("\b", "\\b")
+      :gsub("\f", "\\f")
+      :gsub("\n", "\\n")
+      :gsub("\r", "\\r")
+      :gsub("\t", "\\t")
+    return '"' .. s .. '"'
+  end
+  if type(x) ~= "table" then
+    return tostring(x)
+  end
+  if rawget(x, "_ljs_raw") then
+    return "undefined"
+  end
+  if _ljs_instanceof(x, Array) then
+    local items = {}
+    local len = x.length or 0
+    for i = 1, len do
+      local v = rawget(x, i)
+      if v == nil then
+        items[#items + 1] = "null"
+      else
+        items[#items + 1] = _ljs_json_stringify(v)
       end
     end
-    parts[i] = s
+    return "[" .. table.concat(items, ",") .. "]"
   end
+  local parts = {}
+  local keys = {}
+  local k = nil
+  while true do
+    k = next(x, k)
+    if k == nil then
+      break
+    end
+    if type(k) == "string" and not _ljs_internal_keys[k] then
+      keys[#keys + 1] = k
+    end
+  end
+  table.sort(keys)
+  for _, kk in ipairs(keys) do
+    parts[#parts + 1] = '"' .. kk .. '":' .. _ljs_json_stringify(rawget(x, kk))
+  end
+  return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function _ljs_apply_format(fmt, args, offset)
+  local arg_idx = offset
+  local result = {}
+  local i = 1
+  while i <= #fmt do
+    local c = fmt:sub(i, i)
+    if c == "%" and i < #fmt then
+      local spec = fmt:sub(i + 1, i + 1)
+      if spec == "%" then
+        result[#result + 1] = "%"
+        i = i + 2
+      elseif spec == "s" or spec == "o" or spec == "O" then
+        local arg = args[arg_idx]
+        arg_idx = arg_idx + 1
+        if arg ~= nil then
+          local ctx = { refs = {}, path = {}, counter = 0 }
+          result[#result + 1] = _ljs_inspect(arg, 0, ctx)
+        else
+          result[#result + 1] = "%" .. spec
+        end
+        i = i + 2
+      elseif spec == "d" or spec == "f" then
+        local arg = args[arg_idx]
+        arg_idx = arg_idx + 1
+        if arg ~= nil then
+          local n = tonumber(arg) or (0 / 0)
+          if n ~= n then
+            result[#result + 1] = "NaN"
+          else
+            result[#result + 1] = _ljs_tostring(n)
+          end
+        else
+          result[#result + 1] = "%" .. spec
+        end
+        i = i + 2
+      elseif spec == "i" then
+        local arg = args[arg_idx]
+        arg_idx = arg_idx + 1
+        if arg ~= nil then
+          local n = tonumber(arg) or (0 / 0)
+          if n ~= n then
+            result[#result + 1] = "NaN"
+          else
+            result[#result + 1] = _ljs_tostring(math.floor(n))
+          end
+        else
+          result[#result + 1] = "%i"
+        end
+        i = i + 2
+      elseif spec == "j" then
+        local arg = args[arg_idx]
+        arg_idx = arg_idx + 1
+        if arg ~= nil then
+          result[#result + 1] = _ljs_json_stringify(arg)
+        else
+          result[#result + 1] = "%j"
+        end
+        i = i + 2
+      else
+        result[#result + 1] = c
+        i = i + 1
+      end
+    else
+      result[#result + 1] = c
+      i = i + 1
+    end
+  end
+  return table.concat(result), arg_idx
+end
+
+local function _ljs_inspect_arg(x)
+  local ctx = { refs = {}, path = {}, counter = 0 }
+  ctx.has_circular = false
+  local s = _ljs_inspect(x, 0, ctx)
+  if type(x) == "table" then
+    if ctx.has_circular and ctx.refs[x] then
+      s = "<ref *" .. ctx.refs[x] .. "> " .. s
+    end
+  end
+  return s
+end
+
+local function _console_write(handle, ...)
+  local n = select("#", ...)
+  local args = { ... }
+  local parts = {}
+
+  if n >= 1 and type(args[1]) == "string" and args[1]:find("%", 1, true) then
+    local formatted, next_arg = _ljs_apply_format(args[1], args, 2)
+    parts[#parts + 1] = formatted
+    for i = next_arg, n do
+      parts[#parts + 1] = _ljs_inspect_arg(args[i])
+    end
+  else
+    for i = 1, n do
+      parts[#parts + 1] = _ljs_inspect_arg(args[i])
+    end
+  end
+
   handle:write(table.concat(parts, " ") .. "\n")
 end
 
