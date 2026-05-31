@@ -55,7 +55,10 @@ test("Object.prototype.toString via call on undefined", function()
 end)
 
 test("Array.prototype.toString fallback to Object.prototype.toString when join is null", function()
-  assert_eq(exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"), "[object Array]")
+  assert_eq(
+    exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"),
+    "[object Array]"
+  )
 end)
 
 test("Array.prototype.toString fallback when join is a number", function()
@@ -63,5 +66,36 @@ test("Array.prototype.toString fallback when join is a number", function()
 end)
 
 test("Array.prototype.toString fallback when join is a string", function()
-  assert_eq(exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"), "[object Array]")
+  assert_eq(
+    exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"),
+    "[object Array]"
+  )
+end)
+
+test("Object() constructor boxes string primitive", function()
+  assert_eq(exec_js("return typeof Object('hello');"), "object")
+end)
+
+test("Object() constructor boxes number primitive", function()
+  assert_eq(exec_js("return typeof Object(42);"), "object")
+end)
+
+test("Object() constructor boxes boolean primitive", function()
+  assert_eq(exec_js("return typeof Object(true);"), "object")
+end)
+
+test("Object() with no args returns plain object", function()
+  assert_eq(exec_js("return typeof Object();"), "object")
+end)
+
+test("Object.prototype.toString.call(Object('hello')) returns [object String]", function()
+  assert_eq(exec_js("return Object.prototype.toString.call(Object('hello'));"), "[object String]")
+end)
+
+test("Object.prototype.toString.call(Object(42)) returns [object Number]", function()
+  assert_eq(exec_js("return Object.prototype.toString.call(Object(42));"), "[object Number]")
+end)
+
+test("Object.prototype.toString.call(Object(true)) returns [object Boolean]", function()
+  assert_eq(exec_js("return Object.prototype.toString.call(Object(true));"), "[object Boolean]")
 end)

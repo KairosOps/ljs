@@ -45,8 +45,14 @@ local function _ljs_own_entries(obj)
   return entries
 end
 
-local Object = _ljs_ctor(function(_ljs_this)
-  return _ljs_this
+local Object = _ljs_ctor(function(_ljs_this, value)
+  if not _ljs_is_nilish(value) then
+    return _ljs_to_object(value)
+  end
+  if _ljs_this ~= nil then
+    return _ljs_this
+  end
+  return setmetatable({}, { __index = _ljs_object_prototype })
 end)
 Object.prototype = _ljs_object_prototype
 Object.prototype.constructor = Object
