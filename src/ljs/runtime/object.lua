@@ -215,7 +215,7 @@ Object.setPrototypeOf = _ljs_fn(function(_ljs_this, obj, proto)
   if _ljs_is_nilish(obj) then
     _ljs_type_error("Object.setPrototypeOf called on null or undefined")
   end
-  if proto ~= _ljs_null and type(proto) ~= "table" then
+  if proto ~= _ljs_null and (type(proto) ~= "table" or proto == _ljs_undefined) then
     _ljs_type_error(
       "Object.prototype.setPrototypeOf called on "
         .. _ljs_value_repr(proto)

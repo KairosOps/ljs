@@ -464,11 +464,14 @@ test("Object.setPrototypeOf sets prototype and returns obj", function()
 end)
 
 test("Object.setPrototypeOf with null proto", function()
-  assert_eq(exec_js([[
+  assert_eq(
+    exec_js([[
     var obj = {};
     Object.setPrototypeOf(obj, null);
     return Object.getPrototypeOf(obj) === null;
-  ]]), true)
+  ]]),
+    true
+  )
 end)
 
 test("Object.setPrototypeOf TypeError on null obj", function()
@@ -501,23 +504,35 @@ test("Object.setPrototypeOf TypeError on non-object proto (boolean)", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.setPrototypeOf TypeError on undefined proto", function()
+  local ok, err = pcall(exec_js, "return Object.setPrototypeOf({}, undefined);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
 test("Object.setPrototypeOf TypeError on circular prototype chain", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var a = {};
     var b = Object.create(a);
     Object.setPrototypeOf(a, b);
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("Object.setPrototypeOf same proto is no-op", function()
-  assert_eq(exec_js([[
+  assert_eq(
+    exec_js([[
     var obj = {};
     var proto = Object.getPrototypeOf(obj);
     var returned = Object.setPrototypeOf(obj, proto);
     return returned === obj && Object.getPrototypeOf(obj) === proto;
-  ]]), true)
+  ]]),
+    true
+  )
 end)
 
 test("Object.setPrototypeOf on non-table returns obj as-is", function()
@@ -529,19 +544,25 @@ test("Object.setPrototypeOf on string primitive returns string", function()
 end)
 
 test("Object.setPrototypeOf TypeError on frozen object", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = Object.freeze({a: 1});
     Object.setPrototypeOf(obj, {});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("Object.setPrototypeOf TypeError on sealed object", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = Object.seal({a: 1});
     Object.setPrototypeOf(obj, {});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
