@@ -491,3 +491,68 @@ test("for-of bare object destructuring runtime (#440)", function()
   ]=])
   assert_eq(out, "1 2\n3 4\n")
 end)
+
+-- ============================================================================
+-- for-of/for-in with destructuring + var/let/const (#449)
+-- ============================================================================
+
+test("for-of with let array destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (let [a, b] of arr) { a; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+  assert(code:find("_ljs_d"), "expected temp variable for destructuring")
+end)
+
+test("for-of with const object destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (const {x, y} of arr) { x; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+end)
+
+test("for-of with var array destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (var [a, b] of arr) { a; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+end)
+
+test("for-in with let array destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (let [a] in obj) { a; }")
+  assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+end)
+
+test("for-in with let object destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (let {x} in obj) { x; }")
+  assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+end)
+
+test("for-of let array destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (let [a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
+  ]=])
+  assert_eq(out, "1 2\n3 4\n")
+end)
+
+test("for-of const object destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (const {x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
+  ]=])
+  assert_eq(out, "1 2\n3 4\n")
+end)
+
+test("for-of var array destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (var [a, b] of [[5, 6], [7, 8]]) { console.log(a, b); }
+  ]=])
+  assert_eq(out, "5 6\n7 8\n")
+end)
+
+test("for-in let object destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (let {x} in [{x: "a"}, {x: "b"}]) { console.log(x); }
+  ]=])
+  assert_eq(out, "a\nb\n")
+end)
+
+test("for-in let array destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (let [a] in {x: 1, y: 2}) { console.log(a); }
+  ]=])
+  assert_eq(out, "x\ny\n")
+end)
