@@ -1569,6 +1569,25 @@ local function is_pattern(p)
   return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
 end
 
+local function prepare_for_loop_lhs(node)
+  local decl_name = node.left.type == ast.TYPE_VARIABLE_DECLARATION
+      and node.left.declarations[1].name
+    or node.left
+  local pattern_lhs = is_pattern(decl_name)
+  local var_name
+  if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    if not pattern_lhs then
+      var_name = decl_name.name
+      if references_identifier(node.right, var_name) then
+        error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
+      end
+    end
+  elseif not pattern_lhs then
+    var_name = node.left.name
+  end
+  return decl_name, pattern_lhs, var_name
+end
+
 local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   local params = { "_ljs_this" }
   local has_rest = false
@@ -2086,6 +2105,9 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       end
     end
   elseif pattern.type == ast.TYPE_ARRAY_PATTERN then
+    out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
+    local boxed = fresh_tmp()
+    out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
     local count = pattern.count or #pattern.elements
     for i = 1, count do
       local elem = pattern.elements[i]
@@ -2098,15 +2120,15 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
             "=",
             rest_name,
             cg.iife({
-              cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
-              "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
+              cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
+              "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
               cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
             })
           ),
           indent
         )
       else
-        local access = cg.member_index(rhs, tostring(i))
+        local access = cg.member_index(boxed, tostring(i))
         emit_assign_target(elem, access, indent, ctx, out)
       end
     end
@@ -2419,16 +2441,7 @@ gen.DoWhileStatement = function(node, indent, ctx)
 end
 
 gen.ForOfStatement = function(node, indent, ctx)
-  local pattern_lhs = is_pattern(node.left)
-  local var_name
-  if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    var_name = node.left.declarations[1].name.name
-    if references_identifier(node.right, var_name) then
-      error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
-    end
-  elseif not pattern_lhs then
-    var_name = node.left.name
-  end
+  local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
   local iterable = emit(node.right, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
@@ -2439,6 +2452,11 @@ gen.ForOfStatement = function(node, indent, ctx)
       var_name,
       node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
     )
+  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    local names = extract_binding_names(decl_name)
+    for _, n in ipairs(names) do
+      scope_declare(ctx, n, "let")
+    end
   end
   local body = emit_controlled_body(node.body, indent, ctx)
   local prefix
@@ -2446,7 +2464,13 @@ gen.ForOfStatement = function(node, indent, ctx)
     local val_tmp = fresh_tmp()
     local out = {}
     out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-    emit_assign_binding(node.left, val_tmp, indent + 1, ctx, out)
+    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+      local names = extract_binding_names(decl_name)
+      if #names > 0 then
+        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+      end
+    end
+    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
     prefix = table.concat(out)
   else
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
@@ -2463,16 +2487,7 @@ end
 -- JS for..in → _ljs_for_in_keys(). Iterates own + enumerable keys via
 -- _ljs_for_in_keys. Does not walk prototype chain.
 gen.ForInStatement = function(node, indent, ctx)
-  local pattern_lhs = is_pattern(node.left)
-  local var_name
-  if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    var_name = node.left.declarations[1].name.name
-    if references_identifier(node.right, var_name) then
-      error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
-    end
-  elseif not pattern_lhs then
-    var_name = node.left.name
-  end
+  local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
   scope_push(ctx)
   if var_name then
     scope_declare(
@@ -2480,6 +2495,11 @@ gen.ForInStatement = function(node, indent, ctx)
       var_name,
       node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
     )
+  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    local names = extract_binding_names(decl_name)
+    for _, n in ipairs(names) do
+      scope_declare(ctx, n, "let")
+    end
   end
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
@@ -2489,7 +2509,13 @@ gen.ForInStatement = function(node, indent, ctx)
     local val_tmp = fresh_tmp()
     local out = {}
     out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-    emit_assign_binding(node.left, val_tmp, indent + 1, ctx, out)
+    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+      local names = extract_binding_names(decl_name)
+      if #names > 0 then
+        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+      end
+    end
+    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
     prefix = table.concat(out)
   else
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)

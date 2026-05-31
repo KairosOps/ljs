@@ -211,7 +211,7 @@ end
 -- Semicolon is optional.
 -- @param stream (table) Token stream
 -- @param no_in (boolean|nil) If true, suppress 'in' in initializer expressions
-function P.variable_declaration(stream, no_in)
+function P.variable_declaration(stream, no_in, for_loop)
   local kind_token = stream.peek()
   local kind
   if kind_token.type == TOKEN.LET then
@@ -230,7 +230,7 @@ function P.variable_declaration(stream, no_in)
 
   local declarations = {}
   while true do
-    local decl = P.variable_declarator(stream, no_in)
+    local decl = P.variable_declarator(stream, no_in, for_loop)
     table.insert(declarations, decl)
     if not stream.is(TOKEN.COMMA) then
       break
@@ -249,7 +249,7 @@ end
 -- Supports destructuring: let [a, b] = arr; let {x, y} = obj;
 -- @param stream (table) Token stream
 -- @param no_in (boolean|nil) If true, suppress 'in' in initializer expression
-function P.variable_declarator(stream, no_in)
+function P.variable_declarator(stream, no_in, for_loop)
   local token = stream.peek()
   local name
   if token.type == TOKEN.LBRACE then
@@ -267,7 +267,11 @@ function P.variable_declarator(stream, no_in)
     init = P.expression(stream, no_in)
   end
 
-  if not init and (name.type == ast.TYPE_OBJECT_PATTERN or name.type == ast.TYPE_ARRAY_PATTERN) then
+  if
+    not init
+    and not for_loop
+    and (name.type == ast.TYPE_OBJECT_PATTERN or name.type == ast.TYPE_ARRAY_PATTERN)
+  then
     parse_error("Missing initializer in destructuring declaration", token.line, token.col)
   end
 
@@ -487,7 +491,7 @@ function P.for_statement(stream)
   end
 
   if stream.is(TOKEN.LET) or stream.is(TOKEN.VAR) or stream.is(TOKEN.CONST) then
-    local decl = P.variable_declaration(stream, true)
+    local decl = P.variable_declaration(stream, true, true)
 
     if stream.is(TOKEN.OF) then
       return P.for_of_from_left(stream, decl, kw)
@@ -495,6 +499,15 @@ function P.for_statement(stream)
 
     if stream.is(TOKEN.IN) then
       return P.for_in_from_left(stream, decl, kw)
+    end
+
+    for _, d in ipairs(decl.declarations) do
+      if
+        not d.init
+        and (d.name.type == ast.TYPE_ARRAY_PATTERN or d.name.type == ast.TYPE_OBJECT_PATTERN)
+      then
+        parse_error("Missing initializer in destructuring declaration", d.line, d.col)
+      end
     end
 
     return P.c_style_for_from_test(stream, decl, kw)
