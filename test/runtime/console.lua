@@ -443,6 +443,13 @@ test("console.log substitutes %d with integer", function()
   assert_eq(out, "count: 42\n")
 end)
 
+test("console.log %d does not truncate floats", function()
+  local out = capture_stdout(function()
+    exec_js("console.log('val: %d', 3.7);")
+  end)
+  assert_eq(out, "val: 3.7\n")
+end)
+
 test("console.log substitutes %i truncating float", function()
   local out = capture_stdout(function()
     exec_js("console.log('int: %i', 3.7);")

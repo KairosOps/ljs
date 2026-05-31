@@ -237,21 +237,7 @@ local function _ljs_apply_format(fmt, args, offset)
           result[#result + 1] = "%" .. spec
         end
         i = i + 2
-      elseif spec == "d" or spec == "i" then
-        local arg = args[arg_idx]
-        arg_idx = arg_idx + 1
-        if arg ~= nil then
-          local n = tonumber(arg) or (0 / 0)
-          if n ~= n then
-            result[#result + 1] = "NaN"
-          else
-            result[#result + 1] = _ljs_tostring(math.floor(n))
-          end
-        else
-          result[#result + 1] = "%" .. spec
-        end
-        i = i + 2
-      elseif spec == "f" then
+      elseif spec == "d" or spec == "f" then
         local arg = args[arg_idx]
         arg_idx = arg_idx + 1
         if arg ~= nil then
@@ -263,6 +249,20 @@ local function _ljs_apply_format(fmt, args, offset)
           end
         else
           result[#result + 1] = "%" .. spec
+        end
+        i = i + 2
+      elseif spec == "i" then
+        local arg = args[arg_idx]
+        arg_idx = arg_idx + 1
+        if arg ~= nil then
+          local n = tonumber(arg) or (0 / 0)
+          if n ~= n then
+            result[#result + 1] = "NaN"
+          else
+            result[#result + 1] = _ljs_tostring(math.floor(n))
+          end
+        else
+          result[#result + 1] = "%i"
         end
         i = i + 2
       elseif spec == "j" then
@@ -286,6 +286,18 @@ local function _ljs_apply_format(fmt, args, offset)
   return table.concat(result), arg_idx
 end
 
+local function _ljs_inspect_arg(x)
+  local ctx = { refs = {}, path = {}, counter = 0 }
+  ctx.has_circular = false
+  local s = _ljs_inspect(x, 0, ctx)
+  if type(x) == "table" then
+    if ctx.has_circular and ctx.refs[x] then
+      s = "<ref *" .. ctx.refs[x] .. "> " .. s
+    end
+  end
+  return s
+end
+
 local function _console_write(handle, ...)
   local n = select("#", ...)
   local args = { ... }
@@ -295,27 +307,11 @@ local function _console_write(handle, ...)
     local formatted, next_arg = _ljs_apply_format(args[1], args, 2)
     parts[#parts + 1] = formatted
     for i = next_arg, n do
-      local ctx = { refs = {}, path = {}, counter = 0 }
-      ctx.has_circular = false
-      local s = _ljs_inspect(args[i], 0, ctx)
-      if type(args[i]) == "table" then
-        if ctx.has_circular and ctx.refs[args[i]] then
-          s = "<ref *" .. ctx.refs[args[i]] .. "> " .. s
-        end
-      end
-      parts[#parts + 1] = s
+      parts[#parts + 1] = _ljs_inspect_arg(args[i])
     end
   else
     for i = 1, n do
-      local ctx = { refs = {}, path = {}, counter = 0 }
-      ctx.has_circular = false
-      local s = _ljs_inspect(args[i], 0, ctx)
-      if type(args[i]) == "table" then
-        if ctx.has_circular and ctx.refs[args[i]] then
-          s = "<ref *" .. ctx.refs[args[i]] .. "> " .. s
-        end
-      end
-      parts[#parts + 1] = s
+      parts[#parts + 1] = _ljs_inspect_arg(args[i])
     end
   end
 
