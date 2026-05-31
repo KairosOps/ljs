@@ -2419,27 +2419,39 @@ gen.DoWhileStatement = function(node, indent, ctx)
 end
 
 gen.ForOfStatement = function(node, indent, ctx)
+  local pattern_lhs = is_pattern(node.left)
   local var_name
   if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
     var_name = node.left.declarations[1].name.name
     if references_identifier(node.right, var_name) then
       error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
     end
-  else
+  elseif not pattern_lhs then
     var_name = node.left.name
   end
   local iterable = emit(node.right, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   scope_push(ctx)
-  scope_declare(
-    ctx,
-    var_name,
-    node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-  )
+  if var_name then
+    scope_declare(
+      ctx,
+      var_name,
+      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
+    )
+  end
   local body = emit_controlled_body(node.body, indent, ctx)
-  local var_init = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  body = var_init .. body
+  local prefix
+  if pattern_lhs then
+    local val_tmp = fresh_tmp()
+    local out = {}
+    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    emit_assign_binding(node.left, val_tmp, indent + 1, ctx, out)
+    prefix = table.concat(out)
+  else
+    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+  end
+  body = prefix .. body
   if has_continue(node.body) then
     body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
   end
@@ -2451,26 +2463,38 @@ end
 -- JS for..in → _ljs_for_in_keys(). Iterates own + enumerable keys via
 -- _ljs_for_in_keys. Does not walk prototype chain.
 gen.ForInStatement = function(node, indent, ctx)
+  local pattern_lhs = is_pattern(node.left)
   local var_name
   if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
     var_name = node.left.declarations[1].name.name
     if references_identifier(node.right, var_name) then
       error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
     end
-  else
+  elseif not pattern_lhs then
     var_name = node.left.name
   end
   scope_push(ctx)
-  scope_declare(
-    ctx,
-    var_name,
-    node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-  )
+  if var_name then
+    scope_declare(
+      ctx,
+      var_name,
+      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
+    )
+  end
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   local body = emit_controlled_body(node.body, indent, ctx)
-  local var_init = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  body = var_init .. body
+  local prefix
+  if pattern_lhs then
+    local val_tmp = fresh_tmp()
+    local out = {}
+    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    emit_assign_binding(node.left, val_tmp, indent + 1, ctx, out)
+    prefix = table.concat(out)
+  else
+    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+  end
+  body = prefix .. body
   if has_continue(node.body) then
     body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
   end
