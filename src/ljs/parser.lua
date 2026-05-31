@@ -267,7 +267,11 @@ function P.variable_declarator(stream, no_in, for_loop)
     init = P.expression(stream, no_in)
   end
 
-  if not init and not for_loop and (name.type == ast.TYPE_OBJECT_PATTERN or name.type == ast.TYPE_ARRAY_PATTERN) then
+  if
+    not init
+    and not for_loop
+    and (name.type == ast.TYPE_OBJECT_PATTERN or name.type == ast.TYPE_ARRAY_PATTERN)
+  then
     parse_error("Missing initializer in destructuring declaration", token.line, token.col)
   end
 
@@ -495,6 +499,15 @@ function P.for_statement(stream)
 
     if stream.is(TOKEN.IN) then
       return P.for_in_from_left(stream, decl, kw)
+    end
+
+    for _, d in ipairs(decl.declarations) do
+      if
+        not d.init
+        and (d.name.type == ast.TYPE_ARRAY_PATTERN or d.name.type == ast.TYPE_OBJECT_PATTERN)
+      then
+        parse_error("Missing initializer in destructuring declaration", d.line, d.col)
+      end
     end
 
     return P.c_style_for_from_test(stream, decl, kw)

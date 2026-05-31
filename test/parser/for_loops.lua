@@ -456,3 +456,21 @@ end)
 test("error: for with only one semicolon", function()
   assert_parse_fail("for (; ) { }", nil)
 end)
+
+test("error: C-style for with uninitialized array destructuring (#451)", function()
+  assert_parse_fail("for (let [a, b]; ; ) {}", "Missing initializer in destructuring declaration")
+end)
+
+test("error: C-style for with uninitialized object destructuring (#451)", function()
+  assert_parse_fail("for (let {x}; ; ) {}", "Missing initializer in destructuring declaration")
+end)
+
+test("parse C-style for with destructuring init (#451)", function()
+  local ast = parser.parse("for (let [a, b] = [1, 2]; ; ) { break; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForStatement")
+  assert_eq(f.init.type, "VariableDeclaration")
+  assert_eq(f.init.declarations[1].name.type, "ArrayPattern")
+  assert_eq(f.init.declarations[1].init.type, "ArrayExpression")
+end)
