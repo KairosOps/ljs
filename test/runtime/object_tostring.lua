@@ -87,3 +87,15 @@ end)
 test("Object() with no args returns plain object", function()
   assert_eq(exec_js("return typeof Object();"), "object")
 end)
+
+test("Object.prototype.toString.call(Object('hello')) returns [object String]", function()
+  assert_eq(exec_js("return Object.prototype.toString.call(Object('hello'));"), "[object String]")
+end)
+
+test("Object.prototype.toString.call(Object(42)) returns [object Number]", function()
+  assert_eq(exec_js("return Object.prototype.toString.call(Object(42));"), "[object Number]")
+end)
+
+test("Object.prototype.toString.call(Object(true)) returns [object Boolean]", function()
+  assert_eq(exec_js("return Object.prototype.toString.call(Object(true));"), "[object Boolean]")
+end)
