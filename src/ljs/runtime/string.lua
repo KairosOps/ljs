@@ -11,15 +11,6 @@ local function _ljs_trunc(n)
   return n >= 0 and math.floor(n) or -math.floor(-n)
 end
 
-_ljs_string_prototype.charCodeAt = _ljs_fn(function(_ljs_this, index)
-  local s = _ljs_this._ljs_data
-  index = _ljs_trunc(index or 0)
-  if index < 0 or index >= #s then
-    return (0 / 0)
-  end
-  return s:byte(index + 1)
-end)
-
 setmetatable(_ljs_string_prototype, { __index = _ljs_object_prototype })
 
 local utf8 = require("ljs.utf8")
@@ -37,6 +28,37 @@ local function _ljs_utf8_byte_width(b)
     return 1
   end
 end
+
+local function _ljs_decode_codepoint(s, byte_pos)
+  local b = s:byte(byte_pos)
+  local w = _ljs_utf8_byte_width(b)
+  if w == 1 then
+    return b
+  elseif w == 2 then
+    return (b % 32) * 64 + (s:byte(byte_pos + 1) % 64)
+  elseif w == 3 then
+    return (b % 16) * 4096 + (s:byte(byte_pos + 1) % 64) * 64 + (s:byte(byte_pos + 2) % 64)
+  else
+    return (b % 8) * 262144
+      + (s:byte(byte_pos + 1) % 64) * 4096
+      + (s:byte(byte_pos + 2) % 64) * 64
+      + (s:byte(byte_pos + 3) % 64)
+  end
+end
+
+_ljs_string_prototype.charCodeAt = _ljs_fn(function(_ljs_this, index)
+  local s = _ljs_this._ljs_data
+  index = _ljs_trunc(index or 0)
+  local len = _ljs_utf8_len(s)
+  if index < 0 or index >= len then
+    return (0 / 0)
+  end
+  local byte_pos = 1
+  for _ = 1, index do
+    byte_pos = byte_pos + _ljs_utf8_byte_width(s:byte(byte_pos))
+  end
+  return _ljs_decode_codepoint(s, byte_pos)
+end)
 
 _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, position)
   local s = _ljs_this._ljs_data
@@ -183,19 +205,7 @@ _ljs_string_prototype.trim = _ljs_fn(function(_ljs_this)
   while i <= #s do
     local b = s:byte(i)
     local w = _ljs_utf8_byte_width(b)
-    local cp
-    if w == 1 then
-      cp = b
-    elseif w == 2 then
-      cp = (b % 32) * 64 + (s:byte(i + 1) % 64)
-    elseif w == 3 then
-      cp = (b % 16) * 4096 + (s:byte(i + 1) % 64) * 64 + (s:byte(i + 2) % 64)
-    else
-      cp = (b % 8) * 262144
-        + (s:byte(i + 1) % 64) * 4096
-        + (s:byte(i + 2) % 64) * 64
-        + (s:byte(i + 3) % 64)
-    end
+    local cp = _ljs_decode_codepoint(s, i)
     cps[#cps + 1] = { cp = cp, pos = i, width = w }
     i = i + w
   end
