@@ -77,6 +77,35 @@ test("new Array(string) creates array with that value (#290)", function()
   assert_eq(arr[1], "hello")
 end)
 
+test("new Array('3') creates ['3'] not length-3 array (#516)", function()
+  local arr = eval_js("new Array('3')")
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "3")
+end)
+
+test("new Array(true) creates [true] (#516)", function()
+  local arr = eval_js("new Array(true)")
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], true)
+end)
+
+test("new Array(false) creates [false] (#516)", function()
+  local arr = eval_js("new Array(false)")
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], false)
+end)
+
+test("new Array(null) creates [null] (#516)", function()
+  assert_eq(exec_js("var a = new Array(null); return a.length === 1 && a[0] === null;"), true)
+end)
+
+test("new Array(undefined) creates [undefined] (#516)", function()
+  assert_eq(
+    exec_js("var a = new Array(undefined); return a.length === 1 && a[0] === undefined;"),
+    true
+  )
+end)
+
 test("new Array(3.5) throws RangeError (#290)", function()
   local ok, err = pcall(eval_js, "new Array(3.5)")
   assert(not ok, "expected RangeError")
