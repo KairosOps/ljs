@@ -125,6 +125,27 @@ test("String.fromCharCode no args returns empty string", function()
   assert_js("String.fromCharCode()", "")
 end)
 
+test("string charCodeAt 2-byte UTF-8 char returns code point", function()
+  assert_js('"caf\\u00e9".charCodeAt(3)', 233)
+end)
+
+test("string charCodeAt 3-byte UTF-8 char returns code point", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".charCodeAt(0)', 26085)
+end)
+
+test("string charCodeAt 3-byte UTF-8 char second position", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".charCodeAt(1)', 26412)
+end)
+
+test("string charCodeAt OOB on multibyte returns NaN", function()
+  local result = exec_js('return "caf\\u00e9".charCodeAt(4);')
+  assert_eq(result ~= result, true)
+end)
+
+test("string charCodeAt ASCII before multibyte char", function()
+  assert_js('"caf\\u00e9".charCodeAt(0)', 99)
+end)
+
 test("string charCodeAt NaN returns first char", function()
   assert_js('"hello".charCodeAt(NaN)', 104)
 end)
