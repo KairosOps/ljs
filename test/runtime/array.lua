@@ -271,6 +271,32 @@ test("Array.from(undefined) throws TypeError (#513)", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Array.from([1, 2], undefined) -> [1, 2]", function()
+  local arr = exec_js("return Array.from([1, 2], undefined);")
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 2)
+end)
+
+test("Array.from([1, 2], null) -> TypeError", function()
+  local ok, err = pcall(exec_js, "return Array.from([1, 2], null);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from([1, 2], 123) -> TypeError", function()
+  local ok, err = pcall(exec_js, "return Array.from([1, 2], 123);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from([1, 2], x => x * 2) -> [2, 4]", function()
+  local arr = exec_js("return Array.from([1, 2], x => x * 2);")
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], 2)
+  assert_eq(arr[2], 4)
+end)
+
 -- ============================================================================
 -- Array.of
 -- ============================================================================

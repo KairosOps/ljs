@@ -1075,12 +1075,21 @@ Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
   if _ljs_is_nilish(source) then
     _ljs_type_error("Cannot convert undefined or null to object")
   end
+
+  local mapping = false
+  if mapFn ~= nil and mapFn ~= _ljs_undefined then
+    if not _ljs_is_function(mapFn) then
+      _ljs_type_error("Array.from: when provided, the second argument must be a function")
+    end
+    mapping = true
+  end
+
   local arr = _ljs_new(Array)
   if type(source) == "string" then
     local cps = _ljs_iter_codepoints(source)
     for i = 1, #cps do
       local val = cps[i]
-      if mapFn ~= nil then
+      if mapping then
         val = _ljs_call_member(mapFn, "call", thisArg, val, i - 1)
       end
       rawset(arr, i, val)
@@ -1095,7 +1104,7 @@ Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
     end
     for i = 1, len do
       local val = source[i]
-      if mapFn ~= nil then
+      if mapping then
         val = _ljs_call_member(mapFn, "call", thisArg, val, i - 1)
       end
       rawset(arr, i, val)
