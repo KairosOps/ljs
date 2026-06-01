@@ -315,3 +315,20 @@ test("super() with spread and instanceof check", function()
   ]])
   assert_eq(out, "10 20 true true\n")
 end)
+
+test("class with $ name has correct .name property", function()
+  local out = run_js([[
+    class $Foo {}
+    console.log($Foo.name);
+  ]])
+  assert_eq(out, "$Foo\n")
+end)
+
+test("class expression with $ name works at runtime", function()
+  local out = run_js([[
+    let C = class $Bar { constructor(x) { this.x = x; } };
+    let c = new C(7);
+    console.log(c.x);
+  ]])
+  assert_eq(out, "7\n")
+end)
