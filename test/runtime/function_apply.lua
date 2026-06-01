@@ -19,8 +19,8 @@ end)
 
 test("apply: null args — param is undefined", function()
   assert_eq(
-    eval_js([[(function(a) { return a; }).apply(null, null)]]),
-    nil
+    exec_js([[return (function(a) { return a; }).apply(null, null) === undefined;]]),
+    true
   )
 end)
 
