@@ -254,3 +254,21 @@ end)
 test("let r = delete undeclaredVar (undeclared identifier — true)", function()
   assert_eq(expr_code("let r = delete undeclaredVar"), "local r = true")
 end)
+
+test("delete string index wraps in _ljs_to_object", function()
+  local code = transpile_ok('delete "test"[0];')
+  assert(
+    code:find('_ljs_delete(_ljs_to_object("test"),', 1, true),
+    "expected _ljs_to_object wrapper"
+  )
+end)
+
+test("delete number property wraps in _ljs_to_object", function()
+  local code = expr_code("let r = delete (42).x")
+  assert_eq(code, 'local r = _ljs_delete(_ljs_to_object(42), "x")')
+end)
+
+test("delete boolean property wraps in _ljs_to_object", function()
+  local code = transpile_ok("delete true.toString;")
+  assert(code:find("_ljs_delete(_ljs_to_object(true),", 1, true), "expected _ljs_to_object wrapper")
+end)
