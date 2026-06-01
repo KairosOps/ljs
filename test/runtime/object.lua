@@ -184,6 +184,15 @@ test("Object.entries throws TypeError on null", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.entries on array returns [index, value] pairs", function()
+  local arr = exec_js('return Object.entries(["x", "y"]);')
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1][1], "0")
+  assert_eq(arr[1][2], "x")
+  assert_eq(arr[2][1], "1")
+  assert_eq(arr[2][2], "y")
+end)
+
 -- ============================================================================
 -- Object.assign
 -- ============================================================================
