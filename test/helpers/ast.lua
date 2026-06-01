@@ -53,6 +53,10 @@ A.typeof_ = function(arg)
   return { type = ast.TYPE_TYPEOF_EXPRESSION, argument = arg }
 end
 
+A.void_ = function(arg)
+  return { type = ast.TYPE_VOID_EXPRESSION, argument = arg }
+end
+
 A.update = function(op, arg, prefix)
   return { type = ast.TYPE_UPDATE_EXPRESSION, operator = op, argument = arg, prefix = prefix }
 end
