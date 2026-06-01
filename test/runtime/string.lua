@@ -192,3 +192,39 @@ end)
 test("string .length for empty string is still 0", function()
   assert_js('"".length', 0)
 end)
+
+test('"hello world".indexOf("world") returns 6', function()
+  assert_js('"hello world".indexOf("world")', 6)
+end)
+
+test('"hello world".indexOf("o") returns 4', function()
+  assert_js('"hello world".indexOf("o")', 4)
+end)
+
+test('"hello world".indexOf("o", 5) returns 7', function()
+  assert_js('"hello world".indexOf("o", 5)', 7)
+end)
+
+test('"hello".indexOf("x") returns -1', function()
+  assert_js('"hello".indexOf("x")', -1)
+end)
+
+test('"hello".indexOf("") returns 0', function()
+  assert_js('"hello".indexOf("")', 0)
+end)
+
+test('"hello".indexOf("", 5) returns 5', function()
+  assert_js('"hello".indexOf("", 5)', 5)
+end)
+
+test('"hello".indexOf("hello") returns 0', function()
+  assert_js('"hello".indexOf("hello")', 0)
+end)
+
+test('"hello".indexOf("Hello") returns -1 (case sensitive)', function()
+  assert_js('"hello".indexOf("Hello")', -1)
+end)
+
+test('"abc".indexOf("abc", 1) returns -1', function()
+  assert_js('"abc".indexOf("abc", 1)', -1)
+end)
