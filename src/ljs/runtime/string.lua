@@ -77,14 +77,32 @@ _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, positi
   return cp_index
 end)
 
+local function _ljs_codepoint_at(s, cp_index)
+  local byte_pos = 1
+  for _ = 1, cp_index - 1 do
+    if byte_pos > #s then
+      return nil
+    end
+    byte_pos = byte_pos + _ljs_utf8_byte_width(s:byte(byte_pos))
+  end
+  if byte_pos > #s then
+    return nil
+  end
+  local width = _ljs_utf8_byte_width(s:byte(byte_pos))
+  return s:sub(byte_pos, byte_pos + width - 1)
+end
+
 _ljs_string_box_index = function(t, k)
   if k == "length" then
     return _ljs_utf8_len(rawget(t, "_ljs_data") or "")
   end
   if type(k) == "number" then
     local s = rawget(t, "_ljs_data") or ""
-    if k >= 1 and k <= #s and math.floor(k) == k then
-      return s:sub(k, k)
+    if k >= 1 and k == math.floor(k) then
+      local result = _ljs_codepoint_at(s, k)
+      if result then
+        return result
+      end
     end
     return _ljs_undefined
   end
@@ -92,8 +110,9 @@ _ljs_string_box_index = function(t, k)
     if k == "0" or k:match("^[1-9]%d*$") then
       local s = rawget(t, "_ljs_data") or ""
       local n = tonumber(k) + 1
-      if n <= #s then
-        return s:sub(n, n)
+      local result = _ljs_codepoint_at(s, n)
+      if result then
+        return result
       end
       return _ljs_undefined
     end
