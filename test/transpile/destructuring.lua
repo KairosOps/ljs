@@ -286,3 +286,22 @@ test("object destructure assignment with undefined RHS throws TypeError (#397)",
   ]])
   assert_eq(out, "caught\n")
 end)
+
+-- ============================================================================
+-- $ identifier in destructuring
+-- ============================================================================
+
+test("object destructuring with $ binding", function()
+  local code = transpile_ok("let { $x } = obj;")
+  assert(code:find("_0024_x", 1, true), "expected mangled $x in output")
+end)
+
+test("object destructuring with $ default — default used", function()
+  local out = run_js("let { $x = 10 } = {};\nconsole.log($x);")
+  assert_eq(out, "10\n")
+end)
+
+test("object destructuring with $ default — value present", function()
+  local out = run_js("let { $x = 10 } = { $x: 5 };\nconsole.log($x);")
+  assert_eq(out, "5\n")
+end)

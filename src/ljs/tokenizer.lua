@@ -432,12 +432,12 @@ local function tokenize(source)
   end
 
   local function is_alpha(c)
-    return c and c:match("[%a_]")
+    return c and c:match("[%a_$]")
   end
 
   -- %w matches [0-9a-zA-Z] but NOT underscore, so we add it explicitly.
   local function is_alnum(c)
-    return c:match("[%w_]")
+    return c:match("[%w_$]")
   end
 
   while pos <= len do

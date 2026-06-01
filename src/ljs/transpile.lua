@@ -1639,7 +1639,10 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       params[#params + 1] = tmp
       destructuring_params[i] = { pattern = p.left, tmp = tmp, default = p.right }
     else
-      params[#params + 1] = param_name(p)
+      local raw = param_name(p)
+      if raw then
+        params[#params + 1] = cg.mangle_ident(raw)
+      end
     end
   end
   if has_rest then
@@ -1674,8 +1677,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       and not is_pattern(p)
       and p.type ~= ast.TYPE_ASSIGNMENT_PATTERN
     then
-      local pname = param_name(p)
-      if pname then
+      local raw = param_name(p)
+      if raw then
+        local pname = cg.mangle_ident(raw)
         preamble = preamble
           .. cg.if_stmt(
             pname .. " == nil",
@@ -1690,9 +1694,13 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   for _, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       preamble = preamble
-        .. cg.local_decl(p.argument.name, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
+        .. cg.local_decl(
+          cg.mangle_ident(p.argument.name),
+          cg.call("_ljs_arr_lit", { "..." }),
+          indent + 1
+        )
     elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not is_pattern(p.left) then
-      local pname = p.left.name
+      local pname = cg.mangle_ident(p.left.name)
       local default_code = emit(p.right, indent + 1, ctx)
       preamble = preamble
         .. cg.if_stmt(
@@ -1944,23 +1952,23 @@ local function emit_binding(target, access, indent, ctx, out, kind)
     else
       scope_declare(ctx, target.name, kind)
     end
-    out[#out + 1] = cg.local_decl(target.name, access, indent)
+    out[#out + 1] = cg.local_decl(cg.mangle_ident(target.name), access, indent)
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
     local default_expr = emit(target.right, indent, ctx)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
-      var_name = inner.name
+      var_name = cg.mangle_ident(inner.name)
       local scope = ctx.scopes[#ctx.scopes]
-      local existing = scope[var_name]
+      local existing = scope[inner.name]
       local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
       if is_fwd then
         if existing == "__fwd_func" and (kind == "let" or kind == "const") then
           error("SyntaxError: Identifier '" .. var_name .. "' has already been declared", 0)
         end
-        scope[var_name] = kind
+        scope[inner.name] = kind
       else
-        scope_declare(ctx, var_name, kind)
+        scope_declare(ctx, inner.name, kind)
       end
     else
       var_name = fresh_tmp()
@@ -2064,7 +2072,7 @@ local emit_assign_binding
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
     check_assign(ctx, target.name)
-    out[#out + 1] = cg.expr_stmt(cg.binop("=", target.name, access), indent)
+    out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
     local obj = emit(target.object, indent, ctx)
     local is_proto = is_proto_member(target)
@@ -2084,7 +2092,7 @@ local function emit_assign_target(target, access, indent, ctx, out)
     local default_expr = emit(target.right, indent, ctx)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
-      var_name = inner.name
+      var_name = cg.mangle_ident(inner.name)
       out[#out + 1] = cg.expr_stmt(cg.binop("=", var_name, access), indent)
     elseif inner.type == ast.TYPE_MEMBER_EXPRESSION then
       var_name = fresh_tmp()
@@ -2234,7 +2242,8 @@ gen.VariableDeclaration = function(node, indent, ctx)
       local init = decl.init
       if not init then
         if is_fwd then
-          out[#out + 1] = cg.expr_stmt(cg.binop("=", decl.name.name, "_ljs_undefined"), indent)
+          out[#out + 1] =
+            cg.expr_stmt(cg.binop("=", cg.mangle_ident(decl.name.name), "_ljs_undefined"), indent)
         else
           out[#out + 1] = cg.local_decl(decl.name.name, "_ljs_undefined", indent)
         end
@@ -2257,13 +2266,19 @@ gen.VariableDeclaration = function(node, indent, ctx)
           out[#out + 1] = cg.local_decl(decl.name.name, nil, indent)
         end
         out[#out + 1] = cg.expr_stmt(
-          cg.binop("=", decl.name.name, cg.call(wrapper, { fn, inferred_name, len })),
+          cg.binop(
+            "=",
+            cg.mangle_ident(decl.name.name),
+            cg.call(wrapper, { fn, inferred_name, len })
+          ),
           indent
         )
       else
         if is_fwd then
-          out[#out + 1] =
-            cg.expr_stmt(cg.binop("=", decl.name.name, emit(init, indent, ctx)), indent)
+          out[#out + 1] = cg.expr_stmt(
+            cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, ctx)),
+            indent
+          )
         else
           out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, ctx), indent)
         end
@@ -2290,7 +2305,11 @@ gen.FunctionDeclaration = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
   local len = tostring(expected_arg_count(node.params))
   return cg.expr_stmt(
-    cg.binop("=", node.name, cg.call("_ljs_ctor", { fn, cg.string(node.name), len })),
+    cg.binop(
+      "=",
+      cg.mangle_ident(node.name),
+      cg.call("_ljs_ctor", { fn, cg.string(node.name), len })
+    ),
     indent
   )
 end
@@ -2391,7 +2410,7 @@ end
 gen.ClassDeclaration = function(node, indent, ctx)
   scope_declare(ctx, node.name, "let")
   local result = lower_class(node, indent, ctx, {
-    class_name = node.name,
+    class_name = cg.mangle_ident(node.name),
     extra_scope = nil,
   })
   local out = cg.local_decl(result.class_name, result.ctor_init_expr, indent)
@@ -2402,9 +2421,9 @@ gen.ClassDeclaration = function(node, indent, ctx)
 end
 
 gen.ClassExpression = function(node, indent, ctx)
-  local extra_scope = node.name and { node.name } or nil
+  local extra_scope = node.name and { cg.mangle_ident(node.name) } or nil
   local result = lower_class(node, indent, ctx, {
-    class_name = node.name or "_ljs_class",
+    class_name = cg.mangle_ident(node.name or "_ljs_class"),
     extra_scope = extra_scope,
   })
   local iife_stmts = {}
@@ -3311,7 +3330,11 @@ gen.ObjectExpression = function(node, indent, ctx)
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      key = prop.key.name
+      if prop.key.name:find("%$") then
+        key = cg.bracket_key(cg.string(prop.key.name))
+      else
+        key = prop.key.name
+      end
     else
       key = cg.bracket_key(cg.string(prop.key.value))
     end

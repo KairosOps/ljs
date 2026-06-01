@@ -198,6 +198,26 @@ test("tokenize identifier with numbers", function()
   assert_tok("x1", 1, "Identifier", "x1")
 end)
 
+test("tokenize $ identifier", function()
+  assert_tok("$", 1, "Identifier", "$")
+end)
+
+test("tokenize $ prefix identifier", function()
+  assert_tok("$x", 1, "Identifier", "$x")
+end)
+
+test("tokenize $ suffix identifier", function()
+  assert_tok("x$", 1, "Identifier", "x$")
+end)
+
+test("tokenize $$ identifier", function()
+  assert_tok("$$", 1, "Identifier", "$$")
+end)
+
+test("tokenize $DONOTEVALUATE identifier", function()
+  assert_tok("$DONOTEVALUATE", 1, "Identifier", "$DONOTEVALUATE")
+end)
+
 test("tokenize keywords", function()
   local src = "let const function if else while do for of throw try catch finally return"
   assert_tok(src, 1, "let", "let")
