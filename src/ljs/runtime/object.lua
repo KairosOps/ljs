@@ -28,7 +28,7 @@ local function _ljs_own_keys(obj)
     local num_keys = {}
     local str_keys = {}
     for k in pairs(obj) do
-      if type(k) == "number" and math.floor(k) == k and k >= 1 then
+      if type(k) == "number" and k >= 1 then
         num_keys[#num_keys + 1] = k
       elseif type(k) == "string" and not _ljs_internal_keys[k] then
         str_keys[#str_keys + 1] = k
@@ -36,7 +36,12 @@ local function _ljs_own_keys(obj)
     end
     table.sort(num_keys)
     for i = 1, #num_keys do
-      keys[#keys + 1] = tostring(num_keys[i] - 1)
+      local k = num_keys[i]
+      if math.floor(k) == k then
+        keys[#keys + 1] = tostring(k - 1)
+      else
+        keys[#keys + 1] = tostring(k)
+      end
     end
     for i = 1, #str_keys do
       keys[#keys + 1] = str_keys[i]
@@ -58,7 +63,7 @@ local function _ljs_own_entries(obj)
     local num_entries = {}
     local str_entries = {}
     for k in pairs(obj) do
-      if type(k) == "number" and math.floor(k) == k and k >= 1 then
+      if type(k) == "number" and k >= 1 then
         num_entries[#num_entries + 1] = { k, rawget(obj, k) }
       elseif type(k) == "string" and not _ljs_internal_keys[k] then
         str_entries[#str_entries + 1] = { k, rawget(obj, k) }
@@ -68,7 +73,14 @@ local function _ljs_own_entries(obj)
       return a[1] < b[1]
     end)
     for i = 1, #num_entries do
-      entries[#entries + 1] = { tostring(num_entries[i][1] - 1), num_entries[i][2] }
+      local k = num_entries[i][1]
+      local js_key
+      if math.floor(k) == k then
+        js_key = tostring(k - 1)
+      else
+        js_key = tostring(k)
+      end
+      entries[#entries + 1] = { js_key, num_entries[i][2] }
     end
     for i = 1, #str_entries do
       entries[#entries + 1] = str_entries[i]
@@ -149,9 +161,9 @@ Object.assign = _ljs_fn(function(_ljs_this, target, ...)
     local source = select(i, ...)
     if not _ljs_is_nilish(source) then
       local from = _ljs_to_object(source)
-      local keys = _ljs_own_keys(from)
-      for _, k in ipairs(keys) do
-        rawset(to, k, rawget(from, k))
+      local entries = _ljs_own_entries(from)
+      for _, e in ipairs(entries) do
+        rawset(to, e[1], e[2])
       end
     end
   end

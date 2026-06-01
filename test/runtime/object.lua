@@ -274,6 +274,17 @@ test("Object.assign with multiple sources", function()
   assert_eq(result.c, 3)
 end)
 
+test("Object.assign with array source", function()
+  local result = exec_js([[
+    var target = {};
+    Object.assign(target, [1, 2, 3]);
+    return target;
+  ]])
+  assert_eq(result["0"], 1)
+  assert_eq(result["1"], 2)
+  assert_eq(result["2"], 3)
+end)
+
 -- ============================================================================
 -- Object.is
 -- ============================================================================
