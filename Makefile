@@ -18,4 +18,4 @@ uninstall:
 	@luarocks remove ljs
 
 test262:
-	@LUA_PATH="src/?.lua;test/?.lua;;" lua test/test262/run.lua "$(VERBOSE)"
+	@LUA_PATH="src/?.lua;test/?.lua;;" lua test/test262/run.lua "$(VERBOSE)" $(ARGS)

@@ -389,12 +389,21 @@ local function fmt_status(status)
   return (colors[status] or "") .. (labels[status] or status) .. "\27[0m"
 end
 
+local CSV_STATUS = {
+  pass = "PASS",
+  fail = "FAIL",
+  skip = "SKIP",
+  parse_error = "PARSE_ERROR",
+  error = "ERROR",
+}
+
 function M.run(opts)
   opts = opts or {}
 
   local test262_dir = opts.test262_dir or "test262"
   local suites = opts.suites or SUITES
   local verbose = opts.verbose or false
+  local csv = opts.csv or false
   local max_fail = opts.max_fail or 0
 
   local total_pass = 0
@@ -404,7 +413,9 @@ function M.run(opts)
   local total_error = 0
   local total_tests = 0
 
-  print("test262 conformance suite\n")
+  if not csv then
+    print("test262 conformance suite\n")
+  end
 
   for _, suite in ipairs(suites) do
     local suite_pass = 0
@@ -422,6 +433,11 @@ function M.run(opts)
     for _, test in ipairs(tests) do
       total_tests = total_tests + 1
       local status, detail = run_single_test(test262_dir, test)
+
+      if csv then
+        io.write(string.format("%s,%s,%s\n", CSV_STATUS[status] or status, test.rel, detail or ""))
+        io.flush()
+      end
 
       if status == "pass" then
         suite_pass = suite_pass + 1
@@ -450,7 +466,7 @@ function M.run(opts)
         })
       end
 
-      if verbose then
+      if not csv and verbose then
         io.write(string.format("  %s %s\n", fmt_status(status), test.rel))
         if detail and status ~= "pass" and status ~= "skip" then
           io.write(string.format("    %s\n", detail))
@@ -464,44 +480,50 @@ function M.run(opts)
     total_parse_error = total_parse_error + suite_parse_error
     total_error = total_error + suite_error
 
-    local label = suite:gsub("^test/", "")
-    local problems = suite_fail + suite_parse_error + suite_error
-    if problems == 0 then
-      print(string.format("  \27[32m✓\27[0m %s (%d passed, %d skipped)", label, suite_pass, suite_skip))
-    else
-      print(string.format(
-        "  \27[31m✗\27[0m %s (%d pass, %d fail, %d parse, %d err, %d skip)",
-        label, suite_pass, suite_fail, suite_parse_error, suite_error, suite_skip
-      ))
-      if not verbose then
-        for _, f in ipairs(suite_failures) do
-          io.write(string.format("    %s %s\n", fmt_status(f.status), f.rel))
-          if f.detail then
-            io.write(string.format("      %s\n", f.detail))
+    if not csv then
+      local label = suite:gsub("^test/", "")
+      local problems = suite_fail + suite_parse_error + suite_error
+      if problems == 0 then
+        print(string.format("  \27[32m✓\27[0m %s (%d passed, %d skipped)", label, suite_pass, suite_skip))
+      else
+        print(string.format(
+          "  \27[31m✗\27[0m %s (%d pass, %d fail, %d parse, %d err, %d skip)",
+          label, suite_pass, suite_fail, suite_parse_error, suite_error, suite_skip
+        ))
+        if not verbose then
+          for _, f in ipairs(suite_failures) do
+            io.write(string.format("    %s %s\n", fmt_status(f.status), f.rel))
+            if f.detail then
+              io.write(string.format("      %s\n", f.detail))
+            end
           end
         end
       end
     end
 
     if max_fail > 0 and (total_fail + total_parse_error + total_error) >= max_fail then
-      print("\n  (stopped early: max failures reached)")
+      if not csv then
+        print("\n  (stopped early: max failures reached)")
+      end
       break
     end
 
     ::next_suite::
   end
 
-  local total_run = total_pass + total_fail + total_parse_error + total_error
-  print("")
-  print(string.format(
-    "Results: \27[32m%d pass\27[0m, \27[31m%d fail\27[0m, \27[35m%d parse error\27[0m, \27[35m%d load error\27[0m, \27[33m%d skip\27[0m / %d total",
-    total_pass, total_fail, total_parse_error, total_error, total_skip, total_tests
-  ))
-  if total_run > 0 then
+  if not csv then
+    local total_run = total_pass + total_fail + total_parse_error + total_error
+    print("")
     print(string.format(
-      "Conformance: %.1f%% (%d/%d)",
-      total_pass / total_run * 100, total_pass, total_run
+      "Results: \27[32m%d pass\27[0m, \27[31m%d fail\27[0m, \27[35m%d parse error\27[0m, \27[35m%d load error\27[0m, \27[33m%d skip\27[0m / %d total",
+      total_pass, total_fail, total_parse_error, total_error, total_skip, total_tests
     ))
+    if total_run > 0 then
+      print(string.format(
+        "Conformance: %.1f%% (%d/%d)",
+        total_pass / total_run * 100, total_pass, total_run
+      ))
+    end
   end
 end
 
