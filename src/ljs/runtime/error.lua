@@ -4,7 +4,7 @@
 -- at the subclass prototype (not the default _ljs_object_prototype).
 local Error = _ljs_ctor(function(_ljs_this, message)
   if not _ljs_is_undef(message) then
-    _ljs_this.message = message
+    _ljs_this.message = _ljs_tostring(message)
   end
 end)
 Error.prototype.name = "Error"
@@ -34,7 +34,7 @@ local function _ljs_error_subclass(name)
   prototype.name = name
   local Ctor = _ljs_ctor(function(_ljs_this, message)
     if not _ljs_is_undef(message) then
-      _ljs_this.message = message
+      _ljs_this.message = _ljs_tostring(message)
     end
   end)
   Ctor.prototype = prototype
