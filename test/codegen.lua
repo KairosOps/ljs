@@ -71,6 +71,23 @@ test("ident", function()
   assert_eq(cg.ident("foo"), "foo")
 end)
 
+test("ident mangles $", function()
+  assert_eq(cg.ident("$x"), "_0024_x")
+end)
+
+test("mangle_ident: $$", function()
+  assert_eq(cg.mangle_ident("$$"), "_0024__0024_")
+end)
+
+test("mangle_ident: no $", function()
+  assert_eq(cg.mangle_ident("foo"), "foo")
+end)
+
+test("mangle_ident: returns single value", function()
+  local results = { cg.mangle_ident("foo") }
+  assert_eq(#results, 1)
+end)
+
 test("join: empty list", function()
   assert_eq(cg.join({}), "")
 end)

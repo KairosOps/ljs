@@ -606,6 +606,57 @@ test("= chain eval order: three member targets with plain RHS (#400)", function(
   assert_eq(output:match("^%S+"), "A,B,C,D")
 end)
 
+test("$ variable declaration produces valid Lua", function()
+  assert_eq(expr_code("let $x = 1;"), "local _0024_x = 1")
+end)
+
+test("$ identifier in expression", function()
+  assert_eq(expr_code("$x;"), "local _ = _0024_x")
+end)
+
+test("$$ variable declaration", function()
+  assert_eq(expr_code("let $$ = 2;"), "local _0024__0024_ = 2")
+end)
+
+test("$ suffix variable", function()
+  assert_eq(expr_code("let x$ = 3;"), "local x_0024_ = 3")
+end)
+
+test("$ variable assignment", function()
+  local output = run_js([[
+    let $x = 10;
+    $x = $x + 5;
+    console.log($x);
+  ]])
+  assert_eq(output:match("^%S+"), "15")
+end)
+
+test("$DONOTEVALUATE tokenizes as identifier", function()
+  local output = run_js([[
+    let $DONOTEVALUATE = true;
+    console.log($DONOTEVALUATE);
+  ]])
+  assert_eq(output:match("^%S+"), "true")
+end)
+
+test("$ chain assignment $x = $y = 5", function()
+  local output = run_js([[
+    let $x, $y;
+    $x = $y = 5;
+    console.log($x, $y);
+  ]])
+  assert_eq(output:match("^%S+"), "5")
+end)
+
+test("$ compound-in-chain $y = $x += 5", function()
+  local output = run_js([[
+    let $x = 10, $y;
+    $y = $x += 5;
+    console.log($y, $x);
+  ]])
+  assert_eq(output:match("^%S+"), "15")
+end)
+
 -- ============================================================================
 -- Computed member key eval order (#403)
 -- Per ECMA-262 §13.15.2: key expression evaluated during LHS eval, not PutValue
