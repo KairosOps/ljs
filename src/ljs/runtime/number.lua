@@ -12,8 +12,11 @@ local function _ljs_this_number_value(_ljs_this)
   if type(_ljs_this) == "number" then
     return _ljs_this
   end
-  if type(_ljs_this) == "table" and rawget(_ljs_this, "_ljs_data") ~= nil then
-    return rawget(_ljs_this, "_ljs_data")
+  if type(_ljs_this) == "table" then
+    local mt = getmetatable(_ljs_this)
+    if mt and mt.__index == _ljs_number_prototype and rawget(_ljs_this, "_ljs_data") ~= nil then
+      return rawget(_ljs_this, "_ljs_data")
+    end
   end
   _ljs_type_error("this is not a Number")
 end
