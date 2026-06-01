@@ -17,14 +17,34 @@ local _ljs_internal_keys = { _ljs_raw = true, _ljs_data = true }
 
 local function _ljs_own_keys(obj)
   local keys = {}
-  local k = nil
-  while true do
-    k = next(obj, k)
-    if k == nil then
-      break
+  if _ljs_instanceof(obj, Array) then
+    local len = obj.length or 0
+    for i = 1, len do
+      if rawget(obj, i) ~= nil then
+        keys[#keys + 1] = tostring(i - 1)
+      end
     end
-    if type(k) == "string" and not _ljs_internal_keys[k] then
-      keys[#keys + 1] = k
+  else
+    local num_keys = {}
+    local str_keys = {}
+    for k in pairs(obj) do
+      if type(k) == "number" and k >= 1 then
+        num_keys[#num_keys + 1] = k
+      elseif type(k) == "string" and not _ljs_internal_keys[k] then
+        str_keys[#str_keys + 1] = k
+      end
+    end
+    table.sort(num_keys)
+    for i = 1, #num_keys do
+      local k = num_keys[i]
+      if math.floor(k) == k then
+        keys[#keys + 1] = tostring(k - 1)
+      else
+        keys[#keys + 1] = tostring(k)
+      end
+    end
+    for i = 1, #str_keys do
+      keys[#keys + 1] = str_keys[i]
     end
   end
   return keys
@@ -32,14 +52,38 @@ end
 
 local function _ljs_own_entries(obj)
   local entries = {}
-  local k = nil
-  while true do
-    k = next(obj, k)
-    if k == nil then
-      break
+  if _ljs_instanceof(obj, Array) then
+    local len = obj.length or 0
+    for i = 1, len do
+      if rawget(obj, i) ~= nil then
+        entries[#entries + 1] = { tostring(i - 1), rawget(obj, i) }
+      end
     end
-    if type(k) == "string" and not _ljs_internal_keys[k] then
-      entries[#entries + 1] = { k, rawget(obj, k) }
+  else
+    local num_entries = {}
+    local str_entries = {}
+    for k in pairs(obj) do
+      if type(k) == "number" and k >= 1 then
+        num_entries[#num_entries + 1] = { k, rawget(obj, k) }
+      elseif type(k) == "string" and not _ljs_internal_keys[k] then
+        str_entries[#str_entries + 1] = { k, rawget(obj, k) }
+      end
+    end
+    table.sort(num_entries, function(a, b)
+      return a[1] < b[1]
+    end)
+    for i = 1, #num_entries do
+      local k = num_entries[i][1]
+      local js_key
+      if math.floor(k) == k then
+        js_key = tostring(k - 1)
+      else
+        js_key = tostring(k)
+      end
+      entries[#entries + 1] = { js_key, num_entries[i][2] }
+    end
+    for i = 1, #str_entries do
+      entries[#entries + 1] = str_entries[i]
     end
   end
   return entries
@@ -117,9 +161,9 @@ Object.assign = _ljs_fn(function(_ljs_this, target, ...)
     local source = select(i, ...)
     if not _ljs_is_nilish(source) then
       local from = _ljs_to_object(source)
-      local keys = _ljs_own_keys(from)
-      for _, k in ipairs(keys) do
-        rawset(to, k, rawget(from, k))
+      local entries = _ljs_own_entries(from)
+      for _, e in ipairs(entries) do
+        rawset(to, e[1], e[2])
       end
     end
   end

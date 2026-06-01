@@ -54,6 +54,26 @@ test("Object.keys throws TypeError on undefined", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.keys on array returns 0-based string indices", function()
+  local arr = exec_js("return Object.keys([10, 20, 30]);")
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], "0")
+  assert_eq(arr[2], "1")
+  assert_eq(arr[3], "2")
+end)
+
+test("Object.keys on array-like object returns string keys", function()
+  local arr = exec_js([[
+    var o = {};
+    o[0] = "a";
+    o.length = 1;
+    return Object.keys(o);
+  ]])
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], "0")
+  assert_eq(arr[2], "length")
+end)
+
 -- ============================================================================
 -- Object.values
 -- ============================================================================
@@ -97,6 +117,14 @@ test("Object.values throws TypeError on null", function()
   local ok, err = pcall(exec_js, "return Object.values(null);")
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Object.values on array returns elements", function()
+  local arr = exec_js("return Object.values([10, 20, 30]);")
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], 10)
+  assert_eq(arr[2], 20)
+  assert_eq(arr[3], 30)
 end)
 
 -- ============================================================================
@@ -168,6 +196,15 @@ test("Object.entries throws TypeError on null", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.entries on array returns [index, value] pairs", function()
+  local arr = exec_js('return Object.entries(["x", "y"]);')
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1][1], "0")
+  assert_eq(arr[1][2], "x")
+  assert_eq(arr[2][1], "1")
+  assert_eq(arr[2][2], "y")
+end)
+
 -- ============================================================================
 -- Object.assign
 -- ============================================================================
@@ -235,6 +272,17 @@ test("Object.assign with multiple sources", function()
   assert_eq(result.a, 1)
   assert_eq(result.b, 2)
   assert_eq(result.c, 3)
+end)
+
+test("Object.assign with array source", function()
+  local result = exec_js([[
+    var target = {};
+    Object.assign(target, [1, 2, 3]);
+    return target;
+  ]])
+  assert_eq(result["0"], 1)
+  assert_eq(result["1"], 2)
+  assert_eq(result["2"], 3)
 end)
 
 -- ============================================================================
