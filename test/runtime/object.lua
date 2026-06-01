@@ -54,6 +54,14 @@ test("Object.keys throws TypeError on undefined", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.keys on array returns 0-based string indices", function()
+  local arr = exec_js("return Object.keys([10, 20, 30]);")
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], "0")
+  assert_eq(arr[2], "1")
+  assert_eq(arr[3], "2")
+end)
+
 -- ============================================================================
 -- Object.values
 -- ============================================================================

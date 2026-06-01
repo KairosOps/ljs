@@ -17,14 +17,18 @@ local _ljs_internal_keys = { _ljs_raw = true, _ljs_data = true }
 
 local function _ljs_own_keys(obj)
   local keys = {}
-  local k = nil
-  while true do
-    k = next(obj, k)
-    if k == nil then
-      break
+  if _ljs_instanceof(obj, Array) then
+    local len = obj.length or 0
+    for i = 1, len do
+      if rawget(obj, i) ~= nil then
+        keys[#keys + 1] = tostring(i - 1)
+      end
     end
-    if type(k) == "string" and not _ljs_internal_keys[k] then
-      keys[#keys + 1] = k
+  else
+    for k in pairs(obj) do
+      if type(k) == "string" and not _ljs_internal_keys[k] then
+        keys[#keys + 1] = k
+      end
     end
   end
   return keys
@@ -32,14 +36,18 @@ end
 
 local function _ljs_own_entries(obj)
   local entries = {}
-  local k = nil
-  while true do
-    k = next(obj, k)
-    if k == nil then
-      break
+  if _ljs_instanceof(obj, Array) then
+    local len = obj.length or 0
+    for i = 1, len do
+      if rawget(obj, i) ~= nil then
+        entries[#entries + 1] = { tostring(i - 1), rawget(obj, i) }
+      end
     end
-    if type(k) == "string" and not _ljs_internal_keys[k] then
-      entries[#entries + 1] = { k, rawget(obj, k) }
+  else
+    for k in pairs(obj) do
+      if type(k) == "string" and not _ljs_internal_keys[k] then
+        entries[#entries + 1] = { k, rawget(obj, k) }
+      end
     end
   end
   return entries
