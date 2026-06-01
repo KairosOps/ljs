@@ -196,3 +196,24 @@ test("plain assignment in expression context", function()
   ]])
   assert_eq(output, "5 5\n")
 end)
+
+-- Test: Compound assignment mixed with spread args (#559)
+test("compound assignment mixed with spread args", function()
+  local output = run_js([[
+    let x = 5;
+    function sum(a, b, c) { console.log(a + b + c); }
+    sum(x += 1, ...[2, 3]);
+    console.log(x);
+  ]])
+  assert_eq(output, "12\n6\n")
+end)
+
+test("compound assignment as sole arg with spread in same call", function()
+  local output = run_js([[
+    let x = 10;
+    function test(a, b, c) { console.log(a, b, c); }
+    test(x *= 2, ...[7, 8]);
+    console.log(x);
+  ]])
+  assert_eq(output, "20 7 8\n20\n")
+end)
