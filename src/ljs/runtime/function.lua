@@ -30,6 +30,42 @@ end)
 _ljs_function_prototype.toString = _ljs_fn(function(_ljs_this)
   return "function () { [native code] }"
 end)
+_ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
+  if not _ljs_is_function(_ljs_this) then
+    _ljs_type_error(_ljs_value_repr(_ljs_this) .. " is not a function")
+  end
+  local target = _ljs_this
+  local boundArgs = { ... }
+  local boundArgsCount = select("#", ...)
+  local targetName = target.name or ""
+  local boundName = "bound " .. targetName
+  local boundFn = _ljs_fn(function(_, ...)
+    local _unpack = unpack or table.unpack
+    local args = {}
+    for i = 1, boundArgsCount do
+      args[#args + 1] = boundArgs[i]
+    end
+    for i = 1, select("#", ...) do
+      args[#args + 1] = select(i, ...)
+    end
+    local raw = rawget(target, "_ljs_raw")
+    if raw then
+      return raw(thisArg, _unpack(args))
+    end
+    return target(thisArg, _unpack(args))
+  end, boundName)
+  local targetLen = target.length
+  if type(targetLen) == "number" and targetLen >= 0 then
+    rawset(boundFn, "length", math.max(math.floor(targetLen) - boundArgsCount, 0))
+  else
+    rawset(boundFn, "length", 0)
+  end
+  rawset(boundFn, "_ljs_bound_target", target)
+  rawset(boundFn, "_ljs_bound_args", boundArgs)
+  rawset(boundFn, "_ljs_bound_args_count", boundArgsCount)
+  rawset(boundFn, "_ljs_bound_this", thisArg)
+  return boundFn
+end)
 setmetatable(_ljs_function_prototype, {
   __index = function(self, k)
     if k == "name" then

@@ -331,10 +331,15 @@ end]]
 
 -- Check if a value can be used as a constructor (has [[Construct]] internal method).
 -- In our implementation, constructors are wrapped by _ljs_ctor and have .prototype.
+-- Bound functions are constructors if their target is a constructor.
 HELPERS._ljs_is_constructor = [[local function _ljs_is_constructor(x)
   if type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
-    if raw and x.prototype then return true end
+    if raw then
+      if x.prototype then return true end
+      local bound_target = rawget(x, "_ljs_bound_target")
+      if bound_target then return _ljs_is_constructor(bound_target) end
+    end
   end
   return false
 end]]
@@ -554,10 +559,21 @@ end]]
 -- new Foo(args) → creates instance with Foo.prototype chain, calls ctor.
 -- If ctor returns a table, that table is returned instead of the instance
 -- (matching JS constructor return semantics).
+-- For bound functions, delegates to the target constructor with prepended bound args.
 -- Throws TypeError if ctor is not a constructor.
 HELPERS._ljs_new = [[local function _ljs_new(ctor, ...)
   if not _ljs_is_constructor(ctor) then
     _ljs_type_error(_ljs_value_repr(ctor) .. " is not a constructor")
+  end
+  local bound_target = rawget(ctor, "_ljs_bound_target")
+  if bound_target then
+    local _unpack = unpack or table.unpack
+    local bound_args = rawget(ctor, "_ljs_bound_args") or {}
+    local bound_args_count = rawget(ctor, "_ljs_bound_args_count") or 0
+    local all_args = {}
+    for i = 1, bound_args_count do all_args[#all_args + 1] = bound_args[i] end
+    for i = 1, select("#", ...) do all_args[#all_args + 1] = select(i, ...) end
+    return _ljs_new(bound_target, _unpack(all_args))
   end
   local proto = ctor.prototype
   local instance = setmetatable({}, {__index = proto})
