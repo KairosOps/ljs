@@ -352,6 +352,168 @@ _ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replace
   return preceding .. replaceString .. following
 end)
 
+_ljs_string_prototype.charAt = _ljs_fn(function(_ljs_this, pos)
+  local s = _ljs_this._ljs_string_data
+  local position = _ljs_trunc(pos or 0)
+  if position < 0 or position >= _ljs_utf8_len(s) then
+    return ""
+  end
+  local char = _ljs_codepoint_at(s, position + 1)
+  return char or ""
+end)
+
+_ljs_string_prototype.substring = _ljs_fn(function(_ljs_this, start, end_)
+  local s = _ljs_this._ljs_string_data
+  local len = _ljs_utf8_len(s)
+  local finalStart = _ljs_trunc(start or 0)
+  if finalStart ~= finalStart then
+    finalStart = 0
+  end
+  if finalStart < 0 then
+    finalStart = 0
+  elseif finalStart > len then
+    finalStart = len
+  end
+  local finalEnd = len
+  if end_ ~= nil and not _ljs_is_undef(end_) then
+    finalEnd = _ljs_trunc(end_)
+    if finalEnd ~= finalEnd then
+      finalEnd = 0
+    end
+    if finalEnd < 0 then
+      finalEnd = 0
+    elseif finalEnd > len then
+      finalEnd = len
+    end
+  end
+  if finalStart > finalEnd then
+    finalStart, finalEnd = finalEnd, finalStart
+  end
+  local bfrom = _ljs_cp_to_byte(s, finalStart)
+  local bto = _ljs_cp_to_byte(s, finalEnd)
+  return s:sub(bfrom, bto - 1)
+end)
+
+_ljs_string_prototype["repeat"] = _ljs_fn(function(_ljs_this, count)
+  local s = _ljs_this._ljs_string_data
+  local n = _ljs_to_number(count)
+  if n ~= n then
+    n = 0
+  end
+  if n < 0 or n == math.huge then
+    _ljs_range_error("Invalid count value")
+  end
+  n = math.floor(n)
+  if n == 0 then
+    return ""
+  end
+  return string.rep(s, n)
+end)
+
+local function _ljs_to_int_inf(x)
+  local n = _ljs_to_number(x)
+  if n ~= n then
+    return 0
+  end
+  if n == 0 or n == math.huge or n == -math.huge then
+    return n
+  end
+  return n >= 0 and math.floor(n) or -math.floor(-n)
+end
+
+_ljs_string_prototype.padStart = _ljs_fn(function(_ljs_this, maxLength, fillString)
+  local s = _ljs_this._ljs_string_data
+  local mLen = _ljs_to_int_inf(maxLength)
+  local sLen = _ljs_utf8_len(s)
+  if mLen <= sLen then
+    return s
+  end
+  local filler = " "
+  if fillString ~= nil and not _ljs_is_undef(fillString) then
+    filler = _ljs_tostring(fillString)
+    if filler == "" then
+      return s
+    end
+  end
+  local fillLen = mLen - sLen
+  local fLen = _ljs_utf8_len(filler)
+  local rep = math.floor(fillLen / fLen)
+  local rem = fillLen % fLen
+  local padding = string.rep(filler, rep)
+  if rem > 0 then
+    padding = padding .. _ljs_call_member(filler, "slice", 0, rem)
+  end
+  return padding .. s
+end)
+
+_ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString)
+  local s = _ljs_this._ljs_string_data
+  local mLen = _ljs_to_int_inf(maxLength)
+  local sLen = _ljs_utf8_len(s)
+  if mLen <= sLen then
+    return s
+  end
+  local filler = " "
+  if fillString ~= nil and not _ljs_is_undef(fillString) then
+    filler = _ljs_tostring(fillString)
+    if filler == "" then
+      return s
+    end
+  end
+  local fillLen = mLen - sLen
+  local fLen = _ljs_utf8_len(filler)
+  local rep = math.floor(fillLen / fLen)
+  local rem = fillLen % fLen
+  local padding = string.rep(filler, rep)
+  if rem > 0 then
+    padding = padding .. _ljs_call_member(filler, "slice", 0, rem)
+  end
+  return s .. padding
+end)
+
+_ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, position)
+  local s = _ljs_this._ljs_string_data
+  local search = _ljs_tostring(searchString)
+  local pos = _ljs_to_int_inf(position or 0)
+  local len = _ljs_utf8_len(s)
+  local start = math.min(math.max(pos, 0), len)
+  local bstart = _ljs_cp_to_byte(s, start)
+  return s:sub(bstart, bstart + #search - 1) == search
+end)
+
+_ljs_string_prototype.endsWith = _ljs_fn(function(_ljs_this, searchString, endPosition)
+  local s = _ljs_this._ljs_string_data
+  local search = _ljs_tostring(searchString)
+  local len = _ljs_utf8_len(s)
+  local endPos = len
+  if endPosition ~= nil and not _ljs_is_undef(endPosition) then
+    endPos = _ljs_to_int_inf(endPosition)
+  end
+  local finalEnd = math.min(math.max(endPos, 0), len)
+  local searchLen = _ljs_utf8_len(search)
+  if searchLen == 0 then
+    return true
+  end
+  local start = finalEnd - searchLen
+  if start < 0 then
+    return false
+  end
+  local bstart = _ljs_cp_to_byte(s, start)
+  return s:sub(bstart, bstart + #search - 1) == search
+end)
+
+_ljs_string_prototype.includes = _ljs_fn(function(_ljs_this, searchString, position)
+  return _ljs_call_member(_ljs_this, "indexOf", searchString, position) ~= -1
+end)
+
+_ljs_string_prototype.concat = _ljs_fn(function(_ljs_this, ...)
+  local result = _ljs_this._ljs_string_data
+  for i = 1, select("#", ...) do
+    result = result .. _ljs_tostring(select(i, ...))
+  end
+  return result
+end)
+
 _ljs_string_box_index = function(t, k)
   if k == "length" then
     return _ljs_utf8_len(rawget(t, "_ljs_string_data") or "")
