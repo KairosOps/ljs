@@ -236,6 +236,66 @@ _ljs_number_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_tostring(_ljs_this._ljs_data)
 end)
 
+_ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
+  local x = _ljs_this_number_value(_ljs_this)
+  local f
+  if fractionDigits == nil or fractionDigits == _ljs_undefined then
+    f = 0
+  else
+    f = _ljs_to_integer_or_infinity(fractionDigits)
+  end
+  if f == math.huge or f == -math.huge or f ~= f then
+    _ljs_range_error("toFixed() digits argument must be between 0 and 100")
+  end
+  if f < 0 or f > 100 then
+    _ljs_range_error("toFixed() digits argument must be between 0 and 100")
+  end
+  if x ~= x then
+    return "NaN"
+  end
+  if x == math.huge then
+    return "Infinity"
+  end
+  if x == -math.huge then
+    return "-Infinity"
+  end
+  local sign = ""
+  if x < 0 then
+    sign = "-"
+    x = -x
+  end
+  if x >= 1e21 then
+    return sign .. _ljs_tostring(x)
+  end
+  local scale = 10 ^ f
+  local shifted = x * scale
+  local floor_val = math.floor(shifted)
+  local diff = shifted - floor_val
+  local int_value
+  if diff > 0.5 or (diff == 0.5) then
+    int_value = floor_val + 1
+  else
+    int_value = floor_val
+  end
+  local digit_string
+  if int_value == 0 then
+    digit_string = "0"
+  else
+    digit_string = string.format("%.0f", int_value)
+  end
+  if f == 0 then
+    return sign .. digit_string
+  end
+  local digit_count = #digit_string
+  if digit_count <= f then
+    digit_string = string.rep("0", f + 1 - digit_count) .. digit_string
+    digit_count = f + 1
+  end
+  local integer_part = digit_string:sub(1, digit_count - f)
+  local fractional_part = digit_string:sub(digit_count - f + 1)
+  return sign .. integer_part .. "." .. fractional_part
+end)
+
 _ljs_number_prototype.toExponential = _ljs_fn(function(_ljs_this, fractionDigits)
   local x = _ljs_this_number_value(_ljs_this)
   local auto = fractionDigits == nil or fractionDigits == _ljs_undefined
