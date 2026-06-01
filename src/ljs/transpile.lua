@@ -3050,7 +3050,7 @@ end
 gen.DeleteExpression = function(node, indent, ctx)
   local obj, key = delete_key_and_obj(node.argument, indent, ctx)
   if obj then
-    return cg.paren(cg.binop("and", cg.call("rawset", { obj, key, cg.nil_val() }), "true"))
+    return cg.call("_ljs_delete", { obj, key })
   end
   local arg = node.argument
   if arg.type == ast.TYPE_UNDEFINED_LITERAL then
@@ -3349,7 +3349,7 @@ end
 gen_stmt.DeleteExpression = function(node, indent, ctx)
   local obj, key = delete_key_and_obj(node.argument, indent, ctx)
   if obj then
-    return cg.expr_stmt(cg.call("rawset", { obj, key, cg.nil_val() }), indent)
+    return cg.expr_stmt(cg.call("_ljs_delete", { obj, key }), indent)
   end
   return ""
 end

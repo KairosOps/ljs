@@ -705,3 +705,631 @@ end)
 test("({a:1}).hasOwnProperty('b') returns false", function()
   assert_eq(exec_js("return ({a:1}).hasOwnProperty('b');"), false)
 end)
+
+-- ============================================================================
+-- Object.defineProperty
+-- ============================================================================
+
+test("typeof Object.defineProperty is function", function()
+  assert_eq(eval_js("typeof Object.defineProperty"), "function")
+end)
+
+test("typeof Object.getOwnPropertyDescriptor is function", function()
+  assert_eq(eval_js("typeof Object.getOwnPropertyDescriptor"), "function")
+end)
+
+test("Object.defineProperty returns the object", function()
+  local result = exec_js([[
+    var obj = {};
+    return Object.defineProperty(obj, 'x', {value: 1}) === obj;
+  ]])
+  assert_eq(result, true)
+end)
+
+test("Object.defineProperty sets value", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42});
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("Object.defineProperty writable false prevents assignment", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: false});
+    obj.x = 100;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("Object.defineProperty with getter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }});
+    return obj.x;
+  ]]),
+    1
+  )
+end)
+
+test("Object.defineProperty with setter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {set: function(v) { this._x = v; }});
+    obj.x = 42;
+    return obj._x;
+  ]]),
+    42
+  )
+end)
+
+test("Object.defineProperty with getter and setter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { return this._x; },
+      set: function(v) { this._x = v; }
+    });
+    obj.x = 42;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+-- ============================================================================
+-- Object.getOwnPropertyDescriptor
+-- ============================================================================
+
+test("Object.getOwnPropertyDescriptor returns descriptor for data property", function()
+  assert_eq(
+    exec_js([[
+    var obj = {a: 1};
+    var d = Object.getOwnPropertyDescriptor(obj, 'a');
+    return d.value;
+  ]]),
+    1
+  )
+end)
+
+test("Object.getOwnPropertyDescriptor returns undefined for missing property", function()
+  assert_eq(
+    exec_js([[
+    return Object.getOwnPropertyDescriptor({a: 1}, 'b') === undefined;
+  ]]),
+    true
+  )
+end)
+
+test("Object.getOwnPropertyDescriptor returns descriptor for accessor property", function()
+  local result = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }, configurable: true});
+    var d = Object.getOwnPropertyDescriptor(obj, 'x');
+    return typeof d.get;
+  ]])
+  assert_eq(result, "function")
+end)
+
+test("Object.getOwnPropertyDescriptor returns writable/enumerable/configurable for data", function()
+  local result = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: false, enumerable: true, configurable: true});
+    var d = Object.getOwnPropertyDescriptor(obj, 'x');
+    return d.value + ',' + d.writable + ',' + d.enumerable + ',' + d.configurable;
+  ]])
+  assert_eq(result, "42,false,true,true")
+end)
+
+-- ============================================================================
+-- Issue 1: Accessor+data validation
+-- ============================================================================
+
+test("defineProperty throws TypeError for accessor+data (get+value)", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }, value: 42});
+  ]])
+  assert(not ok, "expected TypeError for accessor+value")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("defineProperty throws TypeError for accessor+data (set+writable)", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {set: function(v) {}, writable: true});
+  ]])
+  assert(not ok, "expected TypeError for set+writable")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("defineProperty throws TypeError for accessor+data (get+set+value+writable)", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { return 1; },
+      set: function(v) {},
+      value: 42,
+      writable: true
+    });
+  ]])
+  assert(not ok, "expected TypeError for accessor+data")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("defineProperty accepts data-only descriptor", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: true});
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("defineProperty accepts accessor-only descriptor", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 99; }});
+    return obj.x;
+  ]]),
+    99
+  )
+end)
+
+-- ============================================================================
+-- Issue 2: Descriptor-managed properties visible to enumeration
+-- ============================================================================
+
+test("Object.keys includes accessor descriptor property", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }, enumerable: true});
+    Object.defineProperty(obj, 'y', {get: function() { return 2; }, enumerable: true});
+    return Object.keys(obj);
+  ]])
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], "x")
+  assert_eq(arr[2], "y")
+end)
+
+test("Object.values includes accessor descriptor values", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 42; }, enumerable: true});
+    return Object.values(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], 42)
+end)
+
+test("Object.entries includes accessor descriptor key-value pairs", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 10; }, enumerable: true});
+    return Object.entries(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1][1], "x")
+  assert_eq(arr[1][2], 10)
+end)
+
+test("Object.keys includes non-writable data descriptor property", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, writable: false, enumerable: true, configurable: true});
+    return Object.keys(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "x")
+end)
+
+test("Object.keys includes writable data descriptor property", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, writable: true, enumerable: true, configurable: true});
+    return Object.keys(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "x")
+end)
+
+test("Object.keys includes mix of plain and descriptor properties", function()
+  local arr = exec_js([[
+    var obj = {a: 1};
+    Object.defineProperty(obj, 'b', {get: function() { return 2; }, enumerable: true});
+    return Object.keys(obj);
+  ]])
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], "a")
+  assert_eq(arr[2], "b")
+end)
+
+test("Object.getOwnPropertyNames includes non-enumerable descriptor property", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'hidden', {value: 1, enumerable: false, configurable: true});
+    return Object.getOwnPropertyNames(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "hidden")
+end)
+
+-- ============================================================================
+-- Issue 3: enumerable:false not enforced
+-- ============================================================================
+
+test("Object.keys skips non-enumerable data descriptor", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, enumerable: false});
+    Object.defineProperty(obj, 'y', {value: 2, enumerable: true, configurable: true});
+    return Object.keys(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "y")
+end)
+
+test("Object.keys skips non-enumerable accessor descriptor", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }, enumerable: false});
+    Object.defineProperty(obj, 'y', {value: 2, enumerable: true, configurable: true});
+    return Object.keys(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "y")
+end)
+
+test("Object.values skips non-enumerable descriptor property", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'hidden', {value: 99, enumerable: false, configurable: true});
+    Object.defineProperty(obj, 'shown', {value: 42, enumerable: true, configurable: true});
+    return Object.values(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], 42)
+end)
+
+test("Object.entries skips non-enumerable descriptor property", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'hidden', {value: 99, enumerable: false, configurable: true});
+    Object.defineProperty(obj, 'shown', {value: 42, enumerable: true, configurable: true});
+    return Object.entries(obj);
+  ]])
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1][1], "shown")
+  assert_eq(arr[1][2], 42)
+end)
+
+test("Object.getOwnPropertyNames includes both enumerable and non-enumerable", function()
+  local arr = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'a', {value: 1, enumerable: false, configurable: true});
+    Object.defineProperty(obj, 'b', {value: 2, enumerable: true, configurable: true});
+    return Object.getOwnPropertyNames(obj);
+  ]])
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], "a")
+  assert_eq(arr[2], "b")
+end)
+
+-- ============================================================================
+-- Issue 4: configurable:false redefinition
+-- ============================================================================
+
+test("redefine non-configurable data property with different value throws TypeError", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, writable: false, configurable: false});
+    Object.defineProperty(obj, 'x', {value: 2});
+  ]])
+  assert(not ok, "expected TypeError for non-configurable redefinition")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("redefine non-configurable with configurable:true throws TypeError", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, configurable: false});
+    Object.defineProperty(obj, 'x', {configurable: true});
+  ]])
+  assert(not ok, "expected TypeError for non-configurable redefinition")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("redefine non-configurable with different enumerable throws TypeError", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, enumerable: false, configurable: false});
+    Object.defineProperty(obj, 'x', {enumerable: true});
+  ]])
+  assert(not ok, "expected TypeError for enumerable change")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("redefine non-configurable non-writable as writable throws TypeError", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, writable: false, configurable: false});
+    Object.defineProperty(obj, 'x', {writable: true});
+  ]])
+  assert(not ok, "expected TypeError for writable change")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("redefine non-configurable accessor with different getter throws TypeError", function()
+  local ok, err = pcall(exec_js, [[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { return 1; },
+      configurable: false
+    });
+    Object.defineProperty(obj, 'x', {
+      get: function() { return 2; }
+    });
+  ]])
+  assert(not ok, "expected TypeError for getter reconfiguration")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("redefine configurable property succeeds", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, configurable: true});
+    Object.defineProperty(obj, 'x', {value: 2, configurable: true});
+    return obj.x;
+  ]]),
+    2
+  )
+end)
+
+test("redefine non-configurable with same value is no-op", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: false, configurable: false});
+    Object.defineProperty(obj, 'x', {value: 42});
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("redefine non-configurable accessor preserving getter/setter is ok", function()
+  local fn = exec_js([[
+    var obj = {};
+    var getter = function() { return 1; };
+    Object.defineProperty(obj, 'x', {get: getter, configurable: false});
+    Object.defineProperty(obj, 'x', {get: getter});
+    return obj.x;
+  ]])
+  assert_eq(fn, 1)
+end)
+
+-- ============================================================================
+-- Issue 5: delete respects configurable
+-- ============================================================================
+
+test("delete configurable descriptor property returns true and removes", function()
+  local result = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, configurable: true});
+    var r = delete obj.x;
+    return r + ',' + (obj.x === undefined);
+  ]])
+  assert_eq(result, "true,true")
+end)
+
+test("delete non-configurable descriptor property returns false", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, configurable: false});
+    var r = delete obj.x;
+    return r + ',' + obj.x;
+  ]]),
+    "false,1"
+  )
+end)
+
+test("delete non-configurable accessor property returns false", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 99; }, configurable: false});
+    var r = delete obj.x;
+    return r + ',' + obj.x;
+  ]]),
+    "false,99"
+  )
+end)
+
+test("delete configurable accessor property returns true", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 99; }, configurable: true});
+    var r = delete obj.x;
+    return r;
+  ]]),
+    true
+  )
+end)
+
+test("delete plain property returns true", function()
+  assert_eq(
+    exec_js([[
+    var obj = {x: 1};
+    return delete obj.x;
+  ]]),
+    true
+  )
+end)
+
+-- ============================================================================
+-- Issue 6: hasOwnProperty for descriptor-managed properties
+-- ============================================================================
+
+test("hasOwnProperty returns true for data descriptor property", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42});
+    return obj.hasOwnProperty('x');
+  ]]),
+    true
+  )
+end)
+
+test("hasOwnProperty returns true for accessor descriptor property", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }});
+    return obj.hasOwnProperty('x');
+  ]]),
+    true
+  )
+end)
+
+test("hasOwnProperty returns true for writable data descriptor", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: true, configurable: true});
+    return obj.hasOwnProperty('x');
+  ]]),
+    true
+  )
+end)
+
+test("hasOwnProperty returns false for missing descriptor property", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42});
+    return obj.hasOwnProperty('y');
+  ]]),
+    false
+  )
+end)
+
+test("hasOwnProperty still works for plain properties", function()
+  assert_eq(
+    exec_js([[
+    var obj = {a: 1};
+    return obj.hasOwnProperty('a');
+  ]]),
+    true
+  )
+end)
+
+test("hasOwnProperty returns false after delete of configurable descriptor", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, configurable: true});
+    delete obj.x;
+    return obj.hasOwnProperty('x');
+  ]]),
+    false
+  )
+end)
+
+-- ============================================================================
+-- Writable data descriptor updates value
+-- ============================================================================
+
+test("writable data descriptor allows assignment", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, writable: true, configurable: true});
+    obj.x = 42;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("non-writable data descriptor prevents assignment", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: false});
+    obj.x = 100;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("writable data descriptor getOwnPropertyDescriptor reflects writes", function()
+  local result = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 1, writable: true, enumerable: true, configurable: true});
+    obj.x = 99;
+    var d = Object.getOwnPropertyDescriptor(obj, 'x');
+    return d.value;
+  ]])
+  assert_eq(result, 99)
+end)
+
+-- ============================================================================
+-- Accessor descriptor with setter
+-- ============================================================================
+
+test("accessor descriptor setter updates backing field", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { return this._x; },
+      set: function(v) { this._x = v; },
+      configurable: true
+    });
+    obj.x = 42;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+-- ============================================================================
+-- Accessor descriptor redefinition preserves get/set
+-- ============================================================================
+
+test("redefine accessor descriptor adding setter preserves getter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { return this._v; },
+      configurable: true
+    });
+    Object.defineProperty(obj, 'x', {
+      set: function(v) { this._v = v; },
+      configurable: true
+    });
+    obj.x = 42;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
