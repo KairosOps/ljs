@@ -311,12 +311,22 @@ local function run_single_test(test262_dir, test)
 
   local js_code = build_test_js(test262_dir, meta, source)
 
-  local lua_code, parse_err = ljs.transpile_source(js_code)
+  local ok, lua_code_or_err = pcall(ljs.transpile_source, js_code)
+  if not ok then
+    if meta.negative and meta.negative.phase == "parse" then
+      return "pass", nil
+    end
+    local msg = type(lua_code_or_err) == "table"
+      and tostring(lua_code_or_err.message or lua_code_or_err)
+      or tostring(lua_code_or_err):match("^[^\n]*")
+    return "parse_error", msg
+  end
+  local lua_code = lua_code_or_err
   if not lua_code then
     if meta.negative and meta.negative.phase == "parse" then
       return "pass", nil
     end
-    return "parse_error", tostring(parse_err.message or parse_err)
+    return "parse_error", "transpile returned nil"
   end
 
   if meta.negative and meta.negative.phase == "parse" then
