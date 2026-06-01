@@ -15,6 +15,82 @@ end)
 
 local _ljs_internal_keys = { _ljs_raw = true, _ljs_data = true }
 
+local _ljs_prop_descs = setmetatable({}, { __mode = "k" })
+
+local function _ljs_get_desc(obj, lua_key)
+  local descs = _ljs_prop_descs[obj]
+  if not descs then
+    return nil
+  end
+  return descs[lua_key]
+end
+
+local function _ljs_set_desc(obj, lua_key, desc)
+  local descs = _ljs_prop_descs[obj]
+  if not descs then
+    descs = {}
+    _ljs_prop_descs[obj] = descs
+  end
+  descs[lua_key] = desc
+end
+
+local function _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  if not mt then
+    mt = { __index = _ljs_object_prototype }
+    setmetatable(obj, mt)
+  end
+  if mt._ljs_desc_hooks then
+    return
+  end
+  mt._ljs_desc_hooks = true
+  local orig_index = mt.__index
+  local orig_newindex = mt.__newindex
+  mt.__index = function(t, k)
+    local d = _ljs_get_desc(t, k)
+    if d then
+      if d.get then
+        local raw = rawget(d.get, "_ljs_raw")
+        if raw then
+          return raw(t)
+        end
+        return d.get(t)
+      end
+      if d.has_value then
+        return d.value
+      end
+    end
+    if type(orig_index) == "function" then
+      return orig_index(t, k)
+    elseif type(orig_index) == "table" then
+      return orig_index[k]
+    end
+    return nil
+  end
+  mt.__newindex = function(t, k, v)
+    local d = _ljs_get_desc(t, k)
+    if d then
+      if d.set then
+        local raw = rawget(d.set, "_ljs_raw")
+        if raw then
+          raw(t, v)
+          return
+        end
+        d.set(t, v)
+        return
+      end
+      if d.has_value and not d.writable then
+        return
+      end
+    end
+    if orig_newindex then
+      orig_newindex(t, k, v)
+    else
+      rawset(t, k, v)
+    end
+  end
+end
+
 local function _ljs_own_keys(obj)
   local keys = {}
   if _ljs_instanceof(obj, Array) then
@@ -354,4 +430,94 @@ Object.setPrototypeOf = _ljs_fn(function(_ljs_this, obj, proto)
     end
   end
   return obj
+end)
+
+Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
+    _ljs_type_error("Object.defineProperty called on non-object")
+  end
+  local lua_key = _ljs_index(prop)
+  local is_accessor = rawget(descriptor, "get") ~= nil or rawget(descriptor, "set") ~= nil
+  local desc = {}
+  if is_accessor then
+    local getter = rawget(descriptor, "get")
+    if getter ~= nil and getter ~= _ljs_undefined then
+      if not _ljs_is_function(getter) then
+        _ljs_type_error("getter must be a function")
+      end
+      desc.get = getter
+    end
+    local setter = rawget(descriptor, "set")
+    if setter ~= nil and setter ~= _ljs_undefined then
+      if not _ljs_is_function(setter) then
+        _ljs_type_error("setter must be a function")
+      end
+      desc.set = setter
+    end
+    desc.enumerable = rawget(descriptor, "enumerable")
+    desc.configurable = rawget(descriptor, "configurable")
+    rawset(obj, lua_key, nil)
+  else
+    local val = rawget(descriptor, "value")
+    if val ~= nil then
+      desc.value = val
+      desc.has_value = true
+    else
+      desc.has_value = true
+      desc.value = rawget(obj, lua_key)
+    end
+    desc.writable = rawget(descriptor, "writable")
+    if desc.writable == nil then
+      desc.writable = false
+    end
+    desc.enumerable = rawget(descriptor, "enumerable")
+    desc.configurable = rawget(descriptor, "configurable")
+    if not desc.writable then
+      rawset(obj, lua_key, nil)
+    else
+      rawset(obj, lua_key, desc.value)
+    end
+  end
+  if desc.enumerable == nil then
+    desc.enumerable = false
+  end
+  if desc.configurable == nil then
+    desc.configurable = false
+  end
+  _ljs_set_desc(obj, lua_key, desc)
+  _ljs_install_descriptor_hooks(obj)
+  return obj
+end)
+
+Object.getOwnPropertyDescriptor = _ljs_fn(function(_ljs_this, obj, prop)
+  if _ljs_is_nilish(obj) then
+    _ljs_type_error("Cannot convert " .. _ljs_value_repr(obj) .. " to object")
+  end
+  local o = _ljs_to_object(obj)
+  local lua_key = _ljs_index(prop)
+  local d = _ljs_get_desc(o, lua_key)
+  if not d then
+    if rawget(o, lua_key) ~= nil then
+      local result = _ljs_object({})
+      rawset(result, "value", rawget(o, lua_key))
+      rawset(result, "writable", true)
+      rawset(result, "enumerable", true)
+      rawset(result, "configurable", true)
+      return result
+    end
+    return _ljs_undefined
+  end
+  local result = _ljs_object({})
+  if d.get or d.set then
+    rawset(result, "get", d.get or _ljs_undefined)
+    rawset(result, "set", d.set or _ljs_undefined)
+    rawset(result, "enumerable", d.enumerable)
+    rawset(result, "configurable", d.configurable)
+  else
+    rawset(result, "value", d.value)
+    rawset(result, "writable", d.writable)
+    rawset(result, "enumerable", d.enumerable)
+    rawset(result, "configurable", d.configurable)
+  end
+  return result
 end)

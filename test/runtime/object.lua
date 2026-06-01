@@ -705,3 +705,128 @@ end)
 test("({a:1}).hasOwnProperty('b') returns false", function()
   assert_eq(exec_js("return ({a:1}).hasOwnProperty('b');"), false)
 end)
+
+-- ============================================================================
+-- Object.defineProperty
+-- ============================================================================
+
+test("typeof Object.defineProperty is function", function()
+  assert_eq(eval_js("typeof Object.defineProperty"), "function")
+end)
+
+test("typeof Object.getOwnPropertyDescriptor is function", function()
+  assert_eq(eval_js("typeof Object.getOwnPropertyDescriptor"), "function")
+end)
+
+test("Object.defineProperty returns the object", function()
+  local result = exec_js([[
+    var obj = {};
+    return Object.defineProperty(obj, 'x', {value: 1}) === obj;
+  ]])
+  assert_eq(result, true)
+end)
+
+test("Object.defineProperty sets value", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42});
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("Object.defineProperty writable false prevents assignment", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: false});
+    obj.x = 100;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+test("Object.defineProperty with getter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }});
+    return obj.x;
+  ]]),
+    1
+  )
+end)
+
+test("Object.defineProperty with setter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {set: function(v) { this._x = v; }});
+    obj.x = 42;
+    return obj._x;
+  ]]),
+    42
+  )
+end)
+
+test("Object.defineProperty with getter and setter", function()
+  assert_eq(
+    exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { return this._x; },
+      set: function(v) { this._x = v; }
+    });
+    obj.x = 42;
+    return obj.x;
+  ]]),
+    42
+  )
+end)
+
+-- ============================================================================
+-- Object.getOwnPropertyDescriptor
+-- ============================================================================
+
+test("Object.getOwnPropertyDescriptor returns descriptor for data property", function()
+  assert_eq(
+    exec_js([[
+    var obj = {a: 1};
+    var d = Object.getOwnPropertyDescriptor(obj, 'a');
+    return d.value;
+  ]]),
+    1
+  )
+end)
+
+test("Object.getOwnPropertyDescriptor returns undefined for missing property", function()
+  assert_eq(
+    exec_js([[
+    return Object.getOwnPropertyDescriptor({a: 1}, 'b') === undefined;
+  ]]),
+    true
+  )
+end)
+
+test("Object.getOwnPropertyDescriptor returns descriptor for accessor property", function()
+  local result = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {get: function() { return 1; }, configurable: true});
+    var d = Object.getOwnPropertyDescriptor(obj, 'x');
+    return typeof d.get;
+  ]])
+  assert_eq(result, "function")
+end)
+
+test("Object.getOwnPropertyDescriptor returns writable/enumerable/configurable for data", function()
+  local result = exec_js([[
+    var obj = {};
+    Object.defineProperty(obj, 'x', {value: 42, writable: false, enumerable: true, configurable: true});
+    var d = Object.getOwnPropertyDescriptor(obj, 'x');
+    return d.value + ',' + d.writable + ',' + d.enumerable + ',' + d.configurable;
+  ]])
+  assert_eq(result, "42,false,true,true")
+end)
