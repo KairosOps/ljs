@@ -364,3 +364,11 @@ end)
 test("Number.isInteger(9007199254740992) is true", function()
   assert_eq(eval_js("Number.isInteger(9007199254740992)"), true)
 end)
+
+test("Number subclassing", function()
+  assert_eq(exec_js([[
+    class MyNumber extends Number {}
+    const n = new MyNumber(42);
+    return n.valueOf() === 42 && n instanceof MyNumber && n instanceof Number;
+  ]]), true)
+end)

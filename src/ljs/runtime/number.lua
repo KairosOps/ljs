@@ -13,9 +13,9 @@ local function _ljs_this_number_value(_ljs_this)
     return _ljs_this
   end
   if type(_ljs_this) == "table" then
-    local mt = getmetatable(_ljs_this)
-    if mt and mt.__index == _ljs_number_prototype and rawget(_ljs_this, "_ljs_data") ~= nil then
-      return rawget(_ljs_this, "_ljs_data")
+    local val = rawget(_ljs_this, "_ljs_number_data")
+    if val ~= nil then
+      return val
     end
   end
   _ljs_type_error("this is not a Number")
@@ -460,7 +460,7 @@ local Number = _ljs_fn(function(_ljs_this, ...)
   if _ljs_this == nil then
     return value
   end
-  _ljs_this._ljs_data = value
+  _ljs_this._ljs_number_data = value
   return _ljs_this
 end)
 Number.prototype = _ljs_number_prototype

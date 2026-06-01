@@ -1,8 +1,8 @@
 _ljs_string_prototype.toString = _ljs_fn(function(_ljs_this)
-  return _ljs_this._ljs_data
+  return _ljs_this._ljs_string_data
 end)
 _ljs_string_prototype.valueOf = _ljs_fn(function(_ljs_this)
-  return _ljs_this._ljs_data
+  return _ljs_this._ljs_string_data
 end)
 local function _ljs_trunc(n)
   if n ~= n then
@@ -47,7 +47,7 @@ local function _ljs_decode_codepoint(s, byte_pos)
 end
 
 _ljs_string_prototype.charCodeAt = _ljs_fn(function(_ljs_this, index)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   index = _ljs_trunc(index or 0)
   local len = _ljs_utf8_len(s)
   if index < 0 or index >= len then
@@ -61,7 +61,7 @@ _ljs_string_prototype.charCodeAt = _ljs_fn(function(_ljs_this, index)
 end)
 
 _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, position)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   if type(searchString) == "nil" then
     searchString = "undefined"
   else
@@ -126,7 +126,7 @@ local function _ljs_codepoint_at(s, cp_index)
 end
 
 _ljs_string_prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   local len = _ljs_utf8_len(s)
   local int_start
   if start_val == nil or _ljs_is_undef(start_val) then
@@ -196,7 +196,7 @@ local _ljs_whitespace = {
 }
 
 _ljs_string_prototype.trim = _ljs_fn(function(_ljs_this)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   if s == "" then
     return ""
   end
@@ -224,7 +224,7 @@ _ljs_string_prototype.trim = _ljs_fn(function(_ljs_this)
 end)
 
 _ljs_string_prototype.toUpperCase = _ljs_fn(function(_ljs_this)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   local result = {}
   local i = 1
   while i <= #s do
@@ -241,7 +241,7 @@ _ljs_string_prototype.toUpperCase = _ljs_fn(function(_ljs_this)
 end)
 
 _ljs_string_prototype.toLowerCase = _ljs_fn(function(_ljs_this)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   local result = {}
   local i = 1
   while i <= #s do
@@ -258,7 +258,7 @@ _ljs_string_prototype.toLowerCase = _ljs_fn(function(_ljs_this)
 end)
 
 _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   if limit ~= nil then
     limit = tonumber(limit)
     if limit == nil or limit ~= limit or limit == math.huge or limit == -math.huge then
@@ -327,7 +327,7 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
 end)
 
 _ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replaceValue)
-  local s = _ljs_this._ljs_data
+  local s = _ljs_this._ljs_string_data
   local searchString
   if searchValue == nil then
     searchString = "undefined"
@@ -354,10 +354,10 @@ end)
 
 _ljs_string_box_index = function(t, k)
   if k == "length" then
-    return _ljs_utf8_len(rawget(t, "_ljs_data") or "")
+    return _ljs_utf8_len(rawget(t, "_ljs_string_data") or "")
   end
   if type(k) == "number" then
-    local s = rawget(t, "_ljs_data") or ""
+    local s = rawget(t, "_ljs_string_data") or ""
     if k >= 1 and k == math.floor(k) then
       local result = _ljs_codepoint_at(s, k)
       if result then
@@ -368,7 +368,7 @@ _ljs_string_box_index = function(t, k)
   end
   if type(k) == "string" then
     if k == "0" or k:match("^[1-9]%d*$") then
-      local s = rawget(t, "_ljs_data") or ""
+      local s = rawget(t, "_ljs_string_data") or ""
       local n = tonumber(k) + 1
       local result = _ljs_codepoint_at(s, n)
       if result then
@@ -390,7 +390,7 @@ local String = _ljs_fn(function(_ljs_this, ...)
   if _ljs_this == nil then
     return value
   end
-  _ljs_this._ljs_data = value
+  _ljs_this._ljs_string_data = value
   return _ljs_this
 end)
 String.prototype = _ljs_string_prototype

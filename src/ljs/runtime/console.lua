@@ -1,6 +1,12 @@
 local console = _ljs_object({})
 
-local _ljs_internal_keys = { _ljs_raw = true, _ljs_data = true }
+local _ljs_internal_keys = {
+  _ljs_raw = true,
+  _ljs_data = true,
+  _ljs_number_data = true,
+  _ljs_string_data = true,
+  _ljs_boolean_data = true,
+}
 
 local function _ljs_escape_string(s)
   local has_single = s:find("'") ~= nil
