@@ -126,7 +126,7 @@ local TOKEN = {
   UNDEFINED = "Undefined",
   TEMPLATE_LITERAL = "TemplateLiteral",
   DELETE = "delete",
-  -- Error-triggering keywords: tokenized normally but rejected by the parser
+  -- Contextual and operator keywords
   THIS = "this",
   ASYNC = "async",
   AWAIT = "await",
