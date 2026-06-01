@@ -71,6 +71,20 @@ local function _ljs_format_exp_str(abs_x, f)
   return digits, exp
 end
 
+local function _ljs_int_to_base(n, radix)
+  local digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+  if n == 0 then
+    return "0"
+  end
+  local result = ""
+  while n > 0 do
+    local rem = n % radix
+    result = digits:sub(rem + 1, rem + 1) .. result
+    n = math.floor(n / radix)
+  end
+  return result
+end
+
 local function _ljs_number_to_string_radix(x, radix)
   local digits = "0123456789abcdefghijklmnopqrstuvwxyz"
   if x == 0 or (1 / x) == -math.huge then
@@ -85,41 +99,107 @@ local function _ljs_number_to_string_radix(x, radix)
     if radix == 10 then
       return sign .. tostring(x)
     end
-    local result = ""
-    local n = x
-    while n > 0 do
-      local rem = n % radix
-      result = digits:sub(rem + 1, rem + 1) .. result
-      n = math.floor(n / radix)
-    end
-    return sign .. result
+    return sign .. _ljs_int_to_base(x, radix)
   end
   local int_part = math.floor(x)
   local frac_part = x - int_part
-  local int_str
-  if int_part == 0 then
-    int_str = "0"
-  else
-    int_str = ""
-    local n = int_part
-    while n > 0 do
-      local rem = n % radix
-      int_str = digits:sub(rem + 1, rem + 1) .. int_str
-      n = math.floor(n / radix)
+  local int_str = _ljs_int_to_base(int_part, radix)
+  local frac_digits = {}
+  local function check_horner(ds)
+    local fv = 0
+    for i = #ds, 1, -1 do
+      fv = (fv + ds[i]) / radix
     end
+    return int_part + fv == x
   end
-  local frac_str = ""
-  local seen = {}
-  local precision = 64
-  for _ = 1, precision do
+  local function check_kahan(ds)
+    local s, c, w = 0, 0, 1.0 / radix
+    for i = 1, #ds do
+      local y = ds[i] * w - c
+      local t = s + y
+      c = (t - s) - y
+      s = t
+      w = w / radix
+    end
+    return int_part + s == x
+  end
+  local function round_up(ds)
+    local r = {}
+    for i = 1, #ds do
+      r[i] = ds[i]
+    end
+    local carry = true
+    for i = #r, 1, -1 do
+      if carry then
+        r[i] = r[i] + 1
+        if r[i] >= radix then
+          r[i] = 0
+        else
+          carry = false
+        end
+      end
+    end
+    if carry then
+      return nil, true
+    end
+    return r, false
+  end
+  local frac_recon = 0
+  local weight = 1.0 / radix
+  local max_sig = math.ceil(53 * math.log(2) / math.log(radix))
+  local sig_count = 0
+  for _ = 1, 1100 do
     if frac_part == 0 then
       break
     end
     frac_part = frac_part * radix
     local d = math.floor(frac_part)
-    frac_str = frac_str .. digits:sub(d + 1, d + 1)
+    frac_digits[#frac_digits + 1] = d
     frac_part = frac_part - d
+    if d ~= 0 or sig_count > 0 then
+      sig_count = sig_count + 1
+    end
+    frac_recon = frac_recon + d * weight
+    weight = weight / radix
+    local horn_trunc = check_horner(frac_digits)
+    local rounded, carry = round_up(frac_digits)
+    local horn_round = not carry and rounded and check_horner(rounded)
+    if horn_trunc and horn_round then
+      local next_val = frac_part * radix
+      local half = radix * 0.5
+      if next_val > half or (next_val == half and d % 2 ~= 0) then
+        frac_digits = rounded
+      end
+      break
+    elseif horn_trunc then
+      break
+    elseif horn_round then
+      frac_digits = rounded
+      break
+    elseif check_kahan(frac_digits) then
+      break
+    elseif int_part + frac_recon == x then
+      break
+    elseif sig_count >= max_sig then
+      if frac_part ~= 0 then
+        local nv = frac_part * radix
+        local nd = math.floor(nv)
+        local half = radix * 0.5
+        if nd > half or (nv == half and d % 2 ~= 0) then
+          local r2, c2 = round_up(frac_digits)
+          if not c2 then
+            frac_digits = r2
+          end
+        end
+      end
+      break
+    end
   end
+  local frac_str = ""
+  for i = 1, #frac_digits do
+    frac_str = frac_str .. digits:sub(frac_digits[i] + 1, frac_digits[i] + 1)
+  end
+  frac_str = frac_str:gsub("0+$", "")
   if frac_str == "" then
     return sign .. int_str
   end
