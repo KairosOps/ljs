@@ -43,6 +43,34 @@ test("string bracket indexing negative returns undefined", function()
   assert_eq(exec_js('return "hello"[-1] === undefined;'), true)
 end)
 
+test("string bracket indexing ASCII returns character", function()
+  assert_js('"hello"[1]', "e")
+end)
+
+test("string bracket indexing returns code point for 2-byte UTF-8 char", function()
+  assert_js('"caf\\u00e9"[3]', "\xc3\xa9")
+end)
+
+test("string bracket indexing returns code point for 3-byte UTF-8 char", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e"[0]', "\xe6\x97\xa5")
+end)
+
+test("string bracket indexing returns code point for second 3-byte char", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e"[1]', "\xe6\x9c\xac")
+end)
+
+test("string bracket indexing OOB with multi-byte returns undefined", function()
+  assert_js('"\\u65e5\\u672c"[10] === undefined', true)
+end)
+
+test("string bracket indexing single char returns itself", function()
+  assert_js('"a"[0]', "a")
+end)
+
+test("string bracket indexing with string key returns UTF-8 code point", function()
+  assert_eq(exec_js('var s = "caf\\u00e9"; return s["3"];'), "\xc3\xa9")
+end)
+
 test("string toString still works", function()
   assert_js('"hello".toString()', "hello")
 end)
