@@ -1,0 +1,45 @@
+local T = require("test.ljs_test")
+local H = require("test.helpers.transpile")
+local test, assert_eq = T.test, T.assert_eq
+local transpile_ok, expr_code, run_js, emit_ok = H.transpile_ok, H.expr_code, H.run_js, H.emit_ok
+
+test("let x = void 0 → _ljs_undefined", function()
+  local code = expr_code("let x = void 0")
+  assert(code:find("_ljs_undefined"), "expected _ljs_undefined in output")
+end)
+
+test("console.log(void 0) → undefined (integration)", function()
+  local result = run_js("console.log(void 0)")
+  assert_eq(result:match("^%S+"), "undefined")
+end)
+
+test("console.log(void (1 + 2)) → undefined (integration)", function()
+  local result = run_js("console.log(void (1 + 2))")
+  assert_eq(result:match("^%S+"), "undefined")
+end)
+
+test('typeof void 0 === "undefined" (integration)', function()
+  local result = run_js('console.log(typeof void 0 === "undefined")')
+  assert_eq(result:match("^%S+"), "true")
+end)
+
+test("var x = void 0; x === undefined (integration)", function()
+  local result = run_js("var x = void 0; console.log(x === undefined)")
+  assert_eq(result:match("^%S+"), "true")
+end)
+
+test('console.log(void "hello") → undefined (integration)', function()
+  local result = run_js('console.log(void "hello")')
+  assert_eq(result:match("^%S+"), "undefined")
+end)
+
+test("void as statement evaluates operand", function()
+  local code = transpile_ok("var r = 0; void (r = 42); r")
+  assert(code:find("r = 42"), "expected side effect preserved")
+end)
+
+test("void as bare statement emits operand only (emit, no IIFE)", function()
+  local code = emit_ok("void 0;")
+  assert_eq(code:match("local _ = (%d+)"), "0")
+  assert(code:find("iife") == nil, "should not produce IIFE in statement context")
+end)

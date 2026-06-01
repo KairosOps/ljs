@@ -1050,6 +1050,11 @@ nuds[TOKEN.TYPEOF] = function(stream, tok)
   return ast.typeof_expression(argument, tok)
 end
 
+nuds[TOKEN.VOID] = function(stream, tok)
+  local argument = pratt_expr(stream, 6)
+  return ast.void_expression(argument, tok)
+end
+
 nuds[TOKEN.NEW] = function(stream, tok)
   local callee
   if stream.is(TOKEN.NEW) then
