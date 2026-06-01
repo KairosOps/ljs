@@ -1,4 +1,5 @@
 local fm = require("test.test262.frontmatter")
+local lfs = require("lfs")
 local ljs = require("ljs.transpile")
 
 local M = {}
@@ -259,15 +260,29 @@ end
 local function discover_tests(test262_dir, suite)
   local tests = {}
   local dir = test262_dir .. "/" .. suite
-  local p = io.popen(string.format('find "%s" -name "*.js" -not -name "*_FIXTURE*" 2>/dev/null | sort', dir))
-  if not p then
-    return tests
+  local function walk(d)
+    local ok, iter, obj = pcall(lfs.dir, d)
+    if not ok then return end
+    for entry in iter, obj do
+      if entry ~= "." and entry ~= ".." then
+        local full = d .. "/" .. entry
+        local attrs = lfs.attributes(full)
+        if attrs then
+          if attrs.mode == "directory" then
+            walk(full)
+          elseif attrs.mode == "file"
+            and entry:match("%.js$")
+            and not entry:match("_FIXTURE")
+          then
+            local rel = full:sub(#test262_dir + 2)
+            tests[#tests + 1] = { path = full, rel = rel }
+          end
+        end
+      end
+    end
   end
-  for path in p:lines() do
-    local rel = path:sub(#test262_dir + 2)
-    table.insert(tests, { path = path, rel = rel })
-  end
-  p:close()
+  walk(dir)
+  table.sort(tests, function(a, b) return a.path < b.path end)
   return tests
 end
 
