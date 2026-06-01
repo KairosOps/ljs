@@ -26,6 +26,57 @@ local utf8 = require("ljs.utf8")
 local _ljs_codepoint_to_utf8 = utf8.codepoint_to_utf8
 local _ljs_utf8_len = utf8.len
 
+local function _ljs_utf8_byte_width(b)
+  if b >= 240 then
+    return 4
+  elseif b >= 224 then
+    return 3
+  elseif b >= 192 then
+    return 2
+  else
+    return 1
+  end
+end
+
+_ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, position)
+  local s = _ljs_this._ljs_data
+  if type(searchString) == "nil" then
+    searchString = "undefined"
+  else
+    searchString = _ljs_tostring(searchString)
+  end
+  local pos = _ljs_trunc(position or 0)
+  if pos < 0 then
+    pos = 0
+  end
+  local len = _ljs_utf8_len(s)
+  if pos > len then
+    pos = len
+  end
+  if searchString == "" then
+    return pos
+  end
+  local searchLen = _ljs_utf8_len(searchString)
+  if pos + searchLen > len then
+    return -1
+  end
+  local byte_pos = 1
+  for _ = 1, pos do
+    byte_pos = byte_pos + _ljs_utf8_byte_width(s:byte(byte_pos))
+  end
+  local found = s:find(searchString, byte_pos, true)
+  if not found then
+    return -1
+  end
+  local cp_index = 0
+  local i = 1
+  while i < found do
+    i = i + _ljs_utf8_byte_width(s:byte(i))
+    cp_index = cp_index + 1
+  end
+  return cp_index
+end)
+
 _ljs_string_box_index = function(t, k)
   if k == "length" then
     return _ljs_utf8_len(rawget(t, "_ljs_data") or "")
