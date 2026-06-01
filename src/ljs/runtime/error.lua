@@ -45,5 +45,7 @@ end
 
 TypeError = _ljs_error_subclass("TypeError")
 RangeError = _ljs_error_subclass("RangeError")
-local SyntaxError = _ljs_error_subclass("SyntaxError")
-local ReferenceError = _ljs_error_subclass("ReferenceError")
+SyntaxError = _ljs_error_subclass("SyntaxError")
+ReferenceError = _ljs_error_subclass("ReferenceError")
+EvalError = _ljs_error_subclass("EvalError")
+URIError = _ljs_error_subclass("URIError")
