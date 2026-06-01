@@ -1010,7 +1010,7 @@ Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
   local parts = {}
   for i = 1, _ljs_this.length do
     local v = _ljs_this[i]
-    if _ljs_is_undef(v) then
+    if _ljs_is_nilish(v) then
       parts[i] = ""
     else
       parts[i] = _ljs_tostring(v)
