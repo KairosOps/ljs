@@ -2153,6 +2153,40 @@ test("sort with no comparator on mixed numbers", function()
   assert_eq(arr[4], 30)
 end)
 
+test("sort moves undefined to end with numbers", function()
+  local arr = exec_js("return [3, undefined, 1, 2].sort();")
+  assert_eq(arr.length, 4)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 2)
+  assert_eq(arr[3], 3)
+  assert_eq(exec_js("return [3, undefined, 1, 2].sort()[4] === undefined;"), true)
+end)
+
+test("sort moves multiple undefined to end", function()
+  local arr = exec_js("return [undefined, 3, undefined, 1].sort();")
+  assert_eq(arr.length, 4)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 3)
+  assert_eq(exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"), true)
+end)
+
+test("sort moves undefined to end with custom comparator", function()
+  local arr = exec_js("return [3, undefined, 1, 2].sort(function(a, b) { return b - a; });")
+  assert_eq(arr.length, 4)
+  assert_eq(arr[1], 3)
+  assert_eq(arr[2], 2)
+  assert_eq(arr[3], 1)
+  assert_eq(exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"), true)
+end)
+
+test("sort moves undefined to end with string values", function()
+  local arr = exec_js('return ["zzzz", undefined, "a"].sort();')
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], "a")
+  assert_eq(arr[2], "zzzz")
+  assert_eq(exec_js('return ["zzzz", undefined, "a"].sort()[3] === undefined;'), true)
+end)
+
 -- ============================================================================
 -- Code generation checks
 -- ============================================================================
