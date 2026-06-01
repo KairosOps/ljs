@@ -307,7 +307,7 @@ end
 Array.prototype.flat = _ljs_fn(function(_ljs_this, depth_val)
   local len = _ljs_this.length or 0
   local depth
-  if depth_val == nil then
+  if depth_val == nil or _ljs_is_undef(depth_val) then
     depth = 1
   else
     local n = tonumber(depth_val)
