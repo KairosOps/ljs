@@ -29,10 +29,9 @@ test("bind: bound function name", function()
   assert_eq(eval_js([[(function foo() {}).bind(null).name]]), "bound foo")
 end)
 
--- TODO(#511): function .length (arity) not yet implemented
--- test("bind: bound function length", function()
---   assert_eq(eval_js([[(function(a, b, c) {}).bind(null, 1).length]]), 2)
--- end)
+test("bind: bound function length", function()
+  assert_eq(eval_js([[(function(a, b, c) {}).bind(null, 1).length]]), 2)
+end)
 
 test("bind: on non-function throws TypeError", function()
   local ok, err = pcall(eval_js, "[].bind(null)")
