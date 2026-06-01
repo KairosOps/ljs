@@ -399,7 +399,7 @@ HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
       end
     end
   else
-    local data = rawget(obj, "_ljs_data")
+    local data = rawget(obj, "_ljs_string_data")
     if type(data) == "string" then
       local mt = getmetatable(obj)
       if mt and (mt.__index == _ljs_string_box_index or mt.__index == _ljs_string_prototype) then
@@ -408,7 +408,7 @@ HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
           keys[#keys + 1] = tostring(i - 1)
         end
         for k in pairs(obj) do
-          if type(k) == "string" and k ~= "_ljs_data" then
+          if type(k) == "string" and k ~= "_ljs_string_data" then
             keys[#keys + 1] = k
           end
         end
@@ -439,13 +439,13 @@ end]]
 HELPERS._ljs_to_object = [[local function _ljs_to_object(obj)
   local t = type(obj)
   if t == "number" then
-    return setmetatable({ _ljs_data = obj }, { __index = _ljs_number_prototype })
+    return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
   end
   if t == "string" then
-    return setmetatable({ _ljs_data = obj }, { __index = _ljs_string_box_index or _ljs_string_prototype })
+    return setmetatable({ _ljs_string_data = obj }, { __index = _ljs_string_box_index or _ljs_string_prototype })
   end
   if t == "boolean" then
-    return setmetatable({ _ljs_data = obj }, { __index = _ljs_boolean_prototype })
+    return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
   end
   return obj
 end]]

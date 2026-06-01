@@ -2,7 +2,13 @@
 -- _ljs_object_prototype declared in proto.lua, then creates the Object
 -- constructor (via _ljs_ctor) and wires up Object.create.
 
-local _ljs_internal_keys = { _ljs_raw = true, _ljs_data = true }
+local _ljs_internal_keys = {
+  _ljs_raw = true,
+  _ljs_data = true,
+  _ljs_number_data = true,
+  _ljs_string_data = true,
+  _ljs_boolean_data = true,
+}
 
 local _ljs_prop_descs = setmetatable({}, { __mode = "k" })
 

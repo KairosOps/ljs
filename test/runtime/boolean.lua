@@ -39,3 +39,11 @@ test("Boolean.prototype.toString: TypeError for non-boolean this", function()
   local _, err3 = pcall(exec_js, "return Boolean.prototype.toString.call('abc');")
   assert_eq(err3.name, "TypeError")
 end)
+
+test("Boolean subclassing", function()
+  assert_eq(exec_js([[
+    class MyBoolean extends Boolean {}
+    const b = new MyBoolean(true);
+    return b.valueOf() === true && b instanceof MyBoolean && b instanceof Boolean;
+  ]]), true)
+end)

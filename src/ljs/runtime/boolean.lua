@@ -3,9 +3,9 @@ local function _ljs_this_boolean_value(_ljs_this)
     return _ljs_this
   end
   if type(_ljs_this) == "table" then
-    local mt = getmetatable(_ljs_this)
-    if mt and mt.__index == _ljs_boolean_prototype and type(rawget(_ljs_this, "_ljs_data")) == "boolean" then
-      return rawget(_ljs_this, "_ljs_data")
+    local val = rawget(_ljs_this, "_ljs_boolean_data")
+    if val ~= nil then
+      return val
     end
   end
   _ljs_type_error("this is not a Boolean")
@@ -29,7 +29,7 @@ local Boolean = _ljs_fn(function(_ljs_this, value)
   if _ljs_this == nil then
     return value
   end
-  _ljs_this._ljs_data = value
+  _ljs_this._ljs_boolean_data = value
   return _ljs_this
 end)
 Boolean.prototype = _ljs_boolean_prototype
