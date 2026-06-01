@@ -462,6 +462,46 @@ test("Object.seal on non-object returns the value", function()
 end)
 
 -- ============================================================================
+-- Object.isFrozen
+-- ============================================================================
+
+test("Object.isFrozen returns false for plain object", function()
+  assert_eq(exec_js("return Object.isFrozen({});"), false)
+end)
+
+test("Object.isFrozen returns true for frozen object", function()
+  assert_eq(exec_js("return Object.isFrozen(Object.freeze({}));"), true)
+end)
+
+test("Object.isFrozen returns true for non-object", function()
+  assert_eq(exec_js("return Object.isFrozen(42);"), true)
+end)
+
+test("Object.isFrozen returns false for sealed object", function()
+  assert_eq(exec_js("return Object.isFrozen(Object.seal({}));"), false)
+end)
+
+-- ============================================================================
+-- Object.isSealed
+-- ============================================================================
+
+test("Object.isSealed returns false for plain object", function()
+  assert_eq(exec_js("return Object.isSealed({});"), false)
+end)
+
+test("Object.isSealed returns true for sealed object", function()
+  assert_eq(exec_js("return Object.isSealed(Object.seal({}));"), true)
+end)
+
+test("Object.isSealed returns true for frozen object", function()
+  assert_eq(exec_js("return Object.isSealed(Object.freeze({}));"), true)
+end)
+
+test("Object.isSealed returns true for non-object", function()
+  assert_eq(exec_js("return Object.isSealed('hello');"), true)
+end)
+
+-- ============================================================================
 -- Object.getPrototypeOf
 -- ============================================================================
 

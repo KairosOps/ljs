@@ -217,8 +217,17 @@ Object.freeze = _ljs_fn(function(_ljs_this, obj)
   new_mt.__newindex = function(_, k, v)
     _ljs_type_error("Cannot assign to property '" .. tostring(k) .. "' of frozen object")
   end
+  new_mt._ljs_integrity = "frozen"
   setmetatable(obj, new_mt)
   return obj
+end)
+
+Object.isFrozen = _ljs_fn(function(_ljs_this, obj)
+  if type(obj) ~= "table" then
+    return true
+  end
+  local mt = getmetatable(obj)
+  return mt and mt._ljs_integrity == "frozen" or false
 end)
 
 Object.seal = _ljs_fn(function(_ljs_this, obj)
@@ -238,8 +247,17 @@ Object.seal = _ljs_fn(function(_ljs_this, obj)
   new_mt.__newindex = function(_, k, v)
     _ljs_type_error("Cannot add property '" .. tostring(k) .. "' to sealed object")
   end
+  new_mt._ljs_integrity = "sealed"
   setmetatable(obj, new_mt)
   return obj
+end)
+
+Object.isSealed = _ljs_fn(function(_ljs_this, obj)
+  if type(obj) ~= "table" then
+    return true
+  end
+  local mt = getmetatable(obj)
+  return mt and (mt._ljs_integrity == "sealed" or mt._ljs_integrity == "frozen") or false
 end)
 
 Object.getPrototypeOf = _ljs_fn(function(_ljs_this, obj)
