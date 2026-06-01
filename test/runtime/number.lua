@@ -365,10 +365,49 @@ test("Number.isInteger(9007199254740992) is true", function()
   assert_eq(eval_js("Number.isInteger(9007199254740992)"), true)
 end)
 
+-- ============================================================================
+-- Number static constants (ECMA-262 §21.1.2.1, §21.1.2.6–11, §21.1.2.14)
+-- ============================================================================
+
+test("Number.POSITIVE_INFINITY === Infinity", function()
+  assert_eq(eval_js("Number.POSITIVE_INFINITY === Infinity"), true)
+end)
+
+test("Number.NEGATIVE_INFINITY === -Infinity", function()
+  assert_eq(eval_js("Number.NEGATIVE_INFINITY === -Infinity"), true)
+end)
+
+test("Number.MAX_VALUE is 1.7976931348623157e+308", function()
+  assert_eq(eval_js("Number.MAX_VALUE === 1.7976931348623157e+308"), true)
+end)
+
+test("Number.MIN_VALUE is 5e-324", function()
+  assert_eq(eval_js("Number.MIN_VALUE === 5e-324"), true)
+end)
+
+test("Number.MAX_SAFE_INTEGER is 9007199254740991", function()
+  assert_eq(eval_js("Number.MAX_SAFE_INTEGER === 9007199254740991"), true)
+end)
+
+test("Number.MIN_SAFE_INTEGER is -9007199254740991", function()
+  assert_eq(eval_js("Number.MIN_SAFE_INTEGER === -9007199254740991"), true)
+end)
+
+test("Number.EPSILON is 2.220446049250313e-16", function()
+  assert_eq(eval_js("Number.EPSILON === 2.220446049250313e-16"), true)
+end)
+
+test("Number.NaN is NaN", function()
+  assert_eq(eval_js("isNaN(Number.NaN)"), true)
+end)
+
 test("Number subclassing", function()
-  assert_eq(exec_js([[
+  assert_eq(
+    exec_js([[
     class MyNumber extends Number {}
     const n = new MyNumber(42);
     return n.valueOf() === 42 && n instanceof MyNumber && n instanceof Number;
-  ]]), true)
+  ]]),
+    true
+  )
 end)
