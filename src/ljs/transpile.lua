@@ -917,6 +917,25 @@ local function has_continue(node)
   return false
 end
 
+local function body_ends_unconditionally(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  local stmts
+  if node.type == ast.TYPE_BLOCK_STATEMENT then
+    stmts = node.body
+  else
+    stmts = { node }
+  end
+  if not stmts or #stmts == 0 then
+    return false
+  end
+  local last = stmts[#stmts]
+  return last.type == ast.TYPE_BREAK_STATEMENT
+    or last.type == ast.TYPE_RETURN_STATEMENT
+    or last.type == ast.TYPE_THROW_STATEMENT
+end
+
 local function body_references_arguments(node)
   if not node or type(node) ~= "table" then
     return false
@@ -2619,7 +2638,7 @@ gen.ForStatement = function(node, indent, ctx)
   if has_continue(node.body) then
     body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
   end
-  if node.update then
+  if node.update and (has_continue(node.body) or not body_ends_unconditionally(node.body)) then
     local stmt_fn = gen_stmt[node.update.type]
     if stmt_fn then
       body = body .. stmt_fn(node.update, indent + 1, ctx)
