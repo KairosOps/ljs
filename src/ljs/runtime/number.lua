@@ -260,7 +260,7 @@ _ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
     return "-Infinity"
   end
   local sign = ""
-  if x < 0 or (1 / x) == -math.huge then
+  if x < 0 then
     sign = "-"
     x = -x
   end
@@ -281,7 +281,7 @@ _ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
   if int_value == 0 then
     digit_string = "0"
   else
-    digit_string = tostring(int_value)
+    digit_string = string.format("%.0f", int_value)
   end
   if f == 0 then
     return sign .. digit_string
