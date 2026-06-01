@@ -2273,22 +2273,12 @@ gen.VariableDeclaration = function(node, indent, ctx)
         )
       else
         if is_fwd then
-          local expr_ctx = {}
-          for k, v in pairs(ctx) do
-            expr_ctx[k] = v
-          end
-          expr_ctx.is_expr_context = true
           out[#out + 1] = cg.expr_stmt(
-            cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, expr_ctx)),
+            cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, ctx)),
             indent
           )
         else
-          local expr_ctx = {}
-          for k, v in pairs(ctx) do
-            expr_ctx[k] = v
-          end
-          expr_ctx.is_expr_context = true
-          out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, expr_ctx), indent)
+          out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, ctx), indent)
         end
       end
     end
@@ -2297,12 +2287,7 @@ gen.VariableDeclaration = function(node, indent, ctx)
 end
 
 gen.ReturnStatement = function(node, indent, ctx)
-  local expr_ctx = {}
-  for k, v in pairs(ctx) do
-    expr_ctx[k] = v
-  end
-  expr_ctx.is_expr_context = true
-  local expr = node.argument and emit(node.argument, indent, expr_ctx) or "_ljs_undefined"
+  local expr = node.argument and emit(node.argument, indent, ctx) or "_ljs_undefined"
   return cg.return_stmt(expr, indent)
 end
 
@@ -2953,20 +2938,6 @@ gen.BinaryExpression = function(node, indent, ctx)
       return cg.call("_ljs_set_proto", { obj, value })
     end
   end
-  -- For compound assignments in expression context, use IIFE
-  local compound_helper = COMPOUND_OPS[op]
-  if compound_helper then
-    if ctx.is_expr_context then
-      return emit_compound_expr(node, indent, ctx)
-    end
-  end
-  -- Compound special: modulo
-  if op == "%=" then
-    if ctx.is_expr_context then
-      return emit_compound_expr(node, indent, ctx)
-    end
-  end
-
   local left = emit(node.left, indent, ctx)
   local right = emit(node.right, indent, ctx)
   local helper = SIMPLE_OPS[op]
@@ -3212,17 +3183,12 @@ end
 
 local function emit_spread_args(nodes, indent, ctx)
   local args = {}
-  local expr_ctx = {}
-  for k, v in pairs(ctx) do
-    expr_ctx[k] = v
-  end
-  expr_ctx.is_expr_context = true
   for _, n in ipairs(nodes) do
     if n.type == ast.TYPE_SPREAD_ELEMENT then
-      args[#args + 1] = emit(n.argument, indent, expr_ctx)
+      args[#args + 1] = emit(n.argument, indent, ctx)
       args[#args + 1] = "true"
     else
-      args[#args + 1] = emit(n, indent, expr_ctx)
+      args[#args + 1] = emit(n, indent, ctx)
       args[#args + 1] = "false"
     end
   end
@@ -3278,13 +3244,8 @@ gen.CallExpression = function(node, indent, ctx)
   end
 
   local args = {}
-  local expr_ctx = {}
-  for k, v in pairs(ctx) do
-    expr_ctx[k] = v
-  end
-  expr_ctx.is_expr_context = true
   for _, a in ipairs(node.arguments) do
-    args[#args + 1] = emit(a, indent, expr_ctx)
+    args[#args + 1] = emit(a, indent, ctx)
   end
 
   if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
