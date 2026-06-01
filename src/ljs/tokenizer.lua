@@ -130,6 +130,7 @@ local TOKEN = {
   THIS = "this",
   ASYNC = "async",
   AWAIT = "await",
+  VOID = "void",
   TYPEOF = "typeof",
   INSTANCEOF = "instanceof",
 }
@@ -169,6 +170,7 @@ local KEYWORDS = {
   ["async"] = TOKEN.ASYNC,
   ["await"] = TOKEN.AWAIT,
   ["typeof"] = TOKEN.TYPEOF,
+  ["void"] = TOKEN.VOID,
   ["instanceof"] = TOKEN.INSTANCEOF,
   ["new"] = TOKEN.NEW,
   ["class"] = TOKEN.CLASS,
@@ -192,83 +194,83 @@ M.KEYWORD_TOKEN_TYPES = KEYWORD_TOKEN_TYPES
 -- Each value is an array of {s, n, tok} sorted longest-first so that
 -- multi-character operators are tried before their single-character prefixes.
 local OP_TABLE = {
-  ["("] = { { s = "(",  n = 1, tok = TOKEN.LPAREN } },
-  [")"] = { { s = ")",  n = 1, tok = TOKEN.RPAREN } },
-  ["{"] = { { s = "{",  n = 1, tok = TOKEN.LBRACE } },
-  ["}"] = { { s = "}",  n = 1, tok = TOKEN.RBRACE } },
-  ["["] = { { s = "[",  n = 1, tok = TOKEN.LBRACKET } },
-  ["]"] = { { s = "]",  n = 1, tok = TOKEN.RBRACKET } },
-  [","] = { { s = ",",  n = 1, tok = TOKEN.COMMA } },
-  [";"] = { { s = ";",  n = 1, tok = TOKEN.SEMICOLON } },
-  [":"] = { { s = ":",  n = 1, tok = TOKEN.COLON } },
+  ["("] = { { s = "(", n = 1, tok = TOKEN.LPAREN } },
+  [")"] = { { s = ")", n = 1, tok = TOKEN.RPAREN } },
+  ["{"] = { { s = "{", n = 1, tok = TOKEN.LBRACE } },
+  ["}"] = { { s = "}", n = 1, tok = TOKEN.RBRACE } },
+  ["["] = { { s = "[", n = 1, tok = TOKEN.LBRACKET } },
+  ["]"] = { { s = "]", n = 1, tok = TOKEN.RBRACKET } },
+  [","] = { { s = ",", n = 1, tok = TOKEN.COMMA } },
+  [";"] = { { s = ";", n = 1, tok = TOKEN.SEMICOLON } },
+  [":"] = { { s = ":", n = 1, tok = TOKEN.COLON } },
   ["."] = {
     { s = "...", n = 3, tok = TOKEN.ELLIPSIS },
-    { s = ".",   n = 1, tok = TOKEN.DOT },
+    { s = ".", n = 1, tok = TOKEN.DOT },
   },
-  ["?"] = { { s = "?",  n = 1, tok = TOKEN.QUESTION } },
+  ["?"] = { { s = "?", n = 1, tok = TOKEN.QUESTION } },
   ["+"] = {
     { s = "++", n = 2, tok = TOKEN.INCREMENT },
     { s = "+=", n = 2, tok = TOKEN.PLUS_ASSIGN },
-    { s = "+",  n = 1, tok = TOKEN.PLUS },
+    { s = "+", n = 1, tok = TOKEN.PLUS },
   },
   ["-"] = {
     { s = "--", n = 2, tok = TOKEN.DECREMENT },
     { s = "-=", n = 2, tok = TOKEN.MINUS_ASSIGN },
-    { s = "-",  n = 1, tok = TOKEN.MINUS },
+    { s = "-", n = 1, tok = TOKEN.MINUS },
   },
   ["*"] = {
     { s = "**=", n = 3, tok = TOKEN.STARSTAR_ASSIGN },
-    { s = "**",  n = 2, tok = TOKEN.STARSTAR },
-    { s = "*=",  n = 2, tok = TOKEN.STAR_ASSIGN },
-    { s = "*",   n = 1, tok = TOKEN.STAR },
+    { s = "**", n = 2, tok = TOKEN.STARSTAR },
+    { s = "*=", n = 2, tok = TOKEN.STAR_ASSIGN },
+    { s = "*", n = 1, tok = TOKEN.STAR },
   },
   ["/"] = {
     { s = "/=", n = 2, tok = TOKEN.SLASH_ASSIGN },
-    { s = "/",  n = 1, tok = TOKEN.SLASH },
+    { s = "/", n = 1, tok = TOKEN.SLASH },
   },
   ["%"] = {
     { s = "%=", n = 2, tok = TOKEN.PERCENT_ASSIGN },
-    { s = "%",  n = 1, tok = TOKEN.PERCENT },
+    { s = "%", n = 1, tok = TOKEN.PERCENT },
   },
   ["="] = {
     { s = "===", n = 3, tok = TOKEN.EQ },
-    { s = "=>",  n = 2, tok = TOKEN.ARROW },
-    { s = "==",  n = 2, tok = TOKEN.LOOSE_EQ },
-    { s = "=",   n = 1, tok = TOKEN.ASSIGN },
+    { s = "=>", n = 2, tok = TOKEN.ARROW },
+    { s = "==", n = 2, tok = TOKEN.LOOSE_EQ },
+    { s = "=", n = 1, tok = TOKEN.ASSIGN },
   },
   ["!"] = {
     { s = "!==", n = 3, tok = TOKEN.NEQ },
-    { s = "!=",  n = 2, tok = TOKEN.LOOSE_NEQ },
-    { s = "!",   n = 1, tok = TOKEN.NOT },
+    { s = "!=", n = 2, tok = TOKEN.LOOSE_NEQ },
+    { s = "!", n = 1, tok = TOKEN.NOT },
   },
-  ["~"] = { { s = "~",  n = 1, tok = TOKEN.TILDE } },
+  ["~"] = { { s = "~", n = 1, tok = TOKEN.TILDE } },
   ["^"] = {
     { s = "^=", n = 2, tok = TOKEN.BITWISE_XOR_ASSIGN },
-    { s = "^",  n = 1, tok = TOKEN.BITWISE_XOR },
+    { s = "^", n = 1, tok = TOKEN.BITWISE_XOR },
   },
   ["<"] = {
     { s = "<<=", n = 3, tok = TOKEN.LEFT_SHIFT_ASSIGN },
-    { s = "<<",  n = 2, tok = TOKEN.LEFT_SHIFT },
-    { s = "<=",  n = 2, tok = TOKEN.LTE },
-    { s = "<",   n = 1, tok = TOKEN.LT },
+    { s = "<<", n = 2, tok = TOKEN.LEFT_SHIFT },
+    { s = "<=", n = 2, tok = TOKEN.LTE },
+    { s = "<", n = 1, tok = TOKEN.LT },
   },
   [">"] = {
     { s = ">>>=", n = 4, tok = TOKEN.UNSIGNED_RIGHT_SHIFT_ASSIGN },
-    { s = ">>>",  n = 3, tok = TOKEN.UNSIGNED_RIGHT_SHIFT },
-    { s = ">>=",  n = 3, tok = TOKEN.RIGHT_SHIFT_ASSIGN },
-    { s = ">>",   n = 2, tok = TOKEN.RIGHT_SHIFT },
-    { s = ">=",   n = 2, tok = TOKEN.GTE },
-    { s = ">",    n = 1, tok = TOKEN.GT },
+    { s = ">>>", n = 3, tok = TOKEN.UNSIGNED_RIGHT_SHIFT },
+    { s = ">>=", n = 3, tok = TOKEN.RIGHT_SHIFT_ASSIGN },
+    { s = ">>", n = 2, tok = TOKEN.RIGHT_SHIFT },
+    { s = ">=", n = 2, tok = TOKEN.GTE },
+    { s = ">", n = 1, tok = TOKEN.GT },
   },
   ["&"] = {
     { s = "&&", n = 2, tok = TOKEN.AND },
     { s = "&=", n = 2, tok = TOKEN.BITWISE_AND_ASSIGN },
-    { s = "&",  n = 1, tok = TOKEN.BITWISE_AND },
+    { s = "&", n = 1, tok = TOKEN.BITWISE_AND },
   },
   ["|"] = {
     { s = "||", n = 2, tok = TOKEN.OR },
     { s = "|=", n = 2, tok = TOKEN.BITWISE_OR_ASSIGN },
-    { s = "|",  n = 1, tok = TOKEN.BITWISE_OR },
+    { s = "|", n = 1, tok = TOKEN.BITWISE_OR },
   },
 }
 
@@ -856,8 +858,7 @@ local function tokenize(source)
           end
         end
       else
-        return nil, make_parse_error(
-          string.format("Unexpected character '%s'", c), line, col)
+        return nil, make_parse_error(string.format("Unexpected character '%s'", c), line, col)
       end
     end
   end

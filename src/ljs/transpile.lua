@@ -3071,6 +3071,11 @@ gen.TypeofExpression = function(node, indent, ctx)
   return cg.call("_ljs_typeof", { emit(node.argument, indent, ctx) })
 end
 
+gen.VoidExpression = function(node, indent, ctx)
+  local expr = emit(node.argument, indent, ctx)
+  return cg.iife({ cg.local_inline("_", expr), cg.return_inline("_ljs_undefined") })
+end
+
 -- Expression-context ++/--: wrapped in IIFE to return the value.
 -- Prefix returns the new value; postfix saves old value, increments, returns old.
 gen.UpdateExpression = function(node, indent, ctx)
@@ -3352,6 +3357,14 @@ end
 -- typeof as a statement has no side effects; emit nothing.
 gen_stmt.TypeofExpression = function(node, indent, ctx)
   return ""
+end
+
+gen_stmt.VoidExpression = function(node, indent, ctx)
+  local expr = emit(node.argument, indent, ctx)
+  if expr_produces_valid_stmt(node.argument) then
+    return cg.expr_stmt(expr, indent)
+  end
+  return cg.discard_stmt(expr, indent)
 end
 
 gen_stmt.BinaryExpression = function(node, indent, ctx)
