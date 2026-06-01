@@ -30,8 +30,8 @@ Array = _ljs_ctor(function(_ljs_this, ...)
   local n = select("#", ...)
   if n == 1 then
     local arg = select(1, ...)
-    local num = tonumber(arg)
-    if num ~= nil then
+    if type(arg) == "number" then
+      local num = arg
       local int_len = math.floor(num)
       if int_len ~= num or int_len < 0 or int_len > 0xFFFFFFFF then
         _ljs_range_error("Invalid array length")
