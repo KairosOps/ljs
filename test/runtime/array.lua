@@ -346,6 +346,22 @@ test("join with single null element", function()
   assert_eq(exec_js("return [null].join();"), "")
 end)
 
+test("join with number separator", function()
+  assert_eq(exec_js("return [1, 2, 3].join(1);"), "11213")
+end)
+
+test("join with boolean separator", function()
+  assert_eq(exec_js("return [1, 2, 3].join(true);"), "1true2true3")
+end)
+
+test("join with null separator", function()
+  assert_eq(exec_js("return [1, 2, 3].join(null);"), "1null2null3")
+end)
+
+test("join with undefined separator uses default comma", function()
+  assert_eq(exec_js("return [1, 2, 3].join(undefined);"), "1,2,3")
+end)
+
 test("toString with null element", function()
   assert_eq(exec_js("return [null, 1].toString();"), ",1")
 end)

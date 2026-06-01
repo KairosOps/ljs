@@ -1003,6 +1003,8 @@ end)
 Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
   if _ljs_is_undef(sep) then
     sep = ","
+  else
+    sep = _ljs_tostring(sep)
   end
   if _ljs_this.length == 0 then
     return ""
