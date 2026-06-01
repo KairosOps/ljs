@@ -3136,6 +3136,7 @@ local function delete_key_and_obj(arg, indent, ctx)
     return nil, nil
   end
   local obj = emit(arg.object, indent, ctx)
+  obj = cg.call("_ljs_to_object", { obj })
   local key = member_key(arg, indent, ctx)
   return obj, key
 end
