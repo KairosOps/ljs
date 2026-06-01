@@ -283,3 +283,63 @@ test("Number.prototype.toFixed: TypeError for non-number this", function()
   local _, err = pcall(exec_js, "return Number.prototype.toFixed.call({});")
   assert_eq(err.name, "TypeError")
 end)
+
+-- ============================================================================
+-- Number.isInteger (ECMA-262 §21.1.2.3)
+-- ============================================================================
+
+test("Number.isInteger(1) is true", function()
+  assert_eq(eval_js("Number.isInteger(1)"), true)
+end)
+
+test("Number.isInteger(1.0) is true", function()
+  assert_eq(eval_js("Number.isInteger(1.0)"), true)
+end)
+
+test("Number.isInteger(1.5) is false", function()
+  assert_eq(eval_js("Number.isInteger(1.5)"), false)
+end)
+
+test("Number.isInteger(0) is true", function()
+  assert_eq(eval_js("Number.isInteger(0)"), true)
+end)
+
+test("Number.isInteger(-0) is true", function()
+  assert_eq(eval_js("Number.isInteger(-0)"), true)
+end)
+
+test("Number.isInteger(NaN) is false", function()
+  assert_eq(eval_js("Number.isInteger(NaN)"), false)
+end)
+
+test("Number.isInteger(Infinity) is false", function()
+  assert_eq(eval_js("Number.isInteger(Infinity)"), false)
+end)
+
+test("Number.isInteger(-Infinity) is false", function()
+  assert_eq(eval_js("Number.isInteger(-Infinity)"), false)
+end)
+
+test("Number.isInteger('1') is false (no coercion)", function()
+  assert_eq(eval_js("Number.isInteger('1')"), false)
+end)
+
+test("Number.isInteger(null) is false (no coercion)", function()
+  assert_eq(eval_js("Number.isInteger(null)"), false)
+end)
+
+test("Number.isInteger(undefined) is false (no coercion)", function()
+  assert_eq(eval_js("Number.isInteger(undefined)"), false)
+end)
+
+test("Number.isInteger(true) is false (no coercion)", function()
+  assert_eq(eval_js("Number.isInteger(true)"), false)
+end)
+
+test("Number.isInteger(-42) is true", function()
+  assert_eq(eval_js("Number.isInteger(-42)"), true)
+end)
+
+test("Number.isInteger(9007199254740992) is true", function()
+  assert_eq(eval_js("Number.isInteger(9007199254740992)"), true)
+end)
