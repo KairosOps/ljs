@@ -20,6 +20,6 @@ Tests: `make test`
 - Bug reports: description, reproduction, expected/actual behavior, root cause, fix sketch, test cases
 - Feature requests: description, example, expected behavior, scope, implementation notes, test cases
 
+For conventions, testing, and tooling, see docs/CONTRIBUTING.md
 For architecture and layer boundaries, see docs/ARCHITECTURE.md
 For AST node reference, see docs/AST.md
-For feature checklist and LuaDoc conventions, see docs/CONTRIBUTING.md

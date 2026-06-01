@@ -28,6 +28,28 @@ For verbose output showing each test result:
 make test262 VERBOSE=-v
 ```
 
+## Triage: finding highest-impact test262 failures
+
+Generate CSV results (Ctrl+C when you have enough data — partial results are preserved):
+
+```sh
+make test262 ARGS=--csv > .test262-results.csv
+```
+
+Group failures by test file prefix to find clusters sharing the same root cause:
+
+```sh
+lua test/test262/triage.lua .test262-results.csv
+```
+
+You can also pipe directly:
+
+```sh
+make test262 ARGS=--csv --suite=test/language/expressions/addition | lua test/test262/triage.lua
+```
+
+The triage tool strips trailing numeric suffixes (`_T1`, `-2`, `3`) from filenames and groups by prefix. Output is sorted by failure count — fix the top cluster first for maximum impact.
+
 ## Test structure
 
 Tests live under `test/` organized by module (parser, transpile, codegen). One file per feature, lowercase with underscores. Helpers are in `test/helpers/` — parser utilities (`assert_parse_ok`, `assert_parse_fail`, `assert_parse_error`, `assert_tok`, `assert_tokenize_error`) and transpile utilities (`transpile_ok`, `run_js`).
