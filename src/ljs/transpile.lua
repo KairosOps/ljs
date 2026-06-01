@@ -529,18 +529,21 @@ end]]
 
 -- Wraps a plain Lua function as a callable table with Function.prototype chain.
 -- Used for arrow functions and method shorthand — no .prototype property.
-HELPERS._ljs_fn = [[local function _ljs_fn(fn, name)
+HELPERS._ljs_fn = [[local function _ljs_fn(fn, name, len)
   local _name = name or ""
+  local _len = len or 0
   local t = setmetatable({}, {
     __call = function(_, ...)
       return fn(nil, ...)
     end,
     __index = function(self, k)
       if k == "name" then return _name end
+      if k == "length" then return _len end
       return _ljs_function_prototype[k]
     end,
     __newindex = function(self, k, v)
       if k == "name" then return end
+      if k == "length" then return end
       rawset(self, k, v)
     end,
     __ljs_proto = _ljs_function_prototype,
@@ -552,8 +555,8 @@ end]]
 -- Wraps a function as a constructor: callable table + .prototype inheriting
 -- from _ljs_object_prototype. Used for FunctionDeclaration, FunctionExpression,
 -- and class constructors.
-HELPERS._ljs_ctor = [[local function _ljs_ctor(fn, name)
-  local ctor = _ljs_fn(fn, name)
+HELPERS._ljs_ctor = [[local function _ljs_ctor(fn, name, len)
+  local ctor = _ljs_fn(fn, name, len)
   ctor.prototype = setmetatable({ constructor = ctor }, { __index = _ljs_object_prototype })
   return ctor
 end]]
@@ -1583,6 +1586,20 @@ local function param_name(p)
   return nil
 end
 
+local function expected_arg_count(params)
+  local count = 0
+  for _, p in ipairs(params) do
+    if p.type == ast.TYPE_REST_ELEMENT then
+      break
+    end
+    if p.type == ast.TYPE_ASSIGNMENT_PATTERN then
+      break
+    end
+    count = count + 1
+  end
+  return count
+end
+
 local function is_pattern(p)
   return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
 end
@@ -2235,11 +2252,12 @@ gen.VariableDeclaration = function(node, indent, ctx)
         else
           inferred_name = cg.string(decl.name.name)
         end
+        local len = tostring(expected_arg_count(init.params))
         if not is_fwd then
           out[#out + 1] = cg.local_decl(decl.name.name, nil, indent)
         end
         out[#out + 1] = cg.expr_stmt(
-          cg.binop("=", decl.name.name, cg.call(wrapper, { fn, inferred_name })),
+          cg.binop("=", decl.name.name, cg.call(wrapper, { fn, inferred_name, len })),
           indent
         )
       else
@@ -2270,8 +2288,9 @@ end
 -- Lua 5.5 closure upvalue workaround.
 gen.FunctionDeclaration = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
+  local len = tostring(expected_arg_count(node.params))
   return cg.expr_stmt(
-    cg.binop("=", node.name, cg.call("_ljs_ctor", { fn, cg.string(node.name) })),
+    cg.binop("=", node.name, cg.call("_ljs_ctor", { fn, cg.string(node.name), len })),
     indent
   )
 end
@@ -2339,18 +2358,23 @@ local function lower_class(node, indent, ctx, opts)
   for _, m in ipairs(methods) do
     local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
     local m_name = method_key(m)
+    local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
       "=",
       cg.member_index(cg.member_dot(class_name, "prototype"), m_name),
-      cg.call("_ljs_fn", { m_fn, m_name })
+      cg.call("_ljs_fn", { m_fn, m_name, m_len })
     )
   end
 
   for _, m in ipairs(statics) do
     local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
     local m_name = method_key(m)
-    stmts[#stmts + 1] =
-      cg.binop("=", cg.member_index(class_name, m_name), cg.call("_ljs_fn", { m_fn, m_name }))
+    local m_len = tostring(expected_arg_count(m.value.params))
+    stmts[#stmts + 1] = cg.binop(
+      "=",
+      cg.member_index(class_name, m_name),
+      cg.call("_ljs_fn", { m_fn, m_name, m_len })
+    )
   end
 
   if has_super then
@@ -2359,7 +2383,7 @@ local function lower_class(node, indent, ctx, opts)
 
   return {
     class_name = class_name,
-    ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(class_name) }),
+    ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(class_name), "0" }),
     stmts = stmts,
   }
 end
@@ -2394,19 +2418,18 @@ end
 
 gen.FunctionExpression = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
+  local len = tostring(expected_arg_count(node.params))
   if node.is_method then
-    return cg.call("_ljs_fn", { fn, cg.string(node.name) })
+    return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
-  local args = { fn }
-  if node.name then
-    args[#args + 1] = cg.string(node.name)
-  end
-  return cg.call("_ljs_ctor", args)
+  local name = node.name and cg.string(node.name) or "nil"
+  return cg.call("_ljs_ctor", { fn, name, len })
 end
 
 gen.ArrowFunctionExpression = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
-  return cg.call("_ljs_fn", { fn })
+  local len = tostring(expected_arg_count(node.params))
+  return cg.call("_ljs_fn", { fn, "nil", len })
 end
 
 -- === Control flow ===

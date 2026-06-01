@@ -72,10 +72,13 @@ setmetatable(_ljs_function_prototype, {
     if k == "name" then
       return ""
     end
+    if k == "length" then
+      return 0
+    end
     return _ljs_object_prototype[k]
   end,
   __newindex = function(self, k, v)
-    if k == "name" then
+    if k == "name" or k == "length" then
       return
     end
     rawset(self, k, v)
