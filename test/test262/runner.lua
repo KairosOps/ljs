@@ -259,7 +259,7 @@ end
 local function discover_tests(test262_dir, suite)
   local tests = {}
   local dir = test262_dir .. "/" .. suite
-  local p = io.popen(string.format('find "%s" -name "*.js" -not -name "*_FIXTURE*" -sort 2>/dev/null', dir))
+  local p = io.popen(string.format('find "%s" -name "*.js" -not -name "*_FIXTURE*" 2>/dev/null | sort', dir))
   if not p then
     return tests
   end
