@@ -108,6 +108,9 @@ local function _ljs_install_descriptor_hooks(obj)
 end
 
 function _ljs_delete(obj, lua_key)
+  if _ljs_is_nilish(obj) then
+    error(_ljs_type_error("Cannot convert undefined or null to object"), 0)
+  end
   local d = _ljs_get_desc(obj, lua_key)
   if d then
     if not d.configurable then

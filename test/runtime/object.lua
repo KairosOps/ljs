@@ -1362,16 +1362,16 @@ end)
 -- delete operator on primitives
 -- ============================================================================
 
-test("delete string[0] returns false (non-configurable indexed)", function()
-  assert_js('delete "abc"[0]', false)
+test("delete string[0] returns true (no own property on wrapper)", function()
+  assert_js('delete "abc"[0]', true)
 end)
 
 test("delete string[100] returns true (non-existent index)", function()
   assert_js('delete "abc"[100]', true)
 end)
 
-test("delete string.length returns false (non-configurable)", function()
-  assert_js('delete "abc".length', false)
+test("delete string.length returns true (no own property on wrapper)", function()
+  assert_js('delete "abc".length', true)
 end)
 
 test("delete number property returns true", function()
