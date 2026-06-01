@@ -2318,10 +2318,11 @@ end
 -- @param node (table) ClassDeclaration or ClassExpression AST node
 -- @param indent (number) Current indentation level
 -- @param ctx (table) Transpilation context
--- @param opts (table) { class_name: string, extra_scope: table|nil }
+-- @param opts (table) { class_name: string, raw_name: string, extra_scope: table|nil }
 -- @return (table) { class_name, ctor_init_expr, stmts }
 local function lower_class(node, indent, ctx, opts)
   local class_name = opts.class_name
+  local raw_name = opts.raw_name
   local extra_scope = opts.extra_scope
   local has_super = node.superClass ~= nil
   local super_code = has_super and emit(node.superClass, indent, ctx) or nil
@@ -2400,7 +2401,7 @@ local function lower_class(node, indent, ctx, opts)
 
   return {
     class_name = class_name,
-    ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(class_name), "0" }),
+    ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(raw_name), "0" }),
     stmts = stmts,
   }
 end
@@ -2409,6 +2410,7 @@ gen.ClassDeclaration = function(node, indent, ctx)
   scope_declare(ctx, node.name, "let")
   local result = lower_class(node, indent, ctx, {
     class_name = cg.mangle_ident(node.name),
+    raw_name = node.name,
     extra_scope = nil,
   })
   local out = cg.local_decl(result.class_name, result.ctor_init_expr, indent)
@@ -2422,6 +2424,7 @@ gen.ClassExpression = function(node, indent, ctx)
   local extra_scope = node.name and { cg.mangle_ident(node.name) } or nil
   local result = lower_class(node, indent, ctx, {
     class_name = cg.mangle_ident(node.name or "_ljs_class"),
+    raw_name = node.name or "_ljs_class",
     extra_scope = extra_scope,
   })
   local iife_stmts = {}
