@@ -581,3 +581,39 @@ test("Object.setPrototypeOf TypeError on sealed object", function()
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
+
+-- ============================================================================
+-- Object.prototype.hasOwnProperty
+-- ============================================================================
+
+test("[1,2,3].hasOwnProperty(0) returns true", function()
+  assert_eq(exec_js("return [1,2,3].hasOwnProperty(0);"), true)
+end)
+
+test("[1,2,3].hasOwnProperty('0') returns true", function()
+  assert_eq(exec_js("return [1,2,3].hasOwnProperty('0');"), true)
+end)
+
+test("[1,2,3].hasOwnProperty(2) returns true", function()
+  assert_eq(exec_js("return [1,2,3].hasOwnProperty(2);"), true)
+end)
+
+test("[1,2,3].hasOwnProperty(3) returns false (out of bounds)", function()
+  assert_eq(exec_js("return [1,2,3].hasOwnProperty(3);"), false)
+end)
+
+test("[1,2,3].hasOwnProperty('length') returns true", function()
+  assert_eq(exec_js("return [1,2,3].hasOwnProperty('length');"), true)
+end)
+
+test("({}).hasOwnProperty('toString') returns false (inherited)", function()
+  assert_eq(exec_js("return ({}).hasOwnProperty('toString');"), false)
+end)
+
+test("({a:1}).hasOwnProperty('a') returns true", function()
+  assert_eq(exec_js("return ({a:1}).hasOwnProperty('a');"), true)
+end)
+
+test("({a:1}).hasOwnProperty('b') returns false", function()
+  assert_eq(exec_js("return ({a:1}).hasOwnProperty('b');"), false)
+end)
