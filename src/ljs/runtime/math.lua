@@ -13,19 +13,20 @@ Math.SQRT2 = 1.4142135623730951
 Math.SQRT1_2 = 0.7071067811865476
 
 Math.abs = _ljs_fn(function(_ljs_this, x)
-  return math.abs(x)
+  return math.abs(_ljs_to_number(x))
 end)
 
 Math.ceil = _ljs_fn(function(_ljs_this, x)
-  return math.ceil(x)
+  return math.ceil(_ljs_to_number(x))
 end)
 
 Math.floor = _ljs_fn(function(_ljs_this, x)
-  return math.floor(x)
+  return math.floor(_ljs_to_number(x))
 end)
 
 -- round: per ECMA-262 §21.3.2.29. Not simply floor(x+0.5) — must return -0 for -0 and (-0.5, -0].
 Math.round = _ljs_fn(function(_ljs_this, x)
+  x = _ljs_to_number(x)
   if x ~= x then
     return 0 / 0
   end
@@ -48,6 +49,7 @@ Math.round = _ljs_fn(function(_ljs_this, x)
 end)
 
 Math.trunc = _ljs_fn(function(_ljs_this, x)
+  x = _ljs_to_number(x)
   if x < 0 then
     return math.ceil(x)
   end
@@ -55,6 +57,7 @@ Math.trunc = _ljs_fn(function(_ljs_this, x)
 end)
 
 Math.sign = _ljs_fn(function(_ljs_this, x)
+  x = _ljs_to_number(x)
   if x ~= x then
     return 0 / 0
   end
@@ -69,6 +72,9 @@ end)
 
 Math.min = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
+  for i = 1, #args do
+    args[i] = _ljs_to_number(args[i])
+  end
   local n = #args
   if n == 0 then
     return math.huge
@@ -90,6 +96,9 @@ end)
 
 Math.max = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
+  for i = 1, #args do
+    args[i] = _ljs_to_number(args[i])
+  end
   local n = #args
   if n == 0 then
     return -math.huge
@@ -114,45 +123,45 @@ Math.random = _ljs_fn(function(_ljs_this)
 end)
 
 Math.pow = _ljs_fn(function(_ljs_this, x, y)
-  return x ^ y
+  return _ljs_to_number(x) ^ _ljs_to_number(y)
 end)
 
 Math.sqrt = _ljs_fn(function(_ljs_this, x)
-  return math.sqrt(x)
+  return math.sqrt(_ljs_to_number(x))
 end)
 
 Math.log = _ljs_fn(function(_ljs_this, x)
-  return math.log(x)
+  return math.log(_ljs_to_number(x))
 end)
 
 Math.exp = _ljs_fn(function(_ljs_this, x)
-  return math.exp(x)
+  return math.exp(_ljs_to_number(x))
 end)
 
 Math.sin = _ljs_fn(function(_ljs_this, x)
-  return math.sin(x)
+  return math.sin(_ljs_to_number(x))
 end)
 
 Math.cos = _ljs_fn(function(_ljs_this, x)
-  return math.cos(x)
+  return math.cos(_ljs_to_number(x))
 end)
 
 Math.tan = _ljs_fn(function(_ljs_this, x)
-  return math.tan(x)
+  return math.tan(_ljs_to_number(x))
 end)
 
 Math.asin = _ljs_fn(function(_ljs_this, x)
-  return math.asin(x)
+  return math.asin(_ljs_to_number(x))
 end)
 
 Math.acos = _ljs_fn(function(_ljs_this, x)
-  return math.acos(x)
+  return math.acos(_ljs_to_number(x))
 end)
 
 Math.atan = _ljs_fn(function(_ljs_this, x)
-  return math.atan(x)
+  return math.atan(_ljs_to_number(x))
 end)
 
 Math.atan2 = _ljs_fn(function(_ljs_this, y, x)
-  return math.atan(y, x)
+  return math.atan(_ljs_to_number(y), _ljs_to_number(x))
 end)

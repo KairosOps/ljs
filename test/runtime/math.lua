@@ -425,6 +425,159 @@ end)
 -- Code generation checks
 -- ============================================================================
 
+-- ============================================================================
+-- ToNumber coercion (ECMA-262 §21.3.2.1: each Math method calls ToNumber)
+-- ============================================================================
+
+test("abs: string arg coerced", function()
+  assert_eq(eval_js('Math.abs("-5")'), 5)
+end)
+
+test("abs: undefined → NaN", function()
+  local r = eval_js("Math.abs(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("abs: null → 0", function()
+  assert_eq(eval_js("Math.abs(null)"), 0)
+end)
+
+test("abs: true → 1", function()
+  assert_eq(eval_js("Math.abs(true)"), 1)
+end)
+
+test("abs: no args → NaN", function()
+  local r = eval_js("Math.abs()")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("ceil: string arg coerced", function()
+  assert_eq(eval_js('Math.ceil("3.7")'), 4)
+end)
+
+test("ceil: undefined → NaN", function()
+  local r = eval_js("Math.ceil(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("floor: string arg coerced", function()
+  assert_eq(eval_js('Math.floor("3.7")'), 3)
+end)
+
+test("floor: undefined → NaN", function()
+  local r = eval_js("Math.floor(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("round: string arg coerced", function()
+  assert_eq(eval_js('Math.round("3.5")'), 4)
+end)
+
+test("round: undefined → NaN", function()
+  local r = eval_js("Math.round(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("trunc: string arg coerced", function()
+  assert_eq(eval_js('Math.trunc("4.7")'), 4)
+end)
+
+test("trunc: undefined → NaN", function()
+  local r = eval_js("Math.trunc(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("sign: string arg coerced", function()
+  assert_eq(eval_js('Math.sign("-5")'), -1)
+end)
+
+test("sign: undefined → NaN", function()
+  local r = eval_js("Math.sign(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("pow: string args coerced", function()
+  assert_eq(eval_js('Math.pow("2", "3")'), 8)
+end)
+
+test("pow: undefined base → NaN", function()
+  local r = eval_js("Math.pow(undefined, 2)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("sqrt: string arg coerced", function()
+  assert_eq(eval_js('Math.sqrt("4")'), 2)
+end)
+
+test("sqrt: undefined → NaN", function()
+  local r = eval_js("Math.sqrt(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("log: string arg coerced", function()
+  assert_eq(eval_js('Math.log("1")'), 0)
+end)
+
+test("log: undefined → NaN", function()
+  local r = eval_js("Math.log(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("exp: string arg coerced", function()
+  assert_eq(eval_js('Math.exp("0")'), 1)
+end)
+
+test("exp: undefined → NaN", function()
+  local r = eval_js("Math.exp(undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("sin: string arg coerced", function()
+  assert_eq(eval_js('Math.sin("0")'), 0)
+end)
+
+test("cos: string arg coerced", function()
+  assert_eq(eval_js('Math.cos("0")'), 1)
+end)
+
+test("tan: string arg coerced", function()
+  assert_eq(eval_js('Math.tan("0")'), 0)
+end)
+
+test("asin: string arg coerced", function()
+  assert_eq(eval_js('Math.asin("0")'), 0)
+end)
+
+test("acos: string arg coerced", function()
+  assert_eq(eval_js('Math.acos("1")'), 0)
+end)
+
+test("atan: string arg coerced", function()
+  assert_eq(eval_js('Math.atan("0")'), 0)
+end)
+
+test("atan2: string args coerced", function()
+  assert_eq(eval_js('Math.atan2("1", "1")'), math.pi / 4)
+end)
+
+test("min: string args coerced", function()
+  assert_eq(eval_js('Math.min("1", 2)'), 1)
+end)
+
+test("min: undefined → NaN", function()
+  local r = eval_js("Math.min(1, undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("max: string args coerced", function()
+  assert_eq(eval_js('Math.max("1", 2)'), 2)
+end)
+
+test("max: undefined → NaN", function()
+  local r = eval_js("Math.max(1, undefined)")
+  assert(r ~= r, "expected NaN")
+end)
+
 test("Math.abs emits _ljs_call_member", function()
   local code = transpile_js("Math.abs(1);")
   assert(code:find("_ljs_call_member"), "expected _ljs_call_member in output")
