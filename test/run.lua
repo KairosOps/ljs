@@ -51,4 +51,6 @@ auto_discover_tests("test/spec", describe, "spec")
 
 describe("test262/frontmatter", "test.test262.frontmatter_spec")
 
+describe("test262/triage", "test.test262.triage_spec")
+
 T.summary()
