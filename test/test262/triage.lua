@@ -1,3 +1,13 @@
+local M = {}
+
+local function split_path(path)
+  local dir, filename = path:match("^(.*)/([^/]+)$")
+  if not dir then
+    return "", path
+  end
+  return dir, filename
+end
+
 local function read_all(input)
   local chunks = {}
   while true do
@@ -10,7 +20,7 @@ local function read_all(input)
   return table.concat(chunks)
 end
 
-local function parse_csv_line(line)
+function M.parse_csv_line(line)
   local status, rest = line:match("^([A-Z_]+),(.*)$")
   if not status then
     return nil
@@ -27,7 +37,7 @@ local function strip_js(ext)
   return ext:gsub("%.js$", "")
 end
 
-local function compute_prefix(filename)
+function M.compute_prefix(filename)
   local base = strip_js(filename)
   base = base:gsub("_T%d+$", "_T")
   base = base:gsub("-%d+$", "-")
@@ -35,13 +45,9 @@ local function compute_prefix(filename)
   return base
 end
 
-local function compute_group_key(path)
-  local dir, filename = path:match("^(.*)/([^/]+)$")
-  if not dir then
-    dir = ""
-    filename = path
-  end
-  local prefix = compute_prefix(filename)
+function M.compute_group_key(path)
+  local dir, filename = split_path(path)
+  local prefix = M.compute_prefix(filename)
   if dir == "" then
     return prefix
   end
@@ -49,12 +55,8 @@ local function compute_group_key(path)
 end
 
 local function group_label(path)
-  local dir, filename = path:match("^(.*)/([^/]+)$")
-  if not dir then
-    dir = ""
-    filename = path
-  end
-  return compute_prefix(filename)
+  local _, filename = split_path(path)
+  return M.compute_prefix(filename)
 end
 
 local function run(input)
@@ -69,11 +71,11 @@ local function run(input)
   local total_failures = 0
 
   for line in data:gmatch("[^\r\n]+") do
-    local status, path, detail = parse_csv_line(line)
+    local status, path, detail = M.parse_csv_line(line)
     if status and status ~= "PASS" and status ~= "SKIP" then
       total_failures = total_failures + 1
 
-      local key = compute_group_key(path)
+      local key = M.compute_group_key(path)
       local g = groups[key]
       if not g then
         g = {
@@ -117,7 +119,6 @@ local function run(input)
 
   for _, key in ipairs(group_order) do
     local g = groups[key]
-    local dir = key:match("^(.*)/") or ""
     print(
       string.format(
         "  %3d fail  %d parse  %d err   %s",
@@ -152,4 +153,8 @@ local function main()
   end
 end
 
-main()
+if arg and arg[1] ~= nil then
+  main()
+end
+
+return M
