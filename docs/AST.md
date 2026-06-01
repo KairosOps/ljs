@@ -337,6 +337,17 @@ The `~` (bitwise NOT) operator coerces its operand to a 32-bit integer via `ToIn
 
 **Transpilation note:** `_ljs_typeof` returns `"object"` for `_ljs_null` and `"undefined"` for `nil`/`_ljs_undefined`, matching JS semantics exactly.
 
+### VoidExpression
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"VoidExpression"` | |
+| `argument` | `node` | The expression to evaluate for side effects |
+
+`void` is a unary prefix keyword operator with the same precedence as other unary operators (6). It evaluates its operand and returns `undefined` (per ECMA-262 §13.5.2).
+
+**Source:** `void 0`, `void (1 + 2)`, `void f()`
+
 ### UpdateExpression
 
 | Field | Type | Description |
