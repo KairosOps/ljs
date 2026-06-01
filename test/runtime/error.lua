@@ -43,6 +43,31 @@ test("Error subclasses without message", function()
   assert_eq(exec_js("return new ReferenceError().hasOwnProperty('message');"), false)
 end)
 
+test("NativeError prototypes have own message property", function()
+  assert_eq(exec_js("return TypeError.prototype.hasOwnProperty('message');"), true)
+  assert_eq(exec_js("return RangeError.prototype.hasOwnProperty('message');"), true)
+  assert_eq(exec_js("return SyntaxError.prototype.hasOwnProperty('message');"), true)
+  assert_eq(exec_js("return ReferenceError.prototype.hasOwnProperty('message');"), true)
+  assert_eq(exec_js("return EvalError.prototype.hasOwnProperty('message');"), true)
+  assert_eq(exec_js("return URIError.prototype.hasOwnProperty('message');"), true)
+end)
+
+test("EvalError and URIError exist and behave correctly", function()
+  assert_eq(exec_js("return typeof EvalError === 'function';"), true)
+  assert_eq(exec_js("return new EvalError('msg').message === 'msg';"), true)
+  assert_eq(exec_js("return new EvalError().message === '';"), true)
+  assert_eq(exec_js("return new EvalError() instanceof Error;"), true)
+  assert_eq(exec_js("return new EvalError() instanceof EvalError;"), true)
+  assert_eq(exec_js("return EvalError.prototype.name === 'EvalError';"), true)
+
+  assert_eq(exec_js("return typeof URIError === 'function';"), true)
+  assert_eq(exec_js("return new URIError('msg').message === 'msg';"), true)
+  assert_eq(exec_js("return new URIError().message === '';"), true)
+  assert_eq(exec_js("return new URIError() instanceof Error;"), true)
+  assert_eq(exec_js("return new URIError() instanceof URIError;"), true)
+  assert_eq(exec_js("return URIError.prototype.name === 'URIError';"), true)
+end)
+
 -- ============================================================================
 -- Error.prototype.toString
 -- ============================================================================

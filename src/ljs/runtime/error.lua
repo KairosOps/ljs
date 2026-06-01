@@ -32,6 +32,7 @@ end)
 local function _ljs_error_subclass(name)
   local prototype = setmetatable({}, { __index = Error.prototype })
   prototype.name = name
+  prototype.message = ""
   local Ctor = _ljs_ctor(function(_ljs_this, message)
     if not _ljs_is_undef(message) then
       _ljs_this.message = _ljs_tostring(message)
@@ -44,5 +45,7 @@ end
 
 TypeError = _ljs_error_subclass("TypeError")
 RangeError = _ljs_error_subclass("RangeError")
-local SyntaxError = _ljs_error_subclass("SyntaxError")
-local ReferenceError = _ljs_error_subclass("ReferenceError")
+SyntaxError = _ljs_error_subclass("SyntaxError")
+ReferenceError = _ljs_error_subclass("ReferenceError")
+EvalError = _ljs_error_subclass("EvalError")
+URIError = _ljs_error_subclass("URIError")
