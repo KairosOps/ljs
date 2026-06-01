@@ -67,6 +67,7 @@ _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
   return boundFn
 end)
 setmetatable(_ljs_function_prototype, {
+  __call = function() end,
   __index = function(self, k)
     if k == "name" then
       return ""

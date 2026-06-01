@@ -319,12 +319,14 @@ HELPERS._ljs_typeof = [[local function _ljs_typeof(x)
 end]]
 
 -- Check if a value can be called as a function (has [[Call]] internal method).
--- Returns true if value is a function or table with _ljs_raw.
+-- Returns true if value is a function or table with _ljs_raw or __call metamethod.
 HELPERS._ljs_is_function = [[local function _ljs_is_function(x)
   if type(x) == "function" then return true end
   if type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
     if raw then return true end
+    local mt = getmetatable(x)
+    if mt and mt.__call then return true end
   end
   return false
 end]]
