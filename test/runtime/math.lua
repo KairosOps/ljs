@@ -587,3 +587,269 @@ test("Math.floor emits _ljs_call_member", function()
   local code = transpile_js("Math.floor(1);")
   assert(code:find("_ljs_call_member"), "expected _ljs_call_member in output")
 end)
+
+-- ============================================================================
+-- Math.log2
+-- ============================================================================
+
+test("log2: 8 → 3", function()
+  assert_eq(eval_js("Math.log2(8)"), 3)
+end)
+
+test("log2: 1 → +0", function()
+  local r = eval_js("Math.log2(1)")
+  assert_eq(r, 0)
+  assert_eq(1 / r, math.huge)
+end)
+
+test("log2: +0 → -Infinity", function()
+  assert_eq(eval_js("Math.log2(0)"), -math.huge)
+end)
+
+test("log2: -1 → NaN", function()
+  local r = eval_js("Math.log2(-1)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("log2: Infinity → Infinity", function()
+  assert_eq(eval_js("Math.log2(1/0)"), math.huge)
+end)
+
+test("log2: NaN → NaN", function()
+  local r = eval_js("Math.log2(0/0)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("log2: string arg coerced", function()
+  assert_eq(eval_js('Math.log2("8")'), 3)
+end)
+
+-- ============================================================================
+-- Math.log10
+-- ============================================================================
+
+test("log10: 100 → 2", function()
+  assert_eq(eval_js("Math.log10(100)"), 2)
+end)
+
+test("log10: 1 → +0", function()
+  local r = eval_js("Math.log10(1)")
+  assert_eq(r, 0)
+  assert_eq(1 / r, math.huge)
+end)
+
+test("log10: +0 → -Infinity", function()
+  assert_eq(eval_js("Math.log10(0)"), -math.huge)
+end)
+
+test("log10: -1 → NaN", function()
+  local r = eval_js("Math.log10(-1)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("log10: Infinity → Infinity", function()
+  assert_eq(eval_js("Math.log10(1/0)"), math.huge)
+end)
+
+test("log10: NaN → NaN", function()
+  local r = eval_js("Math.log10(0/0)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("log10: string arg coerced", function()
+  assert_eq(eval_js('Math.log10("100")'), 2)
+end)
+
+-- ============================================================================
+-- Math.cbrt
+-- ============================================================================
+
+test("cbrt: 27 → 3", function()
+  assert_eq(eval_js("Math.cbrt(27)"), 3)
+end)
+
+test("cbrt: -8 → -2", function()
+  assert_eq(eval_js("Math.cbrt(-8)"), -2)
+end)
+
+test("cbrt: 0 → +0", function()
+  local r = eval_js("Math.cbrt(0)")
+  assert_eq(r, 0)
+  assert_eq(1 / r, math.huge)
+end)
+
+test("cbrt: -0 → -0", function()
+  local r = eval_js("1 / Math.cbrt(-0)")
+  assert_eq(r, -math.huge)
+end)
+
+test("cbrt: Infinity → Infinity", function()
+  assert_eq(eval_js("Math.cbrt(1/0)"), math.huge)
+end)
+
+test("cbrt: -Infinity → -Infinity", function()
+  assert_eq(eval_js("Math.cbrt(-1/0)"), -math.huge)
+end)
+
+test("cbrt: NaN → NaN", function()
+  local r = eval_js("Math.cbrt(0/0)")
+  assert(r ~= r, "expected NaN")
+end)
+
+-- ============================================================================
+-- Math.hypot
+-- ============================================================================
+
+test("hypot: 3,4 → 5", function()
+  assert_eq(eval_js("Math.hypot(3, 4)"), 5)
+end)
+
+test("hypot: no args → 0", function()
+  assert_eq(eval_js("Math.hypot()"), 0)
+end)
+
+test("hypot: Infinity → Infinity", function()
+  assert_eq(eval_js("Math.hypot(1/0, 0)"), math.huge)
+end)
+
+test("hypot: NaN → NaN", function()
+  local r = eval_js("Math.hypot(0/0)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("hypot: 0,0 → 0", function()
+  assert_eq(eval_js("Math.hypot(0, 0)"), 0)
+end)
+
+test("hypot: single arg", function()
+  assert_eq(eval_js("Math.hypot(5)"), 5)
+end)
+
+test("hypot: three args", function()
+  assert_eq(eval_js("Math.hypot(2, 3, 6)"), 7)
+end)
+
+test("hypot: string arg coerced", function()
+  assert_eq(eval_js('Math.hypot("3", "4")'), 5)
+end)
+
+-- ============================================================================
+-- Math.expm1
+-- ============================================================================
+
+test("expm1: 0 → +0", function()
+  local r = eval_js("Math.expm1(0)")
+  assert_eq(r, 0)
+  assert_eq(1 / r, math.huge)
+end)
+
+test("expm1: -0 → -0", function()
+  local r = eval_js("1 / Math.expm1(-0)")
+  assert_eq(r, -math.huge)
+end)
+
+test("expm1: 1 → e-1", function()
+  assert_eq(eval_js("Math.expm1(1)"), 1.718281828459045)
+end)
+
+test("expm1: Infinity → Infinity", function()
+  assert_eq(eval_js("Math.expm1(1/0)"), math.huge)
+end)
+
+test("expm1: -Infinity → -1", function()
+  assert_eq(eval_js("Math.expm1(-1/0)"), -1)
+end)
+
+test("expm1: NaN → NaN", function()
+  local r = eval_js("Math.expm1(0/0)")
+  assert(r ~= r, "expected NaN")
+end)
+
+-- ============================================================================
+-- Math.log1p
+-- ============================================================================
+
+test("log1p: 0 → +0", function()
+  local r = eval_js("Math.log1p(0)")
+  assert_eq(r, 0)
+  assert_eq(1 / r, math.huge)
+end)
+
+test("log1p: -0 → -0", function()
+  local r = eval_js("1 / Math.log1p(-0)")
+  assert_eq(r, -math.huge)
+end)
+
+test("log1p: 1 → ln(2)", function()
+  assert_eq(eval_js("Math.log1p(1)"), 0.6931471805599453)
+end)
+
+test("log1p: -1 → -Infinity", function()
+  assert_eq(eval_js("Math.log1p(-1)"), -math.huge)
+end)
+
+test("log1p: -2 → NaN", function()
+  local r = eval_js("Math.log1p(-2)")
+  assert(r ~= r, "expected NaN")
+end)
+
+test("log1p: Infinity → Infinity", function()
+  assert_eq(eval_js("Math.log1p(1/0)"), math.huge)
+end)
+
+test("log1p: NaN → NaN", function()
+  local r = eval_js("Math.log1p(0/0)")
+  assert(r ~= r, "expected NaN")
+end)
+
+-- ============================================================================
+-- Math.imul
+-- ============================================================================
+
+test("imul: 2,3 → 6", function()
+  assert_eq(eval_js("Math.imul(2, 3)"), 6)
+end)
+
+test("imul: -1,1 → -1", function()
+  assert_eq(eval_js("Math.imul(-1, 1)"), -1)
+end)
+
+test("imul: 0xFFFFFFFF,1 → -1", function()
+  assert_eq(eval_js("Math.imul(0xFFFFFFFF, 1)"), -1)
+end)
+
+test("imul: large multiply wraps", function()
+  assert_eq(eval_js("Math.imul(0x7FFFFFFF, 0x7FFFFFFF)"), 1)
+end)
+
+test("imul: 0,anything → 0", function()
+  assert_eq(eval_js("Math.imul(0, 12345)"), 0)
+end)
+
+-- ============================================================================
+-- Math.clz32
+-- ============================================================================
+
+test("clz32: 1 → 31", function()
+  assert_eq(eval_js("Math.clz32(1)"), 31)
+end)
+
+test("clz32: 0 → 32", function()
+  assert_eq(eval_js("Math.clz32(0)"), 32)
+end)
+
+test("clz32: -1 → 0", function()
+  assert_eq(eval_js("Math.clz32(-1)"), 0)
+end)
+
+test("clz32: 0x80000000 → 0", function()
+  assert_eq(eval_js("Math.clz32(0x80000000)"), 0)
+end)
+
+test("clz32: NaN → 32", function()
+  assert_eq(eval_js("Math.clz32(0/0)"), 32)
+end)
+
+test("clz32: true → 31", function()
+  assert_eq(eval_js("Math.clz32(true)"), 31)
+end)
