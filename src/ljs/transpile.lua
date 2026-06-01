@@ -2271,22 +2271,22 @@ gen.VariableDeclaration = function(node, indent, ctx)
           ),
           indent
         )
-       else
-         if is_fwd then
-           local expr_ctx = {}
-           for k, v in pairs(ctx) do expr_ctx[k] = v end
-           expr_ctx.force_expr = true
-           out[#out + 1] = cg.expr_stmt(
-             cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, expr_ctx)),
-             indent
-           )
-         else
-           local expr_ctx = {}
-           for k, v in pairs(ctx) do expr_ctx[k] = v end
-           expr_ctx.force_expr = true
-           out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, expr_ctx), indent)
-         end
-       end
+      else
+        if is_fwd then
+          local expr_ctx = {}
+          for k, v in pairs(ctx) do expr_ctx[k] = v end
+          expr_ctx.force_expr = true
+          out[#out + 1] = cg.expr_stmt(
+            cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, expr_ctx)),
+            indent
+          )
+        else
+          local expr_ctx = {}
+          for k, v in pairs(ctx) do expr_ctx[k] = v end
+          expr_ctx.force_expr = true
+          out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, expr_ctx), indent)
+        end
+      end
     end
   end
   return table.concat(out)
@@ -2957,43 +2957,43 @@ gen.BinaryExpression = function(node, indent, ctx)
   if helper then
     return cg.call(helper, { left, right })
   end
-   local compound_helper = COMPOUND_OPS[op]
-   if compound_helper then
-     if ctx.force_expr then
-       return emit_compound_expr(node, indent, ctx)
-     else
-       return cg.binop("=", left, cg.call(compound_helper, { left, right }))
-     end
-   end
-   -- Compound special: modulo
-   if op == "%=" then
-     if ctx.force_expr then
-       return emit_compound_expr(node, indent, ctx)
-     else
-       return cg.binop(
-         "=",
-         left,
-         cg.call(
-           "_ljs_mod",
-           { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
-         )
-       )
-     end
-   end
-   -- Direct mappings
-   if op == "=" then
-     if ctx.force_expr then
-       -- For assignment in expression context, wrap in IIFE
-       -- Store the right value, assign to left, and return it
-       local tmp = fresh_tmp()
-       return cg.iife({
-         cg.local_inline(tmp, right),
-         cg.binop("=", left, tmp),
-         cg.return_inline(tmp),
-       })
-     else
-       return cg.binop("=", left, right)
-     end
+  local compound_helper = COMPOUND_OPS[op]
+  if compound_helper then
+    if ctx.force_expr then
+      return emit_compound_expr(node, indent, ctx)
+    else
+      return cg.binop("=", left, cg.call(compound_helper, { left, right }))
+    end
+  end
+  -- Compound special: modulo
+  if op == "%=" then
+    if ctx.force_expr then
+      return emit_compound_expr(node, indent, ctx)
+    else
+      return cg.binop(
+        "=",
+        left,
+        cg.call(
+          "_ljs_mod",
+          { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
+        )
+      )
+    end
+  end
+  -- Direct mappings
+  if op == "=" then
+    if ctx.force_expr then
+      -- For assignment in expression context, wrap in IIFE
+      -- Store the right value, assign to left, and return it
+      local tmp = fresh_tmp()
+      return cg.iife({
+        cg.local_inline(tmp, right),
+        cg.binop("=", left, tmp),
+        cg.return_inline(tmp),
+      })
+    else
+      return cg.binop("=", left, right)
+    end
   elseif op == "===" then
     return cg.call("_ljs_strict_eq", { left, right })
   elseif op == "!==" then
@@ -3281,13 +3281,13 @@ gen.CallExpression = function(node, indent, ctx)
     })
   end
 
-   local args = {}
-   local arg_ctx = {}
-   for k, v in pairs(ctx) do arg_ctx[k] = v end
-   arg_ctx.force_expr = true
-   for _, a in ipairs(node.arguments) do
-     args[#args + 1] = emit(a, indent, arg_ctx)
-   end
+  local args = {}
+  local arg_ctx = {}
+  for k, v in pairs(ctx) do arg_ctx[k] = v end
+  arg_ctx.force_expr = true
+  for _, a in ipairs(node.arguments) do
+    args[#args + 1] = emit(a, indent, arg_ctx)
+  end
 
   if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
     local super_parent = ctx.super_stack[#ctx.super_stack]
