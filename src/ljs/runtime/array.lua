@@ -1072,10 +1072,10 @@ end)
 -- Array.from
 -- ---------------------------------------------------------------------------
 Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
-  local arr = _ljs_new(Array)
-  if source == nil then
-    return arr
+  if _ljs_is_nilish(source) then
+    _ljs_type_error("Cannot convert undefined or null to object")
   end
+  local arr = _ljs_new(Array)
   if type(source) == "string" then
     local cps = _ljs_iter_codepoints(source)
     for i = 1, #cps do

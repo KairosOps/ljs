@@ -259,6 +259,18 @@ test("Array.from with mapFn and thisArg", function()
   assert_eq(arr[2], 20)
 end)
 
+test("Array.from(null) throws TypeError (#513)", function()
+  local ok, err = pcall(exec_js, "return Array.from(null);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from(undefined) throws TypeError (#513)", function()
+  local ok, err = pcall(exec_js, "return Array.from(undefined);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
 -- ============================================================================
 -- Array.of
 -- ============================================================================
