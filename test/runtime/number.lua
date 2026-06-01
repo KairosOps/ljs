@@ -25,6 +25,21 @@ test("Number.prototype.toLocaleString: negative and zero", function()
   assert_eq(exec_js("return (0).toLocaleString();"), "0")
 end)
 
+test("Number.prototype.toLocaleString: TypeError for non-number this", function()
+  local _, err = pcall(exec_js, "return Number.prototype.toLocaleString.call({});")
+  assert_eq(err.name, "TypeError")
+end)
+
+test("Number.prototype.valueOf: returns primitive value", function()
+  assert_eq(exec_js("return (42).valueOf();"), 42)
+  assert_eq(exec_js("return new Number(42).valueOf();"), 42)
+end)
+
+test("Number.prototype.valueOf: TypeError for non-number this", function()
+  local _, err = pcall(exec_js, "return Number.prototype.valueOf.call({});")
+  assert_eq(err.name, "TypeError")
+end)
+
 test("Number.prototype.toExponential: auto precision", function()
   assert_eq(exec_js("return (42).toExponential();"), "4.2e+1")
   assert_eq(exec_js("return (0).toExponential();"), "0e+0")

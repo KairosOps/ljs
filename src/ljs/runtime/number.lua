@@ -230,10 +230,10 @@ _ljs_number_prototype.toString = _ljs_fn(function(_ljs_this, radix)
   return _ljs_number_to_string_radix(x, radix_mv)
 end)
 _ljs_number_prototype.valueOf = _ljs_fn(function(_ljs_this)
-  return _ljs_this._ljs_data
+  return _ljs_this_number_value(_ljs_this)
 end)
 _ljs_number_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
-  return _ljs_tostring(_ljs_this._ljs_data)
+  return _ljs_tostring(_ljs_this_number_value(_ljs_this))
 end)
 
 _ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
