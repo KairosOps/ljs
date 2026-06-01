@@ -21,68 +21,68 @@ end)
 
 test("var b = a += 2 executes correctly", function()
   local output = run_js("let a = 1; let b = a += 2; console.log(a, b);")
-  assert_eq(output, "3\t3\n")
+  assert_eq(output, "3 3\n")
 end)
 
 -- Test: Compound assignment with -= operator
 test("var b = a -= 1 executes correctly", function()
   local output = run_js("let a = 5; let b = a -= 1; console.log(a, b);")
-  assert_eq(output, "4\t4\n")
+  assert_eq(output, "4 4\n")
 end)
 
 -- Test: Compound assignment with *= operator
 test("var b = a *= 2 executes correctly", function()
   local output = run_js("let a = 3; let b = a *= 2; console.log(a, b);")
-  assert_eq(output, "6\t6\n")
+  assert_eq(output, "6 6\n")
 end)
 
 -- Test: Compound assignment with /= operator
 test("var b = a /= 2 executes correctly", function()
   local output = run_js("let a = 10; let b = a /= 2; console.log(a, b);")
-  assert_eq(output, "5\t5\n")
+  assert_eq(output, "5 5\n")
 end)
 
 -- Test: Compound assignment with %= operator
 test("var b = a %= 3 executes correctly", function()
   local output = run_js("let a = 10; let b = a %= 3; console.log(a, b);")
-  assert_eq(output, "1\t1\n")
+  assert_eq(output, "1 1\n")
 end)
 
 -- Test: Compound assignment with **= operator
 test("var b = a **= 2 executes correctly", function()
   local output = run_js("let a = 3; let b = a **= 2; console.log(a, b);")
-  assert_eq(output, "9\t9\n")
+  assert_eq(output, "9 9\n")
 end)
 
 -- Test: Bitwise compound operators
 test("var b = a &= 3 executes correctly", function()
   local output = run_js("let a = 7; let b = a &= 3; console.log(a, b);")
-  assert_eq(output, "3\t3\n")
+  assert_eq(output, "3 3\n")
 end)
 
 test("var b = a |= 4 executes correctly", function()
   local output = run_js("let a = 1; let b = a |= 4; console.log(a, b);")
-  assert_eq(output, "5\t5\n")
+  assert_eq(output, "5 5\n")
 end)
 
 test("var b = a ^= 3 executes correctly", function()
   local output = run_js("let a = 1; let b = a ^= 3; console.log(a, b);")
-  assert_eq(output, "2\t2\n")
+  assert_eq(output, "2 2\n")
 end)
 
 test("var b = a <<= 1 executes correctly", function()
   local output = run_js("let a = 4; let b = a <<= 1; console.log(a, b);")
-  assert_eq(output, "8\t8\n")
+  assert_eq(output, "8 8\n")
 end)
 
 test("var b = a >>= 1 executes correctly", function()
   local output = run_js("let a = 8; let b = a >>= 1; console.log(a, b);")
-  assert_eq(output, "4\t4\n")
+  assert_eq(output, "4 4\n")
 end)
 
 test("var b = a >>>= 1 executes correctly", function()
   local output = run_js("let a = 8; let b = a >>>= 1; console.log(a, b);")
-  assert_eq(output, "4\t4\n")
+  assert_eq(output, "4 4\n")
 end)
 
 -- Test: Compound assignment in function argument
@@ -104,7 +104,7 @@ test("compound assignment in return statement", function()
     let result = test();
     console.log(result, a);
   ]])
-  assert_eq(output, "15\t15\n")
+  assert_eq(output, "15 15\n")
 end)
 
 -- Test: Nested compound assignments
@@ -114,7 +114,7 @@ test("nested compound assignments", function()
     let c = (a += 1) + (b += 2);
     console.log(a, b, c);
   ]])
-  assert_eq(output, "2\t4\t6\n")
+  assert_eq(output, "2 4 6\n")
 end)
 
 -- Test: Member expression with compound assignment
@@ -124,7 +124,7 @@ test("member expression compound assignment in initializer", function()
     let y = obj.x += 5;
     console.log(y, obj.x);
   ]])
-  assert_eq(output, "6\t6\n")
+  assert_eq(output, "6 6\n")
 end)
 
 -- Test: Compound assignment in ternary expression
@@ -134,7 +134,7 @@ test("compound assignment in ternary condition branch", function()
     let y = x > 5 ? x += 1 : x -= 1;
     console.log(x, y);
   ]])
-  assert_eq(output, "11\t11\n")
+  assert_eq(output, "11 11\n")
 end)
 
 test("compound assignment in ternary else branch", function()
@@ -143,7 +143,7 @@ test("compound assignment in ternary else branch", function()
     let y = x > 5 ? x += 1 : x -= 1;
     console.log(x, y);
   ]])
-  assert_eq(output, "2\t2\n")
+  assert_eq(output, "2 2\n")
 end)
 
 -- Test: Standalone compound assignment (statement context) - should still work
@@ -163,7 +163,7 @@ test("compound assignment in array literal", function()
     let arr = [a += 1, b += 2];
     console.log(a, b, arr[0], arr[1]);
   ]])
-  assert_eq(output, "2\t4\t2\t4\n")
+  assert_eq(output, "2 4 2 4\n")
 end)
 
 -- Test: Compound assignment in object literal
@@ -173,7 +173,7 @@ test("compound assignment in object literal", function()
     let obj = { val: x += 2 };
     console.log(x, obj.val);
   ]])
-  assert_eq(output, "7\t7\n")
+  assert_eq(output, "7 7\n")
 end)
 
 -- Test: Chained compound assignments
@@ -183,7 +183,7 @@ test("chained compound assignments", function()
     let b = (a += 1, a += 1);
     console.log(a, b);
   ]])
-  assert_eq(output, "3\t3\n")
+  assert_eq(output, "3 3\n")
 end)
 
 -- Test: Plain assignment in expression context (should already work)
@@ -193,5 +193,5 @@ test("plain assignment in expression context", function()
     let b = (a = 5);
     console.log(a, b);
   ]])
-  assert_eq(output, "5\t5\n")
+  assert_eq(output, "5 5\n")
 end)

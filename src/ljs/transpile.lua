@@ -2982,7 +2982,11 @@ gen.BinaryExpression = function(node, indent, ctx)
    end
    -- Direct mappings
    if op == "=" then
-     return cg.binop("=", left, right)
+     if ctx.force_expr then
+       return emit_compound_expr(node, indent, ctx)
+     else
+       return cg.binop("=", left, right)
+     end
   elseif op == "===" then
     return cg.call("_ljs_strict_eq", { left, right })
   elseif op == "!==" then
