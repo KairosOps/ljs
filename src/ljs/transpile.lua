@@ -2983,7 +2983,14 @@ gen.BinaryExpression = function(node, indent, ctx)
    -- Direct mappings
    if op == "=" then
      if ctx.force_expr then
-       return emit_compound_expr(node, indent, ctx)
+       -- For assignment in expression context, wrap in IIFE
+       -- Store the right value, assign to left, and return it
+       local tmp = fresh_tmp()
+       return cg.iife({
+         cg.local_inline(tmp, right),
+         cg.binop("=", left, tmp),
+         cg.return_inline(tmp),
+       })
      else
        return cg.binop("=", left, right)
      end

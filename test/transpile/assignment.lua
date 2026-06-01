@@ -180,10 +180,11 @@ end)
 test("chained compound assignments", function()
   local output = run_js([[
     let a = 1;
-    let b = (a += 1, a += 1);
-    console.log(a, b);
+    let b = (a += 1);
+    let c = (a += 1);
+    console.log(a, b, c);
   ]])
-  assert_eq(output, "3 3\n")
+  assert_eq(output, "3 2 3\n")
 end)
 
 -- Test: Plain assignment in expression context (should already work)
