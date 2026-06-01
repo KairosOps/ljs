@@ -556,3 +556,47 @@ test("for-in let array destructuring runtime (#449)", function()
   ]=])
   assert_eq(out, "x\n")
 end)
+
+-- ============================================================================
+-- for-loop update after break/return/throw (#562)
+-- ============================================================================
+
+test("for(false;false;false){break;} produces valid Lua (#562)", function()
+  local code = emit_ok("for (false; false; false) { break; }")
+  assert(not code:find("\n  false\n"), "update should not appear after break")
+end)
+
+test("for(;;false){break;} omits update (#562)", function()
+  local code = emit_ok("for (;; false) { break; }")
+  assert(not code:find("false"), "no update after break with nil init/test")
+end)
+
+test("for with return at end omits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { return i; }")
+  assert(not code:find("_ljs_add"), "update should not appear after return")
+end)
+
+test("for with throw at end omits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { throw 1; }")
+  assert(not code:find("_ljs_add"), "update should not appear after throw")
+end)
+
+test("for with conditional break still emits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { if (i > 5) break; }")
+  assert(code:find("_ljs_add"), "update needed when break is conditional")
+end)
+
+test("for with continue+break emits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { if (x) continue; break; }")
+  assert(code:find("_ljs_add"), "update needed for continue path even when body ends with break")
+end)
+
+test("for with conditional break integration (#562)", function()
+  local out = run_js([[
+    for (var i = 0; i < 10; i = i + 1) {
+      if (i > 5) break;
+      console.log(i);
+    }
+  ]])
+  assert_eq(out, "0\n1\n2\n3\n4\n5\n")
+end)
