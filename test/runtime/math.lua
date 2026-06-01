@@ -151,8 +151,19 @@ test("round: 0.5", function()
   assert_eq(eval_js("Math.round(0.5)"), 1)
 end)
 
-test("round: -0.5", function()
-  assert_eq(eval_js("Math.round(-0.5)"), 0)
+test("round: -0.5 returns -0", function()
+  local r = eval_js("1 / Math.round(-0.5)")
+  assert_eq(r, -math.huge)
+end)
+
+test("round: -0 returns -0", function()
+  local r = eval_js("1 / Math.round(-0)")
+  assert_eq(r, -math.huge)
+end)
+
+test("round: +0 returns +0", function()
+  local r = eval_js("1 / Math.round(0)")
+  assert_eq(r, math.huge)
 end)
 
 test("round: NaN", function()

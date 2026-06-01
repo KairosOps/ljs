@@ -24,8 +24,26 @@ Math.floor = _ljs_fn(function(_ljs_this, x)
   return math.floor(x)
 end)
 
--- round: floor(x + 0.5) matches JS Math.round behavior (rounds half-up).
+-- round: per ECMA-262 §21.3.2.29. Not simply floor(x+0.5) — must return -0 for -0 and (-0.5, -0].
 Math.round = _ljs_fn(function(_ljs_this, x)
+  if x ~= x then
+    return 0 / 0
+  end
+  if x == 0 then
+    return x
+  end
+  if x == math.huge or x == -math.huge then
+    return x
+  end
+  if math.floor(x) == x then
+    return x
+  end
+  if x > 0 and x < 0.5 then
+    return 0
+  end
+  if x < 0 and x >= -0.5 then
+    return -0.0
+  end
   return math.floor(x + 0.5)
 end)
 
