@@ -49,4 +49,6 @@ auto_discover_tests("test/runtime", describe_soft, "runtime")
 
 auto_discover_tests("test/spec", describe, "spec")
 
+describe("test262/frontmatter", "test.test262.frontmatter_spec")
+
 T.summary()
