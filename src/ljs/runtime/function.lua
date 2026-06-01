@@ -12,7 +12,7 @@ end)
 -- Falls back to no-args if args is nil.
 _ljs_function_prototype.apply = _ljs_fn(function(_ljs_this, thisArg, args)
   local raw = rawget(_ljs_this, "_ljs_raw")
-  if args == nil then
+  if args == nil or args == _ljs_null or _ljs_is_undef(args) then
     if raw then
       return raw(thisArg)
     end
