@@ -942,12 +942,25 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
       items[#items + 1] = v
     end
   end
+  local function _undef_cmp(x, y)
+    if _ljs_is_undef(x) and _ljs_is_undef(y) then
+      return 0
+    end
+    if _ljs_is_undef(x) then
+      return 1
+    end
+    if _ljs_is_undef(y) then
+      return -1
+    end
+    return nil
+  end
   local compare
   if comparator ~= nil then
     compare = function(x, y)
-      if _ljs_is_undef(x) and _ljs_is_undef(y) then return 0 end
-      if _ljs_is_undef(x) then return 1 end
-      if _ljs_is_undef(y) then return -1 end
+      local u = _undef_cmp(x, y)
+      if u then
+        return u
+      end
       local result = _ljs_call_member(comparator, "call", nil, x, y)
       local n = tonumber(result)
       if n == nil or n ~= n then
@@ -957,9 +970,10 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
     end
   else
     compare = function(x, y)
-      if _ljs_is_undef(x) and _ljs_is_undef(y) then return 0 end
-      if _ljs_is_undef(x) then return 1 end
-      if _ljs_is_undef(y) then return -1 end
+      local u = _undef_cmp(x, y)
+      if u then
+        return u
+      end
       local xs = _ljs_tostring(x)
       local ys = _ljs_tostring(y)
       if xs < ys then
