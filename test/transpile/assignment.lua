@@ -217,3 +217,38 @@ test("compound assignment as sole arg with spread in same call", function()
   ]])
   assert_eq(output, "20 7 8\n20\n")
 end)
+
+-- ============================================================================
+-- Unit tests — plain assignment in binary expression context (#570)
+-- ============================================================================
+
+test("plain assignment inside addition expression", function()
+  local output = run_js([[
+    var x;
+    var y = (x = 5) + 1;
+    console.log(x, y);
+  ]])
+  assert_eq(output, "5 6\n")
+end)
+
+test("plain assignment inside division in if-condition", function()
+  local output = run_js([[
+    var x = 0;
+    if ((x = 1) / x !== 1) {
+      console.log("fail");
+    } else {
+      console.log("pass");
+    }
+  ]])
+  assert_eq(output, "pass\n")
+end)
+
+test("plain assignment in binary + comparison", function()
+  local output = run_js([[
+    var x;
+    if ((x = 1) + x === 2) {
+      console.log("yes");
+    }
+  ]])
+  assert_eq(output, "yes\n")
+end)
