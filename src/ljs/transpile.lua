@@ -2271,24 +2271,37 @@ gen.VariableDeclaration = function(node, indent, ctx)
           ),
           indent
         )
-      else
-        if is_fwd then
-          out[#out + 1] = cg.expr_stmt(
-            cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, ctx)),
-            indent
-          )
-        else
-          out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, ctx), indent)
-        end
-      end
+       else
+         if is_fwd then
+           local expr_ctx = {}
+           for k, v in pairs(ctx) do expr_ctx[k] = v end
+           expr_ctx.force_expr = true
+           out[#out + 1] = cg.expr_stmt(
+             cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, expr_ctx)),
+             indent
+           )
+         else
+           local expr_ctx = {}
+           for k, v in pairs(ctx) do expr_ctx[k] = v end
+           expr_ctx.force_expr = true
+           out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, expr_ctx), indent)
+         end
+       end
     end
   end
   return table.concat(out)
 end
 
 gen.ReturnStatement = function(node, indent, ctx)
-  local expr = node.argument and emit(node.argument, indent, ctx) or "_ljs_undefined"
-  return cg.return_stmt(expr, indent)
+  if node.argument then
+    local expr_ctx = {}
+    for k, v in pairs(ctx) do expr_ctx[k] = v end
+    expr_ctx.force_expr = true
+    local expr = emit(node.argument, indent, expr_ctx)
+    return cg.return_stmt(expr, indent)
+  else
+    return cg.return_stmt("_ljs_undefined", indent)
+  end
 end
 
 -- error(msg, 0) — level 0 prevents pcall from adding position info to the message,
@@ -2944,24 +2957,32 @@ gen.BinaryExpression = function(node, indent, ctx)
   if helper then
     return cg.call(helper, { left, right })
   end
-  local compound_helper = COMPOUND_OPS[op]
-  if compound_helper then
-    return cg.binop("=", left, cg.call(compound_helper, { left, right }))
-  end
-  -- Compound special: modulo
-  if op == "%=" then
-    return cg.binop(
-      "=",
-      left,
-      cg.call(
-        "_ljs_mod",
-        { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
-      )
-    )
-  end
-  -- Direct mappings
-  if op == "=" then
-    return cg.binop("=", left, right)
+   local compound_helper = COMPOUND_OPS[op]
+   if compound_helper then
+     if ctx.force_expr then
+       return emit_compound_expr(node, indent, ctx)
+     else
+       return cg.binop("=", left, cg.call(compound_helper, { left, right }))
+     end
+   end
+   -- Compound special: modulo
+   if op == "%=" then
+     if ctx.force_expr then
+       return emit_compound_expr(node, indent, ctx)
+     else
+       return cg.binop(
+         "=",
+         left,
+         cg.call(
+           "_ljs_mod",
+           { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
+         )
+       )
+     end
+   end
+   -- Direct mappings
+   if op == "=" then
+     return cg.binop("=", left, right)
   elseif op == "===" then
     return cg.call("_ljs_strict_eq", { left, right })
   elseif op == "!==" then
@@ -3162,8 +3183,11 @@ end
 
 gen.ConditionalExpression = function(node, indent, ctx)
   local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
-  local cons_code = emit(node.consequent, indent, ctx)
-  local alt_code = emit(node.alternate, indent, ctx)
+  local expr_ctx = {}
+  for k, v in pairs(ctx) do expr_ctx[k] = v end
+  expr_ctx.force_expr = true
+  local cons_code = emit(node.consequent, indent, expr_ctx)
+  local alt_code = emit(node.alternate, indent, expr_ctx)
   return cg.iife({ cg.inline_if_return(test_code, cons_code, alt_code) })
 end
 
@@ -3243,10 +3267,13 @@ gen.CallExpression = function(node, indent, ctx)
     })
   end
 
-  local args = {}
-  for _, a in ipairs(node.arguments) do
-    args[#args + 1] = emit(a, indent, ctx)
-  end
+   local args = {}
+   local arg_ctx = {}
+   for k, v in pairs(ctx) do arg_ctx[k] = v end
+   arg_ctx.force_expr = true
+   for _, a in ipairs(node.arguments) do
+     args[#args + 1] = emit(a, indent, arg_ctx)
+   end
 
   if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
     local super_parent = ctx.super_stack[#ctx.super_stack]
@@ -3328,6 +3355,9 @@ end
 
 gen.ObjectExpression = function(node, indent, ctx)
   local fields = {}
+  local obj_ctx = {}
+  for k, v in pairs(ctx) do obj_ctx[k] = v end
+  obj_ctx.force_expr = true
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
@@ -3339,7 +3369,7 @@ gen.ObjectExpression = function(node, indent, ctx)
     else
       key = cg.bracket_key(cg.string(prop.key.value))
     end
-    fields[#fields + 1] = { key = key, value = emit(prop.value, indent, ctx) }
+    fields[#fields + 1] = { key = key, value = emit(prop.value, indent, obj_ctx) }
   end
   return cg.call("_ljs_object", { cg.object(fields) })
 end
@@ -3356,10 +3386,13 @@ gen.ArrayExpression = function(node, indent, ctx)
   end
   if not has_spread then
     local args = {}
+    local elem_ctx = {}
+    for k, v in pairs(ctx) do elem_ctx[k] = v end
+    elem_ctx.force_expr = true
     for i = 1, count do
       local e = node.elements[i]
       if e ~= nil then
-        args[#args + 1] = emit(e, indent, ctx)
+        args[#args + 1] = emit(e, indent, elem_ctx)
       else
         args[#args + 1] = "nil"
       end
