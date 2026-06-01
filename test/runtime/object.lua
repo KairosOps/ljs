@@ -107,6 +107,14 @@ test("Object.values throws TypeError on null", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.values on array returns elements", function()
+  local arr = exec_js("return Object.values([10, 20, 30]);")
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], 10)
+  assert_eq(arr[2], 20)
+  assert_eq(arr[3], 30)
+end)
+
 -- ============================================================================
 -- Object.entries
 -- ============================================================================
