@@ -482,3 +482,16 @@ Number.isFinite = _ljs_fn(function(_ljs_this, number)
   end
   return true
 end)
+
+Number.isInteger = _ljs_fn(function(_ljs_this, number)
+  if type(number) ~= "number" then
+    return false
+  end
+  if number ~= number then
+    return false
+  end
+  if number == math.huge or number == -math.huge then
+    return false
+  end
+  return math.floor(number) == number
+end)
