@@ -128,9 +128,6 @@ _ljs_string_prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
     int_end = len
   else
     int_end = _ljs_trunc(end_val)
-    if int_end ~= int_end then
-      int_end = len
-    end
   end
   local to_
   if int_end == -math.huge then
@@ -254,19 +251,13 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   local s = _ljs_this._ljs_data
   if limit ~= nil then
     limit = tonumber(limit)
-    if limit == nil then
+    if limit == nil or limit ~= limit or limit == math.huge or limit == -math.huge then
       limit = 0
     else
-      limit = math.floor(limit)
+      limit = math.floor(limit) % 4294967296
       if limit < 0 then
-        limit = 0
+        limit = limit + 4294967296
       end
-      if limit ~= limit then
-        limit = 0
-      end
-    end
-    if limit > 0xFFFFFFFF then
-      limit = 0xFFFFFFFF
     end
   else
     limit = 0xFFFFFFFF

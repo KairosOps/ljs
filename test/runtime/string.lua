@@ -473,3 +473,67 @@ end)
 test("replace no arguments returns original", function()
   assert_js('"hello".replace()', "hello")
 end)
+
+-- slice edge cases
+test("slice(0, NaN) returns empty string", function()
+  assert_js('"hello".slice(0, NaN)', "")
+end)
+
+test("slice NaN start and NaN end both treated as 0", function()
+  assert_js('"hello".slice(NaN, NaN)', "")
+end)
+
+test("slice with UTF-8 multibyte", function()
+  assert_js('"caf\\u00e9".slice(0, 3)', "caf")
+end)
+
+test("slice with UTF-8 multibyte includes code point", function()
+  assert_js('"caf\\u00e9".slice(3)', "\xc3\xa9")
+end)
+
+test("slice with CJK characters", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".slice(1, 2)', "\xe6\x9c\xac")
+end)
+
+-- split ToUint32 limit edge cases
+test("split with negative limit returns all elements", function()
+  assert_eq(exec_js('return "a,b,c".split(",", -1).length;'), 3)
+  assert_eq(exec_js('return "a,b,c".split(",", -1)[0];'), "a")
+  assert_eq(exec_js('return "a,b,c".split(",", -1)[2];'), "c")
+end)
+
+test("split with Infinity limit returns empty array", function()
+  assert_eq(exec_js('return "a,b,c".split(",", Infinity).length;'), 0)
+end)
+
+test("split with -Infinity limit returns empty array", function()
+  assert_eq(exec_js('return "a,b,c".split(",", -Infinity).length;'), 0)
+end)
+
+test("split with NaN limit returns empty array", function()
+  assert_eq(exec_js('return "a,b,c".split(",", NaN).length;'), 0)
+end)
+
+test("split empty separator on UTF-8 multibyte", function()
+  assert_eq(exec_js('return "caf\\u00e9".split("").length;'), 4)
+  assert_eq(exec_js('return "caf\\u00e9".split("")[3];'), "\xc3\xa9")
+end)
+
+test("split by separator on UTF-8 multibyte", function()
+  assert_eq(exec_js('return "a\\u00e9b".split("\\u00e9").length;'), 2)
+  assert_eq(exec_js('return "a\\u00e9b".split("\\u00e9")[0];'), "a")
+  assert_eq(exec_js('return "a\\u00e9b".split("\\u00e9")[1];'), "b")
+end)
+
+-- UTF-8 multibyte for indexOf, trim, toUpperCase, toLowerCase
+test("indexOf within CJK string", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".indexOf("\\u8a9e")', 2)
+end)
+
+test("trim with multibyte whitespace-like content preserved", function()
+  assert_js('"  \\u65e5\\u672c  ".trim()', "\xe6\x97\xa5\xe6\x9c\xac")
+end)
+
+test("toUpperCase preserves multibyte chars", function()
+  assert_js('"h\\u00e9llo".toUpperCase()', "H\xc3\xa9LLO")
+end)
