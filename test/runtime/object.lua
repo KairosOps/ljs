@@ -836,25 +836,33 @@ end)
 -- ============================================================================
 
 test("defineProperty throws TypeError for accessor+data (get+value)", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {get: function() { return 1; }, value: 42});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for accessor+value")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("defineProperty throws TypeError for accessor+data (set+writable)", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {set: function(v) {}, writable: true});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for set+writable")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("defineProperty throws TypeError for accessor+data (get+set+value+writable)", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {
       get: function() { return 1; },
@@ -862,7 +870,8 @@ test("defineProperty throws TypeError for accessor+data (get+set+value+writable)
       value: 42,
       writable: true
     });
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for accessor+data")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
@@ -1033,47 +1042,61 @@ end)
 -- ============================================================================
 
 test("redefine non-configurable data property with different value throws TypeError", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {value: 1, writable: false, configurable: false});
     Object.defineProperty(obj, 'x', {value: 2});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for non-configurable redefinition")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("redefine non-configurable with configurable:true throws TypeError", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {value: 1, configurable: false});
     Object.defineProperty(obj, 'x', {configurable: true});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for non-configurable redefinition")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("redefine non-configurable with different enumerable throws TypeError", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {value: 1, enumerable: false, configurable: false});
     Object.defineProperty(obj, 'x', {enumerable: true});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for enumerable change")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("redefine non-configurable non-writable as writable throws TypeError", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {value: 1, writable: false, configurable: false});
     Object.defineProperty(obj, 'x', {writable: true});
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for writable change")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
 test("redefine non-configurable accessor with different getter throws TypeError", function()
-  local ok, err = pcall(exec_js, [[
+  local ok, err = pcall(
+    exec_js,
+    [[
     var obj = {};
     Object.defineProperty(obj, 'x', {
       get: function() { return 1; },
@@ -1082,7 +1105,8 @@ test("redefine non-configurable accessor with different getter throws TypeError"
     Object.defineProperty(obj, 'x', {
       get: function() { return 2; }
     });
-  ]])
+  ]]
+  )
   assert(not ok, "expected TypeError for getter reconfiguration")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
@@ -1332,4 +1356,36 @@ test("redefine accessor descriptor adding setter preserves getter", function()
   ]]),
     42
   )
+end)
+
+-- ============================================================================
+-- delete operator on primitives
+-- ============================================================================
+
+test("delete string[0] returns true (no own property on wrapper)", function()
+  assert_js('delete "abc"[0]', true)
+end)
+
+test("delete string[100] returns true (non-existent index)", function()
+  assert_js('delete "abc"[100]', true)
+end)
+
+test("delete string.length returns true (no own property on wrapper)", function()
+  assert_js('delete "abc".length', true)
+end)
+
+test("delete number property returns true", function()
+  assert_js("delete (42).x", true)
+end)
+
+test("delete null.x throws TypeError", function()
+  local ok, err = pcall(eval_js, "delete null.x")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("delete undefined.x throws TypeError", function()
+  local ok, err = pcall(eval_js, "delete undefined.x")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
