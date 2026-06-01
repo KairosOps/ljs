@@ -77,6 +77,17 @@ _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, positi
   return cp_index
 end)
 
+local function _ljs_cp_to_byte(s, cp_index)
+  local byte_pos = 1
+  for _ = 1, cp_index do
+    if byte_pos > #s then
+      return #s
+    end
+    byte_pos = byte_pos + _ljs_utf8_byte_width(s:byte(byte_pos))
+  end
+  return byte_pos
+end
+
 local function _ljs_codepoint_at(s, cp_index)
   local byte_pos = 1
   for _ = 1, cp_index - 1 do
@@ -91,6 +102,245 @@ local function _ljs_codepoint_at(s, cp_index)
   local width = _ljs_utf8_byte_width(s:byte(byte_pos))
   return s:sub(byte_pos, byte_pos + width - 1)
 end
+
+_ljs_string_prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
+  local s = _ljs_this._ljs_data
+  local len = _ljs_utf8_len(s)
+  local int_start
+  if start_val == nil or _ljs_is_undef(start_val) then
+    int_start = 0
+  else
+    int_start = _ljs_trunc(start_val)
+    if int_start ~= int_start then
+      int_start = 0
+    end
+  end
+  local from_
+  if int_start == -math.huge then
+    from_ = 0
+  elseif int_start < 0 then
+    from_ = math.max(len + int_start, 0)
+  else
+    from_ = math.min(int_start, len)
+  end
+  local int_end
+  if end_val == nil or _ljs_is_undef(end_val) then
+    int_end = len
+  else
+    int_end = _ljs_trunc(end_val)
+  end
+  local to_
+  if int_end == -math.huge then
+    to_ = 0
+  elseif int_end < 0 then
+    to_ = math.max(len + int_end, 0)
+  else
+    to_ = math.min(int_end, len)
+  end
+  if from_ >= to_ then
+    return ""
+  end
+  local bfrom = _ljs_cp_to_byte(s, from_)
+  local bto = _ljs_cp_to_byte(s, to_)
+  return s:sub(bfrom, bto - 1)
+end)
+
+local _ljs_whitespace = {
+  [0x09] = true,
+  [0x0B] = true,
+  [0x0C] = true,
+  [0x20] = true,
+  [0xA0] = true,
+  [0x1680] = true,
+  [0x2000] = true,
+  [0x2001] = true,
+  [0x2002] = true,
+  [0x2003] = true,
+  [0x2004] = true,
+  [0x2005] = true,
+  [0x2006] = true,
+  [0x2007] = true,
+  [0x2008] = true,
+  [0x2009] = true,
+  [0x200A] = true,
+  [0x202F] = true,
+  [0x205F] = true,
+  [0x3000] = true,
+  [0xFEFF] = true,
+  [0x0A] = true,
+  [0x0D] = true,
+  [0x2028] = true,
+  [0x2029] = true,
+}
+
+_ljs_string_prototype.trim = _ljs_fn(function(_ljs_this)
+  local s = _ljs_this._ljs_data
+  if s == "" then
+    return ""
+  end
+  local cps = {}
+  local i = 1
+  while i <= #s do
+    local b = s:byte(i)
+    local w = _ljs_utf8_byte_width(b)
+    local cp
+    if w == 1 then
+      cp = b
+    elseif w == 2 then
+      cp = (b % 32) * 64 + (s:byte(i + 1) % 64)
+    elseif w == 3 then
+      cp = (b % 16) * 4096 + (s:byte(i + 1) % 64) * 64 + (s:byte(i + 2) % 64)
+    else
+      cp = (b % 8) * 262144
+        + (s:byte(i + 1) % 64) * 4096
+        + (s:byte(i + 2) % 64) * 64
+        + (s:byte(i + 3) % 64)
+    end
+    cps[#cps + 1] = { cp = cp, pos = i, width = w }
+    i = i + w
+  end
+  local first = 1
+  while first <= #cps and _ljs_whitespace[cps[first].cp] do
+    first = first + 1
+  end
+  local last = #cps
+  while last >= first and _ljs_whitespace[cps[last].cp] do
+    last = last - 1
+  end
+  if first > last then
+    return ""
+  end
+  return s:sub(cps[first].pos, cps[last].pos + cps[last].width - 1)
+end)
+
+_ljs_string_prototype.toUpperCase = _ljs_fn(function(_ljs_this)
+  local s = _ljs_this._ljs_data
+  local result = {}
+  local i = 1
+  while i <= #s do
+    local b = s:byte(i)
+    if b >= 97 and b <= 122 then
+      result[#result + 1] = string.char(b - 32)
+    else
+      local w = _ljs_utf8_byte_width(b)
+      result[#result + 1] = s:sub(i, i + w - 1)
+    end
+    i = i + _ljs_utf8_byte_width(b)
+  end
+  return table.concat(result)
+end)
+
+_ljs_string_prototype.toLowerCase = _ljs_fn(function(_ljs_this)
+  local s = _ljs_this._ljs_data
+  local result = {}
+  local i = 1
+  while i <= #s do
+    local b = s:byte(i)
+    if b >= 65 and b <= 90 then
+      result[#result + 1] = string.char(b + 32)
+    else
+      local w = _ljs_utf8_byte_width(b)
+      result[#result + 1] = s:sub(i, i + w - 1)
+    end
+    i = i + _ljs_utf8_byte_width(b)
+  end
+  return table.concat(result)
+end)
+
+_ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
+  local s = _ljs_this._ljs_data
+  if limit ~= nil then
+    limit = tonumber(limit)
+    if limit == nil or limit ~= limit or limit == math.huge or limit == -math.huge then
+      limit = 0
+    else
+      limit = math.floor(limit) % 4294967296
+      if limit < 0 then
+        limit = limit + 4294967296
+      end
+    end
+  else
+    limit = 0xFFFFFFFF
+  end
+  if limit == 0 then
+    return _ljs_new(Array)
+  end
+  if separator == nil then
+    local arr = _ljs_new(Array)
+    rawset(arr, 1, s)
+    rawset(arr, "length", 1)
+    return arr
+  end
+  separator = _ljs_tostring(separator)
+  local len = _ljs_utf8_len(s)
+  local sep_len = _ljs_utf8_len(separator)
+  if sep_len == 0 then
+    local out_len = math.min(limit, len)
+    local arr = _ljs_new(Array)
+    for i = 1, out_len do
+      rawset(arr, i, _ljs_codepoint_at(s, i))
+    end
+    rawset(arr, "length", out_len)
+    return arr
+  end
+  if s == "" then
+    local arr = _ljs_new(Array)
+    rawset(arr, 1, s)
+    rawset(arr, "length", 1)
+    return arr
+  end
+  local substrings = {}
+  local search_start = 1
+  while true do
+    local found = s:find(separator, search_start, true)
+    if not found then
+      break
+    end
+    substrings[#substrings + 1] = s:sub(search_start, found - 1)
+    if #substrings >= limit then
+      local arr = _ljs_new(Array)
+      for i = 1, #substrings do
+        rawset(arr, i, substrings[i])
+      end
+      rawset(arr, "length", #substrings)
+      return arr
+    end
+    search_start = found + #separator
+  end
+  substrings[#substrings + 1] = s:sub(search_start)
+  local arr = _ljs_new(Array)
+  for i = 1, #substrings do
+    rawset(arr, i, substrings[i])
+  end
+  rawset(arr, "length", #substrings)
+  return arr
+end)
+
+_ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replaceValue)
+  local s = _ljs_this._ljs_data
+  local searchString
+  if searchValue == nil then
+    searchString = "undefined"
+  else
+    searchString = _ljs_tostring(searchValue)
+  end
+  local replaceString
+  if replaceValue == nil then
+    replaceString = "undefined"
+  else
+    replaceString = _ljs_tostring(replaceValue)
+  end
+  if searchString == "" then
+    return replaceString .. s
+  end
+  local found = s:find(searchString, 1, true)
+  if not found then
+    return s
+  end
+  local preceding = s:sub(1, found - 1)
+  local following = s:sub(found + #searchString)
+  return preceding .. replaceString .. following
+end)
 
 _ljs_string_box_index = function(t, k)
   if k == "length" then
