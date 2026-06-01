@@ -4,7 +4,7 @@
 --
 -- hasOwnProperty uses rawget to check own properties only (no prototype chain walk).
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
-  return rawget(_ljs_this, key) ~= nil
+  return rawget(_ljs_this, _ljs_index(key)) ~= nil
 end)
 _ljs_object_prototype.valueOf = _ljs_fn(function(_ljs_this)
   return _ljs_this
