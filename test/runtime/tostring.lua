@@ -529,3 +529,112 @@ test(
 test('tostring: (42).toString(16) → "2a" (hex conversion)', function()
   assert_eq(eval_js("(42).toString(16)"), "2a")
 end)
+
+test('tostring: (255).toString(2) → "11111111" (binary)', function()
+  assert_eq(eval_js("(255).toString(2)"), "11111111")
+end)
+
+test('tostring: (255).toString(8) → "377" (octal)', function()
+  assert_eq(eval_js("(255).toString(8)"), "377")
+end)
+
+test('tostring: (10).toString(36) → "a" (base36)', function()
+  assert_eq(eval_js("(10).toString(36)"), "a")
+end)
+
+test('tostring: (35).toString(36) → "z" (base36 max digit)', function()
+  assert_eq(eval_js("(35).toString(36)"), "z")
+end)
+
+test('tostring: (0).toString(2) → "0" (zero in base 2)', function()
+  assert_eq(eval_js("(0).toString(2)"), "0")
+end)
+
+test('tostring: (-255).toString(16) → "-ff" (negative hex)', function()
+  assert_eq(eval_js("(-255).toString(16)"), "-ff")
+end)
+
+test('tostring: (123456789).toString(36) → "21i3v9" (large int base36)', function()
+  assert_eq(eval_js("(123456789).toString(36)"), "21i3v9")
+end)
+
+test('tostring: (0.5).toString(16) → "0.8" (fractional hex)', function()
+  assert_eq(eval_js("(0.5).toString(16)"), "0.8")
+end)
+
+test('tostring: (0.1).toString(16) → "0.1999999999999a" (fractional hex)', function()
+  assert_eq(eval_js("(0.1).toString(16)"), "0.1999999999999a")
+end)
+
+test('tostring: (1/3).toString(16) → "0.55555555555554" (fractional hex)', function()
+  assert_eq(eval_js("(1/3).toString(16)"), "0.55555555555554")
+end)
+
+test('tostring: (3.14159).toString(16) → "3.243f3e0370cdc" (pi hex)', function()
+  assert_eq(eval_js("(3.14159).toString(16)"), "3.243f3e0370cdc")
+end)
+
+test('tostring: (100).toString(2) → "1100100" (binary)', function()
+  assert_eq(eval_js("(100).toString(2)"), "1100100")
+end)
+
+test('tostring: (8).toString(8) → "10" (octal)', function()
+  assert_eq(eval_js("(8).toString(8)"), "10")
+end)
+
+test('tostring: (42).toString() → "42" (default radix)', function()
+  assert_eq(eval_js("(42).toString()"), "42")
+end)
+
+test('tostring: (255).toString("16") → "ff" (string radix coerced)', function()
+  assert_eq(eval_js('(255).toString("16")'), "ff")
+end)
+
+test('tostring: (10).toString(undefined) → "10" (undefined radix)', function()
+  assert_eq(eval_js("(10).toString(undefined)"), "10")
+end)
+
+test('tostring: (10).toString(2.7) → "1010" (fractional radix truncated)', function()
+  assert_eq(eval_js("(10).toString(2.7)"), "1010")
+end)
+
+test('tostring: (42).toString(1) throws RangeError', function()
+  local _, err = pcall(eval_js, "(42).toString(1)")
+  assert_eq(err.name, "RangeError")
+end)
+
+test('tostring: (42).toString(37) throws RangeError', function()
+  local _, err = pcall(eval_js, "(42).toString(37)")
+  assert_eq(err.name, "RangeError")
+end)
+
+test('tostring: (42).toString(0) throws RangeError', function()
+  local _, err = pcall(eval_js, "(42).toString(0)")
+  assert_eq(err.name, "RangeError")
+end)
+
+test('tostring: (42).toString(NaN) throws RangeError', function()
+  local _, err = pcall(eval_js, "(42).toString(NaN)")
+  assert_eq(err.name, "RangeError")
+end)
+
+test('tostring: (42).toString(Infinity) throws RangeError', function()
+  local _, err = pcall(eval_js, "(42).toString(Infinity)")
+  assert_eq(err.name, "RangeError")
+end)
+
+test('tostring: (-0).toString(16) → "0" (negative zero)', function()
+  assert_eq(eval_js("(-0).toString(16)"), "0")
+end)
+
+test('tostring: (NaN).toString(16) → "NaN"', function()
+  assert_eq(eval_js("(NaN).toString(16)"), "NaN")
+end)
+
+test('tostring: (Infinity).toString(16) → "Infinity"', function()
+  assert_eq(eval_js("(Infinity).toString(16)"), "Infinity")
+end)
+
+test('tostring: (-Infinity).toString(16) → "-Infinity"', function()
+  assert_eq(eval_js("(-Infinity).toString(16)"), "-Infinity")
+end)
