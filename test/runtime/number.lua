@@ -220,3 +220,11 @@ end)
 test("Number.parseFloat === parseFloat is true", function()
   assert_eq(eval_js("Number.parseFloat === parseFloat"), true)
 end)
+
+-- ============================================================================
+-- Number.prototype.toFixed (ECMA-262 §21.1.3.3)
+-- ============================================================================
+
+test("Number.prototype.toFixed: (3.14159).toFixed(2) returns '3.14'", function()
+  assert_eq(exec_js("return (3.14159).toFixed(2);"), "3.14")
+end)
