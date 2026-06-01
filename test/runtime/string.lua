@@ -288,3 +288,188 @@ end)
 test("indexOf fractional position truncated toward zero", function()
   assert_js('"hello".indexOf("o", 3.9)', 4)
 end)
+
+-- String.prototype.slice
+test("slice basic", function()
+  assert_js('"hello world".slice(0, 5)', "hello")
+end)
+
+test("slice no end", function()
+  assert_js('"hello world".slice(6)', "world")
+end)
+
+test("slice negative start", function()
+  assert_js('"hello world".slice(-5)', "world")
+end)
+
+test("slice negative end", function()
+  assert_js('"hello world".slice(0, -6)', "hello")
+end)
+
+test("slice both negative", function()
+  assert_js('"hello world".slice(-5, -1)', "worl")
+end)
+
+test("slice from >= to returns empty", function()
+  assert_js('"hello".slice(3, 1)', "")
+end)
+
+test("slice no args returns whole string", function()
+  assert_js('"hello".slice()', "hello")
+end)
+
+test("slice with undefined end", function()
+  assert_js('"hello".slice(1, undefined)', "ello")
+end)
+
+test("slice NaN start treated as 0", function()
+  assert_js('"hello".slice(NaN)', "hello")
+end)
+
+test("slice -Infinity start treated as 0", function()
+  assert_js('"hello".slice(-Infinity)', "hello")
+end)
+
+test("slice Infinity start clamped to length", function()
+  assert_js('"hello".slice(Infinity)', "")
+end)
+
+-- String.prototype.trim
+test("trim both sides", function()
+  assert_js('"  hi  ".trim()', "hi")
+end)
+
+test("trim leading only", function()
+  assert_js('"  hi".trim()', "hi")
+end)
+
+test("trim trailing only", function()
+  assert_js('"hi  ".trim()', "hi")
+end)
+
+test("trim tabs and newlines", function()
+  assert_js('"\\thi\\n".trim()', "hi")
+end)
+
+test("trim empty after trim", function()
+  assert_js('"   ".trim()', "")
+end)
+
+test("trim no whitespace", function()
+  assert_js('"hello".trim()', "hello")
+end)
+
+test("trim empty string", function()
+  assert_js('"".trim()', "")
+end)
+
+-- String.prototype.toUpperCase
+test("toUpperCase basic", function()
+  assert_js('"hello".toUpperCase()', "HELLO")
+end)
+
+test("toUpperCase already upper", function()
+  assert_js('"HELLO".toUpperCase()', "HELLO")
+end)
+
+test("toUpperCase mixed", function()
+  assert_js('"Hello World".toUpperCase()', "HELLO WORLD")
+end)
+
+test("toUpperCase with numbers", function()
+  assert_js('"abc123".toUpperCase()', "ABC123")
+end)
+
+test("toUpperCase empty string", function()
+  assert_js('"".toUpperCase()', "")
+end)
+
+-- String.prototype.toLowerCase
+test("toLowerCase basic", function()
+  assert_js('"HELLO".toLowerCase()', "hello")
+end)
+
+test("toLowerCase already lower", function()
+  assert_js('"hello".toLowerCase()', "hello")
+end)
+
+test("toLowerCase mixed", function()
+  assert_js('"Hello World".toLowerCase()', "hello world")
+end)
+
+test("toLowerCase with numbers", function()
+  assert_js('"ABC123".toLowerCase()', "abc123")
+end)
+
+test("toLowerCase empty string", function()
+  assert_js('"".toLowerCase()', "")
+end)
+
+-- String.prototype.split
+test("split by comma", function()
+  assert_eq(exec_js('return "a,b,c".split(",").length;'), 3)
+  assert_eq(exec_js('return "a,b,c".split(",")[0];'), "a")
+  assert_eq(exec_js('return "a,b,c".split(",")[1];'), "b")
+  assert_eq(exec_js('return "a,b,c".split(",")[2];'), "c")
+end)
+
+test("split by empty string", function()
+  assert_eq(exec_js('return "abc".split("").length;'), 3)
+  assert_eq(exec_js('return "abc".split("")[0];'), "a")
+  assert_eq(exec_js('return "abc".split("")[1];'), "b")
+  assert_eq(exec_js('return "abc".split("")[2];'), "c")
+end)
+
+test("split with limit", function()
+  assert_eq(exec_js('return "a,b,c,d".split(",", 2).length;'), 2)
+  assert_eq(exec_js('return "a,b,c,d".split(",", 2)[0];'), "a")
+  assert_eq(exec_js('return "a,b,c,d".split(",", 2)[1];'), "b")
+end)
+
+test("split undefined separator", function()
+  assert_eq(exec_js('return "a,b,c".split(undefined).length;'), 1)
+  assert_eq(exec_js('return "a,b,c".split(undefined)[0];'), "a,b,c")
+end)
+
+test("split no match", function()
+  assert_eq(exec_js('return "abc".split("x").length;'), 1)
+  assert_eq(exec_js('return "abc".split("x")[0];'), "abc")
+end)
+
+test("split empty string with non-empty separator", function()
+  assert_eq(exec_js('return "".split(",").length;'), 1)
+  assert_eq(exec_js('return "".split(",")[0];'), "")
+end)
+
+test("split with empty string separator", function()
+  assert_eq(exec_js('return "".split("").length;'), 0)
+end)
+
+test("split limit 0 returns empty array", function()
+  assert_eq(exec_js('return "a,b,c".split(",", 0).length;'), 0)
+end)
+
+-- String.prototype.replace
+test("replace basic", function()
+  assert_js('"hello".replace("l", "r")', "herlo")
+end)
+
+test("replace no match", function()
+  assert_js('"hello".replace("x", "r")', "hello")
+end)
+
+test("replace replaces first occurrence only", function()
+  assert_js('"aaa".replace("a", "b")', "baa")
+end)
+
+test("replace with empty string", function()
+  assert_js('"hello".replace("l", "")', "helo")
+end)
+
+test("replace search is empty string", function()
+  assert_js('"abc".replace("", "x")', "xabc")
+end)
+
+test("replace no arguments returns original", function()
+  assert_js('"hello".replace()', "hello")
+end)
