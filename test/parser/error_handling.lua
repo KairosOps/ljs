@@ -402,6 +402,88 @@ end)
 -- Catches: a parser bug that returns a raw sub-expression or helper table
 -- without wrapping it in a proper AST node.
 
+-- ============================================================================
+-- ASI RESTRICTED PRODUCTIONS: return/throw with LineTerminator
+-- ECMA-262 §12.10.1: return and throw are restricted productions.
+-- A LineTerminator between the keyword and its expression triggers ASI.
+-- ============================================================================
+
+test("return with newline is bare return (ASI)", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("function f() { return\n1; }")
+  local fn = ast.body[1]
+  local ret = fn.body.body[1]
+  assert_eq(ret.type, "ReturnStatement")
+  assert(ret.argument == nil, "return\\n1 should have nil argument")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("return with newline produces expression statement after", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("function f() { return\n1; }")
+  local fn = ast.body[1]
+  assert_eq(#fn.body.body, 2, "should have return + expression statement")
+  assert_eq(fn.body.body[2].type, "ExpressionStatement")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("return same line still works normally", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("function f() { return 1; }")
+  local fn = ast.body[1]
+  local ret = fn.body.body[1]
+  assert_eq(ret.type, "ReturnStatement")
+  assert(ret.argument ~= nil, "return 1 should have argument")
+  assert_eq(ret.argument.type, "NumberLiteral")
+  assert_eq(ret.argument.value, 1)
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("return with newline and expression still works", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("function f() { return\n1 + 2; }")
+  local fn = ast.body[1]
+  local ret = fn.body.body[1]
+  assert_eq(ret.type, "ReturnStatement")
+  assert(ret.argument == nil, "return\\n1+2 should have nil argument")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("throw with newline is parse error", function()
+  check_parse_err(
+    "function f() { throw\nnew Error(); }",
+    "Illegal newline after throw",
+    1,
+    19,
+    "throw newline"
+  )
+end)
+
+test("throw same line still works normally", function()
+  local ast = parser.parse("try { throw new Error(); } catch (e) {}")
+  assert(ast ~= nil, "throw on same line should parse")
+end)
+
+test("return at end of function with newline before rbrace", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("function f() { return\n}")
+  local fn = ast.body[1]
+  local ret = fn.body.body[1]
+  assert_eq(ret.type, "ReturnStatement")
+  assert(ret.argument == nil, "return before } should have nil argument")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("return with multiline comment containing newline is bare return", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("function f() { return/*\n*/1; }")
+  local fn = ast.body[1]
+  local ret = fn.body.body[1]
+  assert_eq(ret.type, "ReturnStatement")
+  assert(ret.argument == nil, "return/*\\n*/1 should have nil argument")
+  ---@diagnostic enable: need-check-nil
+end)
+
 test("all AST nodes have a type field for diverse programs", function()
   local function check_types(node, path)
     if type(node) ~= "table" then
