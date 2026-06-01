@@ -26,6 +26,18 @@ local utf8 = require("ljs.utf8")
 local _ljs_codepoint_to_utf8 = utf8.codepoint_to_utf8
 local _ljs_utf8_len = utf8.len
 
+local function _ljs_utf8_byte_width(b)
+  if b >= 240 then
+    return 4
+  elseif b >= 224 then
+    return 3
+  elseif b >= 192 then
+    return 2
+  else
+    return 1
+  end
+end
+
 _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, position)
   local s = _ljs_this._ljs_data
   if type(searchString) == "nil" then
@@ -50,16 +62,7 @@ _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, positi
   end
   local byte_pos = 1
   for _ = 1, pos do
-    local b = s:byte(byte_pos)
-    if b >= 240 then
-      byte_pos = byte_pos + 4
-    elseif b >= 224 then
-      byte_pos = byte_pos + 3
-    elseif b >= 192 then
-      byte_pos = byte_pos + 2
-    else
-      byte_pos = byte_pos + 1
-    end
+    byte_pos = byte_pos + _ljs_utf8_byte_width(s:byte(byte_pos))
   end
   local found = s:find(searchString, byte_pos, true)
   if not found then
@@ -68,16 +71,7 @@ _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, positi
   local cp_index = 0
   local i = 1
   while i < found do
-    local b = s:byte(i)
-    if b >= 240 then
-      i = i + 4
-    elseif b >= 224 then
-      i = i + 3
-    elseif b >= 192 then
-      i = i + 2
-    else
-      i = i + 1
-    end
+    i = i + _ljs_utf8_byte_width(s:byte(i))
     cp_index = cp_index + 1
   end
   return cp_index
