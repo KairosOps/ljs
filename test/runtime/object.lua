@@ -62,6 +62,18 @@ test("Object.keys on array returns 0-based string indices", function()
   assert_eq(arr[3], "2")
 end)
 
+test("Object.keys on array-like object returns string keys", function()
+  local arr = exec_js([[
+    var o = {};
+    o[0] = "a";
+    o.length = 1;
+    return Object.keys(o);
+  ]])
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], "0")
+  assert_eq(arr[2], "length")
+end)
+
 -- ============================================================================
 -- Object.values
 -- ============================================================================

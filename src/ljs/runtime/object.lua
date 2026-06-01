@@ -25,10 +25,21 @@ local function _ljs_own_keys(obj)
       end
     end
   else
+    local num_keys = {}
+    local str_keys = {}
     for k in pairs(obj) do
-      if type(k) == "string" and not _ljs_internal_keys[k] then
-        keys[#keys + 1] = k
+      if type(k) == "number" and math.floor(k) == k and k >= 1 then
+        num_keys[#num_keys + 1] = k
+      elseif type(k) == "string" and not _ljs_internal_keys[k] then
+        str_keys[#str_keys + 1] = k
       end
+    end
+    table.sort(num_keys)
+    for i = 1, #num_keys do
+      keys[#keys + 1] = tostring(num_keys[i] - 1)
+    end
+    for i = 1, #str_keys do
+      keys[#keys + 1] = str_keys[i]
     end
   end
   return keys
@@ -44,10 +55,23 @@ local function _ljs_own_entries(obj)
       end
     end
   else
+    local num_entries = {}
+    local str_entries = {}
     for k in pairs(obj) do
-      if type(k) == "string" and not _ljs_internal_keys[k] then
-        entries[#entries + 1] = { k, rawget(obj, k) }
+      if type(k) == "number" and math.floor(k) == k and k >= 1 then
+        num_entries[#num_entries + 1] = { k, rawget(obj, k) }
+      elseif type(k) == "string" and not _ljs_internal_keys[k] then
+        str_entries[#str_entries + 1] = { k, rawget(obj, k) }
       end
+    end
+    table.sort(num_entries, function(a, b)
+      return a[1] < b[1]
+    end)
+    for i = 1, #num_entries do
+      entries[#entries + 1] = { tostring(num_entries[i][1] - 1), num_entries[i][2] }
+    end
+    for i = 1, #str_entries do
+      entries[#entries + 1] = str_entries[i]
     end
   end
   return entries
