@@ -620,9 +620,17 @@ function P.for_in_from_left(stream, left, kw)
   return ast.for_in_statement(left, right, body, kw)
 end
 
+local function line_terminator_before(stream, prev_token)
+  local next_token = stream.peek()
+  return next_token.line > prev_token.line
+end
+
 --- Parse throw: throw expression;
 function P.throw_statement(stream)
   local kw = stream.consume(TOKEN.THROW)
+  if line_terminator_before(stream, kw) then
+    parse_error("Illegal newline after throw", kw.line, kw.col)
+  end
   local argument = P.expression(stream)
   if stream.is(TOKEN.SEMICOLON) then
     stream.advance()
@@ -774,11 +782,13 @@ end
 
 --- Parse return: return expression?;
 -- Bare return (no expression) is allowed — argument will be nil.
--- Heuristic: if next token is ; or }, there's no expression.
+-- Heuristic: if next token is ; or }, or on a different line (ASI restricted production).
 function P.return_statement(stream)
   local kw = stream.consume(TOKEN.RETURN)
   local argument = nil
-  if not stream.is(TOKEN.SEMICOLON) and not stream.is(TOKEN.RBRACE) then
+  if not line_terminator_before(stream, kw)
+    and not stream.is(TOKEN.SEMICOLON)
+    and not stream.is(TOKEN.RBRACE) then
     argument = P.expression(stream)
   end
   if stream.is(TOKEN.SEMICOLON) then
