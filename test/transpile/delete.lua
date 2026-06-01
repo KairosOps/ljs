@@ -9,33 +9,33 @@ local transpile_ok, expr_code, emit_ok = H.transpile_ok, H.expr_code, H.emit_ok
 
 test("delete obj.prop (statement)", function()
   local code = transpile_ok("delete obj.prop;")
-  assert(code:find('_ljs_delete(obj, "prop")', 1, true), "expected _ljs_delete call")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete call")
 end)
 
 test("delete obj[key] (statement)", function()
   local code = transpile_ok("delete obj[key];")
-  assert(code:find("_ljs_delete(obj, _ljs_index(key))", 1, true), "expected _ljs_delete call")
+  assert(code:find("_ljs_delete(_ljs_to_object(obj), _ljs_index(key))", 1, true), "expected _ljs_delete call")
 end)
 
 test("delete obj['str'] (statement, string computed)", function()
   local code = transpile_ok('delete obj["str"];')
-  assert(code:find('_ljs_delete(obj, "str")', 1, true), "expected _ljs_delete call")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "str")', 1, true), "expected _ljs_delete call")
 end)
 
 test("delete arr[0] (statement, numeric index)", function()
   local code = transpile_ok("delete arr[0];")
-  assert(code:find("_ljs_delete(arr, (0) + 1)", 1, true), "expected _ljs_delete call")
+  assert(code:find("_ljs_delete(_ljs_to_object(arr), (0) + 1)", 1, true), "expected _ljs_delete call")
 end)
 
 test("delete a.b.c (nested member)", function()
   local code = transpile_ok("delete a.b.c;")
-  assert(code:find('_ljs_delete(_ljs_to_object(a).b, "c")', 1, true), "expected _ljs_delete call")
+  assert(code:find('_ljs_delete(_ljs_to_object(_ljs_to_object(a).b), "c")', 1, true), "expected _ljs_delete call")
 end)
 
 test("delete getObj().prop (call result member)", function()
   local code = transpile_ok("delete getObj().prop;")
   assert(
-    code:find('_ljs_delete(_ljs_call(getObj), "prop")', 1, true),
+    code:find('_ljs_delete(_ljs_to_object(_ljs_call(getObj)), "prop")', 1, true),
     "expected _ljs_delete with _ljs_call"
   )
   assert(code:find("local function _ljs_call"), "expected _ljs_call helper")
@@ -65,17 +65,17 @@ end)
 
 test("let r = delete obj.prop (expression context)", function()
   local code = expr_code("let r = delete obj.prop")
-  assert_eq(code, 'local r = _ljs_delete(obj, "prop")')
+  assert_eq(code, 'local r = _ljs_delete(_ljs_to_object(obj), "prop")')
 end)
 
 test("let r = delete obj[key] (expression, computed)", function()
   local code = expr_code("let r = delete obj[key]")
-  assert_eq(code, "local r = _ljs_delete(obj, _ljs_index(key))")
+  assert_eq(code, "local r = _ljs_delete(_ljs_to_object(obj), _ljs_index(key))")
 end)
 
 test("let r = delete arr[0] (expression, numeric)", function()
   local code = expr_code("let r = delete arr[0]")
-  assert_eq(code, "local r = _ljs_delete(arr, (0) + 1)")
+  assert_eq(code, "local r = _ljs_delete(_ljs_to_object(arr), (0) + 1)")
 end)
 
 test("let r = delete x (expression, identifier — true)", function()
@@ -95,7 +95,7 @@ end)
 
 test("result = delete obj.prop (assignment RHS)", function()
   local code = expr_code("result = delete obj.prop")
-  assert_eq(code, 'result = _ljs_delete(obj, "prop")')
+  assert_eq(code, 'result = _ljs_delete(_ljs_to_object(obj), "prop")')
 end)
 
 test("x += delete y (compound assignment RHS)", function()
@@ -105,12 +105,12 @@ end)
 
 test("delete in binary: delete obj.prop + 1", function()
   local code = expr_code("delete obj.prop + 1")
-  assert_eq(code, '_ljs_add(_ljs_delete(obj, "prop"), 1)')
+  assert_eq(code, '_ljs_add(_ljs_delete(_ljs_to_object(obj), "prop"), 1)')
 end)
 
 test("delete in binary: delete obj.prop === true", function()
   local code = expr_code("delete obj.prop === true")
-  assert_eq(code, 'local _ = _ljs_strict_eq(_ljs_delete(obj, "prop"), true)')
+  assert_eq(code, 'local _ = _ljs_strict_eq(_ljs_delete(_ljs_to_object(obj), "prop"), true)')
 end)
 
 test("delete in logical: delete x && delete y", function()
@@ -125,28 +125,28 @@ test("delete in logical: delete obj.prop || delete y", function()
   local code = expr_code("delete obj.prop || delete y")
   assert_eq(
     code,
-    '(function() local _ljs_v = _ljs_delete(obj, "prop"); if _ljs_to_boolean(_ljs_v) then return _ljs_v else return true end end)()'
+    '(function() local _ljs_v = _ljs_delete(_ljs_to_object(obj), "prop"); if _ljs_to_boolean(_ljs_v) then return _ljs_v else return true end end)()'
   )
 end)
 
 test("delete in ternary: delete obj.prop ? 1 : 0", function()
   assert_eq(
     expr_code("let r = delete obj.prop ? 1 : 0;"),
-    'local r = (function() if _ljs_to_boolean(_ljs_delete(obj, "prop")) then return 1 else return 0 end end)()'
+    'local r = (function() if _ljs_to_boolean(_ljs_delete(_ljs_to_object(obj), "prop")) then return 1 else return 0 end end)()'
   )
 end)
 
 test("delete in ternary: flag ? delete obj.prop : delete y", function()
   assert_eq(
     expr_code("let r = flag ? delete obj.prop : delete y;"),
-    'local r = (function() if _ljs_to_boolean(flag) then return _ljs_delete(obj, "prop") else return true end end)()'
+    'local r = (function() if _ljs_to_boolean(flag) then return _ljs_delete(_ljs_to_object(obj), "prop") else return true end end)()'
   )
 end)
 
 test("delete in if condition", function()
   local code = transpile_ok("if (delete obj.prop) { x; }")
   assert(
-    code:find('if _ljs_to_boolean(_ljs_delete(obj, "prop")) then', 1, true),
+    code:find('if _ljs_to_boolean(_ljs_delete(_ljs_to_object(obj), "prop")) then', 1, true),
     "expected if with _ljs_delete"
   )
 end)
@@ -154,32 +154,32 @@ end)
 test("delete in while condition", function()
   local code = transpile_ok("while (delete obj.prop) { x; }")
   assert(
-    code:find('while _ljs_to_boolean(_ljs_delete(obj, "prop")) do', 1, true),
+    code:find('while _ljs_to_boolean(_ljs_delete(_ljs_to_object(obj), "prop")) do', 1, true),
     "expected while with _ljs_delete"
   )
 end)
 
 test("delete in return statement", function()
   local code = transpile_ok("function f() { return delete obj.prop; }")
-  assert(code:find('return _ljs_delete(obj, "prop")', 1, true), "expected return with _ljs_delete")
+  assert(code:find('return _ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected return with _ljs_delete")
 end)
 
 test("delete in throw statement", function()
   local code = transpile_ok("throw delete obj.prop;")
   assert(
-    code:find('error(_ljs_delete(obj, "prop"), 0)', 1, true),
+    code:find('error(_ljs_delete(_ljs_to_object(obj), "prop"), 0)', 1, true),
     "expected error with _ljs_delete"
   )
 end)
 
 test("delete in array element", function()
   local code = expr_code("[delete obj.prop]")
-  assert_eq(code, '_ljs_arr_lit(_ljs_delete(obj, "prop"))')
+  assert_eq(code, '_ljs_arr_lit(_ljs_delete(_ljs_to_object(obj), "prop"))')
 end)
 
 test("delete in object value", function()
   local code = expr_code("({a: delete obj.prop})")
-  assert_eq(code, '_ljs_object({a = _ljs_delete(obj, "prop")})')
+  assert_eq(code, '_ljs_object({a = _ljs_delete(_ljs_to_object(obj), "prop")})')
 end)
 
 test("!delete x (unary NOT of delete)", function()
@@ -209,25 +209,25 @@ end)
 
 test("multiple delete member statements", function()
   local code = transpile_ok("delete obj.a; delete obj.b;")
-  assert(code:find('_ljs_delete(obj, "a")', 1, true), "expected _ljs_delete obj.a")
-  assert(code:find('_ljs_delete(obj, "b")', 1, true), "expected _ljs_delete obj.b")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "a")', 1, true), "expected _ljs_delete obj.a")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "b")', 1, true), "expected _ljs_delete obj.b")
 end)
 
 test("delete member in for loop init", function()
   local code = transpile_ok("for (delete obj.prop; x; y) {}")
-  assert(code:find('_ljs_delete(obj, "prop")', 1, true), "expected _ljs_delete in init")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete in init")
   assert(code:find("while _ljs_to_boolean(x) do", 1, true), "expected while")
 end)
 
 test("delete member in do-while body", function()
   local code = transpile_ok("do { delete obj.prop; } while (x);")
-  assert(code:find('_ljs_delete(obj, "prop")', 1, true), "expected _ljs_delete in body")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete in body")
   assert(code:find("until not _ljs_to_boolean(x)", 1, true), "expected until")
 end)
 
 test("delete member in switch case", function()
   local code = transpile_ok("switch (x) { case 1: delete obj.prop; }")
-  assert(code:find('_ljs_delete(obj, "prop")', 1, true), "expected _ljs_delete in case")
+  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete in case")
   assert(code:find("_ljs_sw == 1", 1, true), "expected case comparison")
 end)
 
