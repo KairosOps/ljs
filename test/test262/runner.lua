@@ -1,4 +1,5 @@
 local fm = require("test.test262.frontmatter")
+local lfs = require("lfs")
 local ljs = require("ljs.transpile")
 
 local M = {}
@@ -259,15 +260,29 @@ end
 local function discover_tests(test262_dir, suite)
   local tests = {}
   local dir = test262_dir .. "/" .. suite
-  local p = io.popen(string.format('find "%s" -name "*.js" -not -name "*_FIXTURE*" -sort 2>/dev/null', dir))
-  if not p then
-    return tests
+  local function walk(d)
+    local ok, iter, obj = pcall(lfs.dir, d)
+    if not ok then return end
+    for entry in iter, obj do
+      if entry ~= "." and entry ~= ".." then
+        local full = d .. "/" .. entry
+        local attrs = lfs.attributes(full)
+        if attrs then
+          if attrs.mode == "directory" then
+            walk(full)
+          elseif attrs.mode == "file"
+            and entry:match("%.js$")
+            and not entry:match("_FIXTURE")
+          then
+            local rel = full:sub(#test262_dir + 2)
+            tests[#tests + 1] = { path = full, rel = rel }
+          end
+        end
+      end
+    end
   end
-  for path in p:lines() do
-    local rel = path:sub(#test262_dir + 2)
-    table.insert(tests, { path = path, rel = rel })
-  end
-  p:close()
+  walk(dir)
+  table.sort(tests, function(a, b) return a.path < b.path end)
   return tests
 end
 
@@ -311,12 +326,22 @@ local function run_single_test(test262_dir, test)
 
   local js_code = build_test_js(test262_dir, meta, source)
 
-  local lua_code, parse_err = ljs.transpile_source(js_code)
+  local ok, lua_code_or_err = pcall(ljs.transpile_source, js_code)
+  if not ok then
+    if meta.negative and meta.negative.phase == "parse" then
+      return "pass", nil
+    end
+    local msg = type(lua_code_or_err) == "table"
+      and tostring(lua_code_or_err.message or lua_code_or_err)
+      or tostring(lua_code_or_err):match("^[^\n]*")
+    return "parse_error", msg
+  end
+  local lua_code = lua_code_or_err
   if not lua_code then
     if meta.negative and meta.negative.phase == "parse" then
       return "pass", nil
     end
-    return "parse_error", tostring(parse_err.message or parse_err)
+    return "parse_error", "transpile returned nil"
   end
 
   if meta.negative and meta.negative.phase == "parse" then

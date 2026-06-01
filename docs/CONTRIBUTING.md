@@ -8,6 +8,26 @@ make test
 
 All tests must pass (exit code 0). The test runner automatically discovers and runs all test files in `test/` subdirectories.
 
+## Running test262 conformance suite
+
+The test262 suite is included as a git submodule. For first-time setup:
+
+```sh
+git submodule update --init
+```
+
+Run the suite:
+
+```sh
+make test262
+```
+
+For verbose output showing each test result:
+
+```sh
+make test262 VERBOSE=-v
+```
+
 ## Test structure
 
 Tests live under `test/` organized by module (parser, transpile, codegen). One file per feature, lowercase with underscores. Helpers are in `test/helpers/` — parser utilities (`assert_parse_ok`, `assert_parse_fail`, `assert_parse_error`, `assert_tok`, `assert_tokenize_error`) and transpile utilities (`transpile_ok`, `run_js`).
