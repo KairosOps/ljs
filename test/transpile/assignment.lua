@@ -205,7 +205,7 @@ test("compound assignment mixed with spread args", function()
     sum(x += 1, ...[2, 3]);
     console.log(x);
   ]])
-  assert_eq(output, "12\n6\n")
+  assert_eq(output, "11\n6\n")
 end)
 
 test("compound assignment as sole arg with spread in same call", function()

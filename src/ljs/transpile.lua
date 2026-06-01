@@ -3218,12 +3218,15 @@ end
 
 local function emit_spread_args(nodes, indent, ctx)
   local args = {}
+  local spread_ctx = {}
+  for k, v in pairs(ctx) do spread_ctx[k] = v end
+  spread_ctx.force_expr = true
   for _, n in ipairs(nodes) do
     if n.type == ast.TYPE_SPREAD_ELEMENT then
-      args[#args + 1] = emit(n.argument, indent, ctx)
+      args[#args + 1] = emit(n.argument, indent, spread_ctx)
       args[#args + 1] = "true"
     else
-      args[#args + 1] = emit(n, indent, ctx)
+      args[#args + 1] = emit(n, indent, spread_ctx)
       args[#args + 1] = "false"
     end
   end
