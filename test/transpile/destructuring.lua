@@ -141,6 +141,11 @@ test("rest in bare array destructuring assignment (#181)", function()
   assert_eq(out, "1 2 3\n")
 end)
 
+test("rest in array destructuring assignment with $ identifier", function()
+  local out = run_js("let $rest; [...$rest] = [1, 2, 3];\nconsole.log($rest[0], $rest[1]);")
+  assert_eq(out, "1 2\n")
+end)
+
 test("destructuring assignment expression context — IIFE (#181)", function()
   local code = transpile_ok("let a, b; while ([a, b] = [1, 2]) { break; }")
   assert(code:find("function()", 1, true), "expected IIFE for expression context")

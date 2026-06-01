@@ -639,6 +639,24 @@ test("$DONOTEVALUATE tokenizes as identifier", function()
   assert_eq(output:match("^%S+"), "true")
 end)
 
+test("$ chain assignment $x = $y = 5", function()
+  local output = run_js([[
+    let $x, $y;
+    $x = $y = 5;
+    console.log($x, $y);
+  ]])
+  assert_eq(output:match("^%S+"), "5")
+end)
+
+test("$ compound-in-chain $y = $x += 5", function()
+  local output = run_js([[
+    let $x = 10, $y;
+    $y = $x += 5;
+    console.log($y, $x);
+  ]])
+  assert_eq(output:match("^%S+"), "15")
+end)
+
 -- ============================================================================
 -- Computed member key eval order (#403)
 -- Per ECMA-262 §13.15.2: key expression evaluated during LHS eval, not PutValue

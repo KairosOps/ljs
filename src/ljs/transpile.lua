@@ -1694,11 +1694,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   for _, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       preamble = preamble
-        .. cg.local_decl(
-          cg.mangle_ident(p.argument.name),
-          cg.call("_ljs_arr_lit", { "..." }),
-          indent + 1
-        )
+        .. cg.local_decl(p.argument.name, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
     elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not is_pattern(p.left) then
       local pname = cg.mangle_ident(p.left.name)
       local default_code = emit(p.right, indent + 1, ctx)
@@ -1952,7 +1948,7 @@ local function emit_binding(target, access, indent, ctx, out, kind)
     else
       scope_declare(ctx, target.name, kind)
     end
-    out[#out + 1] = cg.local_decl(cg.mangle_ident(target.name), access, indent)
+    out[#out + 1] = cg.local_decl(target.name, access, indent)
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
     local default_expr = emit(target.right, indent, ctx)
@@ -1964,7 +1960,7 @@ local function emit_binding(target, access, indent, ctx, out, kind)
       local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
       if is_fwd then
         if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-          error("SyntaxError: Identifier '" .. var_name .. "' has already been declared", 0)
+          error("SyntaxError: Identifier '" .. inner.name .. "' has already been declared", 0)
         end
         scope[inner.name] = kind
       else
@@ -2134,8 +2130,10 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
           end
         end
         local keys_expr = cg.array(collected)
-        out[#out + 1] =
-          cg.expr_stmt(cg.binop("=", rest_name, cg.call("_ljs_rest", { boxed, keys_expr })), indent)
+        out[#out + 1] = cg.expr_stmt(
+          cg.binop("=", cg.mangle_ident(rest_name), cg.call("_ljs_rest", { boxed, keys_expr })),
+          indent
+        )
       else
         local key_str
         if prop_node.key.type == ast.TYPE_IDENTIFIER then
@@ -2161,7 +2159,7 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
         out[#out + 1] = cg.expr_stmt(
           cg.binop(
             "=",
-            rest_name,
+            cg.mangle_ident(rest_name),
             cg.iife({
               cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
               "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
@@ -3079,7 +3077,7 @@ end
 
 ref_lhs = function(r)
   if r.name then
-    return r.name
+    return cg.mangle_ident(r.name)
   end
   if r.key_tmp then
     return cg.member_index(r.tmp, r.key_tmp)
