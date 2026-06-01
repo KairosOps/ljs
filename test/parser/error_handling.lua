@@ -454,7 +454,7 @@ test("throw with newline is parse error", function()
     "function f() { throw\nnew Error(); }",
     "Illegal newline after throw",
     1,
-    19,
+    16,
     "throw newline"
   )
 end)
