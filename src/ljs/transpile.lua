@@ -2252,11 +2252,12 @@ gen.VariableDeclaration = function(node, indent, ctx)
         else
           inferred_name = cg.string(decl.name.name)
         end
+        local len = tostring(expected_arg_count(init.params))
         if not is_fwd then
           out[#out + 1] = cg.local_decl(decl.name.name, nil, indent)
         end
         out[#out + 1] = cg.expr_stmt(
-          cg.binop("=", decl.name.name, cg.call(wrapper, { fn, inferred_name })),
+          cg.binop("=", decl.name.name, cg.call(wrapper, { fn, inferred_name, len })),
           indent
         )
       else

@@ -49,3 +49,15 @@ end)
 test("bind: bound function .length is max(target.length - boundArgs, 0)", function()
   assert_eq(eval_js([[(function(a, b, c) {}).bind(null, 1).length]]), 2)
 end)
+
+test("Function.prototype.length is non-writable", function()
+  exec_js([[Function.prototype.length = 99;]])
+  assert_eq(eval_js([[Function.prototype.length]]), 0)
+end)
+
+test("function .length is non-writable", function()
+  assert_eq(
+    eval_js([[(function() { var f = function(a, b) {}; f.length = 99; return f.length; })()]]),
+    2
+  )
+end)
