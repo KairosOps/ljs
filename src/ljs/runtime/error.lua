@@ -3,9 +3,12 @@
 -- The constructor is built with _ljs_ctor(nil) then has .prototype replaced to point
 -- at the subclass prototype (not the default _ljs_object_prototype).
 local Error = _ljs_ctor(function(_ljs_this, message)
-  _ljs_this.message = message
+  if not _ljs_is_undef(message) then
+    _ljs_this.message = message
+  end
 end)
 Error.prototype.name = "Error"
+Error.prototype.message = ""
 Error.prototype.toString = _ljs_fn(function(_ljs_this)
   local name = _ljs_this.name
   if _ljs_is_undef(name) then
@@ -30,7 +33,9 @@ local function _ljs_error_subclass(name)
   local prototype = setmetatable({}, { __index = Error.prototype })
   prototype.name = name
   local Ctor = _ljs_ctor(function(_ljs_this, message)
-    _ljs_this.message = message
+    if not _ljs_is_undef(message) then
+      _ljs_this.message = message
+    end
   end)
   Ctor.prototype = prototype
   prototype.constructor = Ctor

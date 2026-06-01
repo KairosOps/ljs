@@ -18,8 +18,24 @@ test("new Error sets name", function()
 end)
 
 test("new Error without message", function()
-  assert_eq(exec_js("return new Error().message === undefined;"), true)
+  assert_eq(exec_js("return new Error().message === '';"), true)
+  assert_eq(exec_js("return new Error().hasOwnProperty('message');"), false)
   assert_eq(exec_js("return new Error().name;"), "Error")
+end)
+
+test("Error.prototype.message is empty string", function()
+  assert_js("Error.prototype.message", "")
+end)
+
+test("Error subclasses without message", function()
+  assert_eq(exec_js("return new TypeError().message === '';"), true)
+  assert_eq(exec_js("return new TypeError().hasOwnProperty('message');"), false)
+  assert_eq(exec_js("return new RangeError().message === '';"), true)
+  assert_eq(exec_js("return new RangeError().hasOwnProperty('message');"), false)
+  assert_eq(exec_js("return new SyntaxError().message === '';"), true)
+  assert_eq(exec_js("return new SyntaxError().hasOwnProperty('message');"), false)
+  assert_eq(exec_js("return new ReferenceError().message === '';"), true)
+  assert_eq(exec_js("return new ReferenceError().hasOwnProperty('message');"), false)
 end)
 
 -- ============================================================================
