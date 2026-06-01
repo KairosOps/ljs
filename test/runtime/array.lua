@@ -297,6 +297,30 @@ test("join with nested arrays", function()
   assert_eq(exec_js("return [1, [2, 3]].join();"), "1,2,3")
 end)
 
+test("join converts null to empty string", function()
+  assert_eq(exec_js("return [1, null, 2].join();"), "1,,2")
+end)
+
+test("join with null and custom separator", function()
+  assert_eq(exec_js("return [null, null].join('-');"), "-")
+end)
+
+test("join converts undefined to empty string", function()
+  assert_eq(exec_js("return [1, undefined, 2].join();"), "1,,2")
+end)
+
+test("join with null and undefined mixed", function()
+  assert_eq(exec_js("return [null, undefined, 1].join();"), ",,1")
+end)
+
+test("join with single null element", function()
+  assert_eq(exec_js("return [null].join();"), "")
+end)
+
+test("toString with null element", function()
+  assert_eq(exec_js("return [null, 1].toString();"), ",1")
+end)
+
 -- ============================================================================
 -- Array.prototype.toString
 -- ============================================================================
@@ -2167,7 +2191,10 @@ test("sort moves multiple undefined to end", function()
   assert_eq(arr.length, 4)
   assert_eq(arr[1], 1)
   assert_eq(arr[2], 3)
-  assert_eq(exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"), true)
+  assert_eq(
+    exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"),
+    true
+  )
 end)
 
 test("sort moves undefined to end with custom comparator", function()
@@ -2176,7 +2203,10 @@ test("sort moves undefined to end with custom comparator", function()
   assert_eq(arr[1], 3)
   assert_eq(arr[2], 2)
   assert_eq(arr[3], 1)
-  assert_eq(exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"), true)
+  assert_eq(
+    exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"),
+    true
+  )
 end)
 
 test("sort moves undefined to end with string values", function()
