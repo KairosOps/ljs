@@ -71,8 +71,83 @@ local function _ljs_format_exp_str(abs_x, f)
   return digits, exp
 end
 
-_ljs_number_prototype.toString = _ljs_fn(function(_ljs_this)
-  return _ljs_tostring(_ljs_this._ljs_data)
+local function _ljs_number_to_string_radix(x, radix)
+  local digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+  if x == 0 or (1 / x) == -math.huge then
+    return "0"
+  end
+  local sign = ""
+  if x < 0 then
+    sign = "-"
+    x = -x
+  end
+  if x == math.floor(x) then
+    if radix == 10 then
+      return sign .. tostring(x)
+    end
+    local result = ""
+    local n = x
+    while n > 0 do
+      local rem = n % radix
+      result = digits:sub(rem + 1, rem + 1) .. result
+      n = math.floor(n / radix)
+    end
+    return sign .. result
+  end
+  local int_part = math.floor(x)
+  local frac_part = x - int_part
+  local int_str
+  if int_part == 0 then
+    int_str = "0"
+  else
+    int_str = ""
+    local n = int_part
+    while n > 0 do
+      local rem = n % radix
+      int_str = digits:sub(rem + 1, rem + 1) .. int_str
+      n = math.floor(n / radix)
+    end
+  end
+  local frac_str = ""
+  local seen = {}
+  local precision = 64
+  for _ = 1, precision do
+    if frac_part == 0 then
+      break
+    end
+    frac_part = frac_part * radix
+    local d = math.floor(frac_part)
+    frac_str = frac_str .. digits:sub(d + 1, d + 1)
+    frac_part = frac_part - d
+  end
+  if frac_str == "" then
+    return sign .. int_str
+  end
+  return sign .. int_str .. "." .. frac_str
+end
+
+_ljs_number_prototype.toString = _ljs_fn(function(_ljs_this, radix)
+  local x = _ljs_this_number_value(_ljs_this)
+  if radix == nil or radix == _ljs_undefined then
+    return _ljs_tostring(x)
+  end
+  local radix_mv = _ljs_to_integer_or_infinity(radix)
+  if radix_mv < 2 or radix_mv > 36 then
+    _ljs_range_error("toString() radix argument must be between 2 and 36")
+  end
+  if x ~= x then
+    return "NaN"
+  end
+  if x == math.huge then
+    return "Infinity"
+  end
+  if x == -math.huge then
+    return "-Infinity"
+  end
+  if radix_mv == 10 then
+    return _ljs_tostring(x)
+  end
+  return _ljs_number_to_string_radix(x, radix_mv)
 end)
 _ljs_number_prototype.valueOf = _ljs_fn(function(_ljs_this)
   return _ljs_this._ljs_data

@@ -493,13 +493,19 @@ test('tostring: String(1e308) → "1e+308"', function()
   assert_eq(eval_js("String(1e308)"), "1e+308")
 end)
 
-test('tostring: String(1.7976931348623157e+308) → "1.7976931348623157e+308" (max value)', function()
-  assert_eq(eval_js("String(1.7976931348623157e+308)"), "1.7976931348623157e+308")
-end)
+test(
+  'tostring: String(1.7976931348623157e+308) → "1.7976931348623157e+308" (max value)',
+  function()
+    assert_eq(eval_js("String(1.7976931348623157e+308)"), "1.7976931348623157e+308")
+  end
+)
 
-test('tostring: String(2.2250738585072014e-308) → "2.2250738585072014e-308" (min normal)', function()
-  assert_eq(eval_js("String(2.2250738585072014e-308)"), "2.2250738585072014e-308")
-end)
+test(
+  'tostring: String(2.2250738585072014e-308) → "2.2250738585072014e-308" (min normal)',
+  function()
+    assert_eq(eval_js("String(2.2250738585072014e-308)"), "2.2250738585072014e-308")
+  end
+)
 
 test('tostring: String(1.2345e-10) → "1.2345e-10"', function()
   assert_eq(eval_js("String(1.2345e-10)"), "1.2345e-10")
@@ -509,6 +515,17 @@ test('tostring: "" + 1e20 → "100000000000000000000" (via concatenation)', func
   assert_eq(eval_js('"" + 1e20'), "100000000000000000000")
 end)
 
-test('tostring: (1e20).toString() → "100000000000000000000" (via Number.prototype.toString)', function()
-  assert_eq(eval_js("(1e20).toString()"), "100000000000000000000")
+test(
+  'tostring: (1e20).toString() → "100000000000000000000" (via Number.prototype.toString)',
+  function()
+    assert_eq(eval_js("(1e20).toString()"), "100000000000000000000")
+  end
+)
+
+-- ============================================================================
+-- Number.prototype.toString(radix) — issue #461
+-- ============================================================================
+
+test('tostring: (42).toString(16) → "2a" (hex conversion)', function()
+  assert_eq(eval_js("(42).toString(16)"), "2a")
 end)
