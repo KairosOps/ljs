@@ -14,6 +14,7 @@ Tests: `make test`
 - Always create PRs targeting `develop`
 - When starting work: `git checkout develop && git pull && git checkout -b <branch>`
 - Tests are skipped by lefthook on `develop` — CI catches failures
+- Small atomic commits — one logical change per commit, conventional messages (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`)
 
 ## Issues
 - Follow the templates in `.github/ISSUE_TEMPLATE/` when creating issues via `gh issue create`
