@@ -1370,8 +1370,8 @@ test("delete string[100] returns true (non-existent index)", function()
   assert_js('delete "abc"[100]', true)
 end)
 
-test("delete string.length returns true (no own property on wrapper)", function()
-  assert_js('delete "abc".length', true)
+test("delete string.length returns false (non-configurable)", function()
+  assert_js('delete "abc".length', false)
 end)
 
 test("delete number property returns true", function()
@@ -1388,4 +1388,43 @@ test("delete undefined.x throws TypeError", function()
   local ok, err = pcall(eval_js, "delete undefined.x")
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+-- ============================================================================
+-- delete non-configurable built-in properties (#573)
+-- ============================================================================
+
+test("delete array.length returns false", function()
+  assert_js("delete [1, 2, 3].length", false)
+end)
+
+test("delete array.length does not remove length", function()
+  local result = exec_js([[
+    var a = [1, 2, 3];
+    delete a.length;
+    return a.length;
+  ]])
+  assert_eq(result, 3)
+end)
+
+test("delete string.length returns false", function()
+  assert_js('delete "abc".length', false)
+end)
+
+test("delete configurable own property returns true (regression)", function()
+  assert_js(
+    [[
+    (function() { var o = {x: 1}; return delete o.x; })()
+  ]],
+    true
+  )
+end)
+
+test("delete non-existent property returns true (regression)", function()
+  assert_js(
+    [[
+    (function() { return delete {}.nonexistent; })()
+  ]],
+    true
+  )
 end)
