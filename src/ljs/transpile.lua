@@ -917,6 +917,57 @@ local function has_continue(node)
   return false
 end
 
+local function has_continue_for(node, loop_labels)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_CONTINUE_STATEMENT then
+    if node.label then
+      for _, lbl in ipairs(loop_labels) do
+        if lbl == node.label then
+          return true
+        end
+      end
+      return false
+    end
+    return #loop_labels == 0
+  end
+  if
+    node.type == ast.TYPE_WHILE_STATEMENT
+    or node.type == ast.TYPE_FOR_OF_STATEMENT
+    or node.type == ast.TYPE_FOR_IN_STATEMENT
+    or node.type == ast.TYPE_FOR_STATEMENT
+    or node.type == ast.TYPE_DO_WHILE_STATEMENT
+  then
+    if #loop_labels == 0 then
+      return false
+    end
+    for _, v in pairs(node) do
+      if type(v) == "table" then
+        if has_continue_for(v, loop_labels) then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  if
+    node.type == ast.TYPE_FUNCTION_DECLARATION
+    or node.type == ast.TYPE_FUNCTION_EXPRESSION
+    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  then
+    return false
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if has_continue_for(v, loop_labels) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 local function body_ends_unconditionally(node)
   if not node or type(node) ~= "table" then
     return false
@@ -1992,6 +2043,29 @@ fresh_tmp = function()
   return "_ljs_d" .. destructure_counter
 end
 
+local label_counter = 0
+
+local function fresh_label()
+  label_counter = label_counter + 1
+  return "_ljs_lbl" .. label_counter
+end
+
+local ITERATION_TYPES = {
+  [ast.TYPE_FOR_STATEMENT] = true,
+  [ast.TYPE_WHILE_STATEMENT] = true,
+  [ast.TYPE_DO_WHILE_STATEMENT] = true,
+  [ast.TYPE_FOR_OF_STATEMENT] = true,
+  [ast.TYPE_FOR_IN_STATEMENT] = true,
+}
+
+local function labelled_body_is_iteration(body)
+  local node = body
+  while node.type == ast.TYPE_LABELLED_STATEMENT do
+    node = node.body
+  end
+  return ITERATION_TYPES[node.type] or false
+end
+
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
     local scope = ctx.scopes[#ctx.scopes]
@@ -2556,11 +2630,31 @@ gen.IfStatement = function(node, indent, ctx)
   return cg.if_stmt(test, body, elseifs, else_body, indent)
 end
 
+local function get_continue_label(ctx)
+  if ctx._current_loop_label and ctx._label_targets and ctx._label_targets[ctx._current_loop_label] then
+    return ctx._label_targets[ctx._current_loop_label].cont
+  end
+  return "_continue"
+end
+
+local function get_loop_labels(ctx)
+  if ctx._current_loop_label then
+    return { ctx._current_loop_label }
+  end
+  return {}
+end
+
 gen.WhileStatement = function(node, indent, ctx)
   local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   return cg.while_stmt(test_code, body, indent)
 end
@@ -2569,9 +2663,15 @@ end
 -- test is negated: JS `do {} while(cond)` → Lua `repeat until not cond`.
 gen.DoWhileStatement = function(node, indent, ctx)
   local test_code = emit(node.test, indent, ctx)
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   local negated = cg.unop("not", cg.call("_ljs_to_boolean", { test_code }))
   return cg.repeat_until(negated, body, indent)
@@ -2595,7 +2695,13 @@ gen.ForOfStatement = function(node, indent, ctx)
       scope_declare(ctx, n, "let")
     end
   end
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
+  ctx._current_loop_label = prev
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2613,8 +2719,8 @@ gen.ForOfStatement = function(node, indent, ctx)
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
   end
   body = prefix .. body
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   scope_pop(ctx)
   return cg.local_decl(iter_tmp, cg.call("_ljs_iter_string", { iterable }), indent)
@@ -2640,7 +2746,13 @@ gen.ForInStatement = function(node, indent, ctx)
   end
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
+  ctx._current_loop_label = prev
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2658,8 +2770,8 @@ gen.ForInStatement = function(node, indent, ctx)
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
   end
   body = prefix .. body
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   scope_pop(ctx)
   local keys_expr = cg.call("_ljs_for_in_keys", { emit(node.right, indent, ctx) })
@@ -2678,11 +2790,17 @@ gen.ForStatement = function(node, indent, ctx)
   end
   local test_code = node.test and cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
     or "true"
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local has_cont = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  if has_cont then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
-  if node.update and (has_continue(node.body) or not body_ends_unconditionally(node.body)) then
+  if node.update and (has_cont or not body_ends_unconditionally(node.body)) then
     local stmt_fn = gen_stmt[node.update.type]
     if stmt_fn then
       body = body .. stmt_fn(node.update, indent + 1, ctx)
@@ -2724,11 +2842,54 @@ gen.SwitchStatement = function(node, indent, ctx)
   return table.concat(parts)
 end
 
+gen.LabelledStatement = function(node, indent, ctx)
+  ctx._label_targets = ctx._label_targets or {}
+
+  local is_iteration = labelled_body_is_iteration(node.body)
+
+  if is_iteration then
+    if ctx._pending_iteration_label then
+      ctx._label_targets[node.label] = ctx._label_targets[ctx._pending_iteration_label]
+      local body_code = emit(node.body, indent, ctx)
+      return body_code
+    end
+    local prefix = fresh_label()
+    local targets = { brk = prefix .. "_brk", cont = prefix .. "_cont" }
+    ctx._label_targets[node.label] = targets
+    ctx._pending_iteration_label = node.label
+    local prev_loop_label = ctx._current_loop_label
+    ctx._current_loop_label = node.label
+    local body_code = emit(node.body, indent, ctx)
+    ctx._current_loop_label = prev_loop_label
+    ctx._pending_iteration_label = nil
+    return body_code .. cg.label(targets.brk, indent)
+  end
+
+  local prefix = fresh_label()
+  local targets = { brk = prefix .. "_brk" }
+  ctx._label_targets[node.label] = targets
+  local body_code = emit(node.body, indent, ctx)
+  ctx._label_targets[node.label] = nil
+  return body_code .. cg.label(targets.brk, indent)
+end
+
 gen.BreakStatement = function(node, indent, ctx)
+  if node.label then
+    local targets = ctx._label_targets and ctx._label_targets[node.label]
+    if targets then
+      return cg.goto_stmt(targets.brk, indent)
+    end
+  end
   return cg.break_stmt(indent)
 end
 
 gen.ContinueStatement = function(node, indent, ctx)
+  if node.label then
+    local targets = ctx._label_targets and ctx._label_targets[node.label]
+    if targets then
+      return cg.goto_stmt(targets.cont, indent)
+    end
+  end
   return cg.goto_stmt("_continue", indent)
 end
 
@@ -3704,11 +3865,13 @@ end
 -- @return (string) Lua source code (user code only)
 function M.emit(ast, opts)
   destructure_counter = 0
+  label_counter = 0
   opts = opts or {}
   local ctx = {
     eval_mode = (opts.mode == "eval"),
     super_stack = {},
     scopes = {},
+    _label_targets = {},
   }
   return emit(ast, 0, ctx)
 end
