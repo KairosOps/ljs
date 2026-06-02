@@ -153,7 +153,7 @@ local function main()
   end
 end
 
-if arg and arg[1] ~= nil and arg[1] ~= "" then
+if arg and arg[0] and arg[0]:match("triage") and arg[1] ~= nil and arg[1] ~= "" then
   main()
 end
 
