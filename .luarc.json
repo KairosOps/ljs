@@ -3,5 +3,5 @@
   "runtime.version": "Lua 5.3",
   "workspace.checkThirdParty": false,
   "workspace.library": ["src"],
-  "workspace.ignoreDir": ["src/ljs/runtime", "web", ".opencode"]
+  "workspace.ignoreDir": ["src/ljs/runtime", "web", ".opencode", "examples"]
 }

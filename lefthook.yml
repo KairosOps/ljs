@@ -14,11 +14,13 @@ pre-commit:
 
     - name: stylua
       glob: "*.lua"
+      exclude: "examples/*.lua"
       run: stylua {staged_files}
       stage_fixed: true
 
     - name: lint
       glob: "*.lua"
+      exclude: "examples/*.lua"
       run: make lint
 
     - name: tests
