@@ -134,3 +134,41 @@ test("mapped arguments: non-mapped property unaffected", function()
     true
   )
 end)
+
+test("mapped arguments: getOwnPropertyDescriptor returns data descriptor", function()
+  assert_eq(
+    exec_js([[
+      return (function(a) {
+        var d = Object.getOwnPropertyDescriptor(arguments, "0");
+        return d.value === 1 && d.writable === true && d.enumerable === true && d.configurable === true && d.get === undefined && d.set === undefined;
+      })(1)
+    ]]),
+    true
+  )
+end)
+
+test("mapped arguments: successive defineProperty generic then data preserves mapping", function()
+  assert_eq(
+    exec_js([[
+      return (function(a) {
+        Object.defineProperty(arguments, "0", {enumerable: false});
+        Object.defineProperty(arguments, "0", {value: 10, writable: true, configurable: true});
+        return a;
+      })(1)
+    ]]),
+    10
+  )
+end)
+
+test("mapped arguments: generic descriptor preserves mapping", function()
+  assert_eq(
+    exec_js([[
+      return (function(a) {
+        Object.defineProperty(arguments, "0", {enumerable: false});
+        a = 42;
+        return arguments[0] === 42;
+      })(1)
+    ]]),
+    true
+  )
+end)
