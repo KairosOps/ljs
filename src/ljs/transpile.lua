@@ -3277,6 +3277,20 @@ gen.ConditionalExpression = function(node, indent, ctx)
   return cg.iife({ cg.inline_if_return(test_code, cons_code, alt_code) })
 end
 
+gen.SequenceExpression = function(node, indent, ctx)
+  local stmts = {}
+  for i = 1, #node.expressions - 1 do
+    local expr = emit(node.expressions[i], indent, ctx)
+    if expr_produces_valid_stmt(node.expressions[i]) then
+      stmts[#stmts + 1] = expr
+    else
+      stmts[#stmts + 1] = cg.local_inline("_", expr)
+    end
+  end
+  stmts[#stmts + 1] = cg.return_inline(emit(node.expressions[#node.expressions], indent, ctx))
+  return cg.iife(stmts)
+end
+
 -- Call emission: four dispatch paths checked in order:
 --   1) super() → direct parent constructor call with current instance
 --   2) super.method() → _ljs_super_call with parent prototype
@@ -3588,6 +3602,22 @@ gen_stmt.BinaryExpression = function(node, indent, ctx)
     return cg.expr_stmt(expr, indent)
   end
   return cg.discard_stmt(expr, indent)
+end
+
+gen_stmt.SequenceExpression = function(node, indent, ctx)
+  local parts = {}
+  for i = 1, #node.expressions do
+    local expr = node.expressions[i]
+    local stmt_fn = gen_stmt[expr.type]
+    if stmt_fn then
+      parts[#parts + 1] = stmt_fn(expr, indent, ctx)
+    elseif expr_produces_valid_stmt(expr) then
+      parts[#parts + 1] = cg.expr_stmt(emit(expr, indent, ctx), indent)
+    else
+      parts[#parts + 1] = cg.discard_stmt(emit(expr, indent, ctx), indent)
+    end
+  end
+  return table.concat(parts)
 end
 
 -- === Top-level preamble and emit ===

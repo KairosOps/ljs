@@ -243,6 +243,10 @@ A.tpl_elem = function(value, tail)
   return { type = ast.TYPE_TEMPLATE_ELEMENT, value = value, tail = tail }
 end
 
+A.seq = function(exprs)
+  return { type = ast.TYPE_SEQUENCE_EXPRESSION, expressions = exprs }
+end
+
 A.spread = function(arg)
   return { type = ast.TYPE_SPREAD_ELEMENT, argument = arg }
 end

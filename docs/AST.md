@@ -378,6 +378,18 @@ Both branches allow full expressions including assignment and nested ternaries. 
 
 **Source:** `x ? 1 : 0`, `a ? b ? 1 : 2 : 3`, `let x = flag ? "yes" : "no"`, `a || b ? 1 : 0`
 
+### SequenceExpression
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"SequenceExpression"` | |
+| `expressions` | `node[]` | Two or more expressions evaluated left-to-right |
+
+The comma operator evaluates all operands left-to-right and returns the value of the last. It has the lowest precedence of any operator (below assignment). Only produced when commas appear in `Expression` contexts (not `AssignmentExpression` contexts where commas are delimiters).
+
+**Source:** `(1, 2, 3)`, `(x = 1, x + 1)`, `for (; ; i++, j--) {}`
+**NOT produced:** `f(1, 2, 3)` (comma is delimiter), `[1, 2, 3]` (comma is delimiter), `let x = 1, y = 2` (comma is delimiter)
+
 ### CallExpression
 
 | Field | Type | Description |
