@@ -586,16 +586,28 @@ All three clauses (`init`, `test`, `update`) can be nil independently. When `ini
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"BreakStatement"` | |
+| `label` | `string?` | Label identifier, nil for unlabeled break |
 
-**Source:** `break;`
+**Source:** `break;` or `break label;`
 
 ### ContinueStatement
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"ContinueStatement"` | |
+| `label` | `string?` | Label identifier, nil for unlabeled continue |
 
-**Source:** `continue;`
+**Source:** `continue;` or `continue label;`
+
+### LabelledStatement
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"LabelledStatement"` | |
+| `label` | `string` | Label identifier |
+| `body` | `node` | The labelled statement |
+
+**Source:** `outer: for (;;) { break outer; }`
 
 ---
 
