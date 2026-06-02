@@ -444,6 +444,40 @@ local function tokenize(source)
     return c:match("[%w_$]")
   end
 
+  local function read_unicode_escape()
+    local hex_str = ""
+    if current() == "{" then
+      advance()
+      while current() and current() ~= "}" do
+        local hc = current()
+        if not hc or not hc:match("%x") then
+          return nil, make_parse_error("Invalid unicode escape sequence", line, col)
+        end
+        hex_str = hex_str .. hc
+        advance()
+      end
+      if not current() or #hex_str == 0 or #hex_str > 6 then
+        return nil, make_parse_error("Invalid unicode escape sequence", line, col)
+      end
+    else
+      for i = 1, 4 do
+        local hc = current()
+        if not hc or not hc:match("%x") then
+          return nil, make_parse_error("Invalid unicode escape sequence", line, col)
+        end
+        hex_str = hex_str .. hc
+        if i < 4 then
+          advance()
+        end
+      end
+    end
+    local cp = tonumber(hex_str, 16)
+    if not cp or cp > 0x10FFFF then
+      return nil, make_parse_error("Invalid unicode codepoint", line, col)
+    end
+    return cp
+  end
+
   while pos <= len do
     local ok, err = skip_trivia()
     if not ok then
@@ -480,35 +514,9 @@ local function tokenize(source)
         elseif ch == "\\" and lookahead(2) == "\\u" then
           advance()
           advance()
-          local hex_str = ""
-          if current() == "{" then
-            advance()
-            while current() and current() ~= "}" do
-              local hc = current()
-              if not hc or not hc:match("%x") then
-                return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-              end
-              hex_str = hex_str .. hc
-              advance()
-            end
-            if not current() or #hex_str == 0 or #hex_str > 6 then
-              return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-            end
-            advance()
-          else
-            for i = 1, 4 do
-              local hc = current()
-              if not hc or not hc:match("%x") then
-                return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-              end
-              hex_str = hex_str .. hc
-              advance()
-            end
-          end
-          local cp = tonumber(hex_str, 16)
-          if not cp or cp > 0x10FFFF then
-            return nil, make_parse_error("Invalid unicode codepoint", line, col)
-          end
+          local cp, err = read_unicode_escape()
+          if not cp then return nil, err end
+          advance()
           chars[#chars + 1] = codepoint_to_utf8(cp)
           has_escape = true
         else
@@ -647,36 +655,8 @@ local function tokenize(source)
             ch = string.char(tonumber(h1 .. h2, 16))
           elseif ch == "u" then
             advance()
-            local hex_str = ""
-            if current() == "{" then
-              advance()
-              while current() and current() ~= "}" do
-                local hc = current()
-                if not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                advance()
-              end
-              if not current() or #hex_str == 0 or #hex_str > 6 then
-                return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-              end
-            else
-              for i = 1, 4 do
-                local hc = current()
-                if not hc or not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                if i < 4 then
-                  advance()
-                end
-              end
-            end
-            local cp = tonumber(hex_str, 16)
-            if not cp or cp > 0x10FFFF then
-              return nil, make_parse_error("Invalid unicode codepoint", line, col)
-            end
+            local cp, err = read_unicode_escape()
+            if not cp then return nil, err end
             ch = codepoint_to_utf8(cp)
           else
             return nil, make_parse_error("Invalid escape sequence", line, col)
@@ -851,36 +831,8 @@ local function tokenize(source)
             chars[#chars + 1] = string.char(tonumber(h1 .. h2, 16))
           elseif esc == "u" then
             advance()
-            local hex_str = ""
-            if current() == "{" then
-              advance()
-              while current() and current() ~= "}" do
-                local hc = current()
-                if not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                advance()
-              end
-              if not current() or #hex_str == 0 or #hex_str > 6 then
-                return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-              end
-            else
-              for i = 1, 4 do
-                local hc = current()
-                if not hc or not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                if i < 4 then
-                  advance()
-                end
-              end
-            end
-            local cp = tonumber(hex_str, 16)
-            if not cp or cp > 0x10FFFF then
-              return nil, make_parse_error("Invalid unicode codepoint", line, col)
-            end
+            local cp, err = read_unicode_escape()
+            if not cp then return nil, err end
             chars[#chars + 1] = codepoint_to_utf8(cp)
           else
             return nil, make_parse_error("Invalid escape sequence in template literal", line, col)

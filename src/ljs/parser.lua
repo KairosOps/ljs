@@ -1336,6 +1336,10 @@ nuds[TOKEN.SUPER] = function(stream, tok)
 end
 
 nuds[TOKEN.IDENTIFIER] = function(stream, tok)
+  if tok.escaped and KEYWORDS[tok.value] then
+    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+
   local expr = ast.identifier(tok.value, tok)
 
   if stream.is(TOKEN.ARROW) then
@@ -1839,12 +1843,10 @@ function P.function_expression(stream, tok)
   local kw = tok or stream.consume(TOKEN.FUNCTION)
 
   local name = nil
-  -- Disambiguate: function foo( is a named expression, function( is anonymous.
-  -- Check if current token is identifier AND the one after it is (.
   if stream.is(TOKEN.IDENTIFIER) then
     local name_token = stream.peek_n(2)
     if name_token and name_token.type == TOKEN.LPAREN then
-      local id_token = stream.advance()
+      local id_token = consume_identifier(stream)
       name = id_token.value
     end
   end
