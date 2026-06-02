@@ -1,5 +1,22 @@
 # Contributing to ljs
 
+## Commit conventions
+
+Small atomic commits — one logical change per commit. Every commit should leave the tree in a passing state (`make test` green).
+
+- Commit after each file is created or modified — do not batch commits
+- Add specific files only — never `git add -A` or `git add .`
+- Use conventional commit messages: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
+- If a file is gitignored, do NOT force-commit it
+
+Example workflow for a new feature:
+```
+git commit -m "test(parser): add tests for foo expressions"
+git commit -m "feat(parser): parse foo expressions"
+git commit -m "test(transpile): add tests for foo transpilation"
+git commit -m "feat(transpile): transpile foo expressions"
+```
+
 ## Running tests
 
 ```sh
