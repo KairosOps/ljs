@@ -1415,118 +1415,158 @@ end
 -- @return (string) Lua code for sentinel handling
 local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
   err_var = err_var or "err"
-  local pad = cg.pad(indent)
-  local lines = {
-    pad .. "if type(" .. err_var .. ') == "table" and rawget(' .. err_var .. ", '_ljs_cf') then",
-  }
+  local outer_test = cg.binop(
+    "and",
+    cg.binop("==", cg.call("type", { err_var }), cg.string("table")),
+    cg.call("rawget", { err_var, cg.string("_ljs_cf") })
+  )
+  local inner_body = ""
   if cf.break_ then
+    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
     if rethrow then
-      lines[#lines + 1] = pad
-        .. "  if rawget("
-        .. err_var
-        .. ", '_ljs_cf') == \"break\" then error("
-        .. err_var
-        .. ") end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("break")),
+          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     else
       if cf.break_unlabeled then
-        lines[#lines + 1] = pad
-          .. "  if rawget("
-          .. err_var
-          .. ", '_ljs_cf') == \"break\" and rawget("
-          .. err_var
-          .. ", '_ljs_lbl') == nil then break end"
+        local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop(
+              "and",
+              cg.binop("==", cf_val, cg.string("break")),
+              cg.binop("==", lbl_val, cg.nil_val())
+            ),
+            cg.break_stmt(indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
       end
       if cf.break_labeled then
         local targets_map = ctx._label_targets or {}
         for label in pairs(cf.break_labeled) do
           local targets = targets_map[label]
           if targets then
-            lines[#lines + 1] = pad
-              .. "  if rawget("
-              .. err_var
-              .. ", '_ljs_cf') == \"break\" and rawget("
-              .. err_var
-              .. ", '_ljs_lbl') == \""
-              .. label
-              .. '" then goto '
-              .. targets.brk
-              .. " end"
+            local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+            inner_body = inner_body
+              .. cg.if_stmt(
+                cg.binop(
+                  "and",
+                  cg.binop("==", cf_val, cg.string("break")),
+                  cg.binop("==", lbl_val, cg.string(label))
+                ),
+                cg.goto_stmt(targets.brk, indent + 2),
+                nil,
+                nil,
+                indent + 1
+              )
           end
         end
       end
       if not cf.break_unlabeled and not cf.break_labeled then
-        lines[#lines + 1] = pad
-          .. "  if rawget("
-          .. err_var
-          .. ", '_ljs_cf') == \"break\" then break end"
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop("==", cf_val, cg.string("break")),
+            cg.break_stmt(indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
       end
     end
   end
   if cf.continue_ then
+    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
     if rethrow then
-      lines[#lines + 1] = pad
-        .. "  if rawget("
-        .. err_var
-        .. ", '_ljs_cf') == \"continue\" then error("
-        .. err_var
-        .. ") end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("continue")),
+          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     else
       if cf.continue_unlabeled then
-        lines[#lines + 1] = pad
-          .. "  if rawget("
-          .. err_var
-          .. ", '_ljs_cf') == \"continue\" and rawget("
-          .. err_var
-          .. ", '_ljs_lbl') == nil then goto _continue end"
+        local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop(
+              "and",
+              cg.binop("==", cf_val, cg.string("continue")),
+              cg.binop("==", lbl_val, cg.nil_val())
+            ),
+            cg.goto_stmt("_continue", indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
       end
       if cf.continue_labeled then
         local targets_map = ctx._label_targets or {}
         for label in pairs(cf.continue_labeled) do
           local targets = targets_map[label]
           if targets then
-            lines[#lines + 1] = pad
-              .. "  if rawget("
-              .. err_var
-              .. ", '_ljs_cf') == \"continue\" and rawget("
-              .. err_var
-              .. ", '_ljs_lbl') == \""
-              .. label
-              .. '" then goto '
-              .. targets.cont
-              .. " end"
+            local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+            inner_body = inner_body
+              .. cg.if_stmt(
+                cg.binop(
+                  "and",
+                  cg.binop("==", cf_val, cg.string("continue")),
+                  cg.binop("==", lbl_val, cg.string(label))
+                ),
+                cg.goto_stmt(targets.cont, indent + 2),
+                nil,
+                nil,
+                indent + 1
+              )
           end
         end
       end
       if not cf.continue_unlabeled and not cf.continue_labeled then
-        lines[#lines + 1] = pad
-          .. "  if rawget("
-          .. err_var
-          .. ", '_ljs_cf') == \"continue\" then goto _continue end"
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop("==", cf_val, cg.string("continue")),
+            cg.goto_stmt("_continue", indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
       end
     end
   end
   if cf.return_ then
+    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
     if rethrow then
-      lines[#lines + 1] = pad
-        .. "  if rawget("
-        .. err_var
-        .. ", '_ljs_cf') == \"return\" then error("
-        .. err_var
-        .. ") end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("return")),
+          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     else
-      lines[#lines + 1] = pad
-        .. "  if rawget("
-        .. err_var
-        .. ", '_ljs_cf') == \"return\" then return rawget("
-        .. err_var
-        .. ", '_ljs_v') end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("return")),
+          cg.return_stmt(cg.call("rawget", { err_var, cg.string("_ljs_v") }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     end
   end
   if rethrow then
-    lines[#lines + 1] = pad .. "  error(" .. err_var .. ", 0)"
+    inner_body = inner_body .. cg.expr_stmt(cg.call("error", { err_var, "0" }), indent + 1)
   end
-  lines[#lines + 1] = pad .. "end\n"
-  return table.concat(lines, "\n") .. "\n"
+  return cg.if_stmt(outer_test, inner_body, nil, nil, indent)
 end
 -- ============================================================================
 
@@ -3065,10 +3105,20 @@ gen.TryStatement = function(node, indent, ctx)
 
   -- With finally: we must ensure finally runs even if catch throws.
   -- We'll use a 'handler' pcall if catch is present.
-  local sentinel_test = "type(" .. param .. ') == "table" and rawget(' .. param .. ", '_ljs_cf')"
+  local sentinel_test = cg.binop(
+    "and",
+    cg.binop("==", cg.call("type", { param }), cg.string("table")),
+    cg.call("rawget", { param, cg.string("_ljs_cf") })
+  )
   local handler_body = ""
   if node.handler then
-    handler_body = cg.if_stmt("not _ljs_ok and not (" .. sentinel_test .. ")", catch_body, nil, nil, indent + 1)
+    handler_body = cg.if_stmt(
+      cg.binop("and", cg.unop("not", "_ljs_ok"), cg.unop("not", cg.paren(sentinel_test))),
+      catch_body,
+      nil,
+      nil,
+      indent + 1
+    )
   end
 
   -- Wrap catch + try result in ANOTHER pcall if we have a finally
@@ -3088,15 +3138,24 @@ gen.TryStatement = function(node, indent, ctx)
   local cf_check = sentinel_handler(indent, param, cf, rethrow, ctx)
 
   -- Then handle errors from catch (or rethrow original error if catch didn't run)
-  local final_rethrow = cg.if_stmt("not _ljs_ok_wrap", 
+  local final_rethrow = cg.if_stmt(
+    "not _ljs_ok_wrap",
     cg.expr_stmt(cg.call("error", { "_ljs_err_wrap", "0" }), indent + 1),
-    nil, nil, indent)
+    nil,
+    nil,
+    indent
+  )
 
   -- If there was no catch, we still need to rethrow the original error if it wasn't a sentinel.
   if not node.handler then
-    final_rethrow = final_rethrow .. cg.if_stmt("not _ljs_ok",
-      cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
-      nil, nil, indent)
+    final_rethrow = final_rethrow
+      .. cg.if_stmt(
+        "not _ljs_ok",
+        cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
+        nil,
+        nil,
+        indent
+      )
   end
 
   return result .. cf_check .. final_rethrow
