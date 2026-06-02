@@ -8,6 +8,7 @@ local _ljs_internal_keys = {
   _ljs_number_data = true,
   _ljs_string_data = true,
   _ljs_boolean_data = true,
+  _ljs_param_map = true,
 }
 
 local _ljs_prop_descs = setmetatable({}, { __mode = "k" })
@@ -107,6 +108,38 @@ local function _ljs_install_descriptor_hooks(obj)
   end
 end
 
+function _ljs_map_param(args, lua_idx, getter, setter)
+  local n = rawget(args, "length")
+  if type(n) ~= "number" or lua_idx > n then
+    return
+  end
+  local pm = rawget(args, "_ljs_param_map")
+  if not pm then
+    pm = {}
+    rawset(args, "_ljs_param_map", pm)
+  end
+  pm[lua_idx] = { get = getter, set = setter }
+  rawset(args, lua_idx, nil)
+  local desc = {
+    get = setmetatable({}, {
+      __index = _ljs_object_prototype,
+      __call = function()
+        return getter()
+      end,
+    }),
+    set = setmetatable({}, {
+      __index = _ljs_object_prototype,
+      __call = function(_, _t, v)
+        setter(v)
+      end,
+    }),
+    enumerable = true,
+    configurable = true,
+  }
+  _ljs_set_desc(args, lua_idx, desc)
+  _ljs_install_descriptor_hooks(args)
+end
+
 function _ljs_delete(obj, lua_key)
   if _ljs_is_nilish(obj) then
     error(_ljs_type_error("Cannot convert undefined or null to object"), 0)
@@ -125,6 +158,10 @@ function _ljs_delete(obj, lua_key)
       return false
     end
     _ljs_remove_desc(obj, lua_key)
+  end
+  local pm = rawget(obj, "_ljs_param_map")
+  if pm then
+    pm[lua_key] = nil
   end
   rawset(obj, lua_key, nil)
   return true
@@ -604,6 +641,9 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
     )
   end
 
+  local pm = rawget(obj, "_ljs_param_map")
+  local mapped = pm and pm[lua_key]
+
   local old = _ljs_get_desc(obj, lua_key)
   local is_accessor
   if is_accessor_input then
@@ -655,6 +695,8 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
       desc.value = rawget(descriptor, "value")
     elseif old and old.has_value then
       desc.value = old.value
+    elseif mapped then
+      desc.value = mapped.get()
     else
       desc.value = rawget(obj, lua_key)
     end
@@ -717,6 +759,19 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
     end
   end
 
+  if mapped then
+    if is_accessor_input then
+      pm[lua_key] = nil
+    else
+      if has_value then
+        mapped.set(rawget(descriptor, "value"))
+      end
+      if has_writable and rawget(descriptor, "writable") == false then
+        pm[lua_key] = nil
+      end
+    end
+  end
+
   rawset(obj, lua_key, nil)
 
   _ljs_set_desc(obj, lua_key, desc)
@@ -742,8 +797,15 @@ Object.getOwnPropertyDescriptor = _ljs_fn(function(_ljs_this, obj, prop)
     end
     return _ljs_undefined
   end
+  local pm = rawget(o, "_ljs_param_map")
+  local is_mapped = pm and pm[lua_key]
   local result = _ljs_object({})
-  if d.get or d.set then
+  if is_mapped and (d.get or d.set) then
+    rawset(result, "value", d.get())
+    rawset(result, "writable", true)
+    rawset(result, "enumerable", d.enumerable)
+    rawset(result, "configurable", d.configurable)
+  elseif d.get or d.set then
     rawset(result, "get", d.get or _ljs_undefined)
     rawset(result, "set", d.set or _ljs_undefined)
     rawset(result, "enumerable", d.enumerable)

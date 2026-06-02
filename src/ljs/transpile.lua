@@ -1646,6 +1646,14 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   local params = { "_ljs_this" }
   local has_rest = false
   local destructuring_params = {}
+  local all_simple_params = #fn_node.params > 0
+  for _, p in ipairs(fn_node.params) do
+    if p.type ~= ast.TYPE_IDENTIFIER then
+      all_simple_params = false
+      break
+    end
+  end
+  local needs_varargs = body_references_arguments(fn_node.body) and all_simple_params
   for i, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       has_rest = true
@@ -1657,14 +1665,14 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       local tmp = fresh_tmp()
       params[#params + 1] = tmp
       destructuring_params[i] = { pattern = p.left, tmp = tmp, default = p.right }
-    else
+    elseif not needs_varargs then
       local raw = param_name(p)
       if raw then
         params[#params + 1] = cg.mangle_ident(raw)
       end
     end
   end
-  if has_rest then
+  if has_rest or needs_varargs then
     params[#params + 1] = "..."
   elseif body_references_arguments(fn_node.body) then
     params[#params + 1] = "..."
@@ -1690,6 +1698,16 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
+  if needs_varargs then
+    for i, p in ipairs(fn_node.params) do
+      local raw = param_name(p)
+      if raw then
+        local pname = cg.mangle_ident(raw)
+        preamble = preamble
+          .. cg.local_decl(pname, "select(" .. tostring(i) .. ", ...)", indent + 1)
+      end
+    end
+  end
   for _, p in ipairs(fn_node.params) do
     if
       p.type ~= ast.TYPE_REST_ELEMENT
@@ -1752,6 +1770,26 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   then
     preamble = preamble
       .. cg.local_decl("arguments", cg.call("_ljs_arguments", { "..." }), indent + 1)
+    if all_simple_params then
+      local seen = {}
+      for i = #fn_node.params, 1, -1 do
+        local p = fn_node.params[i]
+        if p.type == ast.TYPE_IDENTIFIER and not seen[p.name] then
+          seen[p.name] = true
+          local mangled = cg.mangle_ident(p.name)
+          preamble = preamble
+            .. cg.expr_stmt(
+              cg.call("_ljs_map_param", {
+                "arguments",
+                tostring(i),
+                "function() return " .. mangled .. " end",
+                "function(_ljs_v) " .. mangled .. " = _ljs_v end",
+              }),
+              indent + 1
+            )
+        end
+      end
+    end
   end
   local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
     or "_ljs_this"
