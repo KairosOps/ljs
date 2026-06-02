@@ -242,3 +242,22 @@ test("dot access with boolean key (#593)", function()
   local out = run_js('let o = {true: 1};\nconsole.log(o.true);')
   assert_eq(out, "1\n")
 end)
+
+-- ============================================================================
+-- UNICODE ESCAPE SEQUENCES IN IDENTIFIERS (#596)
+-- ============================================================================
+
+test("escaped reserved word 'in' as property key (#596)", function()
+  local out = run_js('let o = { \\u0069n: 42 };\nconsole.log(o["in"]);')
+  assert_eq(out, "42\n")
+end)
+
+test("dot access with escaped property name (#596)", function()
+  local out = run_js('let o = { foo: 99 };\nconsole.log(o.\\u0066oo);')
+  assert_eq(out, "99\n")
+end)
+
+test("escaped non-keyword as variable name (#596)", function()
+  local out = run_js('var \\u0066 = 7;\nconsole.log(f);')
+  assert_eq(out, "7\n")
+end)
