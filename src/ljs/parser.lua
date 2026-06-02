@@ -59,6 +59,9 @@ end
 
 local P = {}
 
+local loop_depth = 0
+local switch_depth = 0
+
 --- Parse JavaScript source into an AST.
 -- @param source (string) JavaScript source code
 -- @return ast (table) The AST root node (Program)
@@ -70,6 +73,9 @@ function M.parse(source)
   end
 
   local stream = make_token_stream(tokens)
+
+  loop_depth = 0
+  switch_depth = 0
 
   local ok, result = pcall(function()
     local stmts = {}
@@ -399,9 +405,9 @@ function P.while_statement(stream)
   stream.consume(TOKEN.LPAREN)
   local test = P.expression(stream)
   stream.consume(TOKEN.RPAREN)
-  stream.loop_depth = stream.loop_depth + 1
+  loop_depth = loop_depth + 1
   local body = P.statement(stream)
-  stream.loop_depth = stream.loop_depth - 1
+  loop_depth = loop_depth - 1
   return ast.while_statement(test, body, kw)
 end
 
@@ -412,9 +418,9 @@ end
 -- @return (string|nil) Error message if parsing failed
 function P.do_while_statement(stream)
   local kw = stream.consume(TOKEN.DO)
-  stream.loop_depth = stream.loop_depth + 1
+  loop_depth = loop_depth + 1
   local body = P.statement(stream)
-  stream.loop_depth = stream.loop_depth - 1
+  loop_depth = loop_depth - 1
   stream.consume(TOKEN.WHILE)
   stream.consume(TOKEN.LPAREN)
   local test = P.expression(stream)
@@ -523,9 +529,9 @@ function P.for_statement(stream)
     stream.consume(TOKEN.OF)
     local right = P.expression(stream)
     stream.consume(TOKEN.RPAREN)
-    stream.loop_depth = stream.loop_depth + 1
+    loop_depth = loop_depth + 1
     local body = P.statement(stream)
-    stream.loop_depth = stream.loop_depth - 1
+    loop_depth = loop_depth - 1
     return ast.for_of_statement(expr, right, body, kw)
   end
 
@@ -536,9 +542,9 @@ function P.for_statement(stream)
     stream.consume(TOKEN.IN)
     local right = P.expression(stream)
     stream.consume(TOKEN.RPAREN)
-    stream.loop_depth = stream.loop_depth + 1
+    loop_depth = loop_depth + 1
     local body = P.statement(stream)
-    stream.loop_depth = stream.loop_depth - 1
+    loop_depth = loop_depth - 1
     return ast.for_in_statement(expr, right, body, kw)
   end
 
@@ -573,9 +579,9 @@ function P.c_style_for_from_test(stream, init, kw)
   end
   stream.consume(TOKEN.RPAREN)
 
-  stream.loop_depth = stream.loop_depth + 1
+  loop_depth = loop_depth + 1
   local body = P.statement(stream)
-  stream.loop_depth = stream.loop_depth - 1
+  loop_depth = loop_depth - 1
   return ast.for_statement(init, test, update, body, kw)
 end
 
@@ -588,9 +594,9 @@ function P.for_of_from_left(stream, left, kw)
   stream.consume(TOKEN.OF)
   local right = P.expression(stream)
   stream.consume(TOKEN.RPAREN)
-  stream.loop_depth = stream.loop_depth + 1
+  loop_depth = loop_depth + 1
   local body = P.statement(stream)
-  stream.loop_depth = stream.loop_depth - 1
+  loop_depth = loop_depth - 1
   return ast.for_of_statement(left, right, body, kw)
 end
 
@@ -614,9 +620,9 @@ function P.for_in_from_left(stream, left, kw)
   stream.consume(TOKEN.IN)
   local right = P.expression(stream)
   stream.consume(TOKEN.RPAREN)
-  stream.loop_depth = stream.loop_depth + 1
+  loop_depth = loop_depth + 1
   local body = P.statement(stream)
-  stream.loop_depth = stream.loop_depth - 1
+  loop_depth = loop_depth - 1
   return ast.for_in_statement(left, right, body, kw)
 end
 
@@ -679,10 +685,10 @@ function P.function_declaration(stream)
   local params = P.parameters(stream)
   stream.consume(TOKEN.RPAREN)
 
-  local saved_loop, saved_switch = stream.loop_depth, stream.switch_depth
-  stream.loop_depth, stream.switch_depth = 0, 0
+  local saved_loop, saved_switch = loop_depth, switch_depth
+  loop_depth, switch_depth = 0, 0
   local body = P.block_statement(stream)
-  stream.loop_depth, stream.switch_depth = saved_loop, saved_switch
+  loop_depth, switch_depth = saved_loop, saved_switch
   return ast.function_declaration(name, params, body, kw)
 end
 
@@ -722,10 +728,10 @@ function P.class_body(stream)
     stream.consume(TOKEN.LPAREN)
     local params = P.parameters(stream)
     stream.consume(TOKEN.RPAREN)
-    local saved_loop, saved_switch = stream.loop_depth, stream.switch_depth
-    stream.loop_depth, stream.switch_depth = 0, 0
+    local saved_loop, saved_switch = loop_depth, switch_depth
+    loop_depth, switch_depth = 0, 0
     local body = P.block_statement(stream)
-    stream.loop_depth, stream.switch_depth = saved_loop, saved_switch
+    loop_depth, switch_depth = saved_loop, saved_switch
     local fn = ast.function_expression(params, body, key_token)
     fn.is_method = true
     if kind == "constructor" then
@@ -809,7 +815,7 @@ function P.switch_statement(stream)
 
   local cases = {}
   local has_default = false
-  stream.switch_depth = stream.switch_depth + 1
+  switch_depth = switch_depth + 1
 
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
     local test = nil
@@ -847,7 +853,7 @@ function P.switch_statement(stream)
     table.insert(cases, ast.switch_case(test, consequent, case_token))
   end
 
-  stream.switch_depth = stream.switch_depth - 1
+  switch_depth = switch_depth - 1
   stream.consume(TOKEN.RBRACE)
   return ast.switch_statement(discriminant, cases, kw)
 end
@@ -855,7 +861,7 @@ end
 --- Parse break: break ;
 function P.break_statement(stream)
   local kw = stream.consume(TOKEN.BREAK)
-  if stream.loop_depth == 0 and stream.switch_depth == 0 then
+  if loop_depth == 0 and switch_depth == 0 then
     parse_error("break not allowed outside of loop or switch", kw.line, kw.col)
   end
   if stream.is(TOKEN.SEMICOLON) then
@@ -867,7 +873,7 @@ end
 --- Parse continue: continue ;
 function P.continue_statement(stream)
   local kw = stream.consume(TOKEN.CONTINUE)
-  if stream.loop_depth == 0 then
+  if loop_depth == 0 then
     parse_error("continue not allowed outside of loop", kw.line, kw.col)
   end
   if stream.is(TOKEN.SEMICOLON) then
@@ -1344,10 +1350,10 @@ end
 
 function P.arrow_function_body(stream)
   if stream.is(TOKEN.LBRACE) then
-    local saved_loop, saved_switch = stream.loop_depth, stream.switch_depth
-    stream.loop_depth, stream.switch_depth = 0, 0
+    local saved_loop, saved_switch = loop_depth, switch_depth
+    loop_depth, switch_depth = 0, 0
     local body = P.block_statement(stream)
-    stream.loop_depth, stream.switch_depth = saved_loop, saved_switch
+    loop_depth, switch_depth = saved_loop, saved_switch
     return body
   else
     local expr_token = stream.peek()
@@ -1634,10 +1640,10 @@ function P.function_expression(stream, tok)
   local params = P.parameters(stream)
   stream.consume(TOKEN.RPAREN)
 
-  local saved_loop, saved_switch = stream.loop_depth, stream.switch_depth
-  stream.loop_depth, stream.switch_depth = 0, 0
+  local saved_loop, saved_switch = loop_depth, switch_depth
+  loop_depth, switch_depth = 0, 0
   local body = P.block_statement(stream)
-  stream.loop_depth, stream.switch_depth = saved_loop, saved_switch
+  loop_depth, switch_depth = saved_loop, saved_switch
 
   if name then
     local fn = ast.function_expression(params, body, kw)

@@ -891,8 +891,6 @@ local function make_token_stream(tokens)
   local len = #tokens
 
   local stream = {}
-  stream.loop_depth = 0
-  stream.switch_depth = 0
 
   --- Peek at the current token without consuming it.
   -- Falls back to the last token (EOF) if past the end.
