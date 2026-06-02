@@ -388,3 +388,32 @@ test("both true and false as object keys (#593)", function()
     ),
   })
 end)
+
+-- ============================================================================
+-- UNICODE ESCAPE SEQUENCES IN PROPERTY NAMES
+-- ECMA-262: PropertyName uses IdentifierName (not Identifier), so escaped
+-- reserved words are valid property names: { \u0069n: 42 } → obj["in"]
+-- ============================================================================
+
+test("escaped 'in' as property name: { \\u0069n: 42 }", function()
+  assert_parse_ok("let o = { \\u0069n: 42 };", {
+    A.let("o", A.obj({ A.prop(A.id("in"), A.num(42)) })),
+  })
+end)
+
+test("escaped 'instanceof' as method name", function()
+  assert_parse_ok("let o = { \\u0069nstanceof() { return 42; } };", {
+    A.let(
+      "o",
+      A.obj({
+        A.prop(A.id("instanceof"), A.method_expr("instanceof", {}, A.block({ A.ret(A.num(42)) }))),
+      })
+    ),
+  })
+end)
+
+test("fully escaped 'in' with \\u{...} syntax as property name", function()
+  assert_parse_ok("let o = { \\u{69}\\u{6e}: 42 };", {
+    A.let("o", A.obj({ A.prop(A.id("in"), A.num(42)) })),
+  })
+end)

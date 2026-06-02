@@ -2,7 +2,7 @@ local T = require("test.ljs_test")
 local P = require("test.helpers.parser")
 local A = require("test.helpers.ast")
 local test, assert_table_eq = T.test, T.assert_table_eq
-local assert_parse_ok = P.assert_parse_ok
+local assert_parse_ok, assert_parse_fail = P.assert_parse_ok, P.assert_parse_fail
 
 test("parse let declaration", function()
   assert_parse_ok("let x = 1;", {
@@ -78,4 +78,24 @@ test("parse var multi-declarator preserves kind", function()
       A.declarator(A.id("b"), A.num(2)),
     }),
   })
+end)
+
+-- ============================================================================
+-- UNICODE ESCAPE SEQUENCES IN IDENTIFIERS
+-- ECMA-262: Identifier ::= IdentifierName but not ReservedWord
+-- Escaped reserved words cannot be used as identifiers.
+-- ============================================================================
+
+test("var with escaped non-keyword \\u0066 resolves to 'f'", function()
+  assert_parse_ok("var \\u0066 = 1;", {
+    A.var_decl("var", { A.declarator(A.id("f"), A.num(1)) }),
+  })
+end)
+
+test("var with escaped keyword \\u0069f is SyntaxError", function()
+  assert_parse_fail("var \\u0069f = 1;", "escaped")
+end)
+
+test("var with fully escaped keyword \\u{69}\\u{6e} is SyntaxError", function()
+  assert_parse_fail("var \\u{69}\\u{6e} = 42;", "escaped")
 end)

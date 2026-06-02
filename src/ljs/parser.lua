@@ -24,6 +24,7 @@ local ast = require("ljs.ast")
 local tokenizer = require("ljs.tokenizer")
 
 local TOKEN = tokenizer.TOKEN
+local KEYWORDS = tokenizer.KEYWORDS
 local tokenize = tokenizer.tokenize
 local make_token_stream = tokenizer.make_token_stream
 local parse_error = tokenizer.parse_error
@@ -39,6 +40,14 @@ local function property_name_value(tok)
     return "undefined"
   end
   return tok.value
+end
+
+local function consume_identifier(stream)
+  local tok = stream.consume(TOKEN.IDENTIFIER)
+  if tok.escaped and KEYWORDS[tok.value] then
+    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+  return tok
 end
 
 --- @param expr (table) AST expression node
@@ -393,7 +402,7 @@ function P.variable_declarator(stream, no_in, for_loop)
   elseif token.type == TOKEN.LBRACKET then
     name = P.array_pattern(stream)
   else
-    stream.consume(TOKEN.IDENTIFIER)
+    consume_identifier(stream)
     name = ast.identifier(token.value, token)
   end
 
@@ -421,7 +430,7 @@ function P.object_pattern(stream)
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
     if stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = stream.consume(TOKEN.IDENTIFIER)
+      local id_token = consume_identifier(stream)
       properties[#properties + 1] =
         ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
     else
@@ -470,7 +479,7 @@ function P.array_pattern(stream)
       stream.advance()
     elseif stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = stream.consume(TOKEN.IDENTIFIER)
+      local id_token = consume_identifier(stream)
       elements[idx] = ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
       idx = idx + 1
       if stream.is(TOKEN.COMMA) then
@@ -499,7 +508,7 @@ function P.binding_element(stream)
   elseif token.type == TOKEN.LBRACKET then
     return P.array_pattern(stream)
   else
-    stream.consume(TOKEN.IDENTIFIER)
+    consume_identifier(stream)
     local name = ast.identifier(token.value, token)
     if stream.is(TOKEN.ASSIGN) then
       local assign_tok = stream.advance()
@@ -784,7 +793,7 @@ function P.try_statement(stream)
   if stream.is(TOKEN.CATCH) then
     local catch_kw = stream.advance()
     stream.consume(TOKEN.LPAREN)
-    local param_token = stream.consume(TOKEN.IDENTIFIER)
+    local param_token = consume_identifier(stream)
     local param = ast.identifier(param_token.value, param_token)
     stream.consume(TOKEN.RPAREN)
     local catch_body = P.block_statement(stream)
@@ -808,7 +817,7 @@ end
 -- Always has a name (unlike function expressions which can be anonymous).
 function P.function_declaration(stream)
   local kw = stream.consume(TOKEN.FUNCTION)
-  local name_token = stream.consume(TOKEN.IDENTIFIER)
+  local name_token = consume_identifier(stream)
   local name = name_token.value
 
   stream.consume(TOKEN.LPAREN)
@@ -883,7 +892,7 @@ end
 -- @return table ClassDeclaration AST node
 function P.class_declaration(stream)
   local kw = stream.consume(TOKEN.CLASS)
-  local name_token = stream.consume(TOKEN.IDENTIFIER)
+  local name_token = consume_identifier(stream)
   local name = name_token.value
   local superClass = nil
   if stream.is(TOKEN.EXTENDS) then
@@ -1092,7 +1101,7 @@ function P.parameters(stream)
   local function parse_param_item(s)
     if s.is(TOKEN.ELLIPSIS) then
       local ellipsis = s.advance()
-      local id_token = s.consume(TOKEN.IDENTIFIER)
+      local id_token = consume_identifier(s)
       return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
     end
     local param
@@ -1101,7 +1110,7 @@ function P.parameters(stream)
     elseif s.is(TOKEN.LBRACE) then
       param = P.object_pattern(s)
     else
-      local id_token = s.consume(TOKEN.IDENTIFIER)
+      local id_token = consume_identifier(s)
       param = ast.identifier(id_token.value, id_token)
     end
     if s.is(TOKEN.ASSIGN) then
@@ -1262,7 +1271,7 @@ nuds[TOKEN.NEW] = function(stream, tok)
     if banned_err then
       error(banned_err, 0)
     end
-    local id_token = stream.consume(TOKEN.IDENTIFIER)
+    local id_token = consume_identifier(stream)
     callee = ast.identifier(id_token.value, id_token)
   end
   while stream.is(TOKEN.DOT) or stream.is(TOKEN.LBRACKET) do
@@ -1377,7 +1386,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
         end
         if stream.is(TOKEN.ELLIPSIS) then
           local ellipsis = stream.advance()
-          local id_token = stream.consume(TOKEN.IDENTIFIER)
+          local id_token = consume_identifier(stream)
           table.insert(params, ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis))
           found_rest = true
         elseif stream.is(TOKEN.LBRACKET) then
