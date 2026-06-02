@@ -87,6 +87,7 @@ local TOKEN = {
   -- Logical
   AND = "&&",
   OR = "||",
+  NULLISH = "??",
   -- Bitwise binary
   BITWISE_AND = "&",
   BITWISE_OR = "|",
@@ -207,7 +208,10 @@ local OP_TABLE = {
     { s = "...", n = 3, tok = TOKEN.ELLIPSIS },
     { s = ".", n = 1, tok = TOKEN.DOT },
   },
-  ["?"] = { { s = "?", n = 1, tok = TOKEN.QUESTION } },
+  ["?"] = {
+    { s = "??", n = 2, tok = TOKEN.NULLISH },
+    { s = "?", n = 1, tok = TOKEN.QUESTION },
+  },
   ["+"] = {
     { s = "++", n = 2, tok = TOKEN.INCREMENT },
     { s = "+=", n = 2, tok = TOKEN.PLUS_ASSIGN },
