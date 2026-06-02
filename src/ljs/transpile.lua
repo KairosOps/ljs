@@ -1235,10 +1235,22 @@ local function detect_control_flow(node, in_switch)
     if in_switch then
       return nil
     end
-    return { break_ = true }
+    local result = { break_ = true }
+    if node.label then
+      result.break_labeled = { [node.label] = true }
+    else
+      result.break_unlabeled = true
+    end
+    return result
   end
   if t == ast.TYPE_CONTINUE_STATEMENT then
-    return { continue_ = true }
+    local result = { continue_ = true }
+    if node.label then
+      result.continue_labeled = { [node.label] = true }
+    else
+      result.continue_unlabeled = true
+    end
+    return result
   end
   if t == ast.TYPE_RETURN_STATEMENT then
     return { return_ = true }
@@ -1277,6 +1289,24 @@ local function detect_control_flow(node, in_switch)
         if inner.return_ then
           result.return_ = true
         end
+        if inner.break_unlabeled then
+          result.break_unlabeled = true
+        end
+        if inner.continue_unlabeled then
+          result.continue_unlabeled = true
+        end
+        if inner.break_labeled then
+          result.break_labeled = result.break_labeled or {}
+          for lbl in pairs(inner.break_labeled) do
+            result.break_labeled[lbl] = true
+          end
+        end
+        if inner.continue_labeled then
+          result.continue_labeled = result.continue_labeled or {}
+          for lbl in pairs(inner.continue_labeled) do
+            result.continue_labeled[lbl] = true
+          end
+        end
       end
     end
   end
@@ -1299,30 +1329,42 @@ local function transform_control_flow(node, in_switch)
     if in_switch then
       return node
     end
-    return ast.throw_statement(
-      ast.object_expression({
-        ast.property(
-          ast.identifier("_ljs_cf", DUMMY_TOKEN),
-          ast.string_literal("break", DUMMY_TOKEN),
-          false,
-          DUMMY_TOKEN
-        ),
-      }, DUMMY_TOKEN),
-      DUMMY_TOKEN
-    )
+    local props = {
+      ast.property(
+        ast.identifier("_ljs_cf", DUMMY_TOKEN),
+        ast.string_literal("break", DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      ),
+    }
+    if node.label then
+      props[#props + 1] = ast.property(
+        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+        ast.string_literal(node.label, DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      )
+    end
+    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
   end
   if t == ast.TYPE_CONTINUE_STATEMENT then
-    return ast.throw_statement(
-      ast.object_expression({
-        ast.property(
-          ast.identifier("_ljs_cf", DUMMY_TOKEN),
-          ast.string_literal("continue", DUMMY_TOKEN),
-          false,
-          DUMMY_TOKEN
-        ),
-      }, DUMMY_TOKEN),
-      DUMMY_TOKEN
-    )
+    local props = {
+      ast.property(
+        ast.identifier("_ljs_cf", DUMMY_TOKEN),
+        ast.string_literal("continue", DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      ),
+    }
+    if node.label then
+      props[#props + 1] = ast.property(
+        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+        ast.string_literal(node.label, DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      )
+    end
+    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
   end
   if t == ast.TYPE_RETURN_STATEMENT then
     local props = {
@@ -1374,7 +1416,7 @@ end
 -- Checks if pcall error is a control-flow sentinel and re-emits it.
 -- @param indent (number) indentation level
 -- @return (string) Lua code for sentinel handling
-local function sentinel_handler(indent, err_var, cf, rethrow)
+local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
   err_var = err_var or "err"
   local pad = cg.pad(indent)
   local lines = {
@@ -1389,7 +1431,35 @@ local function sentinel_handler(indent, err_var, cf, rethrow)
         .. err_var
         .. ") end"
     else
-      lines[#lines + 1] = pad .. "  if " .. err_var .. '._ljs_cf == "break" then break end'
+      if cf.break_unlabeled then
+        lines[#lines + 1] = pad
+          .. "  if "
+          .. err_var
+          .. '._ljs_cf == "break" and '
+          .. err_var
+          .. "._ljs_lbl == nil then break end"
+      end
+      if cf.break_labeled then
+        local targets_map = ctx._label_targets or {}
+        for label in pairs(cf.break_labeled) do
+          local targets = targets_map[label]
+          if targets then
+            lines[#lines + 1] = pad
+              .. "  if "
+              .. err_var
+              .. '._ljs_cf == "break" and '
+              .. err_var
+              .. '._ljs_lbl == "'
+              .. label
+              .. '" then goto '
+              .. targets.brk
+              .. " end"
+          end
+        end
+      end
+      if not cf.break_unlabeled and not cf.break_labeled then
+        lines[#lines + 1] = pad .. "  if " .. err_var .. '._ljs_cf == "break" then break end'
+      end
     end
   end
   if cf.continue_ then
@@ -1401,10 +1471,38 @@ local function sentinel_handler(indent, err_var, cf, rethrow)
         .. err_var
         .. ") end"
     else
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "continue" then goto _continue end'
+      if cf.continue_unlabeled then
+        lines[#lines + 1] = pad
+          .. "  if "
+          .. err_var
+          .. '._ljs_cf == "continue" and '
+          .. err_var
+          .. "._ljs_lbl == nil then goto _continue end"
+      end
+      if cf.continue_labeled then
+        local targets_map = ctx._label_targets or {}
+        for label in pairs(cf.continue_labeled) do
+          local targets = targets_map[label]
+          if targets then
+            lines[#lines + 1] = pad
+              .. "  if "
+              .. err_var
+              .. '._ljs_cf == "continue" and '
+              .. err_var
+              .. '._ljs_lbl == "'
+              .. label
+              .. '" then goto '
+              .. targets.cont
+              .. " end"
+          end
+        end
+      end
+      if not cf.continue_unlabeled and not cf.continue_labeled then
+        lines[#lines + 1] = pad
+          .. "  if "
+          .. err_var
+          .. '._ljs_cf == "continue" then goto _continue end'
+      end
     end
   end
   if cf.return_ then
@@ -2631,7 +2729,11 @@ gen.IfStatement = function(node, indent, ctx)
 end
 
 local function get_continue_label(ctx)
-  if ctx._current_loop_label and ctx._label_targets and ctx._label_targets[ctx._current_loop_label] then
+  if
+    ctx._current_loop_label
+    and ctx._label_targets
+    and ctx._label_targets[ctx._current_loop_label]
+  then
     return ctx._label_targets[ctx._current_loop_label].cont
   end
   return "_continue"
@@ -2939,7 +3041,7 @@ gen.TryStatement = function(node, indent, ctx)
     local finally_block = finalizer_body
     local rethrow_inner = ""
     if cf then
-      rethrow_inner = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow)
+      rethrow_inner = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow, ctx)
     end
     local rethrow_block = cg.if_stmt(
       "not _ljs_ok",
@@ -2955,7 +3057,7 @@ gen.TryStatement = function(node, indent, ctx)
   if cf then
     local err_var = "_ljs_err"
     local pcall_line = cg.local_decl(cg.join({ "ok", err_var }), pcall_expr, indent)
-    local cf_check = sentinel_handler(indent + 1, err_var, cf, rethrow)
+    local cf_check = sentinel_handler(indent + 1, err_var, cf, rethrow, ctx)
     local catch_inner = ""
     if node.handler then
       if param then

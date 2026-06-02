@@ -128,32 +128,6 @@ local function labelled_body_is_iteration(body)
   return ITERATION_TYPES[node.type] or false
 end
 
-local function validate_continue_labels(node)
-  if not node or type(node) ~= "table" then
-    return
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return
-  end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT and node.label then
-    local found = false
-    for _, v in pairs(node) do
-      if type(v) == "table" and v.type == ast.TYPE_LABELLED_STATEMENT and v.label == node.label then
-        found = true
-      end
-    end
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      validate_continue_labels(v)
-    end
-  end
-end
-
 local function walk_validate_continue_labels(node, label_chain)
   if not node or type(node) ~= "table" then
     return
