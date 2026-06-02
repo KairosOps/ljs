@@ -364,3 +364,27 @@ test("keyword 'function' as object key", function()
     A.let("o", A.obj({ A.prop(A.id("function"), A.num(9)) })),
   })
 end)
+
+test("boolean 'true' as object key (#593)", function()
+  assert_parse_ok("let o = { true: 1 };", {
+    A.let("o", A.obj({ A.prop(A.id("true"), A.num(1)) })),
+  })
+end)
+
+test("boolean 'false' as object key (#593)", function()
+  assert_parse_ok("let o = { false: 0 };", {
+    A.let("o", A.obj({ A.prop(A.id("false"), A.num(0)) })),
+  })
+end)
+
+test("both true and false as object keys (#593)", function()
+  assert_parse_ok("let o = { true: 1, false: 0 };", {
+    A.let(
+      "o",
+      A.obj({
+        A.prop(A.id("true"), A.num(1)),
+        A.prop(A.id("false"), A.num(0)),
+      })
+    ),
+  })
+end)
