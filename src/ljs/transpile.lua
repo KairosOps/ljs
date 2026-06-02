@@ -3284,7 +3284,7 @@ gen.SequenceExpression = function(node, indent, ctx)
     if expr_produces_valid_stmt(node.expressions[i]) then
       stmts[#stmts + 1] = expr
     else
-      stmts[#stmts + 1] = "local _ = " .. expr
+      stmts[#stmts + 1] = cg.local_inline("_", expr)
     end
   end
   stmts[#stmts + 1] = cg.return_inline(emit(node.expressions[#node.expressions], indent, ctx))
