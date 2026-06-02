@@ -338,7 +338,7 @@ HELPERS._ljs_is_constructor = [[local function _ljs_is_constructor(x)
   if type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
     if raw then
-      if x.prototype then return true end
+      if rawget(x, "prototype") then return true end
       local bound_target = rawget(x, "_ljs_bound_target")
       if bound_target then return _ljs_is_constructor(bound_target) end
     end
