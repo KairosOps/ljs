@@ -237,3 +237,8 @@ test("both boolean keys in object literal (#593)", function()
   local out = run_js('let o = {true: 1, false: 0};\nconsole.log(o["true"], o["false"]);')
   assert(out:find("1") and out:find("0"), "expected both 1 and 0 in output, got: " .. out)
 end)
+
+test("dot access with boolean key (#593)", function()
+  local out = run_js('let o = {true: 1};\nconsole.log(o.true);')
+  assert_eq(out, "1\n")
+end)
