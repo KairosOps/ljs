@@ -252,3 +252,69 @@ test("plain assignment in binary + comparison", function()
   ]])
   assert_eq(output, "yes\n")
 end)
+
+-- ============================================================================
+-- Unit tests — compound assignment member expression LHS in statement context (#571)
+-- ============================================================================
+
+test("compound assignment on member expr caches LHS (side-effect count)", function()
+  local output = run_js([[
+    var calls = 0;
+    var obj = {};
+    Object.defineProperty(obj, 'x', {
+      get: function() { calls++; return 1; },
+      set: function(v) { calls++; }
+    });
+    obj.x += 5;
+    console.log(calls);
+  ]])
+  assert_eq(output, "2\n")
+end)
+
+test("compound assignment on computed member caches index (i++ evaluated once)", function()
+  local output = run_js([[
+    var arr = [{x: 1}, {x: 2}];
+    var i = 0;
+    arr[i++].x += 10;
+    console.log(i, arr[0].x, arr[1].x);
+  ]])
+  assert_eq(output, "1 11 2\n")
+end)
+
+test("compound assignment on nested member expression", function()
+  local output = run_js([[
+    var a = {b: {c: 1}};
+    a.b.c += 5;
+    console.log(a.b.c);
+  ]])
+  assert_eq(output, "6\n")
+end)
+
+test("compound assignment *= on member expression statement", function()
+  local output = run_js([[
+    var obj = {x: 3};
+    obj.x *= 4;
+    console.log(obj.x);
+  ]])
+  assert_eq(output, "12\n")
+end)
+
+test("%= on member expression caches LHS", function()
+  local output = run_js([[
+    var arr = [{x: 10}, {x: 20}];
+    var i = 0;
+    arr[i++].x %= 3;
+    console.log(i, arr[0].x, arr[1].x);
+  ]])
+  assert_eq(output, "1 1 20\n")
+end)
+
+test("compound assignment on null base throws before evaluating RHS", function()
+  local output = run_js([[
+    var base = null;
+    var prop = { toString: function() { throw new Error("key"); } };
+    var expr = function() { throw new Error("right"); };
+    try { base[prop] *= expr(); } catch(e) { console.log(e.message); }
+  ]])
+  assert_eq(output, "key\n")
+end)
