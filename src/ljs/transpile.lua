@@ -930,7 +930,7 @@ local function has_continue_for(node, loop_labels)
       end
       return false
     end
-    return #loop_labels == 0
+    return true
   end
   if
     node.type == ast.TYPE_WHILE_STATEMENT
@@ -2755,9 +2755,12 @@ gen.WhileStatement = function(node, indent, ctx)
   local loop_labels = get_loop_labels(ctx)
   local need_continue = has_continue_for(node.body, loop_labels)
   local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
   ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
   ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   if need_continue then
     body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
@@ -2772,9 +2775,12 @@ gen.DoWhileStatement = function(node, indent, ctx)
   local loop_labels = get_loop_labels(ctx)
   local need_continue = has_continue_for(node.body, loop_labels)
   local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
   ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
   ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   if need_continue then
     body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
@@ -2804,9 +2810,12 @@ gen.ForOfStatement = function(node, indent, ctx)
   local loop_labels = get_loop_labels(ctx)
   local need_continue = has_continue_for(node.body, loop_labels)
   local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
   ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
   ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2855,9 +2864,12 @@ gen.ForInStatement = function(node, indent, ctx)
   local loop_labels = get_loop_labels(ctx)
   local need_continue = has_continue_for(node.body, loop_labels)
   local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
   ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
   ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2899,9 +2911,12 @@ gen.ForStatement = function(node, indent, ctx)
   local loop_labels = get_loop_labels(ctx)
   local has_cont = has_continue_for(node.body, loop_labels)
   local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
   ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
   ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   if has_cont then
     body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
@@ -2995,7 +3010,7 @@ gen.ContinueStatement = function(node, indent, ctx)
       return cg.goto_stmt(targets.cont, indent)
     end
   end
-  return cg.goto_stmt("_continue", indent)
+  return cg.goto_stmt(ctx._current_continue_label or "_continue", indent)
 end
 
 -- === Exception handling ===
