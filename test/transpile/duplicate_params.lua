@@ -75,3 +75,31 @@ test("triple duplicate simple param — last binding wins", function()
   local out = run_js("console.log((function(a, a, a) { return a; })(1, 2, 3));")
   assert_eq(out, "3\n")
 end)
+
+-- ============================================================================
+-- UniqueFormalParameters — always reject duplicates
+-- ============================================================================
+
+test("arrow function with duplicate params errors", function()
+  assert_transpile_error("((a, a) => {})", "already been declared")
+end)
+
+test("arrow function with duplicate params in expression body errors", function()
+  assert_transpile_error("((a, a) => a)", "already been declared")
+end)
+
+test("method shorthand with duplicate params errors", function()
+  assert_transpile_error("({ foo(a, a) {} })", "already been declared")
+end)
+
+test("class method with duplicate params errors", function()
+  assert_transpile_error("class C { foo(a, a) {} }", "already been declared")
+end)
+
+test("class static method with duplicate params errors", function()
+  assert_transpile_error("class C { static foo(a, a) {} }", "already been declared")
+end)
+
+test("class constructor with duplicate params errors", function()
+  assert_transpile_error("class C { constructor(a, a) {} }", "already been declared")
+end)
