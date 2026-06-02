@@ -483,3 +483,26 @@ test("all literal member expressions have type field in AST", function()
     end
   end
 end)
+
+-- ============================================================================
+-- UNICODE ESCAPE SEQUENCES IN DOT MEMBER ACCESS
+-- ECMA-262: MemberExpression . IdentifierName — dot access uses IdentifierName
+-- ============================================================================
+
+test("dot access with escaped property: obj.\\u0066oo", function()
+  assert_parse_ok("obj.\\u0066oo;", {
+    A.expr_stmt(A.member(A.id("obj"), A.id("foo"))),
+  })
+end)
+
+test("dot access with escaped reserved word: obj.\\u0069n", function()
+  assert_parse_ok("obj.\\u0069n;", {
+    A.expr_stmt(A.member(A.id("obj"), A.id("in"))),
+  })
+end)
+
+test("dot call with escaped method: obj.\\u0069nstanceof()", function()
+  assert_parse_ok("obj.\\u0069nstanceof();", {
+    A.expr_stmt(A.call(A.member(A.id("obj"), A.id("instanceof")), {})),
+  })
+end)

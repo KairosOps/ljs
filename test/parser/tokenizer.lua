@@ -918,3 +918,57 @@ end)
 test("tokenize: 0xFFe10 is hex number, not exponent", function()
   assert_tok("0xFFe10", 1, "Number", 1048080)
 end)
+
+-- ============================================================================
+-- UNICODE ESCAPE SEQUENCES IN IDENTIFIERS
+-- ECMA-262: IdentifierStart ::= IdentifierStartChar | \ UnicodeEscapeSequence
+--           IdentifierPart ::= IdentifierPartChar | \ UnicodeEscapeSequence
+-- ============================================================================
+
+test("tokenize: \\u0066 resolves to identifier 'f'", function()
+  assert_tok("\\u0066", 1, "Identifier", "f")
+end)
+
+test("tokenize: escaped identifier has escaped flag", function()
+  local t = P.tok("\\u0066", 1)
+  assert_eq(t.type, "Identifier")
+  assert_eq(t.value, "f")
+  assert_eq(t.escaped, true)
+end)
+
+test("tokenize: non-escaped identifier has no escaped flag", function()
+  local t = P.tok("foo", 1)
+  assert_eq(t.type, "Identifier")
+  assert_eq(t.value, "foo")
+  assert_eq(t.escaped, nil)
+end)
+
+test("tokenize: \\u{66} brace form resolves to identifier 'f'", function()
+  assert_tok("\\u{66}", 1, "Identifier", "f")
+end)
+
+test("tokenize: mixed escaped+literal \\u0066oo resolves to 'foo'", function()
+  assert_tok("\\u0066oo", 1, "Identifier", "foo")
+end)
+
+test("tokenize: \\u0069n (escaped 'in') is Identifier not keyword", function()
+  local t = P.tok("\\u0069n", 1)
+  assert_eq(t.type, "Identifier")
+  assert_eq(t.value, "in")
+  assert_eq(t.escaped, true)
+end)
+
+test("tokenize: fully escaped \\u{69}\\u{6e} resolves to 'in'", function()
+  local t = P.tok("\\u{69}\\u{6e}", 1)
+  assert_eq(t.type, "Identifier")
+  assert_eq(t.value, "in")
+  assert_eq(t.escaped, true)
+end)
+
+test("tokenize: invalid \\u escape in identifier", function()
+  assert_tokenize_fail("var \\u006Z;", "unicode")
+end)
+
+test("tokenize: incomplete \\u escape in identifier", function()
+  assert_tokenize_fail("var \\u00;", "unicode")
+end)
