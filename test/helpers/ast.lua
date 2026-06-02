@@ -191,12 +191,22 @@ A.for_ = function(init, test, update, body)
   return { type = ast.TYPE_FOR_STATEMENT, init = init, test = test, update = update, body = body }
 end
 
-A.break_ = function()
+A.break_ = function(label)
+  if label then
+    return { type = ast.TYPE_BREAK_STATEMENT, label = label }
+  end
   return { type = ast.TYPE_BREAK_STATEMENT }
 end
 
-A.continue_ = function()
+A.continue_ = function(label)
+  if label then
+    return { type = ast.TYPE_CONTINUE_STATEMENT, label = label }
+  end
   return { type = ast.TYPE_CONTINUE_STATEMENT }
+end
+
+A.labelled = function(label, body)
+  return { type = "LabelledStatement", label = label, body = body }
 end
 
 A.throw = function(arg)
