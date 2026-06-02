@@ -1397,9 +1397,6 @@ local function transform_control_flow(node, in_switch)
   then
     return node
   end
-  if t == ast.TYPE_TRY_STATEMENT then
-    return node
-  end
   local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
   local copy = {}
   for k, v in pairs(node) do
@@ -1420,24 +1417,24 @@ local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
   err_var = err_var or "err"
   local pad = cg.pad(indent)
   local lines = {
-    pad .. "if type(" .. err_var .. ') == "table" and ' .. err_var .. "._ljs_cf then",
+    pad .. "if type(" .. err_var .. ') == "table" and rawget(' .. err_var .. ", '_ljs_cf') then",
   }
   if cf.break_ then
     if rethrow then
       lines[#lines + 1] = pad
-        .. "  if "
+        .. "  if rawget("
         .. err_var
-        .. '._ljs_cf == "break" then error('
+        .. ", '_ljs_cf') == \"break\" then error("
         .. err_var
         .. ") end"
     else
       if cf.break_unlabeled then
         lines[#lines + 1] = pad
-          .. "  if "
+          .. "  if rawget("
           .. err_var
-          .. '._ljs_cf == "break" and '
+          .. ", '_ljs_cf') == \"break\" and rawget("
           .. err_var
-          .. "._ljs_lbl == nil then break end"
+          .. ", '_ljs_lbl') == nil then break end"
       end
       if cf.break_labeled then
         local targets_map = ctx._label_targets or {}
@@ -1445,11 +1442,11 @@ local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
           local targets = targets_map[label]
           if targets then
             lines[#lines + 1] = pad
-              .. "  if "
+              .. "  if rawget("
               .. err_var
-              .. '._ljs_cf == "break" and '
+              .. ", '_ljs_cf') == \"break\" and rawget("
               .. err_var
-              .. '._ljs_lbl == "'
+              .. ", '_ljs_lbl') == \""
               .. label
               .. '" then goto '
               .. targets.brk
@@ -1458,26 +1455,29 @@ local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
         end
       end
       if not cf.break_unlabeled and not cf.break_labeled then
-        lines[#lines + 1] = pad .. "  if " .. err_var .. '._ljs_cf == "break" then break end'
+        lines[#lines + 1] = pad
+          .. "  if rawget("
+          .. err_var
+          .. ", '_ljs_cf') == \"break\" then break end"
       end
     end
   end
   if cf.continue_ then
     if rethrow then
       lines[#lines + 1] = pad
-        .. "  if "
+        .. "  if rawget("
         .. err_var
-        .. '._ljs_cf == "continue" then error('
+        .. ", '_ljs_cf') == \"continue\" then error("
         .. err_var
         .. ") end"
     else
       if cf.continue_unlabeled then
         lines[#lines + 1] = pad
-          .. "  if "
+          .. "  if rawget("
           .. err_var
-          .. '._ljs_cf == "continue" and '
+          .. ", '_ljs_cf') == \"continue\" and rawget("
           .. err_var
-          .. "._ljs_lbl == nil then goto _continue end"
+          .. ", '_ljs_lbl') == nil then goto _continue end"
       end
       if cf.continue_labeled then
         local targets_map = ctx._label_targets or {}
@@ -1485,11 +1485,11 @@ local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
           local targets = targets_map[label]
           if targets then
             lines[#lines + 1] = pad
-              .. "  if "
+              .. "  if rawget("
               .. err_var
-              .. '._ljs_cf == "continue" and '
+              .. ", '_ljs_cf') == \"continue\" and rawget("
               .. err_var
-              .. '._ljs_lbl == "'
+              .. ", '_ljs_lbl') == \""
               .. label
               .. '" then goto '
               .. targets.cont
@@ -1499,28 +1499,31 @@ local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
       end
       if not cf.continue_unlabeled and not cf.continue_labeled then
         lines[#lines + 1] = pad
-          .. "  if "
+          .. "  if rawget("
           .. err_var
-          .. '._ljs_cf == "continue" then goto _continue end'
+          .. ", '_ljs_cf') == \"continue\" then goto _continue end"
       end
     end
   end
   if cf.return_ then
     if rethrow then
       lines[#lines + 1] = pad
-        .. "  if "
+        .. "  if rawget("
         .. err_var
-        .. '._ljs_cf == "return" then error('
+        .. ", '_ljs_cf') == \"return\" then error("
         .. err_var
         .. ") end"
     else
       lines[#lines + 1] = pad
-        .. "  if "
+        .. "  if rawget("
         .. err_var
-        .. '._ljs_cf == "return" then return '
+        .. ", '_ljs_cf') == \"return\" then return rawget("
         .. err_var
-        .. "._ljs_v end"
+        .. ", '_ljs_v') end"
     end
+  end
+  if rethrow then
+    lines[#lines + 1] = pad .. "  error(" .. err_var .. ", 0)"
   end
   lines[#lines + 1] = pad .. "end\n"
   return table.concat(lines, "\n") .. "\n"
@@ -3004,82 +3007,84 @@ end
 -- The pcall wraps the try body in an anonymous function to delimit its scope.
 gen.TryStatement = function(node, indent, ctx)
   local rethrow = not not ctx._in_try_pcall
-  local cf = detect_control_flow(node.block)
-  local block = cf and transform_control_flow(node.block) or node.block
+  local cf = detect_control_flow(node.block) or {}
+  local block = (next(cf) ~= nil) and transform_control_flow(node.block) or node.block
 
   local prev = ctx._in_try_pcall
   ctx._in_try_pcall = true
   local try_body = emit(block, indent + 1, ctx)
   ctx._in_try_pcall = prev
 
-  local param = node.handler and node.handler.param.name or nil
-  local catch_body = nil
+  local param = node.handler and node.handler.param.name or "_ljs_err"
+  local catch_body = ""
   if node.handler then
     scope_push(ctx)
-    if param then
-      scope_declare(ctx, param, "let")
-    end
+    scope_declare(ctx, param, "let")
     catch_body = emit_block_body(node.handler.body, indent + 1, ctx)
     scope_pop(ctx)
   end
 
-  local finalizer_body = nil
+  local finalizer_body = ""
   if node.finalizer then
-    finalizer_body = emit(node.finalizer, indent + 1, ctx)
+    finalizer_body = emit(node.finalizer, indent, ctx)
   end
 
   local pcall_fn = cg.fn_expr("", try_body, indent + 1)
   local pcall_expr = cg.call("pcall", { pcall_fn })
 
-  if cf and not node.handler and not node.finalizer then
-    error("try with control flow requires surrounding loop or function")
-  end
+  -- Base pcall for the try block
+  local pcall_line = cg.local_decl(cg.join({ "_ljs_ok", param }), pcall_expr, indent)
 
-  if node.finalizer and not node.handler then
-    local names = "_ljs_ok, _ljs_err"
-    local pcall_line = cg.local_decl(names, pcall_expr, indent)
-    local finally_block = finalizer_body
-    local rethrow_inner = ""
-    if cf then
-      rethrow_inner = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow, ctx)
-    end
-    local rethrow_block = cg.if_stmt(
-      "not _ljs_ok",
-      rethrow_inner ~= "" and rethrow_inner
-        or cg.expr_stmt(cg.call("error", { "_ljs_err", "0" }), indent + 2),
-      nil,
-      nil,
-      indent
-    )
-    return pcall_line .. finally_block .. rethrow_block
-  end
-
-  if cf then
-    local err_var = "_ljs_err"
-    local pcall_line = cg.local_decl(cg.join({ "ok", err_var }), pcall_expr, indent)
-    local cf_check = sentinel_handler(indent + 1, err_var, cf, rethrow, ctx)
+  if not node.finalizer then
+    -- No finally: standard try/catch logic
+    local cf_check = sentinel_handler(indent + 1, param, cf, rethrow, ctx)
     local catch_inner = ""
     if node.handler then
-      if param then
-        catch_inner = cg.local_decl(param, err_var, indent + 2)
-      end
-      catch_inner = catch_inner .. catch_body
+      catch_inner = catch_body
+    else
+      catch_inner = cg.expr_stmt(cg.call("error", { param, "0" }), indent + 2)
     end
-    local catch_block = cg.if_stmt("not ok", cf_check .. catch_inner, nil, nil, indent)
-    if node.finalizer then
-      return pcall_line .. catch_block .. finalizer_body
-    end
+    local catch_block = cg.if_stmt("not _ljs_ok", cf_check .. catch_inner, nil, nil, indent)
     return pcall_line .. catch_block
   end
 
-  if node.finalizer and node.handler then
-    local pcall_line = cg.local_decl(cg.join({ "ok", param }), pcall_expr, indent)
-    local catch_block = cg.if_stmt("not ok", catch_body, nil, nil, indent)
-    return pcall_line .. catch_block .. finalizer_body
+  -- With finally: we must ensure finally runs even if catch throws.
+  -- We'll use a 'handler' pcall if catch is present.
+  local sentinel_test = "type(" .. param .. ') == "table" and rawget(' .. param .. ", '_ljs_cf')"
+  local handler_body = ""
+  if node.handler then
+    handler_body = cg.if_stmt("not _ljs_ok and not (" .. sentinel_test .. ")", catch_body, nil, nil, indent + 1)
   end
 
-  local pcall_line = cg.local_decl(cg.join({ "ok", param }), pcall_expr, indent)
-  return pcall_line .. cg.if_stmt("not ok", catch_body, nil, nil, indent)
+  -- Wrap catch + try result in ANOTHER pcall if we have a finally
+  local wrapper_fn = cg.fn_expr("", handler_body, indent + 1)
+  local wrapper_pcall = cg.call("pcall", { wrapper_fn })
+  local wrapper_line = cg.local_decl("_ljs_ok_wrap, _ljs_err_wrap", wrapper_pcall, indent)
+
+  -- The finally block runs now
+  local result = pcall_line .. wrapper_line .. finalizer_body
+
+  -- Now handle re-throwing or control flow
+  -- We need to check both the original try pcall and the wrapper pcall.
+  -- If original was a sentinel, it's in `param`.
+  -- If wrapper failed, the error is in `_ljs_err_wrap`.
+
+  -- First, check for sentinels from the try block.
+  local cf_check = sentinel_handler(indent, param, cf, rethrow, ctx)
+
+  -- Then handle errors from catch (or rethrow original error if catch didn't run)
+  local final_rethrow = cg.if_stmt("not _ljs_ok_wrap", 
+    cg.expr_stmt(cg.call("error", { "_ljs_err_wrap", "0" }), indent + 1),
+    nil, nil, indent)
+
+  -- If there was no catch, we still need to rethrow the original error if it wasn't a sentinel.
+  if not node.handler then
+    final_rethrow = final_rethrow .. cg.if_stmt("not _ljs_ok",
+      cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
+      nil, nil, indent)
+  end
+
+  return result .. cf_check .. final_rethrow
 end
 
 -- === Expressions ===
