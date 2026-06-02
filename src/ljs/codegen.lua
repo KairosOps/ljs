@@ -16,7 +16,7 @@
 
 local M = {}
 
-local LUA_RESERVED = {
+M.LUA_RESERVED = {
   ["and"] = true,
   ["break"] = true,
   ["do"] = true,
@@ -40,6 +40,8 @@ local LUA_RESERVED = {
   ["until"] = true,
   ["while"] = true,
 }
+
+local LUA_RESERVED = M.LUA_RESERVED
 
 -- ============================================================================
 -- Utilities
