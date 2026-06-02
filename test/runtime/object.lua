@@ -1370,8 +1370,8 @@ test("delete string[100] returns true (non-existent index)", function()
   assert_js('delete "abc"[100]', true)
 end)
 
-test("delete string.length returns true (no own property on wrapper)", function()
-  assert_js('delete "abc".length', true)
+test("delete string.length returns false (non-configurable)", function()
+  assert_js('delete "abc".length', false)
 end)
 
 test("delete number property returns true", function()

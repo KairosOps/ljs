@@ -111,6 +111,14 @@ function _ljs_delete(obj, lua_key)
   if _ljs_is_nilish(obj) then
     error(_ljs_type_error("Cannot convert undefined or null to object"), 0)
   end
+  if lua_key == "length" then
+    if _ljs_instanceof(obj, Array) then
+      return false
+    end
+    if rawget(obj, "_ljs_string_data") ~= nil then
+      return false
+    end
+  end
   local d = _ljs_get_desc(obj, lua_key)
   if d then
     if not d.configurable then
