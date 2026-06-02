@@ -760,7 +760,7 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   end
 
   if mapped then
-    if is_accessor_input or (not is_accessor_input and not is_data_input and is_accessor) then
+    if is_accessor_input then
       pm[lua_key] = nil
     else
       if has_value then
