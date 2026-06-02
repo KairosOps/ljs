@@ -26,6 +26,31 @@ local M = {}
 local cg = require("ljs.codegen")
 local ast = require("ljs.ast")
 
+local LUA_RESERVED = {
+  ["and"] = true,
+  ["break"] = true,
+  ["do"] = true,
+  ["else"] = true,
+  ["elseif"] = true,
+  ["end"] = true,
+  ["false"] = true,
+  ["for"] = true,
+  ["function"] = true,
+  ["goto"] = true,
+  ["if"] = true,
+  ["in"] = true,
+  ["local"] = true,
+  ["nil"] = true,
+  ["not"] = true,
+  ["or"] = true,
+  ["repeat"] = true,
+  ["return"] = true,
+  ["then"] = true,
+  ["true"] = true,
+  ["until"] = true,
+  ["while"] = true,
+}
+
 --- Read a runtime template file from the runtime/ directory.
 -- Uses debug.getinfo to resolve the path relative to this source file,
 -- so it works regardless of the working directory.
@@ -3812,7 +3837,7 @@ gen.ObjectExpression = function(node, indent, ctx)
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      if prop.key.name:find("%$") then
+      if prop.key.name:find("%$") or LUA_RESERVED[prop.key.name] then
         key = cg.bracket_key(cg.string(prop.key.name))
       else
         key = prop.key.name
