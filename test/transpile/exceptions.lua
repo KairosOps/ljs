@@ -23,7 +23,6 @@ test("try/catch/finally", function()
   local code = transpile_ok("try { x; } catch (e) { y; } finally { z; }")
   assert(code:find("pcall"), "expected pcall in output")
   assert(code:find("local _ljs_ok, e"), "expected local _ljs_ok, e")
-  assert(code:find("if not _ljs_ok then"), "expected if not _ljs_ok then")
   assert(code:find("z"), "expected finally body in output")
 end)
 

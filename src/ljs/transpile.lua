@@ -3032,34 +3032,11 @@ gen.TryStatement = function(node, indent, ctx)
   local pcall_fn = cg.fn_expr("", try_body, indent + 1)
   local pcall_expr = cg.call("pcall", { pcall_fn })
 
+  -- Base pcall for the try block
   local pcall_line = cg.local_decl(cg.join({ "_ljs_ok", param }), pcall_expr, indent)
 
-  if node.finalizer then
-    local catch_stmt = ""
-    if node.handler then
-      local sentinel_test = "type("
-        .. param
-        .. ') == "table" and rawget('
-        .. param
-        .. ", '_ljs_cf')"
-      catch_stmt = cg.if_stmt("not (" .. sentinel_test .. ")", catch_body, nil, nil, indent + 1)
-    end
-    local catch_block = cg.if_stmt("not _ljs_ok", catch_stmt, nil, nil, indent)
-
-    local final_check = sentinel_handler(indent, param, cf, rethrow, ctx)
-    if not node.handler then
-      final_check = final_check
-        .. cg.if_stmt(
-          "not _ljs_ok",
-          cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
-          nil,
-          nil,
-          indent
-        )
-    end
-
-    return pcall_line .. catch_block .. finalizer_body .. final_check
-  else
+  if not node.finalizer then
+    -- No finally: standard try/catch logic
     local cf_check = sentinel_handler(indent + 1, param, cf, rethrow, ctx)
     local catch_inner = ""
     if node.handler then
@@ -3070,6 +3047,44 @@ gen.TryStatement = function(node, indent, ctx)
     local catch_block = cg.if_stmt("not _ljs_ok", cf_check .. catch_inner, nil, nil, indent)
     return pcall_line .. catch_block
   end
+
+  -- With finally: we must ensure finally runs even if catch throws.
+  -- We'll use a 'handler' pcall if catch is present.
+  local sentinel_test = "type(" .. param .. ') == "table" and rawget(' .. param .. ", '_ljs_cf')"
+  local handler_body = ""
+  if node.handler then
+    handler_body = cg.if_stmt("not _ljs_ok and not (" .. sentinel_test .. ")", catch_body, nil, nil, indent + 1)
+  end
+
+  -- Wrap catch + try result in ANOTHER pcall if we have a finally
+  local wrapper_fn = cg.fn_expr("", handler_body, indent + 1)
+  local wrapper_pcall = cg.call("pcall", { wrapper_fn })
+  local wrapper_line = cg.local_decl("_ljs_ok_wrap, _ljs_err_wrap", wrapper_pcall, indent)
+
+  -- The finally block runs now
+  local result = pcall_line .. wrapper_line .. finalizer_body
+
+  -- Now handle re-throwing or control flow
+  -- We need to check both the original try pcall and the wrapper pcall.
+  -- If original was a sentinel, it's in `param`.
+  -- If wrapper failed, the error is in `_ljs_err_wrap`.
+
+  -- First, check for sentinels from the try block.
+  local cf_check = sentinel_handler(indent, param, cf, rethrow, ctx)
+
+  -- Then handle errors from catch (or rethrow original error if catch didn't run)
+  local final_rethrow = cg.if_stmt("not _ljs_ok_wrap", 
+    cg.expr_stmt(cg.call("error", { "_ljs_err_wrap", "0" }), indent + 1),
+    nil, nil, indent)
+
+  -- If there was no catch, we still need to rethrow the original error if it wasn't a sentinel.
+  if not node.handler then
+    final_rethrow = final_rethrow .. cg.if_stmt("not _ljs_ok",
+      cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
+      nil, nil, indent)
+  end
+
+  return result .. cf_check .. final_rethrow
 end
 
 -- === Expressions ===
