@@ -1389,3 +1389,42 @@ test("delete undefined.x throws TypeError", function()
   assert(not ok, "expected TypeError")
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
+
+-- ============================================================================
+-- delete non-configurable built-in properties (#573)
+-- ============================================================================
+
+test("delete array.length returns false", function()
+  assert_js("delete [1, 2, 3].length", false)
+end)
+
+test("delete array.length does not remove length", function()
+  local result = exec_js([[
+    var a = [1, 2, 3];
+    delete a.length;
+    return a.length;
+  ]])
+  assert_eq(result, 3)
+end)
+
+test("delete string.length returns false", function()
+  assert_js('delete "abc".length', false)
+end)
+
+test("delete configurable own property returns true (regression)", function()
+  assert_js(
+    [[
+    (function() { var o = {x: 1}; return delete o.x; })()
+  ]],
+    true
+  )
+end)
+
+test("delete non-existent property returns true (regression)", function()
+  assert_js(
+    [[
+    (function() { return delete {}.nonexistent; })()
+  ]],
+    true
+  )
+end)
