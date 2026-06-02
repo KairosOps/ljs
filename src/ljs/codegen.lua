@@ -16,6 +16,33 @@
 
 local M = {}
 
+M.LUA_RESERVED = {
+  ["and"] = true,
+  ["break"] = true,
+  ["do"] = true,
+  ["else"] = true,
+  ["elseif"] = true,
+  ["end"] = true,
+  ["false"] = true,
+  ["for"] = true,
+  ["function"] = true,
+  ["goto"] = true,
+  ["if"] = true,
+  ["in"] = true,
+  ["local"] = true,
+  ["nil"] = true,
+  ["not"] = true,
+  ["or"] = true,
+  ["repeat"] = true,
+  ["return"] = true,
+  ["then"] = true,
+  ["true"] = true,
+  ["until"] = true,
+  ["while"] = true,
+}
+
+local LUA_RESERVED = M.LUA_RESERVED
+
 -- ============================================================================
 -- Utilities
 -- ============================================================================
@@ -330,7 +357,7 @@ end
 -- @param prop (string) Property name
 -- @return (string) Formatted member access
 function M.member_dot(obj, prop)
-  if prop:match("%$") then
+  if prop:match("%$") or LUA_RESERVED[prop] then
     return M.member_index(obj, M.string(prop))
   end
   return obj .. "." .. prop

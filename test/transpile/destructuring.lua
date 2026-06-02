@@ -310,3 +310,8 @@ test("object destructuring with $ default — value present", function()
   local out = run_js("let { $x = 10 } = { $x: 5 };\nconsole.log($x);")
   assert_eq(out, "5\n")
 end)
+
+test("destructuring with boolean key 'true' (#593)", function()
+  local out = run_js('var {true: a} = {true: 1};\nconsole.log(a);')
+  assert_eq(out, "1\n")
+end)

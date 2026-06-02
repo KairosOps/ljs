@@ -30,6 +30,17 @@ local parse_error = tokenizer.parse_error
 local make_parse_error = tokenizer.make_parse_error
 local is_parse_error = tokenizer.is_parse_error
 
+local function property_name_value(tok)
+  if tok.type == TOKEN.BOOLEAN then
+    return tostring(tok.value)
+  elseif tok.type == TOKEN.NULL then
+    return "null"
+  elseif tok.type == TOKEN.UNDEFINED then
+    return "undefined"
+  end
+  return tok.value
+end
+
 --- @param expr (table) AST expression node
 --- @param tok (table) The ++ or -- token
 local function check_update_target(expr, tok)
@@ -415,7 +426,7 @@ function P.object_pattern(stream)
         ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
     else
       local key_token = stream.consume_property_name()
-      local key = ast.identifier(key_token.value, key_token)
+      local key = ast.identifier(property_name_value(key_token), key_token)
 
       if stream.is(TOKEN.COLON) then
         stream.advance()
@@ -836,7 +847,7 @@ function P.class_body(stream)
     local kind = "method"
     if stream.is_property_name() then
       key_token = stream.advance()
-      key = ast.identifier(key_token.value, key_token)
+      key = ast.identifier(property_name_value(key_token), key_token)
       if key_token.value == "constructor" then
         kind = "constructor"
       end
@@ -1258,8 +1269,12 @@ nuds[TOKEN.NEW] = function(stream, tok)
     if stream.is(TOKEN.DOT) then
       local dot = stream.advance()
       local prop_token = stream.consume_property_name()
-      callee =
-        ast.member_expression(callee, ast.identifier(prop_token.value, prop_token), false, dot)
+      callee = ast.member_expression(
+        callee,
+        ast.identifier(property_name_value(prop_token), prop_token),
+        false,
+        dot
+      )
     else
       local lbracket = stream.advance()
       local prop = P.assignment_expression(stream)
@@ -1672,7 +1687,12 @@ end
 
 leds[TOKEN.DOT] = function(stream, tok, left)
   local prop_token = stream.consume_property_name()
-  return ast.member_expression(left, ast.identifier(prop_token.value, prop_token), false, tok)
+  return ast.member_expression(
+    left,
+    ast.identifier(property_name_value(prop_token), prop_token),
+    false,
+    tok
+  )
 end
 
 leds[TOKEN.LBRACKET] = function(stream, tok, left)
@@ -1769,7 +1789,7 @@ function P.object_literal(stream, tok)
     local key_is_identifier = false
     if s.is_property_name() then
       local key_token = s.advance()
-      key = ast.identifier(key_token.value, key_token)
+      key = ast.identifier(property_name_value(key_token), key_token)
       key_is_identifier = true
     elseif s.is(TOKEN.STRING) then
       local key_token = s.advance()
