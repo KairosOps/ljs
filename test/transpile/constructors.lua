@@ -287,3 +287,13 @@ test("'in' operator walks prototype chain from constructor", function()
   ]])
   assert_eq(out, "true\n")
 end)
+
+test("new-expression dot access with boolean key (#593)", function()
+  local out = run_js([[
+    function Foo() {}
+    Foo.true = function() { this.x = 42; };
+    let o = new Foo.true();
+    console.log(o.x);
+  ]])
+  assert_eq(out, "42\n")
+end)

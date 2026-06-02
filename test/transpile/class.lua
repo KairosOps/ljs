@@ -332,3 +332,12 @@ test("class expression with $ name works at runtime", function()
   ]])
   assert_eq(out, "7\n")
 end)
+
+test("class method with boolean key 'true' (#593)", function()
+  local out = run_js([[
+    class C { true() { return 42; } }
+    let c = new C();
+    console.log(c.true());
+  ]])
+  assert_eq(out, "42\n")
+end)
