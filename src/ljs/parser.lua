@@ -270,7 +270,7 @@ function P.variable_declarator(stream, no_in, for_loop)
   local init = nil
   if stream.is(TOKEN.ASSIGN) then
     stream.advance()
-    init = P.expression(stream, no_in)
+    init = P.assignment_expression(stream, no_in)
   end
 
   if
@@ -304,7 +304,7 @@ function P.object_pattern(stream)
         properties[#properties + 1] = ast.property(key, value, false, key_token, false)
       elseif stream.is(TOKEN.ASSIGN) then
         stream.advance()
-        local default_expr = P.expression(stream)
+        local default_expr = P.assignment_expression(stream)
         properties[#properties + 1] = ast.property(
           key,
           ast.assignment_pattern(ast.identifier(key.name, key_token), default_expr, key_token),
@@ -373,7 +373,7 @@ function P.binding_element(stream)
     local name = ast.identifier(token.value, token)
     if stream.is(TOKEN.ASSIGN) then
       local assign_tok = stream.advance()
-      local default_expr = P.expression(stream)
+      local default_expr = P.assignment_expression(stream)
       return ast.assignment_pattern(name, default_expr, assign_tok)
     end
     return name
@@ -927,7 +927,7 @@ function P.parameters(stream)
     end
     if s.is(TOKEN.ASSIGN) then
       local assign_tok = s.advance()
-      local default_expr = P.expression(s)
+      local default_expr = P.assignment_expression(s)
       return ast.assignment_pattern(param, default_expr, assign_tok)
     end
     return param
@@ -1094,7 +1094,7 @@ nuds[TOKEN.NEW] = function(stream, tok)
         ast.member_expression(callee, ast.identifier(prop_token.value, prop_token), false, dot)
     else
       local lbracket = stream.advance()
-      local prop = P.expression(stream)
+      local prop = P.assignment_expression(stream)
       stream.consume(TOKEN.RBRACKET)
       callee = ast.member_expression(callee, prop, true, lbracket)
     end
@@ -1201,7 +1201,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
           local param = P.array_pattern(stream)
           if stream.is(TOKEN.ASSIGN) then
             local assign_tok = stream.advance()
-            local default_expr = P.expression(stream)
+            local default_expr = P.assignment_expression(stream)
             table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
           else
             table.insert(params, param)
@@ -1210,7 +1210,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
           local param = P.object_pattern(stream)
           if stream.is(TOKEN.ASSIGN) then
             local assign_tok = stream.advance()
-            local default_expr = P.expression(stream)
+            local default_expr = P.assignment_expression(stream)
             table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
           else
             table.insert(params, param)
@@ -1220,7 +1220,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
           local param = ast.identifier(id_token.value, id_token)
           if stream.is(TOKEN.ASSIGN) then
             local assign_tok = stream.advance()
-            local default_expr = P.expression(stream)
+            local default_expr = P.assignment_expression(stream)
             table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
           else
             table.insert(params, param)
@@ -1279,7 +1279,7 @@ nuds[TOKEN.TEMPLATE_LITERAL] = function(stream, tok)
       parse_error("Failed to tokenize template expression", tok.line, tok.col)
     end
     local expr_stream = make_token_stream(expr_tokens)
-    expressions[#expressions + 1] = P.expression(expr_stream)
+    expressions[#expressions + 1] = P.assignment_expression(expr_stream)
   end
   return ast.template_literal(quasis, expressions, tok)
 end
@@ -1485,7 +1485,7 @@ local function led_assign(stream, tok, left, no_in)
       left = coerce_to_pattern(left)
     end
   end
-  local right = P.expression(stream, no_in)
+  local right = P.assignment_expression(stream, no_in)
   return ast.binary_expression(op, left, right, tok)
 end
 
@@ -1494,9 +1494,9 @@ for op_type, _ in pairs(ASSIGN_OPS) do
 end
 
 leds[TOKEN.QUESTION] = function(stream, tok, left, no_in)
-  local consequent = P.expression(stream, no_in)
+  local consequent = P.assignment_expression(stream, no_in)
   stream.consume(TOKEN.COLON)
-  local alternate = P.expression(stream, no_in)
+  local alternate = P.assignment_expression(stream, no_in)
   return ast.conditional_expression(left, consequent, alternate, tok)
 end
 
@@ -1506,7 +1506,7 @@ leds[TOKEN.DOT] = function(stream, tok, left)
 end
 
 leds[TOKEN.LBRACKET] = function(stream, tok, left)
-  local prop = P.expression(stream)
+  local prop = P.assignment_expression(stream)
   stream.consume(TOKEN.RBRACKET)
   return ast.member_expression(left, prop, true, tok)
 end
@@ -1517,20 +1517,34 @@ leds[TOKEN.LPAREN] = function(stream, tok, left)
   return ast.call_expression(left, args, tok)
 end
 
---- Entry point for expression parsing. Starts at minimum precedence 0.
+function P.assignment_expression(stream, no_in)
+  return pratt_expr(stream, 0, no_in)
+end
+
+--- Entry point for expression parsing. Handles the comma operator at top level.
+-- Comma is the lowest-precedence operator, handled here (not in the Pratt table).
 -- @param stream (table) Token stream
 -- @param no_in (boolean|nil) If true, suppress 'in' as a binary operator (for for-loop init)
 function P.expression(stream, no_in)
-  return pratt_expr(stream, 0, no_in)
+  local expr = pratt_expr(stream, 0, no_in)
+  if stream.is(TOKEN.COMMA) then
+    local expressions = { expr }
+    while stream.is(TOKEN.COMMA) do
+      stream.advance()
+      expressions[#expressions + 1] = pratt_expr(stream, 0, no_in)
+    end
+    return ast.sequence_expression(expressions, expr)
+  end
+  return expr
 end
 
 function P.maybe_spread(stream)
   if stream.is(TOKEN.ELLIPSIS) then
     local ellipsis = stream.advance()
-    local expr = P.expression(stream)
+    local expr = P.assignment_expression(stream)
     return ast.spread_element(expr, ellipsis)
   end
-  return P.expression(stream)
+  return P.assignment_expression(stream)
 end
 
 --- Parse array literal: [expr, expr, ...]
@@ -1547,14 +1561,14 @@ function P.array_literal(stream, tok)
       stream.advance()
     elseif stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local expr = P.expression(stream)
+      local expr = P.assignment_expression(stream)
       elements[idx] = ast.spread_element(expr, ellipsis)
       idx = idx + 1
       if stream.is(TOKEN.COMMA) then
         stream.advance()
       end
     else
-      local expr = P.expression(stream)
+      local expr = P.assignment_expression(stream)
       elements[idx] = expr
       idx = idx + 1
       if stream.is(TOKEN.COMMA) then
@@ -1596,7 +1610,7 @@ function P.object_literal(stream, tok)
 
     if s.is(TOKEN.COLON) then
       s.advance()
-      local value = P.expression(s)
+      local value = P.assignment_expression(s)
       return ast.property(key, value, false, key)
     elseif key_is_identifier and s.is(TOKEN.LPAREN) then
       s.consume(TOKEN.LPAREN)
