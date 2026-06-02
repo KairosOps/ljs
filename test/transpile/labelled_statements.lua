@@ -211,3 +211,43 @@ test("multiple labelled loops in sequence", function()
   ]])
   assert_eq(output:gsub("%s+", ""), "a0a1b0b1")
 end)
+
+test("labelled break inside try/catch exits outer loop", function()
+  local output = run_js([[
+    let result = "";
+    outer: for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        try { break outer; } catch(e) {}
+      }
+    }
+    result = result + "done";
+    console.log(result);
+  ]])
+  assert_eq(output:gsub("%s+", ""), "done")
+end)
+
+test("labelled continue inside try/catch", function()
+  local output = run_js([[
+    let result = "";
+    outer: for (let i = 0; i < 5; i++) {
+      try { continue outer; } catch(e) {}
+      result = result + i;
+    }
+    result = result + "done";
+    console.log(result);
+  ]])
+  assert_eq(output:gsub("%s+", ""), "done")
+end)
+
+test("labelled break inside try/finally", function()
+  local output = run_js([[
+    let result = "";
+    let finallyRan = false;
+    outer: for (let i = 0; i < 3; i++) {
+      try { break outer; } finally { finallyRan = true; }
+    }
+    result = (finallyRan ? "yes" : "no") + "done";
+    console.log(result);
+  ]])
+  assert_eq(output:gsub("%s+", ""), "yesdone")
+end)
