@@ -2989,15 +2989,14 @@ gen.BinaryExpression = function(node, indent, ctx)
   end
   local compound_helper = COMPOUND_OPS[op]
   if compound_helper then
-    if ctx.force_expr then
+    if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
       return cg.binop("=", left, cg.call(compound_helper, { left, right }))
     end
   end
-  -- Compound special: modulo
   if op == "%=" then
-    if ctx.force_expr then
+    if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
       return cg.binop(

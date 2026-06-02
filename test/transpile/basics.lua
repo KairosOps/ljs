@@ -228,14 +228,19 @@ test("exponentiation **= desugars with helper", function()
 end)
 
 test("exponentiation **= on member expression", function()
-  assert_eq(expr_code("obj.x **= 2"), "_ljs_to_object(obj).x = _ljs_pow(_ljs_to_object(obj).x, 2)")
+  local code = expr_code("obj.x **= 2")
+  assert(code:find("_ljs_pow"), "expected _ljs_pow helper")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object")
+  local output = run_js("var obj = {x: 3}; obj.x **= 2; console.log(obj.x);")
+  assert_eq(output, "9\n")
 end)
 
 test("exponentiation **= on computed member", function()
-  assert_eq(
-    expr_code("arr[0] **= 2"),
-    "_ljs_to_object(arr)[(0) + 1] = _ljs_pow(_ljs_to_object(arr)[(0) + 1], 2)"
-  )
+  local code = expr_code("arr[0] **= 2")
+  assert(code:find("_ljs_pow"), "expected _ljs_pow helper")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object")
+  local output = run_js("var arr = [3]; arr[0] **= 2; console.log(arr[0]);")
+  assert_eq(output, "9\n")
 end)
 
 test("exponentiation chained right-assoc uses helper", function()
@@ -369,7 +374,11 @@ test("compound %= desugars with ToNumber", function()
 end)
 
 test("compound += on member expression", function()
-  assert_eq(expr_code("obj.x += 1"), "_ljs_to_object(obj).x = _ljs_add(_ljs_to_object(obj).x, 1)")
+  local code = expr_code("obj.x += 1")
+  assert(code:find("_ljs_add"), "expected _ljs_add helper")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object")
+  local output = run_js("var obj = {x: 1}; obj.x += 1; console.log(obj.x);")
+  assert_eq(output, "2\n")
 end)
 
 test("compound += with string concatenation", function()
