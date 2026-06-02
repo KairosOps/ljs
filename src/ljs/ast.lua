@@ -58,6 +58,7 @@ M.TYPE_OBJECT_PATTERN = "ObjectPattern"
 M.TYPE_ARRAY_PATTERN = "ArrayPattern"
 M.TYPE_TEMPLATE_LITERAL = "TemplateLiteral"
 M.TYPE_TEMPLATE_ELEMENT = "TemplateElement"
+M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
 
 --- @param name (string) Variable/parameter name
@@ -515,6 +516,15 @@ function M.expression_statement(expression, token)
   return {
     type = M.TYPE_EXPRESSION_STATEMENT,
     expression = expression,
+    line = token.line,
+    col = token.col,
+  }
+end
+
+function M.sequence_expression(expressions, token)
+  return {
+    type = M.TYPE_SEQUENCE_EXPRESSION,
+    expressions = expressions,
     line = token.line,
     col = token.col,
   }
