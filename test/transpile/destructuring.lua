@@ -141,6 +141,11 @@ test("rest in bare array destructuring assignment (#181)", function()
   assert_eq(out, "1 2 3\n")
 end)
 
+test("rest in array destructuring assignment with $ identifier", function()
+  local out = run_js("let $rest; [...$rest] = [1, 2, 3];\nconsole.log($rest[0], $rest[1]);")
+  assert_eq(out, "1 2\n")
+end)
+
 test("destructuring assignment expression context — IIFE (#181)", function()
   local code = transpile_ok("let a, b; while ([a, b] = [1, 2]) { break; }")
   assert(code:find("function()", 1, true), "expected IIFE for expression context")
@@ -285,4 +290,23 @@ test("object destructure assignment with undefined RHS throws TypeError (#397)",
     catch(e) { console.log("caught"); }
   ]])
   assert_eq(out, "caught\n")
+end)
+
+-- ============================================================================
+-- $ identifier in destructuring
+-- ============================================================================
+
+test("object destructuring with $ binding", function()
+  local code = transpile_ok("let { $x } = obj;")
+  assert(code:find("_0024_x", 1, true), "expected mangled $x in output")
+end)
+
+test("object destructuring with $ default — default used", function()
+  local out = run_js("let { $x = 10 } = {};\nconsole.log($x);")
+  assert_eq(out, "10\n")
+end)
+
+test("object destructuring with $ default — value present", function()
+  local out = run_js("let { $x = 10 } = { $x: 5 };\nconsole.log($x);")
+  assert_eq(out, "5\n")
 end)

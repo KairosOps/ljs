@@ -3,9 +3,12 @@
 -- The constructor is built with _ljs_ctor(nil) then has .prototype replaced to point
 -- at the subclass prototype (not the default _ljs_object_prototype).
 local Error = _ljs_ctor(function(_ljs_this, message)
-  _ljs_this.message = message
+  if not _ljs_is_undef(message) then
+    _ljs_this.message = _ljs_tostring(message)
+  end
 end)
 Error.prototype.name = "Error"
+Error.prototype.message = ""
 Error.prototype.toString = _ljs_fn(function(_ljs_this)
   local name = _ljs_this.name
   if _ljs_is_undef(name) then
@@ -29,8 +32,11 @@ end)
 local function _ljs_error_subclass(name)
   local prototype = setmetatable({}, { __index = Error.prototype })
   prototype.name = name
+  prototype.message = ""
   local Ctor = _ljs_ctor(function(_ljs_this, message)
-    _ljs_this.message = message
+    if not _ljs_is_undef(message) then
+      _ljs_this.message = _ljs_tostring(message)
+    end
   end)
   Ctor.prototype = prototype
   prototype.constructor = Ctor
@@ -39,5 +45,7 @@ end
 
 TypeError = _ljs_error_subclass("TypeError")
 RangeError = _ljs_error_subclass("RangeError")
-local SyntaxError = _ljs_error_subclass("SyntaxError")
-local ReferenceError = _ljs_error_subclass("ReferenceError")
+SyntaxError = _ljs_error_subclass("SyntaxError")
+ReferenceError = _ljs_error_subclass("ReferenceError")
+EvalError = _ljs_error_subclass("EvalError")
+URIError = _ljs_error_subclass("URIError")

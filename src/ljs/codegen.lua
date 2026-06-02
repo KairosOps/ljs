@@ -20,6 +20,14 @@ local M = {}
 -- Utilities
 -- ============================================================================
 
+--- Mangle a JavaScript identifier name to be valid in Lua.
+--- Converts `$` to `_0024_` (the Unicode code point in hex).
+--- @param name (string) JavaScript identifier name
+--- @return (string) Lua-safe identifier name
+function M.mangle_ident(name)
+  return (name:gsub("%$", "_0024_"))
+end
+
 --- Join a list of name strings with ", ".
 -- @param names (table) List of name strings
 -- @return (string) Comma-separated names
@@ -73,6 +81,7 @@ end
 -- @param indent (number) Indentation level
 -- @return (string) Formatted local declaration with trailing newline
 function M.local_decl(name, init, indent)
+  name = M.mangle_ident(name)
   if init then
     return M.pad(indent) .. "local " .. name .. " = " .. init .. "\n"
   end
@@ -86,6 +95,7 @@ end
 -- @param indent (number) Indentation level for declaration and closing end
 -- @return (string) Formatted local function declaration with trailing newline
 function M.local_fn(name, params, body, indent)
+  name = M.mangle_ident(name)
   return M.pad(indent)
     .. "local function "
     .. name
@@ -270,7 +280,7 @@ end
 -- @param name (string) Identifier name
 -- @return (string) The identifier as-is
 function M.ident(name)
-  return name
+  return M.mangle_ident(name)
 end
 
 --- Emit a parenthesized expression.
@@ -320,6 +330,9 @@ end
 -- @param prop (string) Property name
 -- @return (string) Formatted member access
 function M.member_dot(obj, prop)
+  if prop:match("%$") then
+    return M.member_index(obj, M.string(prop))
+  end
   return obj .. "." .. prop
 end
 
@@ -383,6 +396,7 @@ end
 -- @param init (string) Initializer expression
 -- @return (string) Inline local declaration
 function M.local_inline(name, init)
+  name = M.mangle_ident(name)
   return "local " .. name .. " = " .. init
 end
 

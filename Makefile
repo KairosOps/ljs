@@ -1,4 +1,4 @@
-.PHONY: test lint rock pack install uninstall
+.PHONY: test lint rock pack install uninstall test262
 
 test:
 	@LUA_PATH="src/?.lua;;" lua test/run.lua "$(VERBOSE)"
@@ -16,3 +16,6 @@ install: rock
 
 uninstall:
 	@luarocks remove ljs
+
+test262:
+	@LUA_PATH="src/?.lua;test/?.lua;;" lua test/test262/run.lua "$(VERBOSE)" $(ARGS)

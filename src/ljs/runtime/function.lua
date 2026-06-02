@@ -12,7 +12,7 @@ end)
 -- Falls back to no-args if args is nil.
 _ljs_function_prototype.apply = _ljs_fn(function(_ljs_this, thisArg, args)
   local raw = rawget(_ljs_this, "_ljs_raw")
-  if args == nil then
+  if args == nil or args == _ljs_null or _ljs_is_undef(args) then
     if raw then
       return raw(thisArg)
     end
@@ -30,8 +30,61 @@ end)
 _ljs_function_prototype.toString = _ljs_fn(function(_ljs_this)
   return "function () { [native code] }"
 end)
-rawset(_ljs_function_prototype, "name", "")
-setmetatable(_ljs_function_prototype, { __index = _ljs_object_prototype })
+_ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
+  if not _ljs_is_function(_ljs_this) then
+    _ljs_type_error(_ljs_value_repr(_ljs_this) .. " is not a function")
+  end
+  local target = _ljs_this
+  local boundArgs = { ... }
+  local boundArgsCount = select("#", ...)
+  local targetName = target.name or ""
+  local boundName = "bound " .. targetName
+  local boundFn = _ljs_fn(function(_, ...)
+    local _unpack = unpack or table.unpack
+    local args = {}
+    for i = 1, boundArgsCount do
+      args[#args + 1] = boundArgs[i]
+    end
+    for i = 1, select("#", ...) do
+      args[#args + 1] = select(i, ...)
+    end
+    local raw = rawget(target, "_ljs_raw")
+    if raw then
+      return raw(thisArg, _unpack(args))
+    end
+    return target(thisArg, _unpack(args))
+  end, boundName)
+  local targetLen = target.length
+  if type(targetLen) == "number" and targetLen >= 0 then
+    rawset(boundFn, "length", math.max(math.floor(targetLen) - boundArgsCount, 0))
+  else
+    rawset(boundFn, "length", 0)
+  end
+  rawset(boundFn, "_ljs_bound_target", target)
+  rawset(boundFn, "_ljs_bound_args", boundArgs)
+  rawset(boundFn, "_ljs_bound_args_count", boundArgsCount)
+  rawset(boundFn, "_ljs_bound_this", thisArg)
+  return boundFn
+end)
+setmetatable(_ljs_function_prototype, {
+  __call = function() end,
+  __index = function(self, k)
+    if k == "name" then
+      return ""
+    end
+    if k == "length" then
+      return 0
+    end
+    return _ljs_object_prototype[k]
+  end,
+  __newindex = function(self, k, v)
+    if k == "name" or k == "length" then
+      return
+    end
+    rawset(self, k, v)
+  end,
+  __ljs_proto = _ljs_object_prototype,
+})
 
 local Function = _ljs_ctor(nil)
 Function.prototype = _ljs_function_prototype

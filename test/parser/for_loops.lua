@@ -286,6 +286,28 @@ test("for-of with const still works (regression)", function()
   })
 end)
 
+test("for-of with array destructuring left (no declaration)", function()
+  assert_parse_ok("let a, b; for ([a, b] of arr) { a; }", {
+    A.var_decl("let", { A.declarator(A.id("a")), A.declarator(A.id("b")) }),
+    A.for_of(
+      { type = "ArrayPattern", elements = { A.id("a"), A.id("b") } },
+      A.id("arr"),
+      A.block({ A.expr_stmt(A.id("a")) })
+    ),
+  })
+end)
+
+test("for-in with array destructuring left (no declaration)", function()
+  assert_parse_ok("let a; for ([a] in obj) { a; }", {
+    A.var_decl("let", { A.declarator(A.id("a")) }),
+    A.for_in(
+      { type = "ArrayPattern", elements = { A.id("a") } },
+      A.id("obj"),
+      A.block({ A.expr_stmt(A.id("a")) })
+    ),
+  })
+end)
+
 test("error: for missing body", function()
   assert_parse_fail("for (;;) ", "Unexpected token")
 end)
@@ -377,6 +399,78 @@ test("parse arr[x++] as computed property", function()
   })
 end)
 
+test("parse for...of with let array destructuring (#449)", function()
+  local ast = parser.parse("for (let [a, b] of arr) { a; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForOfStatement")
+  assert_eq(f.left.type, "VariableDeclaration")
+  assert_eq(f.left.kind, "let")
+  assert_eq(f.left.declarations[1].name.type, "ArrayPattern")
+  assert_eq(f.left.declarations[1].name.elements[1].name, "a")
+  assert_eq(f.left.declarations[1].name.elements[2].name, "b")
+end)
+
+test("parse for...of with const object destructuring (#449)", function()
+  local ast = parser.parse("for (const {x, y} of arr) { x; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForOfStatement")
+  assert_eq(f.left.type, "VariableDeclaration")
+  assert_eq(f.left.kind, "const")
+  assert_eq(f.left.declarations[1].name.type, "ObjectPattern")
+  assert_eq(f.left.declarations[1].name.properties[1].value.name, "x")
+  assert_eq(f.left.declarations[1].name.properties[2].value.name, "y")
+end)
+
+test("parse for...of with var array destructuring (#449)", function()
+  local ast = parser.parse("for (var [a, b] of arr) { a; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForOfStatement")
+  assert_eq(f.left.type, "VariableDeclaration")
+  assert_eq(f.left.kind, "var")
+  assert_eq(f.left.declarations[1].name.type, "ArrayPattern")
+end)
+
+test("parse for...in with let array destructuring (#449)", function()
+  local ast = parser.parse("for (let [a] in obj) { a; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForInStatement")
+  assert_eq(f.left.type, "VariableDeclaration")
+  assert_eq(f.left.kind, "let")
+  assert_eq(f.left.declarations[1].name.type, "ArrayPattern")
+end)
+
+test("parse for...in with let object destructuring (#449)", function()
+  local ast = parser.parse("for (let {x} in obj) { x; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForInStatement")
+  assert_eq(f.left.type, "VariableDeclaration")
+  assert_eq(f.left.kind, "let")
+  assert_eq(f.left.declarations[1].name.type, "ObjectPattern")
+end)
+
 test("error: for with only one semicolon", function()
   assert_parse_fail("for (; ) { }", nil)
+end)
+
+test("error: C-style for with uninitialized array destructuring (#451)", function()
+  assert_parse_fail("for (let [a, b]; ; ) {}", "Missing initializer in destructuring declaration")
+end)
+
+test("error: C-style for with uninitialized object destructuring (#451)", function()
+  assert_parse_fail("for (let {x}; ; ) {}", "Missing initializer in destructuring declaration")
+end)
+
+test("parse C-style for with destructuring init (#451)", function()
+  local ast = parser.parse("for (let [a, b] = [1, 2]; ; ) { break; }")
+  assert(ast)
+  local f = ast.body[1]
+  assert_eq(f.type, "ForStatement")
+  assert_eq(f.init.type, "VariableDeclaration")
+  assert_eq(f.init.declarations[1].name.type, "ArrayPattern")
+  assert_eq(f.init.declarations[1].init.type, "ArrayExpression")
 end)

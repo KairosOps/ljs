@@ -12,8 +12,11 @@ local function _ljs_this_number_value(_ljs_this)
   if type(_ljs_this) == "number" then
     return _ljs_this
   end
-  if type(_ljs_this) == "table" and rawget(_ljs_this, "_ljs_data") ~= nil then
-    return rawget(_ljs_this, "_ljs_data")
+  if type(_ljs_this) == "table" then
+    local val = rawget(_ljs_this, "_ljs_number_data")
+    if val ~= nil then
+      return val
+    end
   end
   _ljs_type_error("this is not a Number")
 end
@@ -71,14 +74,229 @@ local function _ljs_format_exp_str(abs_x, f)
   return digits, exp
 end
 
-_ljs_number_prototype.toString = _ljs_fn(function(_ljs_this)
-  return _ljs_tostring(_ljs_this._ljs_data)
+local function _ljs_int_to_base(n, radix)
+  local digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+  if n == 0 then
+    return "0"
+  end
+  local result = ""
+  while n > 0 do
+    local rem = n % radix
+    result = digits:sub(rem + 1, rem + 1) .. result
+    n = math.floor(n / radix)
+  end
+  return result
+end
+
+local function _ljs_number_to_string_radix(x, radix)
+  local digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+  if x == 0 or (1 / x) == -math.huge then
+    return "0"
+  end
+  local sign = ""
+  if x < 0 then
+    sign = "-"
+    x = -x
+  end
+  if x == math.floor(x) then
+    if radix == 10 then
+      return sign .. tostring(x)
+    end
+    return sign .. _ljs_int_to_base(x, radix)
+  end
+  local int_part = math.floor(x)
+  local frac_part = x - int_part
+  local int_str = _ljs_int_to_base(int_part, radix)
+  local frac_digits = {}
+  local function check_horner(ds)
+    local fv = 0
+    for i = #ds, 1, -1 do
+      fv = (fv + ds[i]) / radix
+    end
+    return int_part + fv == x
+  end
+  local function check_kahan(ds)
+    local s, c, w = 0, 0, 1.0 / radix
+    for i = 1, #ds do
+      local y = ds[i] * w - c
+      local t = s + y
+      c = (t - s) - y
+      s = t
+      w = w / radix
+    end
+    return int_part + s == x
+  end
+  local function round_up(ds)
+    local r = {}
+    for i = 1, #ds do
+      r[i] = ds[i]
+    end
+    local carry = true
+    for i = #r, 1, -1 do
+      if carry then
+        r[i] = r[i] + 1
+        if r[i] >= radix then
+          r[i] = 0
+        else
+          carry = false
+        end
+      end
+    end
+    if carry then
+      return nil, true
+    end
+    return r, false
+  end
+  local frac_recon = 0
+  local weight = 1.0 / radix
+  local max_sig = math.ceil(53 * math.log(2) / math.log(radix))
+  local sig_count = 0
+  for _ = 1, 1100 do
+    if frac_part == 0 then
+      break
+    end
+    frac_part = frac_part * radix
+    local d = math.floor(frac_part)
+    frac_digits[#frac_digits + 1] = d
+    frac_part = frac_part - d
+    if d ~= 0 or sig_count > 0 then
+      sig_count = sig_count + 1
+    end
+    frac_recon = frac_recon + d * weight
+    weight = weight / radix
+    local horn_trunc = check_horner(frac_digits)
+    local rounded, carry = round_up(frac_digits)
+    local horn_round = not carry and rounded and check_horner(rounded)
+    if horn_trunc and horn_round then
+      local next_val = frac_part * radix
+      local half = radix * 0.5
+      if next_val > half or (next_val == half and d % 2 ~= 0) then
+        frac_digits = rounded
+      end
+      break
+    elseif horn_trunc then
+      break
+    elseif horn_round then
+      frac_digits = rounded
+      break
+    elseif check_kahan(frac_digits) then
+      break
+    elseif int_part + frac_recon == x then
+      break
+    elseif sig_count >= max_sig then
+      if frac_part ~= 0 then
+        local nv = frac_part * radix
+        local nd = math.floor(nv)
+        local half = radix * 0.5
+        if nd > half or (nv == half and d % 2 ~= 0) then
+          local r2, c2 = round_up(frac_digits)
+          if not c2 then
+            frac_digits = r2
+          end
+        end
+      end
+      break
+    end
+  end
+  local frac_str = ""
+  for i = 1, #frac_digits do
+    frac_str = frac_str .. digits:sub(frac_digits[i] + 1, frac_digits[i] + 1)
+  end
+  frac_str = frac_str:gsub("0+$", "")
+  if frac_str == "" then
+    return sign .. int_str
+  end
+  return sign .. int_str .. "." .. frac_str
+end
+
+_ljs_number_prototype.toString = _ljs_fn(function(_ljs_this, radix)
+  local x = _ljs_this_number_value(_ljs_this)
+  if radix == nil or radix == _ljs_undefined then
+    return _ljs_tostring(x)
+  end
+  local radix_mv = _ljs_to_integer_or_infinity(radix)
+  if radix_mv < 2 or radix_mv > 36 then
+    _ljs_range_error("toString() radix argument must be between 2 and 36")
+  end
+  if x ~= x then
+    return "NaN"
+  end
+  if x == math.huge then
+    return "Infinity"
+  end
+  if x == -math.huge then
+    return "-Infinity"
+  end
+  if radix_mv == 10 then
+    return _ljs_tostring(x)
+  end
+  return _ljs_number_to_string_radix(x, radix_mv)
 end)
 _ljs_number_prototype.valueOf = _ljs_fn(function(_ljs_this)
-  return _ljs_this._ljs_data
+  return _ljs_this_number_value(_ljs_this)
 end)
 _ljs_number_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
-  return _ljs_tostring(_ljs_this._ljs_data)
+  return _ljs_tostring(_ljs_this_number_value(_ljs_this))
+end)
+
+_ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
+  local x = _ljs_this_number_value(_ljs_this)
+  local f
+  if fractionDigits == nil or fractionDigits == _ljs_undefined then
+    f = 0
+  else
+    f = _ljs_to_integer_or_infinity(fractionDigits)
+  end
+  if f == math.huge or f == -math.huge or f ~= f then
+    _ljs_range_error("toFixed() digits argument must be between 0 and 100")
+  end
+  if f < 0 or f > 100 then
+    _ljs_range_error("toFixed() digits argument must be between 0 and 100")
+  end
+  if x ~= x then
+    return "NaN"
+  end
+  if x == math.huge then
+    return "Infinity"
+  end
+  if x == -math.huge then
+    return "-Infinity"
+  end
+  local sign = ""
+  if x < 0 then
+    sign = "-"
+    x = -x
+  end
+  if x >= 1e21 then
+    return sign .. _ljs_tostring(x)
+  end
+  local scale = 10 ^ f
+  local shifted = x * scale
+  local floor_val = math.floor(shifted)
+  local diff = shifted - floor_val
+  local int_value
+  if diff > 0.5 or (diff == 0.5) then
+    int_value = floor_val + 1
+  else
+    int_value = floor_val
+  end
+  local digit_string
+  if int_value == 0 then
+    digit_string = "0"
+  else
+    digit_string = string.format("%.0f", int_value)
+  end
+  if f == 0 then
+    return sign .. digit_string
+  end
+  local digit_count = #digit_string
+  if digit_count <= f then
+    digit_string = string.rep("0", f + 1 - digit_count) .. digit_string
+    digit_count = f + 1
+  end
+  local integer_part = digit_string:sub(1, digit_count - f)
+  local fractional_part = digit_string:sub(digit_count - f + 1)
+  return sign .. integer_part .. "." .. fractional_part
 end)
 
 _ljs_number_prototype.toExponential = _ljs_fn(function(_ljs_this, fractionDigits)
@@ -242,7 +460,7 @@ local Number = _ljs_fn(function(_ljs_this, ...)
   if _ljs_this == nil then
     return value
   end
-  _ljs_this._ljs_data = value
+  _ljs_this._ljs_number_data = value
   return _ljs_this
 end)
 Number.prototype = _ljs_number_prototype
@@ -267,3 +485,25 @@ Number.isFinite = _ljs_fn(function(_ljs_this, number)
   end
   return true
 end)
+
+Number.isInteger = _ljs_fn(function(_ljs_this, number)
+  if type(number) ~= "number" then
+    return false
+  end
+  if number ~= number then
+    return false
+  end
+  if number == math.huge or number == -math.huge then
+    return false
+  end
+  return math.floor(number) == number
+end)
+
+Number.POSITIVE_INFINITY = math.huge
+Number.NEGATIVE_INFINITY = -math.huge
+Number.MAX_VALUE = 1.7976931348623157e+308
+Number.MIN_VALUE = 5e-324
+Number.MAX_SAFE_INTEGER = 9007199254740991
+Number.MIN_SAFE_INTEGER = -9007199254740991
+Number.EPSILON = 2.220446049250313e-016
+Number.NaN = (0 / 0)

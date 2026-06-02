@@ -12,7 +12,7 @@ _ljs_object_prototype.toString = _ljs_fn(function(_ljs_this)
     if _ljs_instanceof(_ljs_this, Error) then return "[object Error]" end
     if mt and mt.__index == _ljs_boolean_prototype then return "[object Boolean]" end
     if mt and mt.__index == _ljs_number_prototype then return "[object Number]" end
-    if mt and mt.__index == _ljs_string_prototype then return "[object String]" end
+    if mt and (mt.__index == _ljs_string_prototype or mt.__index == _ljs_string_box_index) then return "[object String]" end
   end
   return "[object Object]"
 end)

@@ -17,6 +17,7 @@ M.TYPE_UPDATE_EXPRESSION = "UpdateExpression"
 M.TYPE_DELETE_EXPRESSION = "DeleteExpression"
 M.TYPE_THIS_EXPRESSION = "ThisExpression"
 M.TYPE_TYPEOF_EXPRESSION = "TypeofExpression"
+M.TYPE_VOID_EXPRESSION = "VoidExpression"
 M.TYPE_NEW_EXPRESSION = "NewExpression"
 M.TYPE_CLASS_DECLARATION = "ClassDeclaration"
 M.TYPE_CLASS_EXPRESSION = "ClassExpression"
@@ -163,6 +164,12 @@ end
 --- @return table {type=M.TYPE_TYPEOF_EXPRESSION, argument}
 function M.typeof_expression(argument, token)
   return { type = M.TYPE_TYPEOF_EXPRESSION, argument = argument, line = token.line, col = token.col }
+end
+
+--- @param argument (table) The operand AST expression
+--- @return table {type=M.TYPE_VOID_EXPRESSION, argument}
+function M.void_expression(argument, token)
+  return { type = M.TYPE_VOID_EXPRESSION, argument = argument, line = token.line, col = token.col }
 end
 
 --- @param callee (table) Constructor expression (Identifier or MemberExpression)
@@ -427,14 +434,26 @@ end
 --- @param body (table) Statement to repeat
 --- @return table {type=M.TYPE_WHILE_STATEMENT, test, body}
 function M.while_statement(test, body, token)
-  return { type = M.TYPE_WHILE_STATEMENT, test = test, body = body, line = token.line, col = token.col }
+  return {
+    type = M.TYPE_WHILE_STATEMENT,
+    test = test,
+    body = body,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 --- @param body (table) Statement to repeat
 --- @param test (table) Condition expression
 --- @return table {type=M.TYPE_DO_WHILE_STATEMENT, body, test}
 function M.do_while_statement(body, test, token)
-  return { type = M.TYPE_DO_WHILE_STATEMENT, body = body, test = test, line = token.line, col = token.col }
+  return {
+    type = M.TYPE_DO_WHILE_STATEMENT,
+    body = body,
+    test = test,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 --- @param left (table) VariableDeclaration or expression (the loop variable)
@@ -533,7 +552,13 @@ end
 --- @param body (table) BlockStatement for catch body
 --- @return table {type=M.TYPE_CATCH_CLAUSE, param, body}
 function M.catch_clause(param, body, token)
-  return { type = M.TYPE_CATCH_CLAUSE, param = param, body = body, line = token.line, col = token.col }
+  return {
+    type = M.TYPE_CATCH_CLAUSE,
+    param = param,
+    body = body,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 --- @param argument (table|nil) Return value expression, or nil for bare return
@@ -545,7 +570,12 @@ end
 --- @param properties (table) Array of Property nodes
 --- @return table {type=M.TYPE_OBJECT_EXPRESSION, properties}
 function M.object_expression(properties, token)
-  return { type = M.TYPE_OBJECT_EXPRESSION, properties = properties, line = token.line, col = token.col }
+  return {
+    type = M.TYPE_OBJECT_EXPRESSION,
+    properties = properties,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 --- @param key (table) Identifier or StringLiteral node

@@ -319,22 +319,29 @@ HELPERS._ljs_typeof = [[local function _ljs_typeof(x)
 end]]
 
 -- Check if a value can be called as a function (has [[Call]] internal method).
--- Returns true if value is a function or table with _ljs_raw.
+-- Returns true if value is a function or table with _ljs_raw or __call metamethod.
 HELPERS._ljs_is_function = [[local function _ljs_is_function(x)
   if type(x) == "function" then return true end
   if type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
     if raw then return true end
+    local mt = getmetatable(x)
+    if mt and mt.__call then return true end
   end
   return false
 end]]
 
 -- Check if a value can be used as a constructor (has [[Construct]] internal method).
 -- In our implementation, constructors are wrapped by _ljs_ctor and have .prototype.
+-- Bound functions are constructors if their target is a constructor.
 HELPERS._ljs_is_constructor = [[local function _ljs_is_constructor(x)
   if type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
-    if raw and x.prototype then return true end
+    if raw then
+      if x.prototype then return true end
+      local bound_target = rawget(x, "_ljs_bound_target")
+      if bound_target then return _ljs_is_constructor(bound_target) end
+    end
   end
   return false
 end]]
@@ -392,7 +399,7 @@ HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
       end
     end
   else
-    local data = rawget(obj, "_ljs_data")
+    local data = rawget(obj, "_ljs_string_data")
     if type(data) == "string" then
       local mt = getmetatable(obj)
       if mt and (mt.__index == _ljs_string_box_index or mt.__index == _ljs_string_prototype) then
@@ -401,7 +408,7 @@ HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
           keys[#keys + 1] = tostring(i - 1)
         end
         for k in pairs(obj) do
-          if type(k) == "string" and k ~= "_ljs_data" then
+          if type(k) == "string" and k ~= "_ljs_string_data" then
             keys[#keys + 1] = k
           end
         end
@@ -432,13 +439,13 @@ end]]
 HELPERS._ljs_to_object = [[local function _ljs_to_object(obj)
   local t = type(obj)
   if t == "number" then
-    return setmetatable({ _ljs_data = obj }, { __index = _ljs_number_prototype })
+    return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
   end
   if t == "string" then
-    return setmetatable({ _ljs_data = obj }, { __index = _ljs_string_box_index or _ljs_string_prototype })
+    return setmetatable({ _ljs_string_data = obj }, { __index = _ljs_string_box_index or _ljs_string_prototype })
   end
   if t == "boolean" then
-    return setmetatable({ _ljs_data = obj }, { __index = _ljs_boolean_prototype })
+    return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
   end
   return obj
 end]]
@@ -488,6 +495,9 @@ HELPERS._ljs_get_proto = [[local function _ljs_get_proto(obj)
   if proto == _ljs_string_box_index then
     return _ljs_string_prototype
   end
+  if type(proto) ~= "table" then
+    proto = mt.__ljs_proto
+  end
   if type(proto) ~= "table" then return _ljs_null end
   return proto
 end]]
@@ -496,6 +506,7 @@ HELPERS._ljs_set_proto = [[local function _ljs_set_proto(obj, value)
   if type(obj) ~= "table" then return value end
   local mt = getmetatable(obj)
   if mt == nil then return value end
+  rawset(mt, "__ljs_proto", nil)
   if value == _ljs_null then
     rawset(mt, "__index", function(t, k) return _ljs_undefined end)
   elseif type(value) == "table" and not _ljs_is_undef(value) then
@@ -518,23 +529,34 @@ end]]
 
 -- Wraps a plain Lua function as a callable table with Function.prototype chain.
 -- Used for arrow functions and method shorthand — no .prototype property.
-HELPERS._ljs_fn = [[local function _ljs_fn(fn, name)
+HELPERS._ljs_fn = [[local function _ljs_fn(fn, name, len)
+  local _name = name or ""
+  local _len = len or 0
   local t = setmetatable({}, {
     __call = function(_, ...)
       return fn(nil, ...)
     end,
-    __index = _ljs_function_prototype,
+    __index = function(self, k)
+      if k == "name" then return _name end
+      if k == "length" then return _len end
+      return _ljs_function_prototype[k]
+    end,
+    __newindex = function(self, k, v)
+      if k == "name" then return end
+      if k == "length" then return end
+      rawset(self, k, v)
+    end,
+    __ljs_proto = _ljs_function_prototype,
   })
   rawset(t, "_ljs_raw", fn)
-  rawset(t, "name", name or "")
   return t
 end]]
 
 -- Wraps a function as a constructor: callable table + .prototype inheriting
 -- from _ljs_object_prototype. Used for FunctionDeclaration, FunctionExpression,
 -- and class constructors.
-HELPERS._ljs_ctor = [[local function _ljs_ctor(fn, name)
-  local ctor = _ljs_fn(fn, name)
+HELPERS._ljs_ctor = [[local function _ljs_ctor(fn, name, len)
+  local ctor = _ljs_fn(fn, name, len)
   ctor.prototype = setmetatable({ constructor = ctor }, { __index = _ljs_object_prototype })
   return ctor
 end]]
@@ -542,10 +564,21 @@ end]]
 -- new Foo(args) → creates instance with Foo.prototype chain, calls ctor.
 -- If ctor returns a table, that table is returned instead of the instance
 -- (matching JS constructor return semantics).
+-- For bound functions, delegates to the target constructor with prepended bound args.
 -- Throws TypeError if ctor is not a constructor.
 HELPERS._ljs_new = [[local function _ljs_new(ctor, ...)
   if not _ljs_is_constructor(ctor) then
     _ljs_type_error(_ljs_value_repr(ctor) .. " is not a constructor")
+  end
+  local bound_target = rawget(ctor, "_ljs_bound_target")
+  if bound_target then
+    local _unpack = unpack or table.unpack
+    local bound_args = rawget(ctor, "_ljs_bound_args") or {}
+    local bound_args_count = rawget(ctor, "_ljs_bound_args_count") or 0
+    local all_args = {}
+    for i = 1, bound_args_count do all_args[#all_args + 1] = bound_args[i] end
+    for i = 1, select("#", ...) do all_args[#all_args + 1] = select(i, ...) end
+    return _ljs_new(bound_target, _unpack(all_args))
   end
   local proto = ctor.prototype
   local instance = setmetatable({}, {__index = proto})
@@ -650,13 +683,25 @@ HELPERS._ljs_instanceof = [[local function _ljs_instanceof(value, ctor)
     return false
   end
   local proto = getmetatable(value)
-  if proto then proto = proto.__index end
+  if proto then
+    proto = proto.__index
+    if type(proto) ~= "table" then
+      proto = getmetatable(value).__ljs_proto
+    end
+  end
   while proto ~= nil do
     if proto == target then
       return true
     end
     local mt = getmetatable(proto)
-    proto = mt and mt.__index
+    if mt then
+      proto = mt.__index
+      if type(proto) ~= "table" then
+        proto = mt.__ljs_proto
+      end
+    else
+      proto = nil
+    end
   end
   return false
 end]]
@@ -816,8 +861,17 @@ HELPERS._ljs_has_property = [[local function _ljs_has_property(obj, key)
     local mt = getmetatable(current)
     if mt == nil then break end
     local idx = mt.__index
-    if type(idx) ~= "table" then break end
-    current = idx
+    if type(idx) == "table" then
+      current = idx
+    else
+      if type(idx) == "function" then
+        local val = idx(current, key)
+        if val ~= nil and val ~= _ljs_undefined then return true end
+      end
+      local proto = mt.__ljs_proto
+      if type(proto) ~= "table" then break end
+      current = proto
+    end
   end
   return false
 end]]
@@ -861,6 +915,25 @@ local function has_continue(node)
     end
   end
   return false
+end
+
+local function body_ends_unconditionally(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  local stmts
+  if node.type == ast.TYPE_BLOCK_STATEMENT then
+    stmts = node.body
+  else
+    stmts = { node }
+  end
+  if not stmts or #stmts == 0 then
+    return false
+  end
+  local last = stmts[#stmts]
+  return last.type == ast.TYPE_BREAK_STATEMENT
+    or last.type == ast.TYPE_RETURN_STATEMENT
+    or last.type == ast.TYPE_THROW_STATEMENT
 end
 
 local function body_references_arguments(node)
@@ -1400,6 +1473,32 @@ local function collect_var_names(node, names)
   end
 end
 
+local function needs_semi_before(prev, code, indent)
+  if #prev == 0 or #code == 0 then
+    return false
+  end
+  local p = prev
+  if p:sub(-1) == "\n" then
+    p = p:sub(1, -2)
+  end
+  local prev_last = p:match("(%S)$")
+  if not prev_last then
+    return false
+  end
+  if not (prev_last:match("[%w%)%]']") or prev_last == '"') then
+    return false
+  end
+  local first_sig = code:match("^%s*(%S)")
+  return first_sig == "("
+end
+
+local function maybe_insert_semi(prev, code, indent)
+  if needs_semi_before(prev, code, indent) then
+    return cg.pad(indent) .. ";\n" .. code
+  end
+  return code
+end
+
 local function emit_body(stmts, indent, ctx)
   local func_decls = {}
   for _, s in ipairs(stmts) do
@@ -1425,18 +1524,8 @@ local function emit_body(stmts, indent, ctx)
     local parts = {}
     for _, s in ipairs(stmts) do
       local code = emit(s, indent, ctx)
-      if #parts > 0 and #code > 0 then
-        local prev = parts[#parts]
-        if prev:sub(-1) == "\n" then
-          prev = prev:sub(1, -2)
-        end
-        local prev_last = prev:match("(%S)$")
-        if prev_last and (prev_last:match("[%w%)%]']") or prev_last == '"') then
-          local first_sig = code:match("^%s*(%S)")
-          if first_sig == "(" then
-            code = cg.pad(indent) .. ";\n" .. code
-          end
-        end
+      if #parts > 0 then
+        code = maybe_insert_semi(parts[#parts], code, indent)
       end
       parts[#parts + 1] = code
     end
@@ -1477,18 +1566,8 @@ local function emit_body(stmts, indent, ctx)
   for _, s in ipairs(stmts) do
     if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
       local code = emit(s, indent, ctx)
-      if #parts > 0 and #code > 0 then
-        local prev = parts[#parts]
-        if prev:sub(-1) == "\n" then
-          prev = prev:sub(1, -2)
-        end
-        local prev_last = prev:match("(%S)$")
-        if prev_last and (prev_last:match("[%w%)%]']") or prev_last == '"') then
-          local first_sig = code:match("^%s*(%S)")
-          if first_sig == "(" then
-            code = cg.pad(indent) .. ";\n" .. code
-          end
-        end
+      if #parts > 0 then
+        code = maybe_insert_semi(parts[#parts], code, indent)
       end
       parts[#parts + 1] = code
     end
@@ -1526,14 +1605,55 @@ local function param_name(p)
   return nil
 end
 
+local function expected_arg_count(params)
+  local count = 0
+  for _, p in ipairs(params) do
+    if p.type == ast.TYPE_REST_ELEMENT then
+      break
+    end
+    if p.type == ast.TYPE_ASSIGNMENT_PATTERN then
+      break
+    end
+    count = count + 1
+  end
+  return count
+end
+
 local function is_pattern(p)
   return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
+end
+
+local function prepare_for_loop_lhs(node)
+  local decl_name = node.left.type == ast.TYPE_VARIABLE_DECLARATION
+      and node.left.declarations[1].name
+    or node.left
+  local pattern_lhs = is_pattern(decl_name)
+  local var_name
+  if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    if not pattern_lhs then
+      var_name = decl_name.name
+      if references_identifier(node.right, var_name) then
+        error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
+      end
+    end
+  elseif not pattern_lhs then
+    var_name = node.left.name
+  end
+  return decl_name, pattern_lhs, var_name
 end
 
 local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   local params = { "_ljs_this" }
   local has_rest = false
   local destructuring_params = {}
+  local all_simple_params = #fn_node.params > 0
+  for _, p in ipairs(fn_node.params) do
+    if p.type ~= ast.TYPE_IDENTIFIER then
+      all_simple_params = false
+      break
+    end
+  end
+  local needs_varargs = body_references_arguments(fn_node.body) and all_simple_params
   for i, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       has_rest = true
@@ -1545,11 +1665,14 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       local tmp = fresh_tmp()
       params[#params + 1] = tmp
       destructuring_params[i] = { pattern = p.left, tmp = tmp, default = p.right }
-    else
-      params[#params + 1] = param_name(p)
+    elseif not needs_varargs then
+      local raw = param_name(p)
+      if raw then
+        params[#params + 1] = cg.mangle_ident(raw)
+      end
     end
   end
-  if has_rest then
+  if has_rest or needs_varargs then
     params[#params + 1] = "..."
   elseif body_references_arguments(fn_node.body) then
     params[#params + 1] = "..."
@@ -1575,14 +1698,25 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
+  if needs_varargs then
+    for i, p in ipairs(fn_node.params) do
+      local raw = param_name(p)
+      if raw then
+        local pname = cg.mangle_ident(raw)
+        preamble = preamble
+          .. cg.local_decl(pname, "select(" .. tostring(i) .. ", ...)", indent + 1)
+      end
+    end
+  end
   for _, p in ipairs(fn_node.params) do
     if
       p.type ~= ast.TYPE_REST_ELEMENT
       and not is_pattern(p)
       and p.type ~= ast.TYPE_ASSIGNMENT_PATTERN
     then
-      local pname = param_name(p)
-      if pname then
+      local raw = param_name(p)
+      if raw then
+        local pname = cg.mangle_ident(raw)
         preamble = preamble
           .. cg.if_stmt(
             pname .. " == nil",
@@ -1599,7 +1733,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       preamble = preamble
         .. cg.local_decl(p.argument.name, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
     elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not is_pattern(p.left) then
-      local pname = p.left.name
+      local pname = cg.mangle_ident(p.left.name)
       local default_code = emit(p.right, indent + 1, ctx)
       preamble = preamble
         .. cg.if_stmt(
@@ -1636,6 +1770,26 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   then
     preamble = preamble
       .. cg.local_decl("arguments", cg.call("_ljs_arguments", { "..." }), indent + 1)
+    if all_simple_params then
+      local seen = {}
+      for i = #fn_node.params, 1, -1 do
+        local p = fn_node.params[i]
+        if p.type == ast.TYPE_IDENTIFIER and not seen[p.name] then
+          seen[p.name] = true
+          local mangled = cg.mangle_ident(p.name)
+          preamble = preamble
+            .. cg.expr_stmt(
+              cg.call("_ljs_map_param", {
+                "arguments",
+                tostring(i),
+                "function() return " .. mangled .. " end",
+                "function(_ljs_v) " .. mangled .. " = _ljs_v end",
+              }),
+              indent + 1
+            )
+        end
+      end
+    end
   end
   local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
     or "_ljs_this"
@@ -1645,7 +1799,17 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
   if not last or last.type ~= ast.TYPE_RETURN_STATEMENT then
     trailing = cg.return_stmt("_ljs_undefined", indent + 1)
   end
-  body = cg.local_decl("_ljs_arrow_this", save_src, indent + 1) .. preamble .. body .. trailing
+  local fn_indent = indent + 1
+  local arrow_decl = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
+  local parts = { arrow_decl }
+  if #preamble > 0 then
+    parts[#parts + 1] = maybe_insert_semi(parts[#parts], preamble, fn_indent)
+  end
+  if #body > 0 then
+    parts[#parts + 1] = maybe_insert_semi(table.concat(parts), body, fn_indent)
+  end
+  parts[#parts + 1] = trailing
+  body = table.concat(parts)
   scope_pop(ctx)
   return cg.fn_expr(cg.join(params), body, indent)
 end
@@ -1847,17 +2011,17 @@ local function emit_binding(target, access, indent, ctx, out, kind)
     local default_expr = emit(target.right, indent, ctx)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
-      var_name = inner.name
+      var_name = cg.mangle_ident(inner.name)
       local scope = ctx.scopes[#ctx.scopes]
-      local existing = scope[var_name]
+      local existing = scope[inner.name]
       local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
       if is_fwd then
         if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-          error("SyntaxError: Identifier '" .. var_name .. "' has already been declared", 0)
+          error("SyntaxError: Identifier '" .. inner.name .. "' has already been declared", 0)
         end
-        scope[var_name] = kind
+        scope[inner.name] = kind
       else
-        scope_declare(ctx, var_name, kind)
+        scope_declare(ctx, inner.name, kind)
       end
     else
       var_name = fresh_tmp()
@@ -1961,7 +2125,7 @@ local emit_assign_binding
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
     check_assign(ctx, target.name)
-    out[#out + 1] = cg.expr_stmt(cg.binop("=", target.name, access), indent)
+    out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
     local obj = emit(target.object, indent, ctx)
     local is_proto = is_proto_member(target)
@@ -1981,7 +2145,7 @@ local function emit_assign_target(target, access, indent, ctx, out)
     local default_expr = emit(target.right, indent, ctx)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
-      var_name = inner.name
+      var_name = cg.mangle_ident(inner.name)
       out[#out + 1] = cg.expr_stmt(cg.binop("=", var_name, access), indent)
     elseif inner.type == ast.TYPE_MEMBER_EXPRESSION then
       var_name = fresh_tmp()
@@ -2023,8 +2187,10 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
           end
         end
         local keys_expr = cg.array(collected)
-        out[#out + 1] =
-          cg.expr_stmt(cg.binop("=", rest_name, cg.call("_ljs_rest", { boxed, keys_expr })), indent)
+        out[#out + 1] = cg.expr_stmt(
+          cg.binop("=", cg.mangle_ident(rest_name), cg.call("_ljs_rest", { boxed, keys_expr })),
+          indent
+        )
       else
         local key_str
         if prop_node.key.type == ast.TYPE_IDENTIFIER then
@@ -2037,6 +2203,9 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       end
     end
   elseif pattern.type == ast.TYPE_ARRAY_PATTERN then
+    out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
+    local boxed = fresh_tmp()
+    out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
     local count = pattern.count or #pattern.elements
     for i = 1, count do
       local elem = pattern.elements[i]
@@ -2047,17 +2216,17 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
         out[#out + 1] = cg.expr_stmt(
           cg.binop(
             "=",
-            rest_name,
+            cg.mangle_ident(rest_name),
             cg.iife({
-              cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
-              "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
+              cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
+              "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
               cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
             })
           ),
           indent
         )
       else
-        local access = cg.member_index(rhs, tostring(i))
+        local access = cg.member_index(boxed, tostring(i))
         emit_assign_target(elem, access, indent, ctx, out)
       end
     end
@@ -2128,7 +2297,8 @@ gen.VariableDeclaration = function(node, indent, ctx)
       local init = decl.init
       if not init then
         if is_fwd then
-          out[#out + 1] = cg.expr_stmt(cg.binop("=", decl.name.name, "_ljs_undefined"), indent)
+          out[#out + 1] =
+            cg.expr_stmt(cg.binop("=", cg.mangle_ident(decl.name.name), "_ljs_undefined"), indent)
         else
           out[#out + 1] = cg.local_decl(decl.name.name, "_ljs_undefined", indent)
         end
@@ -2146,19 +2316,36 @@ gen.VariableDeclaration = function(node, indent, ctx)
         else
           inferred_name = cg.string(decl.name.name)
         end
+        local len = tostring(expected_arg_count(init.params))
         if not is_fwd then
           out[#out + 1] = cg.local_decl(decl.name.name, nil, indent)
         end
         out[#out + 1] = cg.expr_stmt(
-          cg.binop("=", decl.name.name, cg.call(wrapper, { fn, inferred_name })),
+          cg.binop(
+            "=",
+            cg.mangle_ident(decl.name.name),
+            cg.call(wrapper, { fn, inferred_name, len })
+          ),
           indent
         )
       else
         if is_fwd then
-          out[#out + 1] =
-            cg.expr_stmt(cg.binop("=", decl.name.name, emit(init, indent, ctx)), indent)
+          local expr_ctx = {}
+          for k, v in pairs(ctx) do
+            expr_ctx[k] = v
+          end
+          expr_ctx.force_expr = true
+          out[#out + 1] = cg.expr_stmt(
+            cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, expr_ctx)),
+            indent
+          )
         else
-          out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, ctx), indent)
+          local expr_ctx = {}
+          for k, v in pairs(ctx) do
+            expr_ctx[k] = v
+          end
+          expr_ctx.force_expr = true
+          out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, expr_ctx), indent)
         end
       end
     end
@@ -2167,8 +2354,17 @@ gen.VariableDeclaration = function(node, indent, ctx)
 end
 
 gen.ReturnStatement = function(node, indent, ctx)
-  local expr = node.argument and emit(node.argument, indent, ctx) or "_ljs_undefined"
-  return cg.return_stmt(expr, indent)
+  if node.argument then
+    local expr_ctx = {}
+    for k, v in pairs(ctx) do
+      expr_ctx[k] = v
+    end
+    expr_ctx.force_expr = true
+    local expr = emit(node.argument, indent, expr_ctx)
+    return cg.return_stmt(expr, indent)
+  else
+    return cg.return_stmt("_ljs_undefined", indent)
+  end
 end
 
 -- error(msg, 0) — level 0 prevents pcall from adding position info to the message,
@@ -2181,8 +2377,13 @@ end
 -- Lua 5.5 closure upvalue workaround.
 gen.FunctionDeclaration = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
+  local len = tostring(expected_arg_count(node.params))
   return cg.expr_stmt(
-    cg.binop("=", node.name, cg.call("_ljs_ctor", { fn, cg.string(node.name) })),
+    cg.binop(
+      "=",
+      cg.mangle_ident(node.name),
+      cg.call("_ljs_ctor", { fn, cg.string(node.name), len })
+    ),
     indent
   )
 end
@@ -2193,10 +2394,11 @@ end
 -- @param node (table) ClassDeclaration or ClassExpression AST node
 -- @param indent (number) Current indentation level
 -- @param ctx (table) Transpilation context
--- @param opts (table) { class_name: string, extra_scope: table|nil }
+-- @param opts (table) { class_name: string, raw_name: string, extra_scope: table|nil }
 -- @return (table) { class_name, ctor_init_expr, stmts }
 local function lower_class(node, indent, ctx, opts)
   local class_name = opts.class_name
+  local raw_name = opts.raw_name
   local extra_scope = opts.extra_scope
   local has_super = node.superClass ~= nil
   local super_code = has_super and emit(node.superClass, indent, ctx) or nil
@@ -2250,18 +2452,23 @@ local function lower_class(node, indent, ctx, opts)
   for _, m in ipairs(methods) do
     local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
     local m_name = method_key(m)
+    local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
       "=",
       cg.member_index(cg.member_dot(class_name, "prototype"), m_name),
-      cg.call("_ljs_fn", { m_fn, m_name })
+      cg.call("_ljs_fn", { m_fn, m_name, m_len })
     )
   end
 
   for _, m in ipairs(statics) do
     local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
     local m_name = method_key(m)
-    stmts[#stmts + 1] =
-      cg.binop("=", cg.member_index(class_name, m_name), cg.call("_ljs_fn", { m_fn, m_name }))
+    local m_len = tostring(expected_arg_count(m.value.params))
+    stmts[#stmts + 1] = cg.binop(
+      "=",
+      cg.member_index(class_name, m_name),
+      cg.call("_ljs_fn", { m_fn, m_name, m_len })
+    )
   end
 
   if has_super then
@@ -2270,7 +2477,7 @@ local function lower_class(node, indent, ctx, opts)
 
   return {
     class_name = class_name,
-    ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(class_name) }),
+    ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(raw_name), "0" }),
     stmts = stmts,
   }
 end
@@ -2278,7 +2485,8 @@ end
 gen.ClassDeclaration = function(node, indent, ctx)
   scope_declare(ctx, node.name, "let")
   local result = lower_class(node, indent, ctx, {
-    class_name = node.name,
+    class_name = cg.mangle_ident(node.name),
+    raw_name = node.name,
     extra_scope = nil,
   })
   local out = cg.local_decl(result.class_name, result.ctor_init_expr, indent)
@@ -2289,9 +2497,10 @@ gen.ClassDeclaration = function(node, indent, ctx)
 end
 
 gen.ClassExpression = function(node, indent, ctx)
-  local extra_scope = node.name and { node.name } or nil
+  local extra_scope = node.name and { cg.mangle_ident(node.name) } or nil
   local result = lower_class(node, indent, ctx, {
-    class_name = node.name or "_ljs_class",
+    class_name = cg.mangle_ident(node.name or "_ljs_class"),
+    raw_name = node.name or "_ljs_class",
     extra_scope = extra_scope,
   })
   local iife_stmts = {}
@@ -2305,19 +2514,18 @@ end
 
 gen.FunctionExpression = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
+  local len = tostring(expected_arg_count(node.params))
   if node.is_method then
-    return cg.call("_ljs_fn", { fn, cg.string(node.name) })
+    return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
-  local args = { fn }
-  if node.name then
-    args[#args + 1] = cg.string(node.name)
-  end
-  return cg.call("_ljs_ctor", args)
+  local name = node.name and cg.string(node.name) or "nil"
+  return cg.call("_ljs_ctor", { fn, name, len })
 end
 
 gen.ArrowFunctionExpression = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx)
-  return cg.call("_ljs_fn", { fn })
+  local len = tostring(expected_arg_count(node.params))
+  return cg.call("_ljs_fn", { fn, "nil", len })
 end
 
 -- === Control flow ===
@@ -2370,27 +2578,41 @@ gen.DoWhileStatement = function(node, indent, ctx)
 end
 
 gen.ForOfStatement = function(node, indent, ctx)
-  local var_name
-  if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    var_name = node.left.declarations[1].name.name
-    if references_identifier(node.right, var_name) then
-      error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
-    end
-  else
-    var_name = node.left.name
-  end
+  local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
   local iterable = emit(node.right, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   scope_push(ctx)
-  scope_declare(
-    ctx,
-    var_name,
-    node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-  )
+  if var_name then
+    scope_declare(
+      ctx,
+      var_name,
+      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
+    )
+  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    local names = extract_binding_names(decl_name)
+    for _, n in ipairs(names) do
+      scope_declare(ctx, n, "let")
+    end
+  end
   local body = emit_controlled_body(node.body, indent, ctx)
-  local var_init = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  body = var_init .. body
+  local prefix
+  if pattern_lhs then
+    local val_tmp = fresh_tmp()
+    local out = {}
+    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+      local names = extract_binding_names(decl_name)
+      if #names > 0 then
+        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+      end
+    end
+    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
+    prefix = table.concat(out)
+  else
+    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+  end
+  body = prefix .. body
   if has_continue(node.body) then
     body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
   end
@@ -2402,26 +2624,40 @@ end
 -- JS for..in → _ljs_for_in_keys(). Iterates own + enumerable keys via
 -- _ljs_for_in_keys. Does not walk prototype chain.
 gen.ForInStatement = function(node, indent, ctx)
-  local var_name
-  if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    var_name = node.left.declarations[1].name.name
-    if references_identifier(node.right, var_name) then
-      error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
-    end
-  else
-    var_name = node.left.name
-  end
+  local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
   scope_push(ctx)
-  scope_declare(
-    ctx,
-    var_name,
-    node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-  )
+  if var_name then
+    scope_declare(
+      ctx,
+      var_name,
+      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
+    )
+  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    local names = extract_binding_names(decl_name)
+    for _, n in ipairs(names) do
+      scope_declare(ctx, n, "let")
+    end
+  end
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   local body = emit_controlled_body(node.body, indent, ctx)
-  local var_init = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  body = var_init .. body
+  local prefix
+  if pattern_lhs then
+    local val_tmp = fresh_tmp()
+    local out = {}
+    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+      local names = extract_binding_names(decl_name)
+      if #names > 0 then
+        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+      end
+    end
+    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
+    prefix = table.concat(out)
+  else
+    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+  end
+  body = prefix .. body
   if has_continue(node.body) then
     body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
   end
@@ -2446,7 +2682,7 @@ gen.ForStatement = function(node, indent, ctx)
   if has_continue(node.body) then
     body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
   end
-  if node.update then
+  if node.update and (has_continue(node.body) or not body_ends_unconditionally(node.body)) then
     local stmt_fn = gen_stmt[node.update.type]
     if stmt_fn then
       body = body .. stmt_fn(node.update, indent + 1, ctx)
@@ -2778,30 +3014,53 @@ gen.BinaryExpression = function(node, indent, ctx)
       return cg.call("_ljs_set_proto", { obj, value })
     end
   end
-  local left = emit(node.left, indent, ctx)
-  local right = emit(node.right, indent, ctx)
+  local expr_ctx = {}
+  for k, v in pairs(ctx) do
+    expr_ctx[k] = v
+  end
+  expr_ctx.force_expr = true
+  local left = emit(node.left, indent, expr_ctx)
+  local right = emit(node.right, indent, expr_ctx)
   local helper = SIMPLE_OPS[op]
   if helper then
     return cg.call(helper, { left, right })
   end
   local compound_helper = COMPOUND_OPS[op]
   if compound_helper then
-    return cg.binop("=", left, cg.call(compound_helper, { left, right }))
+    if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
+      return emit_compound_expr(node, indent, ctx)
+    else
+      return cg.binop("=", left, cg.call(compound_helper, { left, right }))
+    end
   end
-  -- Compound special: modulo
   if op == "%=" then
-    return cg.binop(
-      "=",
-      left,
-      cg.call(
-        "_ljs_mod",
-        { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
+    if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
+      return emit_compound_expr(node, indent, ctx)
+    else
+      return cg.binop(
+        "=",
+        left,
+        cg.call(
+          "_ljs_mod",
+          { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
+        )
       )
-    )
+    end
   end
   -- Direct mappings
   if op == "=" then
-    return cg.binop("=", left, right)
+    if ctx.force_expr then
+      -- For assignment in expression context, wrap in IIFE
+      -- Store the right value, assign to left, and return it
+      local tmp = fresh_tmp()
+      return cg.iife({
+        cg.local_inline(tmp, right),
+        cg.binop("=", left, tmp),
+        cg.return_inline(tmp),
+      })
+    else
+      return cg.binop("=", left, right)
+    end
   elseif op == "===" then
     return cg.call("_ljs_strict_eq", { left, right })
   elseif op == "!==" then
@@ -2920,7 +3179,7 @@ end
 
 ref_lhs = function(r)
   if r.name then
-    return r.name
+    return cg.mangle_ident(r.name)
   end
   if r.key_tmp then
     return cg.member_index(r.tmp, r.key_tmp)
@@ -2944,6 +3203,7 @@ local function delete_key_and_obj(arg, indent, ctx)
     return nil, nil
   end
   local obj = emit(arg.object, indent, ctx)
+  obj = cg.call("_ljs_to_object", { obj })
   local key = member_key(arg, indent, ctx)
   return obj, key
 end
@@ -2951,7 +3211,7 @@ end
 gen.DeleteExpression = function(node, indent, ctx)
   local obj, key = delete_key_and_obj(node.argument, indent, ctx)
   if obj then
-    return cg.paren(cg.binop("and", cg.call("rawset", { obj, key, cg.nil_val() }), "true"))
+    return cg.call("_ljs_delete", { obj, key })
   end
   local arg = node.argument
   if arg.type == ast.TYPE_UNDEFINED_LITERAL then
@@ -2970,6 +3230,11 @@ end
 
 gen.TypeofExpression = function(node, indent, ctx)
   return cg.call("_ljs_typeof", { emit(node.argument, indent, ctx) })
+end
+
+gen.VoidExpression = function(node, indent, ctx)
+  local expr = emit(node.argument, indent, ctx)
+  return cg.iife({ cg.local_inline("_", expr), cg.return_inline("_ljs_undefined") })
 end
 
 -- Expression-context ++/--: wrapped in IIFE to return the value.
@@ -2997,8 +3262,13 @@ end
 
 gen.ConditionalExpression = function(node, indent, ctx)
   local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
-  local cons_code = emit(node.consequent, indent, ctx)
-  local alt_code = emit(node.alternate, indent, ctx)
+  local expr_ctx = {}
+  for k, v in pairs(ctx) do
+    expr_ctx[k] = v
+  end
+  expr_ctx.force_expr = true
+  local cons_code = emit(node.consequent, indent, expr_ctx)
+  local alt_code = emit(node.alternate, indent, expr_ctx)
   return cg.iife({ cg.inline_if_return(test_code, cons_code, alt_code) })
 end
 
@@ -3018,12 +3288,17 @@ end
 
 local function emit_spread_args(nodes, indent, ctx)
   local args = {}
+  local spread_ctx = {}
+  for k, v in pairs(ctx) do
+    spread_ctx[k] = v
+  end
+  spread_ctx.force_expr = true
   for _, n in ipairs(nodes) do
     if n.type == ast.TYPE_SPREAD_ELEMENT then
-      args[#args + 1] = emit(n.argument, indent, ctx)
+      args[#args + 1] = emit(n.argument, indent, spread_ctx)
       args[#args + 1] = "true"
     else
-      args[#args + 1] = emit(n, indent, ctx)
+      args[#args + 1] = emit(n, indent, spread_ctx)
       args[#args + 1] = "false"
     end
   end
@@ -3079,8 +3354,13 @@ gen.CallExpression = function(node, indent, ctx)
   end
 
   local args = {}
+  local arg_ctx = {}
+  for k, v in pairs(ctx) do
+    arg_ctx[k] = v
+  end
+  arg_ctx.force_expr = true
   for _, a in ipairs(node.arguments) do
-    args[#args + 1] = emit(a, indent, ctx)
+    args[#args + 1] = emit(a, indent, arg_ctx)
   end
 
   if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
@@ -3163,14 +3443,23 @@ end
 
 gen.ObjectExpression = function(node, indent, ctx)
   local fields = {}
+  local obj_ctx = {}
+  for k, v in pairs(ctx) do
+    obj_ctx[k] = v
+  end
+  obj_ctx.force_expr = true
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      key = prop.key.name
+      if prop.key.name:find("%$") then
+        key = cg.bracket_key(cg.string(prop.key.name))
+      else
+        key = prop.key.name
+      end
     else
       key = cg.bracket_key(cg.string(prop.key.value))
     end
-    fields[#fields + 1] = { key = key, value = emit(prop.value, indent, ctx) }
+    fields[#fields + 1] = { key = key, value = emit(prop.value, indent, obj_ctx) }
   end
   return cg.call("_ljs_object", { cg.object(fields) })
 end
@@ -3187,10 +3476,15 @@ gen.ArrayExpression = function(node, indent, ctx)
   end
   if not has_spread then
     local args = {}
+    local elem_ctx = {}
+    for k, v in pairs(ctx) do
+      elem_ctx[k] = v
+    end
+    elem_ctx.force_expr = true
     for i = 1, count do
       local e = node.elements[i]
       if e ~= nil then
-        args[#args + 1] = emit(e, indent, ctx)
+        args[#args + 1] = emit(e, indent, elem_ctx)
       else
         args[#args + 1] = "nil"
       end
@@ -3245,7 +3539,7 @@ end
 gen_stmt.DeleteExpression = function(node, indent, ctx)
   local obj, key = delete_key_and_obj(node.argument, indent, ctx)
   if obj then
-    return cg.expr_stmt(cg.call("rawset", { obj, key, cg.nil_val() }), indent)
+    return cg.expr_stmt(cg.call("_ljs_delete", { obj, key }), indent)
   end
   return ""
 end
@@ -3253,6 +3547,14 @@ end
 -- typeof as a statement has no side effects; emit nothing.
 gen_stmt.TypeofExpression = function(node, indent, ctx)
   return ""
+end
+
+gen_stmt.VoidExpression = function(node, indent, ctx)
+  local expr = emit(node.argument, indent, ctx)
+  if expr_produces_valid_stmt(node.argument) then
+    return cg.expr_stmt(expr, indent)
+  end
+  return cg.discard_stmt(expr, indent)
 end
 
 gen_stmt.BinaryExpression = function(node, indent, ctx)

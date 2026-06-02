@@ -1,4 +1,5 @@
 local fm = require("test.test262.frontmatter")
+local lfs = require("lfs")
 local ljs = require("ljs.transpile")
 
 local M = {}
@@ -259,15 +260,29 @@ end
 local function discover_tests(test262_dir, suite)
   local tests = {}
   local dir = test262_dir .. "/" .. suite
-  local p = io.popen(string.format('find "%s" -name "*.js" -not -name "*_FIXTURE*" -sort 2>/dev/null', dir))
-  if not p then
-    return tests
+  local function walk(d)
+    local ok, iter, obj = pcall(lfs.dir, d)
+    if not ok then return end
+    for entry in iter, obj do
+      if entry ~= "." and entry ~= ".." then
+        local full = d .. "/" .. entry
+        local attrs = lfs.attributes(full)
+        if attrs then
+          if attrs.mode == "directory" then
+            walk(full)
+          elseif attrs.mode == "file"
+            and entry:match("%.js$")
+            and not entry:match("_FIXTURE")
+          then
+            local rel = full:sub(#test262_dir + 2)
+            tests[#tests + 1] = { path = full, rel = rel }
+          end
+        end
+      end
+    end
   end
-  for path in p:lines() do
-    local rel = path:sub(#test262_dir + 2)
-    table.insert(tests, { path = path, rel = rel })
-  end
-  p:close()
+  walk(dir)
+  table.sort(tests, function(a, b) return a.path < b.path end)
   return tests
 end
 
@@ -311,12 +326,22 @@ local function run_single_test(test262_dir, test)
 
   local js_code = build_test_js(test262_dir, meta, source)
 
-  local lua_code, parse_err = ljs.transpile_source(js_code)
+  local ok, lua_code_or_err = pcall(ljs.transpile_source, js_code)
+  if not ok then
+    if meta.negative and meta.negative.phase == "parse" then
+      return "pass", nil
+    end
+    local msg = type(lua_code_or_err) == "table"
+      and tostring(lua_code_or_err.message or lua_code_or_err)
+      or tostring(lua_code_or_err):match("^[^\n]*")
+    return "parse_error", msg
+  end
+  local lua_code = lua_code_or_err
   if not lua_code then
     if meta.negative and meta.negative.phase == "parse" then
       return "pass", nil
     end
-    return "parse_error", tostring(parse_err.message or parse_err)
+    return "parse_error", "transpile returned nil"
   end
 
   if meta.negative and meta.negative.phase == "parse" then
@@ -364,12 +389,21 @@ local function fmt_status(status)
   return (colors[status] or "") .. (labels[status] or status) .. "\27[0m"
 end
 
+local CSV_STATUS = {
+  pass = "PASS",
+  fail = "FAIL",
+  skip = "SKIP",
+  parse_error = "PARSE_ERROR",
+  error = "ERROR",
+}
+
 function M.run(opts)
   opts = opts or {}
 
   local test262_dir = opts.test262_dir or "test262"
   local suites = opts.suites or SUITES
   local verbose = opts.verbose or false
+  local csv = opts.csv or false
   local max_fail = opts.max_fail or 0
 
   local total_pass = 0
@@ -379,7 +413,9 @@ function M.run(opts)
   local total_error = 0
   local total_tests = 0
 
-  print("test262 conformance suite\n")
+  if not csv then
+    print("test262 conformance suite\n")
+  end
 
   for _, suite in ipairs(suites) do
     local suite_pass = 0
@@ -397,6 +433,11 @@ function M.run(opts)
     for _, test in ipairs(tests) do
       total_tests = total_tests + 1
       local status, detail = run_single_test(test262_dir, test)
+
+      if csv then
+        io.write(string.format("%s,%s,%s\n", CSV_STATUS[status] or status, test.rel, detail or ""))
+        io.flush()
+      end
 
       if status == "pass" then
         suite_pass = suite_pass + 1
@@ -425,7 +466,7 @@ function M.run(opts)
         })
       end
 
-      if verbose then
+      if not csv and verbose then
         io.write(string.format("  %s %s\n", fmt_status(status), test.rel))
         if detail and status ~= "pass" and status ~= "skip" then
           io.write(string.format("    %s\n", detail))
@@ -439,44 +480,50 @@ function M.run(opts)
     total_parse_error = total_parse_error + suite_parse_error
     total_error = total_error + suite_error
 
-    local label = suite:gsub("^test/", "")
-    local problems = suite_fail + suite_parse_error + suite_error
-    if problems == 0 then
-      print(string.format("  \27[32m✓\27[0m %s (%d passed, %d skipped)", label, suite_pass, suite_skip))
-    else
-      print(string.format(
-        "  \27[31m✗\27[0m %s (%d pass, %d fail, %d parse, %d err, %d skip)",
-        label, suite_pass, suite_fail, suite_parse_error, suite_error, suite_skip
-      ))
-      if not verbose then
-        for _, f in ipairs(suite_failures) do
-          io.write(string.format("    %s %s\n", fmt_status(f.status), f.rel))
-          if f.detail then
-            io.write(string.format("      %s\n", f.detail))
+    if not csv then
+      local label = suite:gsub("^test/", "")
+      local problems = suite_fail + suite_parse_error + suite_error
+      if problems == 0 then
+        print(string.format("  \27[32m✓\27[0m %s (%d passed, %d skipped)", label, suite_pass, suite_skip))
+      else
+        print(string.format(
+          "  \27[31m✗\27[0m %s (%d pass, %d fail, %d parse, %d err, %d skip)",
+          label, suite_pass, suite_fail, suite_parse_error, suite_error, suite_skip
+        ))
+        if not verbose then
+          for _, f in ipairs(suite_failures) do
+            io.write(string.format("    %s %s\n", fmt_status(f.status), f.rel))
+            if f.detail then
+              io.write(string.format("      %s\n", f.detail))
+            end
           end
         end
       end
     end
 
     if max_fail > 0 and (total_fail + total_parse_error + total_error) >= max_fail then
-      print("\n  (stopped early: max failures reached)")
+      if not csv then
+        print("\n  (stopped early: max failures reached)")
+      end
       break
     end
 
     ::next_suite::
   end
 
-  local total_run = total_pass + total_fail + total_parse_error + total_error
-  print("")
-  print(string.format(
-    "Results: \27[32m%d pass\27[0m, \27[31m%d fail\27[0m, \27[35m%d parse error\27[0m, \27[35m%d load error\27[0m, \27[33m%d skip\27[0m / %d total",
-    total_pass, total_fail, total_parse_error, total_error, total_skip, total_tests
-  ))
-  if total_run > 0 then
+  if not csv then
+    local total_run = total_pass + total_fail + total_parse_error + total_error
+    print("")
     print(string.format(
-      "Conformance: %.1f%% (%d/%d)",
-      total_pass / total_run * 100, total_pass, total_run
+      "Results: \27[32m%d pass\27[0m, \27[31m%d fail\27[0m, \27[35m%d parse error\27[0m, \27[35m%d load error\27[0m, \27[33m%d skip\27[0m / %d total",
+      total_pass, total_fail, total_parse_error, total_error, total_skip, total_tests
     ))
+    if total_run > 0 then
+      print(string.format(
+        "Conformance: %.1f%% (%d/%d)",
+        total_pass / total_run * 100, total_pass, total_run
+      ))
+    end
   end
 end
 

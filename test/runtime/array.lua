@@ -77,6 +77,35 @@ test("new Array(string) creates array with that value (#290)", function()
   assert_eq(arr[1], "hello")
 end)
 
+test("new Array('3') creates ['3'] not length-3 array (#516)", function()
+  local arr = eval_js("new Array('3')")
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], "3")
+end)
+
+test("new Array(true) creates [true] (#516)", function()
+  local arr = eval_js("new Array(true)")
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], true)
+end)
+
+test("new Array(false) creates [false] (#516)", function()
+  local arr = eval_js("new Array(false)")
+  assert_eq(arr.length, 1)
+  assert_eq(arr[1], false)
+end)
+
+test("new Array(null) creates [null] (#516)", function()
+  assert_eq(exec_js("var a = new Array(null); return a.length === 1 && a[0] === null;"), true)
+end)
+
+test("new Array(undefined) creates [undefined] (#516)", function()
+  assert_eq(
+    exec_js("var a = new Array(undefined); return a.length === 1 && a[0] === undefined;"),
+    true
+  )
+end)
+
 test("new Array(3.5) throws RangeError (#290)", function()
   local ok, err = pcall(eval_js, "new Array(3.5)")
   assert(not ok, "expected RangeError")
@@ -230,6 +259,44 @@ test("Array.from with mapFn and thisArg", function()
   assert_eq(arr[2], 20)
 end)
 
+test("Array.from(null) throws TypeError (#513)", function()
+  local ok, err = pcall(exec_js, "return Array.from(null);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from(undefined) throws TypeError (#513)", function()
+  local ok, err = pcall(exec_js, "return Array.from(undefined);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from([1, 2], undefined) -> [1, 2]", function()
+  local arr = exec_js("return Array.from([1, 2], undefined);")
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 2)
+end)
+
+test("Array.from([1, 2], null) -> TypeError", function()
+  local ok, err = pcall(exec_js, "return Array.from([1, 2], null);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from([1, 2], 123) -> TypeError", function()
+  local ok, err = pcall(exec_js, "return Array.from([1, 2], 123);")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Array.from([1, 2], x => x * 2) -> [2, 4]", function()
+  local arr = exec_js("return Array.from([1, 2], x => x * 2);")
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], 2)
+  assert_eq(arr[2], 4)
+end)
+
 -- ============================================================================
 -- Array.of
 -- ============================================================================
@@ -295,6 +362,46 @@ end)
 
 test("join with nested arrays", function()
   assert_eq(exec_js("return [1, [2, 3]].join();"), "1,2,3")
+end)
+
+test("join converts null to empty string", function()
+  assert_eq(exec_js("return [1, null, 2].join();"), "1,,2")
+end)
+
+test("join with null and custom separator", function()
+  assert_eq(exec_js("return [null, null].join('-');"), "-")
+end)
+
+test("join converts undefined to empty string", function()
+  assert_eq(exec_js("return [1, undefined, 2].join();"), "1,,2")
+end)
+
+test("join with null and undefined mixed", function()
+  assert_eq(exec_js("return [null, undefined, 1].join();"), ",,1")
+end)
+
+test("join with single null element", function()
+  assert_eq(exec_js("return [null].join();"), "")
+end)
+
+test("join with number separator", function()
+  assert_eq(exec_js("return [1, 2, 3].join(1);"), "11213")
+end)
+
+test("join with boolean separator", function()
+  assert_eq(exec_js("return [1, 2, 3].join(true);"), "1true2true3")
+end)
+
+test("join with null separator", function()
+  assert_eq(exec_js("return [1, 2, 3].join(null);"), "1null2null3")
+end)
+
+test("join with undefined separator uses default comma", function()
+  assert_eq(exec_js("return [1, 2, 3].join(undefined);"), "1,2,3")
+end)
+
+test("toString with null element", function()
+  assert_eq(exec_js("return [null, 1].toString();"), ",1")
 end)
 
 -- ============================================================================
@@ -1598,6 +1705,21 @@ test("flat default depth is 1", function()
   assert_eq(type(arr[3]), "table")
 end)
 
+test("flat(undefined) uses default depth 1", function()
+  local arr = exec_js("return [1, [2, [3]]].flat(undefined);")
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 2)
+  assert_eq(type(arr[3]), "table")
+end)
+
+test("flat(null) uses depth 0", function()
+  local arr = exec_js("return [1, [2, [3]]].flat(null);")
+  assert_eq(arr.length, 2)
+  assert_eq(arr[1], 1)
+  assert_eq(type(arr[2]), "table")
+end)
+
 test("flat with depth 0 returns shallow copy", function()
   local arr = exec_js("return [1, [2, 3]].flat(0);")
   assert_eq(arr.length, 2)
@@ -2151,6 +2273,46 @@ test("sort with no comparator on mixed numbers", function()
   assert_eq(arr[2], 10)
   assert_eq(arr[3], 2)
   assert_eq(arr[4], 30)
+end)
+
+test("sort moves undefined to end with numbers", function()
+  local arr = exec_js("return [3, undefined, 1, 2].sort();")
+  assert_eq(arr.length, 4)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 2)
+  assert_eq(arr[3], 3)
+  assert_eq(exec_js("return [3, undefined, 1, 2].sort()[4] === undefined;"), true)
+end)
+
+test("sort moves multiple undefined to end", function()
+  local arr = exec_js("return [undefined, 3, undefined, 1].sort();")
+  assert_eq(arr.length, 4)
+  assert_eq(arr[1], 1)
+  assert_eq(arr[2], 3)
+  assert_eq(
+    exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"),
+    true
+  )
+end)
+
+test("sort moves undefined to end with custom comparator", function()
+  local arr = exec_js("return [3, undefined, 1, 2].sort(function(a, b) { return b - a; });")
+  assert_eq(arr.length, 4)
+  assert_eq(arr[1], 3)
+  assert_eq(arr[2], 2)
+  assert_eq(arr[3], 1)
+  assert_eq(
+    exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"),
+    true
+  )
+end)
+
+test("sort moves undefined to end with string values", function()
+  local arr = exec_js('return ["zzzz", undefined, "a"].sort();')
+  assert_eq(arr.length, 3)
+  assert_eq(arr[1], "a")
+  assert_eq(arr[2], "zzzz")
+  assert_eq(exec_js('return ["zzzz", undefined, "a"].sort()[3] === undefined;'), true)
 end)
 
 -- ============================================================================

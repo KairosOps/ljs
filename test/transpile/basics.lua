@@ -228,14 +228,19 @@ test("exponentiation **= desugars with helper", function()
 end)
 
 test("exponentiation **= on member expression", function()
-  assert_eq(expr_code("obj.x **= 2"), "_ljs_to_object(obj).x = _ljs_pow(_ljs_to_object(obj).x, 2)")
+  local code = expr_code("obj.x **= 2")
+  assert(code:find("_ljs_pow"), "expected _ljs_pow helper")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object")
+  local output = run_js("var obj = {x: 3}; obj.x **= 2; console.log(obj.x);")
+  assert_eq(output, "9\n")
 end)
 
 test("exponentiation **= on computed member", function()
-  assert_eq(
-    expr_code("arr[0] **= 2"),
-    "_ljs_to_object(arr)[(0) + 1] = _ljs_pow(_ljs_to_object(arr)[(0) + 1], 2)"
-  )
+  local code = expr_code("arr[0] **= 2")
+  assert(code:find("_ljs_pow"), "expected _ljs_pow helper")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object")
+  local output = run_js("var arr = [3]; arr[0] **= 2; console.log(arr[0]);")
+  assert_eq(output, "9\n")
 end)
 
 test("exponentiation chained right-assoc uses helper", function()
@@ -369,7 +374,11 @@ test("compound %= desugars with ToNumber", function()
 end)
 
 test("compound += on member expression", function()
-  assert_eq(expr_code("obj.x += 1"), "_ljs_to_object(obj).x = _ljs_add(_ljs_to_object(obj).x, 1)")
+  local code = expr_code("obj.x += 1")
+  assert(code:find("_ljs_add"), "expected _ljs_add helper")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object")
+  local output = run_js("var obj = {x: 1}; obj.x += 1; console.log(obj.x);")
+  assert_eq(output, "2\n")
 end)
 
 test("compound += with string concatenation", function()
@@ -604,6 +613,57 @@ test("= chain eval order: three member targets with plain RHS (#400)", function(
     console.log(order[0] + "," + order[1] + "," + order[2] + "," + order[3]);
   ]])
   assert_eq(output:match("^%S+"), "A,B,C,D")
+end)
+
+test("$ variable declaration produces valid Lua", function()
+  assert_eq(expr_code("let $x = 1;"), "local _0024_x = 1")
+end)
+
+test("$ identifier in expression", function()
+  assert_eq(expr_code("$x;"), "local _ = _0024_x")
+end)
+
+test("$$ variable declaration", function()
+  assert_eq(expr_code("let $$ = 2;"), "local _0024__0024_ = 2")
+end)
+
+test("$ suffix variable", function()
+  assert_eq(expr_code("let x$ = 3;"), "local x_0024_ = 3")
+end)
+
+test("$ variable assignment", function()
+  local output = run_js([[
+    let $x = 10;
+    $x = $x + 5;
+    console.log($x);
+  ]])
+  assert_eq(output:match("^%S+"), "15")
+end)
+
+test("$DONOTEVALUATE tokenizes as identifier", function()
+  local output = run_js([[
+    let $DONOTEVALUATE = true;
+    console.log($DONOTEVALUATE);
+  ]])
+  assert_eq(output:match("^%S+"), "true")
+end)
+
+test("$ chain assignment $x = $y = 5", function()
+  local output = run_js([[
+    let $x, $y;
+    $x = $y = 5;
+    console.log($x, $y);
+  ]])
+  assert_eq(output:match("^%S+"), "5")
+end)
+
+test("$ compound-in-chain $y = $x += 5", function()
+  local output = run_js([[
+    let $x = 10, $y;
+    $y = $x += 5;
+    console.log($y, $x);
+  ]])
+  assert_eq(output:match("^%S+"), "15")
 end)
 
 -- ============================================================================

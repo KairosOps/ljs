@@ -30,8 +30,8 @@ Array = _ljs_ctor(function(_ljs_this, ...)
   local n = select("#", ...)
   if n == 1 then
     local arg = select(1, ...)
-    local num = tonumber(arg)
-    if num ~= nil then
+    if type(arg) == "number" then
+      local num = arg
       local int_len = math.floor(num)
       if int_len ~= num or int_len < 0 or int_len > 0xFFFFFFFF then
         _ljs_range_error("Invalid array length")
@@ -307,7 +307,7 @@ end
 Array.prototype.flat = _ljs_fn(function(_ljs_this, depth_val)
   local len = _ljs_this.length or 0
   local depth
-  if depth_val == nil then
+  if depth_val == nil or _ljs_is_undef(depth_val) then
     depth = 1
   else
     local n = tonumber(depth_val)
@@ -942,9 +942,25 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
       items[#items + 1] = v
     end
   end
+  local function _undef_cmp(x, y)
+    if _ljs_is_undef(x) and _ljs_is_undef(y) then
+      return 0
+    end
+    if _ljs_is_undef(x) then
+      return 1
+    end
+    if _ljs_is_undef(y) then
+      return -1
+    end
+    return nil
+  end
   local compare
   if comparator ~= nil then
     compare = function(x, y)
+      local u = _undef_cmp(x, y)
+      if u then
+        return u
+      end
       local result = _ljs_call_member(comparator, "call", nil, x, y)
       local n = tonumber(result)
       if n == nil or n ~= n then
@@ -954,6 +970,10 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
     end
   else
     compare = function(x, y)
+      local u = _undef_cmp(x, y)
+      if u then
+        return u
+      end
       local xs = _ljs_tostring(x)
       local ys = _ljs_tostring(y)
       if xs < ys then
@@ -983,6 +1003,8 @@ end)
 Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
   if _ljs_is_undef(sep) then
     sep = ","
+  else
+    sep = _ljs_tostring(sep)
   end
   if _ljs_this.length == 0 then
     return ""
@@ -990,7 +1012,7 @@ Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
   local parts = {}
   for i = 1, _ljs_this.length do
     local v = _ljs_this[i]
-    if _ljs_is_undef(v) then
+    if _ljs_is_nilish(v) then
       parts[i] = ""
     else
       parts[i] = _ljs_tostring(v)
@@ -1050,15 +1072,24 @@ end)
 -- Array.from
 -- ---------------------------------------------------------------------------
 Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
-  local arr = _ljs_new(Array)
-  if source == nil then
-    return arr
+  if _ljs_is_nilish(source) then
+    _ljs_type_error("Cannot convert undefined or null to object")
   end
+
+  local mapping = false
+  if mapFn ~= nil and mapFn ~= _ljs_undefined then
+    if not _ljs_is_function(mapFn) then
+      _ljs_type_error("Array.from: when provided, the second argument must be a function")
+    end
+    mapping = true
+  end
+
+  local arr = _ljs_new(Array)
   if type(source) == "string" then
     local cps = _ljs_iter_codepoints(source)
     for i = 1, #cps do
       local val = cps[i]
-      if mapFn ~= nil then
+      if mapping then
         val = _ljs_call_member(mapFn, "call", thisArg, val, i - 1)
       end
       rawset(arr, i, val)
@@ -1073,7 +1104,7 @@ Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
     end
     for i = 1, len do
       local val = source[i]
-      if mapFn ~= nil then
+      if mapping then
         val = _ljs_call_member(mapFn, "call", thisArg, val, i - 1)
       end
       rawset(arr, i, val)

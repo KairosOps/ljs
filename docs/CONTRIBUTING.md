@@ -1,5 +1,22 @@
 # Contributing to ljs
 
+## Commit conventions
+
+Small atomic commits — one logical change per commit. Every commit should leave the tree in a passing state (`make test` green).
+
+- Commit after each file is created or modified — do not batch commits
+- Add specific files only — never `git add -A` or `git add .`
+- Use conventional commit messages: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
+- If a file is gitignored, do NOT force-commit it
+
+Example workflow for a new feature:
+```
+git commit -m "test(parser): add tests for foo expressions"
+git commit -m "feat(parser): parse foo expressions"
+git commit -m "test(transpile): add tests for foo transpilation"
+git commit -m "feat(transpile): transpile foo expressions"
+```
+
 ## Running tests
 
 ```sh
@@ -7,6 +24,48 @@ make test
 ```
 
 All tests must pass (exit code 0). The test runner automatically discovers and runs all test files in `test/` subdirectories.
+
+## Running test262 conformance suite
+
+The test262 suite is included as a git submodule. For first-time setup:
+
+```sh
+git submodule update --init
+```
+
+Run the suite:
+
+```sh
+make test262
+```
+
+For verbose output showing each test result:
+
+```sh
+make test262 VERBOSE=-v
+```
+
+## Triage: finding highest-impact test262 failures
+
+Generate CSV results (Ctrl+C when you have enough data — partial results are preserved):
+
+```sh
+make test262 ARGS=--csv > .test262-results.csv
+```
+
+Group failures by test file prefix to find clusters sharing the same root cause:
+
+```sh
+lua test/test262/triage.lua .test262-results.csv
+```
+
+You can also pipe directly:
+
+```sh
+make test262 ARGS=--csv --suite=test/language/expressions/addition | lua test/test262/triage.lua
+```
+
+The triage tool strips trailing numeric suffixes (`_T1`, `-2`, `3`) from filenames and groups by prefix. Output is sorted by failure count — fix the top cluster first for maximum impact.
 
 ## Test structure
 

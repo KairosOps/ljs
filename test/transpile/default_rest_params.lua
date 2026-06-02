@@ -92,3 +92,43 @@ test("function expression with rest parameter", function()
   local out = run_js("let f = function(...args) { return args.length; };\nconsole.log(f(1, 2));")
   assert_eq(out, "2\n")
 end)
+
+-- ============================================================================
+-- $ identifier in params
+-- ============================================================================
+
+test("function param with $ produces valid Lua", function()
+  local code = transpile_ok("function foo($x) { return $x; }")
+  assert(code:find("_0024_x", 1, true), "expected mangled $x in output")
+end)
+
+test("function param with $ — runtime value", function()
+  local out = run_js("function foo($x) { return $x; }\nconsole.log(foo(42));")
+  assert_eq(out, "42\n")
+end)
+
+test("default param with $ produces valid Lua", function()
+  local code = transpile_ok("function foo($x = 1) { return $x; }")
+  assert(code:find("_0024_x", 1, true), "expected mangled $x in output")
+  assert(code:find("_ljs_is_undef", 1, true), "expected undef check for default param")
+end)
+
+test("default param with $ — default used", function()
+  local out = run_js("function foo($x = 42) { return $x; }\nconsole.log(foo());")
+  assert_eq(out, "42\n")
+end)
+
+test("default param with $ — provided value used", function()
+  local out = run_js("function foo($x = 42) { return $x; }\nconsole.log(foo(7));")
+  assert_eq(out, "7\n")
+end)
+
+test("rest param with $ produces valid Lua", function()
+  local code = transpile_ok("function foo(...$args) { return $args.length; }")
+  assert(code:find("_0024_args", 1, true), "expected mangled $args in output")
+end)
+
+test("rest param with $ — runtime value", function()
+  local out = run_js("function foo(...$args) { return $args.length; }\nconsole.log(foo(1, 2, 3));")
+  assert_eq(out, "3\n")
+end)

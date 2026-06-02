@@ -109,7 +109,7 @@ end)
 test("method shorthand transpiles to function value", function()
   local code = transpile_ok("let o = { foo() { return 1; } };")
   assert(code:find("foo = _ljs_fn(function", 1, true), "expected foo = _ljs_fn(function")
-  assert(code:find(', "foo")', 1, true), "expected name arg 'foo' in _ljs_fn call (#346)")
+  assert(code:find(', "foo",'), "expected name arg 'foo' in _ljs_fn call (#346)")
   assert(code:find("return 1"), "expected return 1")
 end)
 
@@ -197,4 +197,28 @@ test("method shorthand mixed with shorthand property", function()
   ]])
   local cleaned = output:gsub("%s+", "")
   assert_eq(cleaned, "worldhelloworld")
+end)
+
+-- ============================================================================
+-- $ identifier in object literals
+-- ============================================================================
+
+test("object literal with $ key produces bracket notation", function()
+  local code = expr_code("({$x: 1});")
+  assert(code:find('%["$x"%]'), "expected bracket key for $x")
+end)
+
+test("object literal with $ key — runtime value", function()
+  local out = run_js('let o = {$x: 42};\nconsole.log(o.$x);')
+  assert_eq(out, "42\n")
+end)
+
+test("object shorthand with $ produces valid Lua", function()
+  local code = expr_code("let $x = 1; ({$x});")
+  assert(code:find('_0024_x'), "expected mangled $x")
+end)
+
+test("object shorthand with $ — runtime value", function()
+  local out = run_js('let $x = 42; let o = {$x};\nconsole.log(o.$x);')
+  assert_eq(out, "42\n")
 end)

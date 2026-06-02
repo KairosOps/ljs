@@ -123,9 +123,9 @@ end)
 test("for...of on mixed ASCII/multi-byte/emoji iterates code points", function()
   local out = run_js(
     'let r = ""; for (let c of "a'
-    .. string.char(195, 169) -- é (2-byte)
-    .. string.char(240, 159, 152, 128) -- 😀 (4-byte)
-    .. 'b") { r += c + " "; } console.log(r);'
+      .. string.char(195, 169) -- é (2-byte)
+      .. string.char(240, 159, 152, 128) -- 😀 (4-byte)
+      .. 'b") { r += c + " "; } console.log(r);'
   )
   assert_eq(out, "a " .. string.char(195, 169) .. " " .. string.char(240, 159, 152, 128) .. " b \n")
 end)
@@ -449,4 +449,154 @@ test("parameter named arguments does not emit arguments binding (#358)", functio
     not code:find("local arguments = _ljs_arguments"),
     "param 'arguments' should not emit _ljs_arguments binding"
   )
+end)
+
+-- ============================================================================
+-- for-of/for-in with bare destructuring left-hand side (#440)
+-- ============================================================================
+
+test("for-of with bare array destructuring does not crash (#440)", function()
+  local code = transpile_ok("for ([a, b] of arr) { a; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+  assert(code:find("_ljs_d"), "expected temp variable for destructuring")
+end)
+
+test("for-of with bare object destructuring does not crash (#440)", function()
+  local code = transpile_ok("for ({x, y} of arr) { x; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+end)
+
+test("for-in with bare array destructuring does not crash (#440)", function()
+  local code = transpile_ok("for ([a, b] in obj) { a; }")
+  assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+end)
+
+test("for-in with bare object destructuring does not crash (#440)", function()
+  local code = transpile_ok("for ({x, y} in obj) { x; }")
+  assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+end)
+
+test("for-of bare array destructuring runtime (#440)", function()
+  local out = run_js([=[
+    let a = 0, b = 0;
+    for ([a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
+  ]=])
+  assert_eq(out, "1 2\n3 4\n")
+end)
+
+test("for-of bare object destructuring runtime (#440)", function()
+  local out = run_js([=[
+    let x = 0, y = 0;
+    for ({x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
+  ]=])
+  assert_eq(out, "1 2\n3 4\n")
+end)
+
+-- ============================================================================
+-- for-of/for-in with destructuring + var/let/const (#449)
+-- ============================================================================
+
+test("for-of with let array destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (let [a, b] of arr) { a; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+  assert(code:find("_ljs_d"), "expected temp variable for destructuring")
+end)
+
+test("for-of with const object destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (const {x, y} of arr) { x; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+end)
+
+test("for-of with var array destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (var [a, b] of arr) { a; }")
+  assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+end)
+
+test("for-in with let array destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (let [a] in obj) { a; }")
+  assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+end)
+
+test("for-in with let object destructuring transpiles (#449)", function()
+  local code = transpile_ok("for (let {x} in obj) { x; }")
+  assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+end)
+
+test("for-of let array destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (let [a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
+  ]=])
+  assert_eq(out, "1 2\n3 4\n")
+end)
+
+test("for-of const object destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (const {x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
+  ]=])
+  assert_eq(out, "1 2\n3 4\n")
+end)
+
+test("for-of var array destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (var [a, b] of [[5, 6], [7, 8]]) { console.log(a, b); }
+  ]=])
+  assert_eq(out, "5 6\n7 8\n")
+end)
+
+test("for-in let object destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (let {length} in {ab: 1, cd: 2}) { console.log(length); }
+  ]=])
+  assert_eq(out, "2\n2\n")
+end)
+
+test("for-in let array destructuring runtime (#449)", function()
+  local out = run_js([=[
+    for (let [a] in {x: 1}) { console.log(a); }
+  ]=])
+  assert_eq(out, "x\n")
+end)
+
+-- ============================================================================
+-- for-loop update after break/return/throw (#562)
+-- ============================================================================
+
+test("for(false;false;false){break;} produces valid Lua (#562)", function()
+  local code = emit_ok("for (false; false; false) { break; }")
+  assert(not code:find("\n  false\n"), "update should not appear after break")
+end)
+
+test("for(;;false){break;} omits update (#562)", function()
+  local code = emit_ok("for (;; false) { break; }")
+  assert(not code:find("false"), "no update after break with nil init/test")
+end)
+
+test("for with return at end omits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { return i; }")
+  assert(not code:find("_ljs_add"), "update should not appear after return")
+end)
+
+test("for with throw at end omits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { throw 1; }")
+  assert(not code:find("_ljs_add"), "update should not appear after throw")
+end)
+
+test("for with conditional break still emits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { if (i > 5) break; }")
+  assert(code:find("_ljs_add"), "update needed when break is conditional")
+end)
+
+test("for with continue+break emits update (#562)", function()
+  local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { if (x) continue; break; }")
+  assert(code:find("_ljs_add"), "update needed for continue path even when body ends with break")
+end)
+
+test("for with conditional break integration (#562)", function()
+  local out = run_js([[
+    for (var i = 0; i < 10; i = i + 1) {
+      if (i > 5) break;
+      console.log(i);
+    }
+  ]])
+  assert_eq(out, "0\n1\n2\n3\n4\n5\n")
 end)

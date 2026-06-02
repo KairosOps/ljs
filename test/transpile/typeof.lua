@@ -224,7 +224,7 @@ end)
 
 test("let r = typeof delete obj.prop", function()
   local code = expr_code("let r = typeof delete obj.prop")
-  assert_eq(code, 'local r = _ljs_typeof((rawset(obj, "prop", nil) and true))')
+  assert_eq(code, 'local r = _ljs_typeof(_ljs_delete(_ljs_to_object(obj), "prop"))')
 end)
 
 -- ============================================================================
