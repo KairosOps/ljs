@@ -760,14 +760,13 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   end
 
   if mapped then
-    local new_is_acc = desc.get ~= nil or desc.set ~= nil
-    if new_is_acc then
+    if is_accessor_input or (not is_accessor_input and not is_data_input and is_accessor) then
       pm[lua_key] = nil
     else
-      if desc.has_value then
-        mapped.set(desc.value)
+      if has_value then
+        mapped.set(rawget(descriptor, "value"))
       end
-      if desc.writable == false then
+      if has_writable and rawget(descriptor, "writable") == false then
         pm[lua_key] = nil
       end
     end
