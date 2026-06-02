@@ -291,7 +291,7 @@ Holes are represented as `nil` (Lua sparse table). The `count` field tracks the 
 | 2.5 | `^` | Left |
 | 2.25 | `\|` | Left |
 | 2 | `&&` | Left |
-| 1 | `\|\|` | Left |
+| 1 | `\|\|` `??` | Left |
 | 0.75 | `? :` (ternary) | Right |
 | 0.5 | `=` `+=` `-=` `*=` `/=` `%=` `**=` `&=` `\|=` `^=` `<<=` `>>=` `>>>=` | Right |
 
