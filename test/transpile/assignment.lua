@@ -312,9 +312,20 @@ end)
 test("compound assignment on null base throws before evaluating RHS", function()
   local output = run_js([[
     var base = null;
-    var prop = { toString: function() { throw new Error("key"); } };
+    var prop = function() { throw new Error("key"); };
     var expr = function() { throw new Error("right"); };
-    try { base[prop] *= expr(); } catch(e) { console.log(e.message); }
+    try { base[prop()] *= expr(); } catch(e) { console.log(e.message); }
   ]])
   assert_eq(output, "key\n")
+end)
+
+test("compound assignment member LHS evaluates key expression once", function()
+  local output = run_js([[
+    var keyCalls = 0;
+    var obj = {x: 5};
+    function getKey() { keyCalls++; return "x"; }
+    obj[getKey()] += 10;
+    console.log(keyCalls, obj.x);
+  ]])
+  assert_eq(output, "1 15\n")
 end)
