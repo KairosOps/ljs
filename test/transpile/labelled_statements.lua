@@ -251,3 +251,61 @@ test("labelled break inside try/finally", function()
   ]])
   assert_eq(output:gsub("%s+", ""), "yesdone")
 end)
+
+test("unlabeled continue inside labeled for loop is loadable", function()
+  local code = transpile_ok([[
+    outer: for (;;) { continue; }
+  ]])
+  local ok, err = load(code)
+  assert(ok, "generated Lua should load: " .. tostring(err))
+end)
+
+test("unlabeled continue inside labeled while loop is loadable", function()
+  local code = transpile_ok([[
+    outer: while (true) { continue; }
+  ]])
+  local ok, err = load(code)
+  assert(ok, "generated Lua should load: " .. tostring(err))
+end)
+
+test("unlabeled continue inside labeled for loop skips correctly", function()
+  local output = run_js([[
+    let result = "";
+    outer: for (let i = 0; i < 5; i++) {
+      if (i === 3) { continue; }
+      result = result + i;
+    }
+    console.log(result);
+  ]])
+  assert_eq(output:gsub("%s+", ""), "0124")
+end)
+
+test("unlabeled continue in nested labeled loops targets inner loop", function()
+  local code = transpile_ok([[
+    outer: for (;;) {
+      inner: for (;;) {
+        continue;
+      }
+    }
+  ]])
+  local ok, err = load(code)
+  assert(ok, "generated Lua should load: " .. tostring(err))
+end)
+
+test("labeled continue from nested loop still works with fix", function()
+  local output = run_js([[
+    let result = "";
+    outer: for (let i = 0; i < 3; i++) {
+      inner: for (let j = 0; j < 3; j++) {
+        if (j === 1) { continue outer; }
+        result = result + i + ":" + j + " ";
+      }
+    }
+    console.log(result);
+  ]])
+  assert(not output:find(":1"), "j=1 should be skipped")
+  assert(not output:find(":2"), "j=2 should be skipped")
+  assert(output:find("0:0"), "expected 0:0")
+  assert(output:find("1:0"), "expected 1:0")
+  assert(output:find("2:0"), "expected 2:0")
+end)
