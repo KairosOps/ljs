@@ -797,8 +797,15 @@ Object.getOwnPropertyDescriptor = _ljs_fn(function(_ljs_this, obj, prop)
     end
     return _ljs_undefined
   end
+  local pm = rawget(o, "_ljs_param_map")
+  local is_mapped = pm and pm[lua_key]
   local result = _ljs_object({})
-  if d.get or d.set then
+  if is_mapped and (d.get or d.set) then
+    rawset(result, "value", d.get())
+    rawset(result, "writable", true)
+    rawset(result, "enumerable", d.enumerable)
+    rawset(result, "configurable", d.configurable)
+  elseif d.get or d.set then
     rawset(result, "get", d.get or _ljs_undefined)
     rawset(result, "set", d.set or _ljs_undefined)
     rawset(result, "enumerable", d.enumerable)
