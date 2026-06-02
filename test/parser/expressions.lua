@@ -945,3 +945,25 @@ end)
 test("parse 4.2 without member access", function()
   assert_parse_ok("4.2;", { A.expr_stmt(A.num(4.2)) })
 end)
+
+-- ============================================================================
+-- ESCAPED RESERVED WORDS IN EXPRESSION CONTEXT
+-- ECMA-262 13.1: Identifier : IdentifierName but not ReservedWord
+-- Escaped reserved words are rejected even in expression context.
+-- ============================================================================
+
+test("escaped \\u0074rue in expression is SyntaxError", function()
+  assert_parse_fail("\\u0074rue + 1;", "escaped")
+end)
+
+test("escaped \\u0066alse in expression is SyntaxError", function()
+  assert_parse_fail("\\u0066alse + 1;", "escaped")
+end)
+
+test("escaped \\u0069f in expression is SyntaxError", function()
+  assert_parse_fail("\\u0069f;", "escaped")
+end)
+
+test("escaped \\u006eull in expression is SyntaxError", function()
+  assert_parse_fail("x = \\u006eull;", "escaped")
+end)

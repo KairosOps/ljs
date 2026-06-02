@@ -99,3 +99,19 @@ end)
 test("var with fully escaped keyword \\u{69}\\u{6e} is SyntaxError", function()
   assert_parse_fail("var \\u{69}\\u{6e} = 42;", "escaped")
 end)
+
+test("named function expression with escaped keyword \\u0069f is SyntaxError", function()
+  assert_parse_fail("var x = function \\u0069f() {};", "escaped")
+end)
+
+test("named function expression with escaped keyword \\u{69}\\u{66} is SyntaxError", function()
+  assert_parse_fail("var x = function \\u{69}\\u{66}() {};", "escaped")
+end)
+
+test("named function expression with escaped non-keyword \\u0066oo is ok", function()
+  assert_parse_ok("var x = function \\u0066oo() {};", {
+    A.var_decl("var", {
+      A.declarator(A.id("x"), A.func_expr("foo", {}, A.block({}))),
+    }),
+  })
+end)
