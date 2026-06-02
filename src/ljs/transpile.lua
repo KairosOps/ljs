@@ -917,6 +917,57 @@ local function has_continue(node)
   return false
 end
 
+local function has_continue_for(node, loop_labels)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_CONTINUE_STATEMENT then
+    if node.label then
+      for _, lbl in ipairs(loop_labels) do
+        if lbl == node.label then
+          return true
+        end
+      end
+      return false
+    end
+    return #loop_labels == 0
+  end
+  if
+    node.type == ast.TYPE_WHILE_STATEMENT
+    or node.type == ast.TYPE_FOR_OF_STATEMENT
+    or node.type == ast.TYPE_FOR_IN_STATEMENT
+    or node.type == ast.TYPE_FOR_STATEMENT
+    or node.type == ast.TYPE_DO_WHILE_STATEMENT
+  then
+    if #loop_labels == 0 then
+      return false
+    end
+    for _, v in pairs(node) do
+      if type(v) == "table" then
+        if has_continue_for(v, loop_labels) then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  if
+    node.type == ast.TYPE_FUNCTION_DECLARATION
+    or node.type == ast.TYPE_FUNCTION_EXPRESSION
+    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  then
+    return false
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if has_continue_for(v, loop_labels) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 local function body_ends_unconditionally(node)
   if not node or type(node) ~= "table" then
     return false
@@ -1184,10 +1235,22 @@ local function detect_control_flow(node, in_switch)
     if in_switch then
       return nil
     end
-    return { break_ = true }
+    local result = { break_ = true }
+    if node.label then
+      result.break_labeled = { [node.label] = true }
+    else
+      result.break_unlabeled = true
+    end
+    return result
   end
   if t == ast.TYPE_CONTINUE_STATEMENT then
-    return { continue_ = true }
+    local result = { continue_ = true }
+    if node.label then
+      result.continue_labeled = { [node.label] = true }
+    else
+      result.continue_unlabeled = true
+    end
+    return result
   end
   if t == ast.TYPE_RETURN_STATEMENT then
     return { return_ = true }
@@ -1226,6 +1289,24 @@ local function detect_control_flow(node, in_switch)
         if inner.return_ then
           result.return_ = true
         end
+        if inner.break_unlabeled then
+          result.break_unlabeled = true
+        end
+        if inner.continue_unlabeled then
+          result.continue_unlabeled = true
+        end
+        if inner.break_labeled then
+          result.break_labeled = result.break_labeled or {}
+          for lbl in pairs(inner.break_labeled) do
+            result.break_labeled[lbl] = true
+          end
+        end
+        if inner.continue_labeled then
+          result.continue_labeled = result.continue_labeled or {}
+          for lbl in pairs(inner.continue_labeled) do
+            result.continue_labeled[lbl] = true
+          end
+        end
       end
     end
   end
@@ -1248,30 +1329,42 @@ local function transform_control_flow(node, in_switch)
     if in_switch then
       return node
     end
-    return ast.throw_statement(
-      ast.object_expression({
-        ast.property(
-          ast.identifier("_ljs_cf", DUMMY_TOKEN),
-          ast.string_literal("break", DUMMY_TOKEN),
-          false,
-          DUMMY_TOKEN
-        ),
-      }, DUMMY_TOKEN),
-      DUMMY_TOKEN
-    )
+    local props = {
+      ast.property(
+        ast.identifier("_ljs_cf", DUMMY_TOKEN),
+        ast.string_literal("break", DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      ),
+    }
+    if node.label then
+      props[#props + 1] = ast.property(
+        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+        ast.string_literal(node.label, DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      )
+    end
+    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
   end
   if t == ast.TYPE_CONTINUE_STATEMENT then
-    return ast.throw_statement(
-      ast.object_expression({
-        ast.property(
-          ast.identifier("_ljs_cf", DUMMY_TOKEN),
-          ast.string_literal("continue", DUMMY_TOKEN),
-          false,
-          DUMMY_TOKEN
-        ),
-      }, DUMMY_TOKEN),
-      DUMMY_TOKEN
-    )
+    local props = {
+      ast.property(
+        ast.identifier("_ljs_cf", DUMMY_TOKEN),
+        ast.string_literal("continue", DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      ),
+    }
+    if node.label then
+      props[#props + 1] = ast.property(
+        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+        ast.string_literal(node.label, DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      )
+    end
+    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
   end
   if t == ast.TYPE_RETURN_STATEMENT then
     local props = {
@@ -1323,7 +1416,7 @@ end
 -- Checks if pcall error is a control-flow sentinel and re-emits it.
 -- @param indent (number) indentation level
 -- @return (string) Lua code for sentinel handling
-local function sentinel_handler(indent, err_var, cf, rethrow)
+local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
   err_var = err_var or "err"
   local pad = cg.pad(indent)
   local lines = {
@@ -1338,7 +1431,35 @@ local function sentinel_handler(indent, err_var, cf, rethrow)
         .. err_var
         .. ") end"
     else
-      lines[#lines + 1] = pad .. "  if " .. err_var .. '._ljs_cf == "break" then break end'
+      if cf.break_unlabeled then
+        lines[#lines + 1] = pad
+          .. "  if "
+          .. err_var
+          .. '._ljs_cf == "break" and '
+          .. err_var
+          .. "._ljs_lbl == nil then break end"
+      end
+      if cf.break_labeled then
+        local targets_map = ctx._label_targets or {}
+        for label in pairs(cf.break_labeled) do
+          local targets = targets_map[label]
+          if targets then
+            lines[#lines + 1] = pad
+              .. "  if "
+              .. err_var
+              .. '._ljs_cf == "break" and '
+              .. err_var
+              .. '._ljs_lbl == "'
+              .. label
+              .. '" then goto '
+              .. targets.brk
+              .. " end"
+          end
+        end
+      end
+      if not cf.break_unlabeled and not cf.break_labeled then
+        lines[#lines + 1] = pad .. "  if " .. err_var .. '._ljs_cf == "break" then break end'
+      end
     end
   end
   if cf.continue_ then
@@ -1350,10 +1471,38 @@ local function sentinel_handler(indent, err_var, cf, rethrow)
         .. err_var
         .. ") end"
     else
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "continue" then goto _continue end'
+      if cf.continue_unlabeled then
+        lines[#lines + 1] = pad
+          .. "  if "
+          .. err_var
+          .. '._ljs_cf == "continue" and '
+          .. err_var
+          .. "._ljs_lbl == nil then goto _continue end"
+      end
+      if cf.continue_labeled then
+        local targets_map = ctx._label_targets or {}
+        for label in pairs(cf.continue_labeled) do
+          local targets = targets_map[label]
+          if targets then
+            lines[#lines + 1] = pad
+              .. "  if "
+              .. err_var
+              .. '._ljs_cf == "continue" and '
+              .. err_var
+              .. '._ljs_lbl == "'
+              .. label
+              .. '" then goto '
+              .. targets.cont
+              .. " end"
+          end
+        end
+      end
+      if not cf.continue_unlabeled and not cf.continue_labeled then
+        lines[#lines + 1] = pad
+          .. "  if "
+          .. err_var
+          .. '._ljs_cf == "continue" then goto _continue end'
+      end
     end
   end
   if cf.return_ then
@@ -1992,6 +2141,29 @@ fresh_tmp = function()
   return "_ljs_d" .. destructure_counter
 end
 
+local label_counter = 0
+
+local function fresh_label()
+  label_counter = label_counter + 1
+  return "_ljs_lbl" .. label_counter
+end
+
+local ITERATION_TYPES = {
+  [ast.TYPE_FOR_STATEMENT] = true,
+  [ast.TYPE_WHILE_STATEMENT] = true,
+  [ast.TYPE_DO_WHILE_STATEMENT] = true,
+  [ast.TYPE_FOR_OF_STATEMENT] = true,
+  [ast.TYPE_FOR_IN_STATEMENT] = true,
+}
+
+local function labelled_body_is_iteration(body)
+  local node = body
+  while node.type == ast.TYPE_LABELLED_STATEMENT do
+    node = node.body
+  end
+  return ITERATION_TYPES[node.type] or false
+end
+
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
     local scope = ctx.scopes[#ctx.scopes]
@@ -2556,11 +2728,35 @@ gen.IfStatement = function(node, indent, ctx)
   return cg.if_stmt(test, body, elseifs, else_body, indent)
 end
 
+local function get_continue_label(ctx)
+  if
+    ctx._current_loop_label
+    and ctx._label_targets
+    and ctx._label_targets[ctx._current_loop_label]
+  then
+    return ctx._label_targets[ctx._current_loop_label].cont
+  end
+  return "_continue"
+end
+
+local function get_loop_labels(ctx)
+  if ctx._current_loop_label then
+    return { ctx._current_loop_label }
+  end
+  return {}
+end
+
 gen.WhileStatement = function(node, indent, ctx)
   local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   return cg.while_stmt(test_code, body, indent)
 end
@@ -2569,9 +2765,15 @@ end
 -- test is negated: JS `do {} while(cond)` → Lua `repeat until not cond`.
 gen.DoWhileStatement = function(node, indent, ctx)
   local test_code = emit(node.test, indent, ctx)
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   local negated = cg.unop("not", cg.call("_ljs_to_boolean", { test_code }))
   return cg.repeat_until(negated, body, indent)
@@ -2595,7 +2797,13 @@ gen.ForOfStatement = function(node, indent, ctx)
       scope_declare(ctx, n, "let")
     end
   end
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
+  ctx._current_loop_label = prev
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2613,8 +2821,8 @@ gen.ForOfStatement = function(node, indent, ctx)
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
   end
   body = prefix .. body
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   scope_pop(ctx)
   return cg.local_decl(iter_tmp, cg.call("_ljs_iter_string", { iterable }), indent)
@@ -2640,7 +2848,13 @@ gen.ForInStatement = function(node, indent, ctx)
   end
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
+  ctx._current_loop_label = prev
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2658,8 +2872,8 @@ gen.ForInStatement = function(node, indent, ctx)
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
   end
   body = prefix .. body
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   scope_pop(ctx)
   local keys_expr = cg.call("_ljs_for_in_keys", { emit(node.right, indent, ctx) })
@@ -2678,11 +2892,17 @@ gen.ForStatement = function(node, indent, ctx)
   end
   local test_code = node.test and cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
     or "true"
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local has_cont = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  ctx._current_loop_label = nil
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  if has_cont then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
-  if node.update and (has_continue(node.body) or not body_ends_unconditionally(node.body)) then
+  if node.update and (has_cont or not body_ends_unconditionally(node.body)) then
     local stmt_fn = gen_stmt[node.update.type]
     if stmt_fn then
       body = body .. stmt_fn(node.update, indent + 1, ctx)
@@ -2724,11 +2944,54 @@ gen.SwitchStatement = function(node, indent, ctx)
   return table.concat(parts)
 end
 
+gen.LabelledStatement = function(node, indent, ctx)
+  ctx._label_targets = ctx._label_targets or {}
+
+  local is_iteration = labelled_body_is_iteration(node.body)
+
+  if is_iteration then
+    if ctx._pending_iteration_label then
+      ctx._label_targets[node.label] = ctx._label_targets[ctx._pending_iteration_label]
+      local body_code = emit(node.body, indent, ctx)
+      return body_code
+    end
+    local prefix = fresh_label()
+    local targets = { brk = prefix .. "_brk", cont = prefix .. "_cont" }
+    ctx._label_targets[node.label] = targets
+    ctx._pending_iteration_label = node.label
+    local prev_loop_label = ctx._current_loop_label
+    ctx._current_loop_label = node.label
+    local body_code = emit(node.body, indent, ctx)
+    ctx._current_loop_label = prev_loop_label
+    ctx._pending_iteration_label = nil
+    return body_code .. cg.label(targets.brk, indent)
+  end
+
+  local prefix = fresh_label()
+  local targets = { brk = prefix .. "_brk" }
+  ctx._label_targets[node.label] = targets
+  local body_code = emit(node.body, indent, ctx)
+  ctx._label_targets[node.label] = nil
+  return body_code .. cg.label(targets.brk, indent)
+end
+
 gen.BreakStatement = function(node, indent, ctx)
+  if node.label then
+    local targets = ctx._label_targets and ctx._label_targets[node.label]
+    if targets then
+      return cg.goto_stmt(targets.brk, indent)
+    end
+  end
   return cg.break_stmt(indent)
 end
 
 gen.ContinueStatement = function(node, indent, ctx)
+  if node.label then
+    local targets = ctx._label_targets and ctx._label_targets[node.label]
+    if targets then
+      return cg.goto_stmt(targets.cont, indent)
+    end
+  end
   return cg.goto_stmt("_continue", indent)
 end
 
@@ -2778,7 +3041,7 @@ gen.TryStatement = function(node, indent, ctx)
     local finally_block = finalizer_body
     local rethrow_inner = ""
     if cf then
-      rethrow_inner = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow)
+      rethrow_inner = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow, ctx)
     end
     local rethrow_block = cg.if_stmt(
       "not _ljs_ok",
@@ -2794,7 +3057,7 @@ gen.TryStatement = function(node, indent, ctx)
   if cf then
     local err_var = "_ljs_err"
     local pcall_line = cg.local_decl(cg.join({ "ok", err_var }), pcall_expr, indent)
-    local cf_check = sentinel_handler(indent + 1, err_var, cf, rethrow)
+    local cf_check = sentinel_handler(indent + 1, err_var, cf, rethrow, ctx)
     local catch_inner = ""
     if node.handler then
       if param then
@@ -3734,11 +3997,13 @@ end
 -- @return (string) Lua source code (user code only)
 function M.emit(ast, opts)
   destructure_counter = 0
+  label_counter = 0
   opts = opts or {}
   local ctx = {
     eval_mode = (opts.mode == "eval"),
     super_stack = {},
     scopes = {},
+    _label_targets = {},
   }
   return emit(ast, 0, ctx)
 end

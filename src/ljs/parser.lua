@@ -61,6 +61,114 @@ local P = {}
 
 local loop_depth = 0
 local switch_depth = 0
+local label_stack = {}
+
+local function label_push(name, is_iteration)
+  label_stack[#label_stack + 1] = { name = name, is_iteration = is_iteration }
+end
+
+local function label_pop()
+  label_stack[#label_stack] = nil
+end
+
+local function label_find(name)
+  for i = #label_stack, 1, -1 do
+    if label_stack[i].boundary then
+      return nil
+    end
+    if label_stack[i].name == name then
+      return label_stack[i]
+    end
+  end
+  return nil
+end
+
+local function label_has_duplicate(name)
+  for i = #label_stack, 1, -1 do
+    if label_stack[i].boundary then
+      return false
+    end
+    if label_stack[i].name == name then
+      return true
+    end
+  end
+  return false
+end
+
+local function label_push_boundary()
+  label_stack[#label_stack + 1] = { boundary = true }
+end
+
+local function label_pop_boundary()
+  for i = #label_stack, 1, -1 do
+    if label_stack[i].boundary then
+      label_stack[i] = nil
+      -- also remove any nil entries at the end
+      while #label_stack > 0 and label_stack[#label_stack] == nil do
+        label_stack[#label_stack] = nil
+      end
+      return
+    end
+  end
+end
+
+local ITERATION_TYPES = {
+  [ast.TYPE_FOR_STATEMENT] = true,
+  [ast.TYPE_WHILE_STATEMENT] = true,
+  [ast.TYPE_DO_WHILE_STATEMENT] = true,
+  [ast.TYPE_FOR_OF_STATEMENT] = true,
+  [ast.TYPE_FOR_IN_STATEMENT] = true,
+}
+
+local function labelled_body_is_iteration(body)
+  local node = body
+  while node.type == ast.TYPE_LABELLED_STATEMENT do
+    node = node.body
+  end
+  return ITERATION_TYPES[node.type] or false
+end
+
+local function walk_validate_continue_labels(node, label_chain)
+  if not node or type(node) ~= "table" then
+    return
+  end
+  if
+    node.type == ast.TYPE_FUNCTION_DECLARATION
+    or node.type == ast.TYPE_FUNCTION_EXPRESSION
+    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  then
+    return
+  end
+  if node.type == ast.TYPE_LABELLED_STATEMENT then
+    local new_chain = {}
+    for _, l in ipairs(label_chain) do
+      new_chain[#new_chain + 1] = l
+    end
+    new_chain[#new_chain + 1] =
+      { label = node.label, is_iteration = labelled_body_is_iteration(node.body) }
+    walk_validate_continue_labels(node.body, new_chain)
+    return
+  end
+  if node.type == ast.TYPE_CONTINUE_STATEMENT and node.label then
+    for i = #label_chain, 1, -1 do
+      if label_chain[i].label == node.label then
+        if not label_chain[i].is_iteration then
+          parse_error(
+            "continue label '" .. node.label .. "' must target an iteration statement",
+            node.line,
+            node.col
+          )
+        end
+        return
+      end
+    end
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      walk_validate_continue_labels(v, label_chain)
+    end
+  end
+end
 
 --- Parse JavaScript source into an AST.
 -- @param source (string) JavaScript source code
@@ -76,13 +184,16 @@ function M.parse(source)
 
   loop_depth = 0
   switch_depth = 0
+  label_stack = {}
 
   local ok, result = pcall(function()
     local stmts = {}
     while not stream.eof() do
       table.insert(stmts, P.statement(stream))
     end
-    return { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+    local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+    walk_validate_continue_labels(program, {})
+    return program
   end)
 
   if ok then
@@ -104,12 +215,18 @@ end
 function M.parse_tokens(tokens)
   local stream = make_token_stream(tokens)
 
+  loop_depth = 0
+  switch_depth = 0
+  label_stack = {}
+
   local ok, result = pcall(function()
     local stmts = {}
     while not stream.eof() do
       table.insert(stmts, P.statement(stream))
     end
-    return { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+    local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+    walk_validate_continue_labels(program, {})
+    return program
   end)
 
   if ok then
@@ -186,6 +303,8 @@ function P.statement(stream)
   elseif stream.is(TOKEN.SEMICOLON) then
     local tok = stream.advance()
     return ast.empty_statement(tok)
+  elseif stream.is(TOKEN.IDENTIFIER) and stream.peek_n(2).type == TOKEN.COLON then
+    return P.labelled_statement(stream)
   else
     local banned_err = check_banned(stream)
     if banned_err then
@@ -687,7 +806,9 @@ function P.function_declaration(stream)
 
   local saved_loop, saved_switch = loop_depth, switch_depth
   loop_depth, switch_depth = 0, 0
+  label_push_boundary()
   local body = P.block_statement(stream)
+  label_pop_boundary()
   loop_depth, switch_depth = saved_loop, saved_switch
   return ast.function_declaration(name, params, body, kw)
 end
@@ -730,7 +851,9 @@ function P.class_body(stream)
     stream.consume(TOKEN.RPAREN)
     local saved_loop, saved_switch = loop_depth, switch_depth
     loop_depth, switch_depth = 0, 0
+    label_push_boundary()
     local body = P.block_statement(stream)
+    label_pop_boundary()
     loop_depth, switch_depth = saved_loop, saved_switch
     local fn = ast.function_expression(params, body, key_token)
     fn.is_method = true
@@ -859,15 +982,52 @@ function P.switch_statement(stream)
 end
 
 --- Parse break: break ;
+function P.labelled_statement(stream)
+  local label_tok = stream.advance()
+  local label_name = label_tok.value
+  if label_has_duplicate(label_name) then
+    parse_error("duplicate label '" .. label_name .. "'", label_tok.line, label_tok.col)
+  end
+  stream.consume(TOKEN.COLON)
+  local stack_idx = #label_stack + 1
+  label_push(label_name, false)
+  local body = P.statement(stream)
+  local inner = body
+  while inner.type == ast.TYPE_LABELLED_STATEMENT do
+    inner = inner.body
+  end
+  local is_iteration = inner.type == ast.TYPE_FOR_STATEMENT
+    or inner.type == ast.TYPE_WHILE_STATEMENT
+    or inner.type == ast.TYPE_DO_WHILE_STATEMENT
+    or inner.type == ast.TYPE_FOR_OF_STATEMENT
+    or inner.type == ast.TYPE_FOR_IN_STATEMENT
+  if is_iteration then
+    for i = stack_idx, #label_stack do
+      label_stack[i].is_iteration = true
+    end
+  end
+  local node = ast.labelled_statement(label_name, body, label_tok)
+  label_pop()
+  return node
+end
+
 function P.break_statement(stream)
   local kw = stream.consume(TOKEN.BREAK)
-  if loop_depth == 0 and switch_depth == 0 then
+  local label
+  if stream.is(TOKEN.IDENTIFIER) then
+    label = stream.peek().value
+    if not label_find(label) then
+      parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
+    end
+    stream.advance()
+  end
+  if not label and loop_depth == 0 and switch_depth == 0 then
     parse_error("break not allowed outside of loop or switch", kw.line, kw.col)
   end
   if stream.is(TOKEN.SEMICOLON) then
     stream.advance()
   end
-  return ast.break_statement(kw)
+  return ast.break_statement(kw, label)
 end
 
 --- Parse continue: continue ;
@@ -876,10 +1036,18 @@ function P.continue_statement(stream)
   if loop_depth == 0 then
     parse_error("continue not allowed outside of loop", kw.line, kw.col)
   end
+  local label
+  if stream.is(TOKEN.IDENTIFIER) then
+    label = stream.peek().value
+    if not label_find(label) then
+      parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
+    end
+    stream.advance()
+  end
   if stream.is(TOKEN.SEMICOLON) then
     stream.advance()
   end
-  return ast.continue_statement(kw)
+  return ast.continue_statement(kw, label)
 end
 
 --- Parse a comma-separated list of items.
@@ -1352,7 +1520,9 @@ function P.arrow_function_body(stream)
   if stream.is(TOKEN.LBRACE) then
     local saved_loop, saved_switch = loop_depth, switch_depth
     loop_depth, switch_depth = 0, 0
+    label_push_boundary()
     local body = P.block_statement(stream)
+    label_pop_boundary()
     loop_depth, switch_depth = saved_loop, saved_switch
     return body
   else
@@ -1656,7 +1826,9 @@ function P.function_expression(stream, tok)
 
   local saved_loop, saved_switch = loop_depth, switch_depth
   loop_depth, switch_depth = 0, 0
+  label_push_boundary()
   local body = P.block_statement(stream)
+  label_pop_boundary()
   loop_depth, switch_depth = saved_loop, saved_switch
 
   if name then

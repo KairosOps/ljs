@@ -60,6 +60,7 @@ M.TYPE_TEMPLATE_LITERAL = "TemplateLiteral"
 M.TYPE_TEMPLATE_ELEMENT = "TemplateElement"
 M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
+M.TYPE_LABELLED_STATEMENT = "LabelledStatement"
 
 --- @param name (string) Variable/parameter name
 --- @return table {type=M.TYPE_IDENTIFIER, name=name}
@@ -637,13 +638,30 @@ function M.switch_case(test, consequent, token)
 end
 
 --- @return table {type=M.TYPE_BREAK_STATEMENT}
-function M.break_statement(token)
-  return { type = M.TYPE_BREAK_STATEMENT, line = token.line, col = token.col }
+function M.break_statement(token, label)
+  local node = { type = M.TYPE_BREAK_STATEMENT, line = token.line, col = token.col }
+  if label then
+    node.label = label
+  end
+  return node
 end
 
---- @return table {type=M.TYPE_CONTINUE_STATEMENT}
-function M.continue_statement(token)
-  return { type = M.TYPE_CONTINUE_STATEMENT, line = token.line, col = token.col }
+function M.continue_statement(token, label)
+  local node = { type = M.TYPE_CONTINUE_STATEMENT, line = token.line, col = token.col }
+  if label then
+    node.label = label
+  end
+  return node
+end
+
+function M.labelled_statement(label, body, token)
+  return {
+    type = M.TYPE_LABELLED_STATEMENT,
+    label = label,
+    body = body,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 return M
