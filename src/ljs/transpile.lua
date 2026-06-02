@@ -1887,7 +1887,11 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       has_arguments_param = true
     end
     if name then
-      scope_declare(ctx, name, "let")
+      if all_simple_params then
+        ctx.scopes[#ctx.scopes][name] = "let"
+      else
+        scope_declare(ctx, name, "let")
+      end
     end
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
