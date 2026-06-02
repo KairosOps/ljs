@@ -3081,6 +3081,11 @@ gen.BinaryExpression = function(node, indent, ctx)
       cg.local_inline("_ljs_v", left),
       cg.inline_if_return(cg.call("_ljs_to_boolean", { "_ljs_v" }), "_ljs_v", right),
     })
+  elseif op == "??" then
+    return cg.iife({
+      cg.local_inline("_ljs_v", left),
+      cg.inline_if_return(cg.call("_ljs_is_nilish", { "_ljs_v" }), right, "_ljs_v"),
+    })
   -- in operator
   elseif op == "in" then
     local key_code
