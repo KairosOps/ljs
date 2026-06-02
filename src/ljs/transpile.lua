@@ -1836,7 +1836,7 @@ local function prepare_for_loop_lhs(node)
   return decl_name, pattern_lhs, var_name
 end
 
-local function emit_fn(fn_node, indent, ctx, extra_scope_names)
+local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params)
   local params = { "_ljs_this" }
   local has_rest = false
   local destructuring_params = {}
@@ -1887,7 +1887,11 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       has_arguments_param = true
     end
     if name then
-      scope_declare(ctx, name, "let")
+      if all_simple_params and not unique_params then
+        ctx.scopes[#ctx.scopes][name] = "let"
+      else
+        scope_declare(ctx, name, "let")
+      end
     end
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
@@ -2523,7 +2527,9 @@ gen.VariableDeclaration = function(node, indent, ctx)
         init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
         or init.type == ast.TYPE_FUNCTION_EXPRESSION
       then
-        local fn = emit_fn(init, indent, ctx)
+        local is_unique = init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+          or (init.type == ast.TYPE_FUNCTION_EXPRESSION and init.is_method)
+        local fn = emit_fn(init, indent, ctx, nil, is_unique)
         local wrapper = (init.type == ast.TYPE_FUNCTION_EXPRESSION and not init.is_method)
             and "_ljs_ctor"
           or "_ljs_fn"
@@ -2640,7 +2646,7 @@ local function lower_class(node, indent, ctx, opts)
 
   local ctor_fn
   if constructor_method then
-    ctor_fn = emit_fn(constructor_method.value, indent, ctx, extra_scope)
+    ctor_fn = emit_fn(constructor_method.value, indent, ctx, extra_scope, true)
   elseif has_super then
     local params = { "_ljs_this", "..." }
     local body_code =
@@ -2667,7 +2673,7 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   for _, m in ipairs(methods) do
-    local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
+    local m_fn = emit_fn(m.value, indent, ctx, extra_scope, true)
     local m_name = method_key(m)
     local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
@@ -2678,7 +2684,7 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   for _, m in ipairs(statics) do
-    local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
+    local m_fn = emit_fn(m.value, indent, ctx, extra_scope, true)
     local m_name = method_key(m)
     local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
@@ -2730,7 +2736,7 @@ gen.ClassExpression = function(node, indent, ctx)
 end
 
 gen.FunctionExpression = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx)
+  local fn = emit_fn(node, indent, ctx, nil, node.is_method)
   local len = tostring(expected_arg_count(node.params))
   if node.is_method then
     return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
@@ -2740,7 +2746,7 @@ gen.FunctionExpression = function(node, indent, ctx)
 end
 
 gen.ArrowFunctionExpression = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx)
+  local fn = emit_fn(node, indent, ctx, nil, true)
   local len = tostring(expected_arg_count(node.params))
   return cg.call("_ljs_fn", { fn, "nil", len })
 end
