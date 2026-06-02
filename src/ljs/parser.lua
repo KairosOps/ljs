@@ -786,9 +786,11 @@ end
 function P.return_statement(stream)
   local kw = stream.consume(TOKEN.RETURN)
   local argument = nil
-  if not line_terminator_before(stream, kw)
+  if
+    not line_terminator_before(stream, kw)
     and not stream.is(TOKEN.SEMICOLON)
-    and not stream.is(TOKEN.RBRACE) then
+    and not stream.is(TOKEN.RBRACE)
+  then
     argument = P.expression(stream)
   end
   if stream.is(TOKEN.SEMICOLON) then
@@ -1003,6 +1005,7 @@ local PRECEDENCE = {
   [TOKEN.BITWISE_OR] = 2.25,
   [TOKEN.AND] = 2,
   [TOKEN.OR] = 1,
+  [TOKEN.NULLISH] = 1,
   [TOKEN.QUESTION] = 0.75,
   [TOKEN.ASSIGN] = 0.5,
   [TOKEN.PLUS_ASSIGN] = 0.5,
@@ -1236,6 +1239,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
   else
     local expr = P.expression(stream)
     stream.consume(TOKEN.RPAREN)
+    expr._parenthesized = true
     return expr
   end
 end
@@ -1387,6 +1391,70 @@ leds[TOKEN.BITWISE_XOR] = led_binary_left(TOKEN.BITWISE_XOR)
 leds[TOKEN.BITWISE_OR] = led_binary_left(TOKEN.BITWISE_OR)
 leds[TOKEN.AND] = led_binary_left(TOKEN.AND)
 leds[TOKEN.OR] = led_binary_left(TOKEN.OR)
+leds[TOKEN.NULLISH] = function(stream, tok, left, no_in)
+  if
+    not left._parenthesized
+    and left.type == ast.TYPE_BINARY_EXPRESSION
+    and (left.operator == "&&" or left.operator == "||")
+  then
+    error(
+      string.format(
+        "SyntaxError: Cannot mix '??' with '%s' without parentheses (line %d)",
+        left.operator,
+        tok.line
+      )
+    )
+  end
+  local right = pratt_expr(stream, PRECEDENCE[TOKEN.NULLISH] + 0.01, no_in)
+  if
+    not right._parenthesized
+    and right.type == ast.TYPE_BINARY_EXPRESSION
+    and (right.operator == "&&" or right.operator == "||")
+  then
+    error(
+      string.format(
+        "SyntaxError: Cannot mix '??' with '%s' without parentheses (line %d)",
+        right.operator,
+        tok.line
+      )
+    )
+  end
+  return ast.binary_expression(TOKEN.NULLISH, left, right, tok)
+end
+
+local orig_and_led = leds[TOKEN.AND]
+leds[TOKEN.AND] = function(stream, tok, left, no_in)
+  if
+    not left._parenthesized
+    and left.type == ast.TYPE_BINARY_EXPRESSION
+    and left.operator == "??"
+  then
+    error(
+      string.format(
+        "SyntaxError: Cannot mix '??' with '&&' without parentheses (line %d)",
+        tok.line
+      )
+    )
+  end
+  return orig_and_led(stream, tok, left, no_in)
+end
+
+local orig_or_led = leds[TOKEN.OR]
+leds[TOKEN.OR] = function(stream, tok, left, no_in)
+  if
+    not left._parenthesized
+    and left.type == ast.TYPE_BINARY_EXPRESSION
+    and left.operator == "??"
+  then
+    error(
+      string.format(
+        "SyntaxError: Cannot mix '??' with '||' without parentheses (line %d)",
+        tok.line
+      )
+    )
+  end
+  return orig_or_led(stream, tok, left, no_in)
+end
 
 local ASSIGN_OPS = {
   [TOKEN.ASSIGN] = true,

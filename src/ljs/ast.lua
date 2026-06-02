@@ -94,7 +94,7 @@ function M.undefined_literal(token)
   return { type = M.TYPE_UNDEFINED_LITERAL, line = token.line, col = token.col }
 end
 
---- @param operator (string) One of: + - * / % ** == != === !== < > <= >= && || in = += -= *= /= %= **= & | ^ << >> >>> &= |= ^= <<= >>= >>>=
+--- @param operator (string) One of: + - * / % ** == != === !== < > <= >= && || ?? in = += -= *= /= %= **= & | ^ << >> >>> &= |= ^= <<= >>= >>>=
 --- @param left (table) Left-hand AST expression
 --- @param right (table) Right-hand AST expression
 --- @return table {type=M.TYPE_BINARY_EXPRESSION, operator, left, right}
