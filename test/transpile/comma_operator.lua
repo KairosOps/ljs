@@ -4,13 +4,13 @@ local test, assert_eq = T.test, T.assert_eq
 local transpile_ok, expr_code, run_js, run_lua_source =
   H.transpile_ok, H.expr_code, H.run_js, H.run_lua_source
 
-test("sequence expression: IIFE in expression context", function()
-  local code = expr_code("(1, 2, 3)")
+test("sequence expression: IIFE in expression context (variable init)", function()
+  local code = expr_code("let x = (1, 2, 3);")
   assert(code:find("function%("), "expected IIFE for sequence expression, got: " .. code)
 end)
 
-test("sequence expression: returns last value", function()
-  local code = expr_code("(1, 2, 3)")
+test("sequence expression: returns last value via IIFE", function()
+  local code = expr_code("let x = (1, 2, 3);")
   assert(code:find("return 3"), "expected 'return 3' in IIFE, got: " .. code)
 end)
 
