@@ -39,6 +39,11 @@ test("sequence expression: comma in if condition", function()
   assert_eq(output:gsub("%s+", ""), "true")
 end)
 
+test("sequence expression: unparenthesized comma in for-loop init", function()
+  local output = run_js("var i, j; for (i = 0, j = 5; i < j; i++) { console.log(i); }")
+  assert_eq(output:gsub("%s+", ""), "01234")
+end)
+
 test("sequence expression: for-loop update with comma", function()
   local output = run_js("let i = 0, j = 5; let s = ''; for (; i < j; i++, j--) { s += i; } console.log(s);")
   assert_eq(output:gsub("%s+", ""), "012")
