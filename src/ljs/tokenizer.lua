@@ -478,6 +478,73 @@ local function tokenize(source)
     return cp
   end
 
+  local function decode_escape(esc_ch, context)
+    if esc_ch == "n" then
+      return "\n"
+    elseif esc_ch == "r" then
+      return "\r"
+    elseif esc_ch == "t" then
+      return "\t"
+    elseif esc_ch == "b" then
+      return "\b"
+    elseif esc_ch == "f" then
+      return "\f"
+    elseif esc_ch == "v" then
+      return "\v"
+    elseif esc_ch == "\\" then
+      return "\\"
+    elseif esc_ch == '"' then
+      return '"'
+    elseif esc_ch == "'" then
+      return "'"
+    elseif esc_ch:match("[0-7]") then
+      local max_digits = (tonumber(esc_ch) <= 3) and 3 or 2
+      local octal = esc_ch
+      local extra_to_consume = 0
+      for i = 1, max_digits - 1 do
+        local peek_pos = pos + i
+        if peek_pos > len then
+          break
+        end
+        local next_ch = source:sub(peek_pos, peek_pos)
+        if not next_ch:match("[0-7]") then
+          break
+        end
+        octal = octal .. next_ch
+        extra_to_consume = extra_to_consume + 1
+      end
+      if extra_to_consume > 0 then
+        advance(extra_to_consume)
+      end
+      return string.char(tonumber(octal, 8))
+    elseif esc_ch == "8" or esc_ch == "9" then
+      return esc_ch
+    elseif esc_ch == "x" then
+      advance()
+      local h1 = current()
+      if not h1 or not h1:match("%x") then
+        return nil, make_parse_error("Invalid hex escape sequence", line, col)
+      end
+      advance()
+      local h2 = current()
+      if not h2 or not h2:match("%x") then
+        return nil, make_parse_error("Invalid hex escape sequence", line, col)
+      end
+      return string.char(tonumber(h1 .. h2, 16))
+    elseif esc_ch == "u" then
+      advance()
+      local cp, err = read_unicode_escape()
+      if not cp then
+        return nil, err
+      end
+      return codepoint_to_utf8(cp)
+    else
+      local msg = context == "template" and "Invalid escape sequence in template literal"
+        or "Invalid escape sequence"
+      return nil, make_parse_error(msg, line, col)
+    end
+  end
+
   while pos <= len do
     local ok, err = skip_trivia()
     if not ok then
@@ -604,68 +671,11 @@ local function tokenize(source)
       while current() do
         local ch = current()
         if escaped then
-          if ch == "n" then
-            ch = "\n"
-          elseif ch == "r" then
-            ch = "\r"
-          elseif ch == "t" then
-            ch = "\t"
-          elseif ch == "b" then
-            ch = "\b"
-          elseif ch == "f" then
-            ch = "\f"
-          elseif ch == "v" then
-            ch = "\v"
-          elseif ch == "\\" then
-            ch = "\\"
-          elseif ch == '"' then
-            ch = '"'
-          elseif ch == "'" then
-            ch = "'"
-          elseif ch and ch:match("[0-7]") then
-            local max_digits = (tonumber(ch) <= 3) and 3 or 2
-            local octal = ch
-            local extra_to_consume = 0
-            for i = 1, max_digits - 1 do
-              local peek_pos = pos + i
-              if peek_pos > len then
-                break
-              end
-              local next_ch = source:sub(peek_pos, peek_pos)
-              if not next_ch:match("[0-7]") then
-                break
-              end
-              octal = octal .. next_ch
-              extra_to_consume = extra_to_consume + 1
-            end
-            if extra_to_consume > 0 then
-              advance(extra_to_consume)
-            end
-            ch = string.char(tonumber(octal, 8))
-          elseif ch == "8" or ch == "9" then
-          elseif ch == "x" then
-            advance()
-            local h1 = current()
-            if not h1 or not h1:match("%x") then
-              return nil, make_parse_error("Invalid hex escape sequence", line, col)
-            end
-            advance()
-            local h2 = current()
-            if not h2 or not h2:match("%x") then
-              return nil, make_parse_error("Invalid hex escape sequence", line, col)
-            end
-            ch = string.char(tonumber(h1 .. h2, 16))
-          elseif ch == "u" then
-            advance()
-            local cp, err = read_unicode_escape()
-            if not cp then
-              return nil, err
-            end
-            ch = codepoint_to_utf8(cp)
-          else
-            return nil, make_parse_error("Invalid escape sequence", line, col)
+          local decoded, err = decode_escape(ch, "string")
+          if not decoded then
+            return nil, err
           end
-          table.insert(chars, ch)
+          table.insert(chars, decoded)
           escaped = false
           advance()
         elseif ch == "\\" then
@@ -777,71 +787,16 @@ local function tokenize(source)
           if not esc then
             return nil, make_parse_error("Unterminated template escape", line, start_col)
           end
-          if esc == "n" then
-            chars[#chars + 1] = "\n"
-          elseif esc == "r" then
-            chars[#chars + 1] = "\r"
-          elseif esc == "t" then
-            chars[#chars + 1] = "\t"
-          elseif esc == "b" then
-            chars[#chars + 1] = "\b"
-          elseif esc == "f" then
-            chars[#chars + 1] = "\f"
-          elseif esc == "v" then
-            chars[#chars + 1] = "\v"
-          elseif esc == "\\" then
-            chars[#chars + 1] = "\\"
-          elseif esc == "`" then
+          if esc == "`" then
             chars[#chars + 1] = "`"
           elseif esc == "$" then
             chars[#chars + 1] = "$"
-          elseif esc == '"' then
-            chars[#chars + 1] = '"'
-          elseif esc == "'" then
-            chars[#chars + 1] = "'"
-          elseif esc:match("[0-7]") then
-            local max_digits = (tonumber(esc) <= 3) and 3 or 2
-            local octal = esc
-            local extra_to_consume = 0
-            for i = 1, max_digits - 1 do
-              local peek_pos = pos + i
-              if peek_pos > len then
-                break
-              end
-              local next_ch = source:sub(peek_pos, peek_pos)
-              if not next_ch:match("[0-7]") then
-                break
-              end
-              octal = octal .. next_ch
-              extra_to_consume = extra_to_consume + 1
-            end
-            if extra_to_consume > 0 then
-              advance(extra_to_consume)
-            end
-            chars[#chars + 1] = string.char(tonumber(octal, 8))
-          elseif esc == "8" or esc == "9" then
-            chars[#chars + 1] = esc
-          elseif esc == "x" then
-            advance()
-            local h1 = current()
-            if not h1 or not h1:match("%x") then
-              return nil, make_parse_error("Invalid hex escape sequence", line, col)
-            end
-            advance()
-            local h2 = current()
-            if not h2 or not h2:match("%x") then
-              return nil, make_parse_error("Invalid hex escape sequence", line, col)
-            end
-            chars[#chars + 1] = string.char(tonumber(h1 .. h2, 16))
-          elseif esc == "u" then
-            advance()
-            local cp, err = read_unicode_escape()
-            if not cp then
+          else
+            local decoded, err = decode_escape(esc, "template")
+            if not decoded then
               return nil, err
             end
-            chars[#chars + 1] = codepoint_to_utf8(cp)
-          else
-            return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+            chars[#chars + 1] = decoded
           end
           advance()
         else
