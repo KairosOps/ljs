@@ -816,6 +816,9 @@ local function check_scope_tdz(scope)
             end
             check_destructuring_tdz(decl.name, nested_tdz, scope)
           end
+          for _, n in ipairs(M.extract_binding_names(decl.name)) do
+            current_tdz[n] = nil
+          end
         end
       else
         local found = references_name_in(stmt, current_tdz, scope)

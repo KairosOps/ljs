@@ -47,3 +47,27 @@ end)
 test("block-level: inner block separate scope is fine", function()
   assert_tdz_ok("let x = 1; { let x = 2; }")
 end)
+
+test("cross-declarator: let y = x, x = 1 errors", function()
+  assert_tdz_error("let y = x, x = 1;", "x")
+end)
+
+test("cross-declarator: let a = b, b = 2 errors", function()
+  assert_tdz_error("let a = b, b = 2;", "b")
+end)
+
+test("cross-declarator: let x = 1, y = x is fine", function()
+  assert_tdz_ok("let x = 1, y = x;")
+end)
+
+test("self-reference: let x = x errors", function()
+  assert_tdz_error("let x = x;", "x")
+end)
+
+test("self-reference: const x = x errors", function()
+  assert_tdz_error("const x = x;", "x")
+end)
+
+test("self-reference: let x = x + 1 errors", function()
+  assert_tdz_error("let x = x + 1;", "x")
+end)
