@@ -164,9 +164,9 @@ To add a new standard library function (e.g. `Array.prototype.forEach`, `String.
 4. No transpiler changes required — member calls compile to `_ljs_call_member(obj, key, ...)` which resolves the method at runtime via the prototype chain
 
 Internal operator/expression helpers (e.g. `_ljs_add`, `_ljs_ctor`, `_ljs_bnot`) follow a different pattern:
-1. Define the helper in the `HELPERS` table (ordered by `HELPER_ORDER`)
-2. All 44 helpers are always emitted unconditionally in the preamble
-3. No analysis pass required — helpers are part of the compiler ABI, always available
+1. Each helper is a `local function` defined in a file under `src/ljs/runtime/helpers/`, grouped by semantic domain
+2. Files are loaded in topological order via `HELPER_GROUPS` (defined in transpile.lua)
+3. All helpers are always emitted unconditionally in the preamble — no tree-shaking pass (yet)
 
 **Preamble structure** (emitted before user code):
 1. Proto declarations (`_ljs_object_prototype`, `_ljs_function_prototype`) from `ljs.runtime.proto`
@@ -174,8 +174,9 @@ Internal operator/expression helpers (e.g. `_ljs_add`, `_ljs_ctor`, `_ljs_bnot`)
 3. `local _ljs_undefined = {}` — undefined sentinel (distinct from Lua nil and `_ljs_null`)
 4. `local _ljs_null = {}` — null sentinel
 5. `setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })` — missing properties return `undefined`
-6. All 44 helpers in order: `_ljs_to_int32` first, `_ljs_fn` second, rest alphabetical
-7. Runtime stdlib files: `object`, `function`, `number`, `string`, `boolean`, `array`, `error`, `object_tostring`, `console`, `json_lib`, `json`, `math`, `globals`
+6. `_ljs_number_to_string` helper from `runtime/number_tostring`
+7. All helpers from `runtime/helpers/*.lua` in topological order: type_check → errors → introspect → to_primitive → coerce → arithmetic → bitwise → function_wrap → prototype → call → comparison → property → construct → arguments → instanceof → iteration → super
+8. Runtime stdlib files: `object`, `function`, `number`, `string`, `boolean`, `array`, `error`, `object_tostring`, `console`, `json_lib`, `json`, `math`, `globals`
 
 **Public API:**
 - `ljs.preamble()` — cached preamble string (helpers + runtime, idempotent)
