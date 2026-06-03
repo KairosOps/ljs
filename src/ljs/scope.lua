@@ -61,4 +61,19 @@ function M.resolve(self, name)
   return nil
 end
 
+function M.add_child(self, child)
+  child.parent = self
+  self.children[#self.children + 1] = child
+end
+
+function M.children_of_type(self, scope_type)
+  local result = {}
+  for _, child in ipairs(self.children) do
+    if child.type == scope_type then
+      result[#result + 1] = child
+    end
+  end
+  return result
+end
+
 return M
