@@ -79,3 +79,45 @@ test("declare: catch returns binding", function()
   assert_eq(b.name, "e")
   assert_eq(b.kind, "catch")
 end)
+
+test("declare: duplicate var merges and returns existing binding", function()
+  local s = scope.new("global")
+  local node1 = { type = "VariableDeclarator", id = 1 }
+  local node2 = { type = "VariableDeclarator", id = 2 }
+  local b1 = scope.declare(s, "x", "var", node1)
+  local b2 = scope.declare(s, "x", "var", node2)
+  assert(b1 ~= nil, "expected binding, got nil")
+  assert(b2 ~= nil, "expected binding, got nil")
+  assert_eq(b2, b1)
+  assert_eq(b2.node, node1)
+end)
+
+test("declare: duplicate let returns nil and error", function()
+  local s = scope.new("block")
+  local node = { type = "VariableDeclarator" }
+  scope.declare(s, "x", "let", node)
+  local b, err = scope.declare(s, "x", "let", node)
+  assert_eq(b, nil)
+  assert(err ~= nil, "expected error message, got nil")
+  assert_eq(err:match("duplicate lexical declaration") ~= nil, true)
+end)
+
+test("declare: duplicate const returns nil and error", function()
+  local s = scope.new("block")
+  local node = { type = "VariableDeclarator" }
+  scope.declare(s, "x", "const", node)
+  local b, err = scope.declare(s, "x", "const", node)
+  assert_eq(b, nil)
+  assert(err ~= nil, "expected error message, got nil")
+  assert_eq(err:match("duplicate lexical declaration") ~= nil, true)
+end)
+
+test("declare: let then var in same scope returns error", function()
+  local s = scope.new("block")
+  local node = { type = "VariableDeclarator" }
+  scope.declare(s, "x", "let", node)
+  local b, err = scope.declare(s, "x", "var", node)
+  assert_eq(b, nil)
+  assert(err ~= nil, "expected error message, got nil")
+  assert_eq(err:match("duplicate lexical declaration") ~= nil, true)
+end)
