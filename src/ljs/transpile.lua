@@ -2537,7 +2537,7 @@ gen.VariableDeclaration = function(node, indent, ctx)
       then
         local is_unique = init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
           or (init.type == ast.TYPE_FUNCTION_EXPRESSION and init.is_method)
-        local fn = emit_fn(init, indent, ctx, nil, is_unique)
+        local fn = emit_fn(init, indent, ctx, nil, is_unique, cg.mangle_ident(decl.name.name))
         local wrapper = (init.type == ast.TYPE_FUNCTION_EXPRESSION and not init.is_method)
             and "_ljs_ctor"
           or "_ljs_fn"

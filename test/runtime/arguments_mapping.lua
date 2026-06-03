@@ -133,6 +133,16 @@ test("arguments.callee equals the function (declaration)", function()
   )
 end)
 
+test("arguments.callee equals the function (var expr)", function()
+  assert_eq(
+    exec_js([[
+      var f = function() { return arguments.callee === f; };
+      return f();
+    ]]),
+    true
+  )
+end)
+
 test("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[
