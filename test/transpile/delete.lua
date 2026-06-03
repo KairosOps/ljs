@@ -1,7 +1,7 @@
 local T = require("test.ljs_test")
 local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
-local transpile_ok, expr_code, emit_ok = H.transpile_ok, H.expr_code, H.emit_ok
+local transpile_ok, expr_code, emit_ok, run_js = H.transpile_ok, H.expr_code, H.emit_ok, H.run_js
 
 -- ============================================================================
 -- Unit tests — delete expression
@@ -9,12 +9,18 @@ local transpile_ok, expr_code, emit_ok = H.transpile_ok, H.expr_code, H.emit_ok
 
 test("delete obj.prop (statement)", function()
   local code = transpile_ok("delete obj.prop;")
-  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete call")
+  assert(
+    code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true),
+    "expected _ljs_delete call"
+  )
 end)
 
 test("delete obj[key] (statement)", function()
   local code = transpile_ok("delete obj[key];")
-  assert(code:find("_ljs_delete(_ljs_to_object(obj), _ljs_index(key))", 1, true), "expected _ljs_delete call")
+  assert(
+    code:find("_ljs_delete(_ljs_to_object(obj), _ljs_index(key))", 1, true),
+    "expected _ljs_delete call"
+  )
 end)
 
 test("delete obj['str'] (statement, string computed)", function()
@@ -24,12 +30,18 @@ end)
 
 test("delete arr[0] (statement, numeric index)", function()
   local code = transpile_ok("delete arr[0];")
-  assert(code:find("_ljs_delete(_ljs_to_object(arr), (0) + 1)", 1, true), "expected _ljs_delete call")
+  assert(
+    code:find("_ljs_delete(_ljs_to_object(arr), (0) + 1)", 1, true),
+    "expected _ljs_delete call"
+  )
 end)
 
 test("delete a.b.c (nested member)", function()
   local code = transpile_ok("delete a.b.c;")
-  assert(code:find('_ljs_delete(_ljs_to_object(_ljs_to_object(a).b), "c")', 1, true), "expected _ljs_delete call")
+  assert(
+    code:find('_ljs_delete(_ljs_to_object(_ljs_to_object(a).b), "c")', 1, true),
+    "expected _ljs_delete call"
+  )
 end)
 
 test("delete getObj().prop (call result member)", function()
@@ -161,7 +173,10 @@ end)
 
 test("delete in return statement", function()
   local code = transpile_ok("function f() { return delete obj.prop; }")
-  assert(code:find('return _ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected return with _ljs_delete")
+  assert(
+    code:find('return _ljs_delete(_ljs_to_object(obj), "prop")', 1, true),
+    "expected return with _ljs_delete"
+  )
 end)
 
 test("delete in throw statement", function()
@@ -215,19 +230,28 @@ end)
 
 test("delete member in for loop init", function()
   local code = transpile_ok("for (delete obj.prop; x; y) {}")
-  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete in init")
+  assert(
+    code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true),
+    "expected _ljs_delete in init"
+  )
   assert(code:find("while _ljs_to_boolean(x) do", 1, true), "expected while")
 end)
 
 test("delete member in do-while body", function()
   local code = transpile_ok("do { delete obj.prop; } while (x);")
-  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete in body")
+  assert(
+    code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true),
+    "expected _ljs_delete in body"
+  )
   assert(code:find("until not _ljs_to_boolean(x)", 1, true), "expected until")
 end)
 
 test("delete member in switch case", function()
   local code = transpile_ok("switch (x) { case 1: delete obj.prop; }")
-  assert(code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true), "expected _ljs_delete in case")
+  assert(
+    code:find('_ljs_delete(_ljs_to_object(obj), "prop")', 1, true),
+    "expected _ljs_delete in case"
+  )
   assert(code:find("_ljs_sw == 1", 1, true), "expected case comparison")
 end)
 
@@ -271,4 +295,24 @@ end)
 test("delete boolean property wraps in _ljs_to_object", function()
   local code = transpile_ok("delete true.toString;")
   assert(code:find("_ljs_delete(_ljs_to_object(true),", 1, true), "expected _ljs_to_object wrapper")
+end)
+
+test("delete arguments returns false (non-strict, no params)", function()
+  assert_eq(run_js("(function(){ console.log(delete arguments); })()"), "false\n")
+end)
+
+test("delete arguments returns false (non-strict, with params)", function()
+  assert_eq(run_js("(function(x){ console.log(delete arguments); })(1)"), "false\n")
+end)
+
+test("delete arguments[0] returns true (member expression)", function()
+  assert_eq(run_js("(function(x){ console.log(delete arguments[0]); })(1)"), "true\n")
+end)
+
+test("delete arguments.callee returns true (member expression)", function()
+  assert_eq(run_js("(function(){ console.log(delete arguments.callee); })()"), "true\n")
+end)
+
+test("delete arguments.length returns true (member expression)", function()
+  assert_eq(run_js("(function(){ console.log(delete arguments.length); })()"), "true\n")
 end)
