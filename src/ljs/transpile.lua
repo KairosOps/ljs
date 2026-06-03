@@ -855,6 +855,9 @@ HELPERS._ljs_ge = [[local function _ljs_ge(a, b)
 end]]
 
 HELPERS._ljs_has_property = [[local function _ljs_has_property(obj, key)
+  if type(obj) ~= "table" or obj == _ljs_null or _ljs_is_undef(obj) then
+    _ljs_type_error("Cannot use 'in' operator to search for " .. tostring(key) .. " in " .. _ljs_value_repr(obj))
+  end
   local current = obj
   while current ~= nil do
     if rawget(current, key) ~= nil then

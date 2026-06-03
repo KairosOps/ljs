@@ -120,3 +120,47 @@ test("for...in loop still works alongside in operator", function()
   ]])
   assert_eq(out, "2\n")
 end)
+
+-- ============================================================================
+-- TypeError for non-object RHS (#598)
+-- ============================================================================
+
+test('"x" in 5 throws TypeError (#598)', function()
+  local out = run_js([[
+    try { console.log("x" in 5); console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]])
+  assert_eq(out, "caught\n")
+end)
+
+test('"x" in true throws TypeError (#598)', function()
+  local out = run_js([[
+    try { console.log("x" in true); console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]])
+  assert_eq(out, "caught\n")
+end)
+
+test('"x" in "hello" throws TypeError (#598)', function()
+  local out = run_js([[
+    try { console.log("x" in "hello"); console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]])
+  assert_eq(out, "caught\n")
+end)
+
+test('"x" in undefined throws TypeError (#598)', function()
+  local out = run_js([[
+    try { console.log("x" in undefined); console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]])
+  assert_eq(out, "caught\n")
+end)
+
+test('"x" in null throws TypeError (#598)', function()
+  local out = run_js([[
+    try { console.log("x" in null); console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]])
+  assert_eq(out, "caught\n")
+end)
