@@ -1504,6 +1504,9 @@ pratt_expr = function(stream, min_prec, no_in)
       if had_postfix then
         break
       end
+      if next_tok.line > stream.prev().line then
+        break
+      end
       stream.advance()
       if not ast.is_valid_update_target(left) and left.type ~= ast.TYPE_CALL_EXPRESSION then
         parse_error(

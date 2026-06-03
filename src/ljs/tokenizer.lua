@@ -949,6 +949,12 @@ local function make_token_stream(tokens)
     return token
   end
 
+  --- Return the last consumed token (one before current position).
+  -- @return token (table) The previously consumed token, or the first token if at start
+  function stream.prev()
+    return tokens[math.max(1, pos - 1)]
+  end
+
   --- Consume the current token if it matches the expected type (soft match).
   -- @param expected (string) Token type to expect
   -- @return token (table|nil) The consumed token, or nil if mismatch

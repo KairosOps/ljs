@@ -967,3 +967,45 @@ end)
 test("escaped \\u006eull in expression is SyntaxError", function()
   assert_parse_fail("x = \\u006eull;", "escaped")
 end)
+
+-- ============================================================================
+-- ASI RESTRICTED PRODUCTION: postfix ++/--
+-- ECMA-262 §13.4: LeftHandSideExpression [no LineTerminator here] ++ / --
+-- A LineTerminator before postfix ++/-- triggers ASI; ++ becomes prefix.
+-- ============================================================================
+
+test("x\\n++x parses as two statements (ASI restricted production)", function()
+  assert_parse_ok("x\n++x", {
+    A.expr_stmt(A.id("x")),
+    A.expr_stmt(A.update("++", A.id("x"), true)),
+  })
+end)
+
+test("x\\n--x parses as two statements (ASI restricted production)", function()
+  assert_parse_ok("x\n--x", {
+    A.expr_stmt(A.id("x")),
+    A.expr_stmt(A.update("--", A.id("x"), true)),
+  })
+end)
+
+test("a = b\\n++c parses as two statements (ASI restricted production)", function()
+  assert_parse_ok("a = b\n++c", {
+    A.expr_stmt(A.bin("=", A.id("a"), A.id("b"))),
+    A.expr_stmt(A.update("++", A.id("c"), true)),
+  })
+end)
+
+test("x++ on same line still parses as postfix", function()
+  assert_parse_ok("x++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
+end)
+
+test("x-- on same line still parses as postfix", function()
+  assert_parse_ok("x--;", { A.expr_stmt(A.update("--", A.id("x"), false)) })
+end)
+
+test("a.b\\n++c: line terminator after member still triggers ASI", function()
+  assert_parse_ok("a.b\n++c", {
+    A.expr_stmt(A.member(A.id("a"), A.id("b"))),
+    A.expr_stmt(A.update("++", A.id("c"), true)),
+  })
+end)
