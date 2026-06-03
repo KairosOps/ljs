@@ -324,28 +324,32 @@ test("precedence: equality lower than 'in' operator", function()
   end
 end)
 
-test("parse -2 ** 3 (unary minus before **)", function()
-  assert_parse_ok("-2 ** 3;", {
-    A.expr_stmt(A.bin("**", A.una("-", A.num(2)), A.num(3))),
-  })
+test("reject -2 ** 3 (unary minus before **)", function()
+  assert_parse_fail("-2 ** 3;", "exponentiation")
 end)
 
-test("parse !a ** b (unary not before **)", function()
-  assert_parse_ok("!a ** b;", {
-    A.expr_stmt(A.bin("**", A.una("!", A.id("a")), A.id("b"))),
-  })
+test("reject !a ** b (unary not before **)", function()
+  assert_parse_fail("!a ** b;", "exponentiation")
 end)
 
-test("parse +a ** b (unary plus before **)", function()
-  assert_parse_ok("+a ** b;", {
-    A.expr_stmt(A.bin("**", A.una("+", A.id("a")), A.id("b"))),
-  })
+test("reject +a ** b (unary plus before **)", function()
+  assert_parse_fail("+a ** b;", "exponentiation")
 end)
 
-test("parse ~a ** b (bitwise not before **)", function()
-  assert_parse_ok("~a ** b;", {
-    A.expr_stmt(A.bin("**", A.una("~", A.id("a")), A.id("b"))),
-  })
+test("reject ~a ** b (bitwise not before **)", function()
+  assert_parse_fail("~a ** b;", "exponentiation")
+end)
+
+test("reject typeof 1 ** 2 (typeof before **)", function()
+  assert_parse_fail("typeof 1 ** 2;", "exponentiation")
+end)
+
+test("reject void 0 ** 2 (void before **)", function()
+  assert_parse_fail("void 0 ** 2;", "exponentiation")
+end)
+
+test("reject delete x ** 2 (delete before **)", function()
+  assert_parse_fail("delete x ** 2;", "exponentiation")
 end)
 
 test("parse -(2 ** 3) (parens override unary)", function()
