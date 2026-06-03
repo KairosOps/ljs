@@ -204,3 +204,57 @@ test("new on bound arrow function throws TypeError", function()
     "expected 'is not a constructor' in error: " .. tostring(err.message)
   )
 end)
+
+-- ============================================================================
+-- new on literal non-constructors (#597)
+-- ============================================================================
+
+test("new on number literal throws TypeError", function()
+  local ok, err = pcall(eval_js, "new 42")
+  assert(not ok, "expected error")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  assert(
+    err.message:find("is not a constructor"),
+    "expected 'is not a constructor' in error: " .. tostring(err.message)
+  )
+end)
+
+test("new on boolean literal throws TypeError", function()
+  local ok, err = pcall(eval_js, "new true")
+  assert(not ok, "expected error")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  assert(
+    err.message:find("is not a constructor"),
+    "expected 'is not a constructor' in error: " .. tostring(err.message)
+  )
+end)
+
+test("new on null literal throws TypeError", function()
+  local ok, err = pcall(eval_js, "new null")
+  assert(not ok, "expected error")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  assert(
+    err.message:find("is not a constructor"),
+    "expected 'is not a constructor' in error: " .. tostring(err.message)
+  )
+end)
+
+test("new on string literal throws TypeError", function()
+  local ok, err = pcall(eval_js, "new 'hello'")
+  assert(not ok, "expected error")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  assert(
+    err.message:find("is not a constructor"),
+    "expected 'is not a constructor' in error: " .. tostring(err.message)
+  )
+end)
+
+test("new on undefined literal throws TypeError", function()
+  local ok, err = pcall(eval_js, "new undefined")
+  assert(not ok, "expected error")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  assert(
+    err.message:find("is not a constructor"),
+    "expected 'is not a constructor' in error: " .. tostring(err.message)
+  )
+end)

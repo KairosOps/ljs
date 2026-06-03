@@ -1267,12 +1267,7 @@ nuds[TOKEN.NEW] = function(stream, tok)
   if stream.is(TOKEN.NEW) then
     callee = nuds[TOKEN.NEW](stream, stream.advance())
   else
-    local banned_err = check_banned(stream)
-    if banned_err then
-      error(banned_err, 0)
-    end
-    local id_token = consume_identifier(stream)
-    callee = ast.identifier(id_token.value, id_token)
+    callee = pratt_expr(stream, 11)
   end
   while stream.is(TOKEN.DOT) or stream.is(TOKEN.LBRACKET) do
     if stream.is(TOKEN.DOT) then
