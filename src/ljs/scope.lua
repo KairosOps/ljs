@@ -186,15 +186,15 @@ local function is_function_body_block(node, parent)
   return false
 end
 
-local function walk(node, current_scope, parent_node, opts)
+local function walk(node, current_scope, parent_node, opts, stmt_index)
   if not node or type(node) ~= "table" then
     return
   end
   local t = node.type
 
   if t == "Program" then
-    for _, stmt in ipairs(node.body) do
-      walk(stmt, current_scope, node)
+    for i, stmt in ipairs(node.body) do
+      walk(stmt, current_scope, node, nil, i)
     end
     return
   end
@@ -255,7 +255,10 @@ local function walk(node, current_scope, parent_node, opts)
             b.hoisted = true
           end
         else
-          M.declare(current_scope, name, kind, decl)
+          local b = M.declare(current_scope, name, kind, decl)
+          if b and stmt_index then
+            b.stmt_index = stmt_index
+          end
         end
       end
       if decl.init then
@@ -267,14 +270,14 @@ local function walk(node, current_scope, parent_node, opts)
 
   if t == "BlockStatement" then
     if is_function_body_block(node, parent_node) then
-      for _, stmt in ipairs(node.body) do
-        walk(stmt, current_scope, node)
+      for i, stmt in ipairs(node.body) do
+        walk(stmt, current_scope, node, nil, i)
       end
     else
       local block_scope = M.new("block", current_scope, node)
       M.add_child(current_scope, block_scope)
-      for _, stmt in ipairs(node.body) do
-        walk(stmt, block_scope, node)
+      for i, stmt in ipairs(node.body) do
+        walk(stmt, block_scope, node, nil, i)
       end
     end
     return
