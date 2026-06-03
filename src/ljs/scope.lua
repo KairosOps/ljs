@@ -695,6 +695,9 @@ local function references_name_in(node, names, scope)
   if FUNCTION_NODE_TYPES[t] then
     return nil
   end
+  if t == "BlockStatement" then
+    return nil
+  end
   if t == "MemberExpression" and not node.computed then
     return references_name_in(node.object, names, scope)
   end

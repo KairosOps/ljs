@@ -167,3 +167,43 @@ end)
 test("for-loop: let init self-reference in expression errors", function()
   assert_tdz_error("for (let i = i + 1; ;) {}", "i")
 end)
+
+test("boundary: function body is lazy, no TDZ", function()
+  assert_tdz_ok("function foo() { console.log(x); } let x = 1;")
+end)
+
+test("boundary: arrow function body is lazy, no TDZ", function()
+  assert_tdz_ok("let x = () => x;")
+end)
+
+test("boundary: function expression is lazy, no TDZ", function()
+  assert_tdz_ok("let x = function() { return x; };")
+end)
+
+test("typeof: does not bypass TDZ in block-level", function()
+  assert_tdz_error("typeof x; let x;", "x")
+end)
+
+test("typeof: does not bypass TDZ in self-reference", function()
+  assert_tdz_error("let x = typeof x;", "x")
+end)
+
+test("var: no TDZ for var declarations", function()
+  assert_tdz_ok("console.log(x); var x = 5;")
+end)
+
+test("var: var self-reference is fine", function()
+  assert_tdz_ok("var x = x;")
+end)
+
+test("function: hoisting is fine", function()
+  assert_tdz_ok("foo(); function foo() {}")
+end)
+
+test("inner shadows outer: OK", function()
+  assert_tdz_ok("{ let x = 2; console.log(x); } let x = 1;")
+end)
+
+test("inner refs outer, no inner let: OK", function()
+  assert_tdz_ok("let x = 1; { console.log(x); }")
+end)
