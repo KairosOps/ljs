@@ -1,0 +1,72 @@
+local function _ljs_arguments(callee, ...)
+  local args = _ljs_object({})
+  local n = select("#", ...)
+  for i = 1, n do
+    args[i] = select(i, ...)
+  end
+  _ljs_set_desc(args, "length", {
+    value = n,
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_set_desc(args, "callee", {
+    value = callee,
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_install_descriptor_hooks(args)
+  return args
+end
+
+local function _ljs_spread_build(...)
+  local result = {}
+  result.n = 0
+  local nargs = select("#", ...)
+  local i = 1
+  while i <= nargs do
+    local val = select(i, ...)
+    local is_spread = select(i + 1, ...)
+    if is_spread then
+      local vt = type(val)
+      if vt == "string" then
+        for j = 1, #val do
+          result.n = result.n + 1
+          result[result.n] = val:sub(j, j)
+        end
+      else
+        for j = 1, val.length do
+          result.n = result.n + 1
+          result[result.n] = val[j]
+        end
+      end
+    else
+      result.n = result.n + 1
+      result[result.n] = val
+    end
+    i = i + 2
+  end
+  return result
+end
+
+local function _ljs_unpack(arr)
+  return table.unpack(arr, 1, arr.n)
+end
+
+local function _ljs_rest(obj, excluded)
+  local result = {}
+  for k, v in pairs(obj) do
+    local skip = false
+    for _, e in ipairs(excluded) do
+      if k == e then
+        skip = true
+        break
+      end
+    end
+    if not skip then
+      result[k] = v
+    end
+  end
+  return setmetatable(result, { __index = _ljs_object_prototype })
+end
