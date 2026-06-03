@@ -41,6 +41,8 @@ auto_discover_tests("test/parser", describe, "parser")
 
 auto_discover_tests("test/transpile", describe, "transpile")
 
+describe("scope", "test.scope")
+
 describe("codegen", "test.codegen")
 
 describe("public_api", "test.public_api")
