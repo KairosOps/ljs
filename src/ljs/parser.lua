@@ -1078,32 +1078,33 @@ local function parse_comma_list(stream, close_token, parse_fn, allow_trailing)
   return items
 end
 
+local function parse_param_item(s)
+  if s.is(TOKEN.ELLIPSIS) then
+    local ellipsis = s.advance()
+    local id_token = consume_identifier(s)
+    return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+  end
+  local param
+  if s.is(TOKEN.LBRACKET) then
+    param = P.array_pattern(s)
+  elseif s.is(TOKEN.LBRACE) then
+    param = P.object_pattern(s)
+  else
+    local id_token = consume_identifier(s)
+    param = ast.identifier(id_token.value, id_token)
+  end
+  if s.is(TOKEN.ASSIGN) then
+    local assign_tok = s.advance()
+    local default_expr = P.assignment_expression(s)
+    return ast.assignment_pattern(param, default_expr, assign_tok)
+  end
+  return param
+end
+
 --- Parse a comma-separated list of identifier parameters.
 -- Used by both function declarations and function expressions.
 -- Assumes opening ( has been consumed; does NOT consume closing ).
 function P.parameters(stream)
-  local function parse_param_item(s)
-    if s.is(TOKEN.ELLIPSIS) then
-      local ellipsis = s.advance()
-      local id_token = consume_identifier(s)
-      return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
-    end
-    local param
-    if s.is(TOKEN.LBRACKET) then
-      param = P.array_pattern(s)
-    elseif s.is(TOKEN.LBRACE) then
-      param = P.object_pattern(s)
-    else
-      local id_token = consume_identifier(s)
-      param = ast.identifier(id_token.value, id_token)
-    end
-    if s.is(TOKEN.ASSIGN) then
-      local assign_tok = s.advance()
-      local default_expr = P.assignment_expression(s)
-      return ast.assignment_pattern(param, default_expr, assign_tok)
-    end
-    return param
-  end
   local params = {}
   local found_rest = false
   if not stream.is(TOKEN.RPAREN) then
@@ -1356,63 +1357,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
 
   if found_arrow then
     local arrow_token = tok
-    local params = {}
-    local found_rest = false
-    if not stream.is(TOKEN.RPAREN) then
-      while true do
-        if found_rest then
-          parse_error(
-            "Rest parameter must be the last parameter",
-            stream.peek().line,
-            stream.peek().col
-          )
-        end
-        if stream.is(TOKEN.ELLIPSIS) then
-          local ellipsis = stream.advance()
-          local id_token = consume_identifier(stream)
-          table.insert(params, ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis))
-          found_rest = true
-        elseif stream.is(TOKEN.LBRACKET) then
-          local param = P.array_pattern(stream)
-          if stream.is(TOKEN.ASSIGN) then
-            local assign_tok = stream.advance()
-            local default_expr = P.assignment_expression(stream)
-            table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
-          else
-            table.insert(params, param)
-          end
-        elseif stream.is(TOKEN.LBRACE) then
-          local param = P.object_pattern(stream)
-          if stream.is(TOKEN.ASSIGN) then
-            local assign_tok = stream.advance()
-            local default_expr = P.assignment_expression(stream)
-            table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
-          else
-            table.insert(params, param)
-          end
-        elseif stream.is(TOKEN.IDENTIFIER) then
-          local id_token = stream.advance()
-          local param = ast.identifier(id_token.value, id_token)
-          if stream.is(TOKEN.ASSIGN) then
-            local assign_tok = stream.advance()
-            local default_expr = P.assignment_expression(stream)
-            table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
-          else
-            table.insert(params, param)
-          end
-        else
-          parse_error(
-            "Arrow function parameters must be identifiers",
-            stream.peek().line,
-            stream.peek().col
-          )
-        end
-        if not stream.is(TOKEN.COMMA) then
-          break
-        end
-        stream.advance()
-      end
-    end
+    local params = P.parameters(stream)
     stream.consume(TOKEN.RPAREN)
     stream.consume(TOKEN.ARROW)
     local body = P.arrow_function_body(stream)
