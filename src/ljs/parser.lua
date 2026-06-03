@@ -132,60 +132,18 @@ local function label_pop_boundary()
   end
 end
 
-local ITERATION_TYPES = {
-  [ast.TYPE_FOR_STATEMENT] = true,
-  [ast.TYPE_WHILE_STATEMENT] = true,
-  [ast.TYPE_DO_WHILE_STATEMENT] = true,
-  [ast.TYPE_FOR_OF_STATEMENT] = true,
-  [ast.TYPE_FOR_IN_STATEMENT] = true,
-}
-
-local function labelled_body_is_iteration(body)
-  local node = body
-  while node.type == ast.TYPE_LABELLED_STATEMENT do
-    node = node.body
-  end
-  return ITERATION_TYPES[node.type] or false
-end
-
-local function walk_validate_continue_labels(node, label_chain)
-  if not node or type(node) ~= "table" then
-    return
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return
-  end
-  if node.type == ast.TYPE_LABELLED_STATEMENT then
-    local new_chain = {}
-    for _, l in ipairs(label_chain) do
-      new_chain[#new_chain + 1] = l
+local function lookahead_is_iteration(stream)
+  local offset = 0
+  while true do
+    local tok = stream.peek_n(offset + 1)
+    if tok.type == TOKEN.FOR or tok.type == TOKEN.WHILE or tok.type == TOKEN.DO then
+      return true
     end
-    new_chain[#new_chain + 1] =
-      { label = node.label, is_iteration = labelled_body_is_iteration(node.body) }
-    walk_validate_continue_labels(node.body, new_chain)
-    return
-  end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT and node.label then
-    for i = #label_chain, 1, -1 do
-      if label_chain[i].label == node.label then
-        if not label_chain[i].is_iteration then
-          parse_error(
-            "continue label '" .. node.label .. "' must target an iteration statement",
-            node.line,
-            node.col
-          )
-        end
-        return
-      end
-    end
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      walk_validate_continue_labels(v, label_chain)
+    local next_tok = stream.peek_n(offset + 2)
+    if tok.type == TOKEN.IDENTIFIER and next_tok.type == TOKEN.COLON then
+      offset = offset + 2
+    else
+      return false
     end
   end
 end
@@ -212,7 +170,6 @@ function M.parse(source)
       table.insert(stmts, P.statement(stream))
     end
     local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
-    walk_validate_continue_labels(program, {})
     return program
   end)
 
@@ -245,7 +202,6 @@ function M.parse_tokens(tokens)
       table.insert(stmts, P.statement(stream))
     end
     local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
-    walk_validate_continue_labels(program, {})
     return program
   end)
 
@@ -1009,23 +965,9 @@ function P.labelled_statement(stream)
     parse_error("duplicate label '" .. label_name .. "'", label_tok.line, label_tok.col)
   end
   stream.consume(TOKEN.COLON)
-  local stack_idx = #label_stack + 1
-  label_push(label_name, false)
+  local is_iteration = lookahead_is_iteration(stream)
+  label_push(label_name, is_iteration)
   local body = P.statement(stream)
-  local inner = body
-  while inner.type == ast.TYPE_LABELLED_STATEMENT do
-    inner = inner.body
-  end
-  local is_iteration = inner.type == ast.TYPE_FOR_STATEMENT
-    or inner.type == ast.TYPE_WHILE_STATEMENT
-    or inner.type == ast.TYPE_DO_WHILE_STATEMENT
-    or inner.type == ast.TYPE_FOR_OF_STATEMENT
-    or inner.type == ast.TYPE_FOR_IN_STATEMENT
-  if is_iteration then
-    for i = stack_idx, #label_stack do
-      label_stack[i].is_iteration = true
-    end
-  end
   local node = ast.labelled_statement(label_name, body, label_tok)
   label_pop()
   return node
@@ -1059,8 +1001,16 @@ function P.continue_statement(stream)
   local label
   if stream.is(TOKEN.IDENTIFIER) and not line_terminator_before(stream, kw) then
     label = stream.peek().value
-    if not label_find(label) then
+    local entry = label_find(label)
+    if not entry then
       parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
+    end
+    if entry and not entry.is_iteration then
+      parse_error(
+        "continue label '" .. label .. "' must target an iteration statement",
+        kw.line,
+        kw.col
+      )
     end
     stream.advance()
   end
@@ -1094,32 +1044,33 @@ local function parse_comma_list(stream, close_token, parse_fn, allow_trailing)
   return items
 end
 
+local function parse_param_item(s)
+  if s.is(TOKEN.ELLIPSIS) then
+    local ellipsis = s.advance()
+    local id_token = consume_identifier(s)
+    return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+  end
+  local param
+  if s.is(TOKEN.LBRACKET) then
+    param = P.array_pattern(s)
+  elseif s.is(TOKEN.LBRACE) then
+    param = P.object_pattern(s)
+  else
+    local id_token = consume_identifier(s)
+    param = ast.identifier(id_token.value, id_token)
+  end
+  if s.is(TOKEN.ASSIGN) then
+    local assign_tok = s.advance()
+    local default_expr = P.assignment_expression(s)
+    return ast.assignment_pattern(param, default_expr, assign_tok)
+  end
+  return param
+end
+
 --- Parse a comma-separated list of identifier parameters.
 -- Used by both function declarations and function expressions.
 -- Assumes opening ( has been consumed; does NOT consume closing ).
 function P.parameters(stream)
-  local function parse_param_item(s)
-    if s.is(TOKEN.ELLIPSIS) then
-      local ellipsis = s.advance()
-      local id_token = consume_identifier(s)
-      return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
-    end
-    local param
-    if s.is(TOKEN.LBRACKET) then
-      param = P.array_pattern(s)
-    elseif s.is(TOKEN.LBRACE) then
-      param = P.object_pattern(s)
-    else
-      local id_token = consume_identifier(s)
-      param = ast.identifier(id_token.value, id_token)
-    end
-    if s.is(TOKEN.ASSIGN) then
-      local assign_tok = s.advance()
-      local default_expr = P.assignment_expression(s)
-      return ast.assignment_pattern(param, default_expr, assign_tok)
-    end
-    return param
-  end
   local params = {}
   local found_rest = false
   if not stream.is(TOKEN.RPAREN) then
@@ -1372,63 +1323,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
 
   if found_arrow then
     local arrow_token = tok
-    local params = {}
-    local found_rest = false
-    if not stream.is(TOKEN.RPAREN) then
-      while true do
-        if found_rest then
-          parse_error(
-            "Rest parameter must be the last parameter",
-            stream.peek().line,
-            stream.peek().col
-          )
-        end
-        if stream.is(TOKEN.ELLIPSIS) then
-          local ellipsis = stream.advance()
-          local id_token = consume_identifier(stream)
-          table.insert(params, ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis))
-          found_rest = true
-        elseif stream.is(TOKEN.LBRACKET) then
-          local param = P.array_pattern(stream)
-          if stream.is(TOKEN.ASSIGN) then
-            local assign_tok = stream.advance()
-            local default_expr = P.assignment_expression(stream)
-            table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
-          else
-            table.insert(params, param)
-          end
-        elseif stream.is(TOKEN.LBRACE) then
-          local param = P.object_pattern(stream)
-          if stream.is(TOKEN.ASSIGN) then
-            local assign_tok = stream.advance()
-            local default_expr = P.assignment_expression(stream)
-            table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
-          else
-            table.insert(params, param)
-          end
-        elseif stream.is(TOKEN.IDENTIFIER) then
-          local id_token = stream.advance()
-          local param = ast.identifier(id_token.value, id_token)
-          if stream.is(TOKEN.ASSIGN) then
-            local assign_tok = stream.advance()
-            local default_expr = P.assignment_expression(stream)
-            table.insert(params, ast.assignment_pattern(param, default_expr, assign_tok))
-          else
-            table.insert(params, param)
-          end
-        else
-          parse_error(
-            "Arrow function parameters must be identifiers",
-            stream.peek().line,
-            stream.peek().col
-          )
-        end
-        if not stream.is(TOKEN.COMMA) then
-          break
-        end
-        stream.advance()
-      end
-    end
+    local params = P.parameters(stream)
     stream.consume(TOKEN.RPAREN)
     stream.consume(TOKEN.ARROW)
     local body = P.arrow_function_body(stream)

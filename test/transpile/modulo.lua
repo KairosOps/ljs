@@ -34,8 +34,9 @@ test("_ljs_mod helper in preamble when % used", function()
   assert(code:find("local function _ljs_mod"), "expected _ljs_mod helper in output")
 end)
 
-test("transpile.HELPERS._ljs_mod accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_mod) == "string", "expected _ljs_mod helper string")
+test("_ljs_mod present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_mod"), "expected _ljs_mod in preamble")
 end)
 
 -- ============================================================================

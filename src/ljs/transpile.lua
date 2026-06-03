@@ -25,6 +25,19 @@ local M = {}
 
 local cg = require("ljs.codegen")
 local ast = require("ljs.ast")
+local cf = require("ljs.control_flow")
+
+local has_continue = cf.has_continue
+local has_continue_for = cf.has_continue_for
+local body_ends_unconditionally = cf.body_ends_unconditionally
+local references_identifier = cf.references_identifier
+local extract_binding_names = cf.extract_binding_names
+local check_sequential_tdz = cf.check_sequential_tdz
+local scope_shadows_name = cf.scope_shadows_name
+local references_identifier_scope_aware = cf.references_identifier_scope_aware
+local detect_control_flow = cf.detect_control_flow
+local transform_control_flow = cf.transform_control_flow
+local sentinel_handler = cf.sentinel_handler
 
 local LUA_RESERVED = cg.LUA_RESERVED
 
@@ -47,969 +60,25 @@ local function read_runtime(name)
   return content .. "\n"
 end
 
--- ============================================================================
--- Runtime helpers (emitted unconditionally in every preamble).
--- These are the JS-ABI runtime functions that support operator semantics,
--- prototype chains, and constructor mechanics. All 46 are always emitted
--- regardless of whether the source code uses them — no tree-shaking pass.
--- See docs/ARCHITECTURE.md § "Runtime call ABI" and "Constructors".
--- ============================================================================
-
-local HELPERS = {}
-
-HELPERS._ljs_is_undef = [[local function _ljs_is_undef(x)
-  return x == nil or x == _ljs_undefined
-end]]
-
-HELPERS._ljs_is_nilish = [[local function _ljs_is_nilish(x)
-  return x == nil or x == _ljs_null or x == _ljs_undefined
-end]]
-
-HELPERS._ljs_require_object_coercible = [[local function _ljs_require_object_coercible(v)
-  if _ljs_is_nilish(v) then
-    local desc = _ljs_is_undef(v) and "undefined" or "null"
-    _ljs_type_error("Cannot destructure property of " .. desc)
-  end
-end]]
-
-HELPERS._ljs_to_int32 = [[local function _ljs_to_int32(x)
-  x = _ljs_to_number(x)
-  if x ~= x then return 0 end
-  x = math.floor(x) % 0x100000000
-  if x >= 0x80000000 then x = x - 0x100000000 end
-  return x
-end]]
-
-HELPERS._ljs_to_number = [[local function _ljs_to_number(x)
-  if x == _ljs_null then
-    return 0
-  end
-  if _ljs_is_undef(x) then
-    return 0 / 0
-  end
-  local tx = type(x)
-  if tx == "boolean" then
-    return x and 1 or 0
-  end
-  if tx == "number" then
-    return x
-  end
-  if tx == "string" then
-    local t = x:match("^%s*(.-)%s*$")
-    if t == "" then
-      return 0
-    end
-    if t == "Infinity" or t == "+Infinity" then
-      return math.huge
-    end
-    if t == "-Infinity" then
-      return -math.huge
-    end
-    local s, p = t:match("^([+-]?)(0[bBoOxX])")
-    if p then
-      if s ~= "" then return 0 / 0 end
-      local lo = p:lower()
-      local digits = t:sub(3)
-      if digits == "" then return 0 / 0 end
-      if lo == "0x" then
-        if not digits:match("^%x+$") then return 0 / 0 end
-        return tonumber(t)
-      elseif lo == "0o" then
-        if not digits:match("^[0-7]+$") then return 0 / 0 end
-        return tonumber(digits, 8)
-      else
-        if not digits:match("^[01]+$") then return 0 / 0 end
-        return tonumber(digits, 2)
-      end
-    end
-    local n = tonumber(t)
-    if n then
-      if n == 0 and t:match("^%-") then
-        return -1 / math.huge
-      end
-      return n
-    end
-    return 0 / 0
-  end
-  if tx == "table" then
-    return _ljs_to_number(_ljs_to_primitive(x))
-  end
-  return 0 / 0
-end]]
-
-HELPERS._ljs_neg = [[local function _ljs_neg(x)
-  x = _ljs_to_number(x)
-  if x == 0 then
-    if 1/x == math.huge then return -0.0 end
-    return 0.0
-  end
-  return -x
-end]]
-
-HELPERS._ljs_to_float = [[local function _ljs_to_float(x)
-  if math.type(x) == "integer" then return x * 1.0 end
-  return x
-end]]
-
-HELPERS._ljs_to_boolean = [[local function _ljs_to_boolean(x)
-  if _ljs_is_nilish(x) then
-    return false
-  end
-  if type(x) == "boolean" then
-    return x
-  end
-  if type(x) == "number" then
-    return x ~= 0 and x == x
-  end
-  if type(x) == "string" then
-    return #x > 0
-  end
-  return true
-end]]
-
-HELPERS._ljs_tostring = [[local function _ljs_tostring(x)
-  if x == _ljs_null then return "null"
-  elseif _ljs_is_undef(x) then return "undefined"
-  elseif type(x) == "number" then
-    return _ljs_number_to_string(x)
-  elseif type(x) == "table" then
-    return _ljs_tostring(_ljs_to_primitive(x))
-  else return tostring(x) end
-end]]
-
-HELPERS._ljs_add = [[local function _ljs_add(a, b)
-  if type(a) == "table" and a ~= _ljs_null and not _ljs_is_undef(a) then
-    a = _ljs_to_primitive(a)
-  end
-  if type(b) == "table" and b ~= _ljs_null and not _ljs_is_undef(b) then
-    b = _ljs_to_primitive(b)
-  end
-  if type(a) == "string" or type(b) == "string" then
-    return _ljs_tostring(a) .. _ljs_tostring(b)
-  end
-  return _ljs_to_float(_ljs_to_number(a)) + _ljs_to_float(_ljs_to_number(b))
-end]]
-
-HELPERS._ljs_sub = [[local function _ljs_sub(a, b)
-  return _ljs_to_float(_ljs_to_number(a)) - _ljs_to_float(_ljs_to_number(b))
-end]]
-
-HELPERS._ljs_mul = [[local function _ljs_mul(a, b)
-  return _ljs_to_float(_ljs_to_number(a)) * _ljs_to_float(_ljs_to_number(b))
-end]]
-
-HELPERS._ljs_div = [[local function _ljs_div(a, b)
-  return _ljs_to_number(a) / _ljs_to_number(b)
-end]]
-
-HELPERS._ljs_pow = [[local function _ljs_pow(a, b)
-  a = _ljs_to_number(a)
-  b = _ljs_to_number(b)
-  if b ~= b then return 0 / 0 end
-  if (a == 1 or a == -1) and (b == math.huge or b == -math.huge) then return 0 / 0 end
-  return a ^ b
-end]]
-
-HELPERS._ljs_bnot = [[local function _ljs_bnot(x)
-  return -_ljs_to_int32(x) - 1
-end]]
-
-HELPERS._ljs_band = [[local function _ljs_band(a, b)
-  a = math.floor(_ljs_to_number(a)) % 0x100000000
-  b = math.floor(_ljs_to_number(b)) % 0x100000000
-  local r, m = 0, 1
-  while a > 0 and b > 0 do
-    if a % 2 == 1 and b % 2 == 1 then r = r + m end
-    a, b, m = math.floor(a / 2), math.floor(b / 2), m * 2
-  end
-  return _ljs_to_int32(r)
-end]]
-
-HELPERS._ljs_bor = [[local function _ljs_bor(a, b)
-  a = math.floor(_ljs_to_number(a)) % 0x100000000
-  b = math.floor(_ljs_to_number(b)) % 0x100000000
-  local r, m = 0, 1
-  while a > 0 or b > 0 do
-    if a % 2 == 1 or b % 2 == 1 then r = r + m end
-    a, b, m = math.floor(a / 2), math.floor(b / 2), m * 2
-  end
-  return _ljs_to_int32(r)
-end]]
-
-HELPERS._ljs_bxor = [[local function _ljs_bxor(a, b)
-  local an = _ljs_to_number(a)
-  if an ~= an then an = 0 else an = math.floor(an) % 0x100000000 end
-  a = an
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then bn = 0 else bn = math.floor(bn) % 0x100000000 end
-  b = bn
-  local r, m = 0, 1
-  while a > 0 or b > 0 do
-    if a % 2 ~= b % 2 then r = r + m end
-    a, b, m = math.floor(a / 2), math.floor(b / 2), m * 2
-  end
-  return _ljs_to_int32(r)
-end]]
-
-HELPERS._ljs_shl = [[local function _ljs_shl(a, b)
-  a = _ljs_to_int32(a)
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then return a end
-  b = math.floor(bn) % 32
-  if b == 0 then return a end
-  return _ljs_to_int32(a * 2^b)
-end]]
-
-HELPERS._ljs_shr = [[local function _ljs_shr(a, b)
-  a = _ljs_to_int32(a)
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then return a end
-  b = math.floor(bn) % 32
-  if b == 0 then return a end
-  return math.floor(a / 2^b)
-end]]
-
-HELPERS._ljs_usr = [[local function _ljs_usr(a, b)
-  local an = _ljs_to_number(a)
-  if an ~= an then an = 0 else an = math.floor(an) % 0x100000000 end
-  a = an
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then b = 0 else b = math.floor(bn) % 32 end
-  if b == 0 then return a end
-  return math.floor(a / 2^b)
-end]]
-
-HELPERS._ljs_mod = [[local function _ljs_mod(n, d)
-  if n ~= n or d ~= d then return 0/0 end
-  if n == math.huge or n == -math.huge then return 0/0 end
-  if d == math.huge or d == -math.huge then return n end
-  if d == 0 then return 0/0 end
-  if n == 0 then return n end
-  local q = n / d
-  local t = q >= 0 and math.floor(q) or math.ceil(q)
-  local r = n - t * d
-  if r == 0 and 1/n < 0 then return -0.0 end
-  return r
-end]]
-
-HELPERS._ljs_index = [[local function _ljs_index(k)
-  if type(k) == "string" then
-    local n = tonumber(k)
-    if n and math.floor(n) == n and n >= 0 and tostring(n) == k then
-      return n + 1
-    end
-    return k
-  end
-  if type(k) == "number" then
-    if math.floor(k) == k and k >= 0 then
-      return k + 1
-    end
-    return _ljs_tostring(k)
-  end
-  return k
-end]]
-
--- typeof per §13.5.3: nil (undefined) → "undefined", _ljs_null → "object".
-HELPERS._ljs_typeof = [[local function _ljs_typeof(x)
-  if _ljs_is_undef(x) then return "undefined"
-  elseif x == _ljs_null then return "object"
-  elseif type(x) == "table" then
-    local mt = getmetatable(x)
-    if mt and mt.__call then return "function" end
-    return "object"
-  else return type(x) end
-end]]
-
--- Check if a value can be called as a function (has [[Call]] internal method).
--- Returns true if value is a function or table with _ljs_raw or __call metamethod.
-HELPERS._ljs_is_function = [[local function _ljs_is_function(x)
-  if type(x) == "function" then return true end
-  if type(x) == "table" then
-    local raw = rawget(x, "_ljs_raw")
-    if raw then return true end
-    local mt = getmetatable(x)
-    if mt and mt.__call then return true end
-  end
-  return false
-end]]
-
--- Check if a value can be used as a constructor (has [[Construct]] internal method).
--- In our implementation, constructors are wrapped by _ljs_ctor and have .prototype.
--- Bound functions are constructors if their target is a constructor.
-HELPERS._ljs_is_constructor = [[local function _ljs_is_constructor(x)
-  if type(x) == "table" then
-    local raw = rawget(x, "_ljs_raw")
-    if raw then
-      if rawget(x, "prototype") then return true end
-      local bound_target = rawget(x, "_ljs_bound_target")
-      if bound_target then return _ljs_is_constructor(bound_target) end
-    end
-  end
-  return false
-end]]
-
--- Get a string representation of a value for error messages (similar to Node.js).
--- Returns a representation suitable for use in "X is not a function" style errors.
-HELPERS._ljs_value_repr = [[local function _ljs_value_repr(x)
-  if _ljs_is_undef(x) then return "undefined"
-  elseif x == _ljs_null then return "null"
-  elseif type(x) == "number" then
-    if x ~= x then return "NaN" end
-    if x == math.huge then return "Infinity" end
-    if x == -math.huge then return "-Infinity" end
-    return tostring(x)
-  elseif type(x) == "string" then
-    return string.format("%q", x)
-  elseif type(x) == "boolean" then
-    return tostring(x)
-  elseif type(x) == "table" then
-    local raw = rawget(x, "_ljs_raw")
-    if raw then return "[Function]" end
-    return "{(intermediate value)}"
-  else
-    return tostring(x)
-  end
-end]]
-
--- Direct call: f(a,b) → _ljs_call(f,a,b). Passes nil as _ljs_this (no receiver).
--- Throws TypeError if fn is not callable.
-HELPERS._ljs_type_error = [[local function _ljs_type_error(msg)
-  error(setmetatable({ message = msg }, { __index = TypeError.prototype }), 0)
-end]]
-
-HELPERS._ljs_range_error = [[local function _ljs_range_error(msg)
-  error(setmetatable({ message = msg }, { __index = RangeError.prototype }), 0)
-end]]
-
-HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
-  local keys = {}
-  if type(obj) == "string" then
-    local len = #obj
-    for i = 1, len do
-      keys[i] = tostring(i - 1)
-    end
-    return keys
-  end
-  if type(obj) ~= "table" then
-    return keys
-  end
-  if _ljs_instanceof(obj, Array) then
-    local len = obj.length or 0
-    for i = 1, len do
-      if rawget(obj, i) ~= nil then
-        keys[#keys + 1] = tostring(i - 1)
-      end
-    end
-  else
-    local data = rawget(obj, "_ljs_string_data")
-    if type(data) == "string" then
-      local mt = getmetatable(obj)
-      if mt and (mt.__index == _ljs_string_box_index or mt.__index == _ljs_string_prototype) then
-        local len = #data
-        for i = 1, len do
-          keys[#keys + 1] = tostring(i - 1)
-        end
-        local descs = _ljs_prop_descs[obj]
-        for k in pairs(obj) do
-          if type(k) == "string" and k ~= "_ljs_string_data" then
-            local d = descs and descs[k]
-            if not (d and d.enumerable == false) then
-              keys[#keys + 1] = k
-            end
-          end
-        end
-        return keys
-      end
-    end
-    local descs = _ljs_prop_descs[obj]
-    for k in pairs(obj) do
-      if type(k) == "string" then
-        local d = descs and descs[k]
-        if not (d and d.enumerable == false) then
-          keys[#keys + 1] = k
-        end
-      end
-    end
-  end
-  return keys
-end]]
-
-HELPERS._ljs_call = [[local function _ljs_call(fn, ...)
-  if not _ljs_is_function(fn) then
-    _ljs_type_error(_ljs_value_repr(fn) .. " is not a function")
-  end
-  if type(fn) == "table" then
-    local raw = rawget(fn, "_ljs_raw")
-    if raw then return raw(nil, ...) end
-  end
-  return fn(nil, ...)
-end]]
-
--- ES2026 §7.1.19 ToObject: boxes primitives into wrapper objects for property access.
-HELPERS._ljs_to_object = [[local function _ljs_to_object(obj)
-  local t = type(obj)
-  if t == "number" then
-    return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
-  end
-  if t == "string" then
-    return setmetatable({ _ljs_string_data = obj }, { __index = _ljs_string_box_index or _ljs_string_prototype })
-  end
-  if t == "boolean" then
-    return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
-  end
-  return obj
-end]]
-
-HELPERS._ljs_iter_string = [[local function _ljs_iter_string(obj)
-  if type(obj) ~= "string" then
-    return _ljs_to_object(obj)
-  end
-  local cps = {}
-  local i = 1
-  while i <= #obj do
-    local b = obj:byte(i)
-    local len = b < 128 and 1 or b < 224 and 2 or b < 240 and 3 or 4
-    cps[#cps + 1] = obj:sub(i, i + len - 1)
-    i = i + len
-  end
-  cps.length = #cps
-  return cps
-end]]
-
--- Method call: obj.m(a,b) → _ljs_call_member(obj,"m",a,b). Passes obj as _ljs_this.
--- Throws TypeError on null/undefined per RequireObjectCoercible (§7.2.1).
--- Boxes primitives via _ljs_to_object before property lookup.
--- Throws TypeError if method is not callable.
-HELPERS._ljs_call_member = [[local function _ljs_call_member(obj, key, ...)
-  if _ljs_is_nilish(obj) then
-    local desc = _ljs_is_undef(obj) and "undefined" or "null"
-    _ljs_type_error("Cannot read properties of " .. desc .. " (reading '" .. tostring(key) .. "')")
-  end
-  local boxed = _ljs_to_object(obj)
-  local method = boxed[key]
-  if not _ljs_is_function(method) then
-    _ljs_type_error(_ljs_value_repr(method) .. " is not a function")
-  end
-  if type(method) == "table" then
-    local raw = rawget(method, "_ljs_raw")
-    if raw then return raw(boxed, ...) end
-  end
-  return method(boxed, ...)
-end]]
-
-HELPERS._ljs_get_proto = [[local function _ljs_get_proto(obj)
-  if type(obj) ~= "table" then return _ljs_undefined end
-  local mt = getmetatable(obj)
-  if mt == nil then return _ljs_null end
-  local proto = mt.__index
-  if proto == _ljs_string_box_index then
-    return _ljs_string_prototype
-  end
-  if type(proto) ~= "table" then
-    proto = mt.__ljs_proto
-  end
-  if type(proto) ~= "table" then return _ljs_null end
-  return proto
-end]]
-
-HELPERS._ljs_set_proto = [[local function _ljs_set_proto(obj, value)
-  if type(obj) ~= "table" then return value end
-  local mt = getmetatable(obj)
-  if mt == nil then return value end
-  rawset(mt, "__ljs_proto", nil)
-  if value == _ljs_null then
-    rawset(mt, "__index", function(t, k) return _ljs_undefined end)
-  elseif type(value) == "table" and not _ljs_is_undef(value) then
-    rawset(mt, "__index", value)
-  end
-  return value
-end]]
-
--- Wraps a table with Object.prototype as __index. Used for all object literals.
-HELPERS._ljs_object = [[local function _ljs_object(t)
-  return setmetatable(t, { __index = _ljs_object_prototype })
-end]]
-
-HELPERS._ljs_object_create = [[local function _ljs_object_create(_ljs_this, proto)
-  if proto == nil or proto == _ljs_null then
-    return setmetatable({}, { __index = function(t, k) return _ljs_undefined end })
-  end
-  return setmetatable({}, {__index = proto})
-end]]
-
--- Wraps a plain Lua function as a callable table with Function.prototype chain.
--- Used for arrow functions and method shorthand — no .prototype property.
-HELPERS._ljs_fn = [[local function _ljs_fn(fn, name, len)
-  local _name = name or ""
-  local _len = len or 0
-  local t = setmetatable({}, {
-    __call = function(_, ...)
-      return fn(nil, ...)
-    end,
-    __index = function(self, k)
-      if k == "name" then return _name end
-      if k == "length" then return _len end
-      return _ljs_function_prototype[k]
-    end,
-    __newindex = function(self, k, v)
-      if k == "name" then return end
-      if k == "length" then return end
-      rawset(self, k, v)
-    end,
-    __ljs_proto = _ljs_function_prototype,
-  })
-  rawset(t, "_ljs_raw", fn)
-  return t
-end]]
-
--- Wraps a function as a constructor: callable table + .prototype inheriting
--- from _ljs_object_prototype. Used for FunctionDeclaration, FunctionExpression,
--- and class constructors.
-HELPERS._ljs_ctor = [[local function _ljs_ctor(fn, name, len)
-  local ctor = _ljs_fn(fn, name, len)
-  ctor.prototype = setmetatable({ constructor = ctor }, { __index = _ljs_object_prototype })
-  return ctor
-end]]
-
--- new Foo(args) → creates instance with Foo.prototype chain, calls ctor.
--- If ctor returns a table, that table is returned instead of the instance
--- (matching JS constructor return semantics).
--- For bound functions, delegates to the target constructor with prepended bound args.
--- Throws TypeError if ctor is not a constructor.
-HELPERS._ljs_new = [[local function _ljs_new(ctor, ...)
-  if not _ljs_is_constructor(ctor) then
-    _ljs_type_error(_ljs_value_repr(ctor) .. " is not a constructor")
-  end
-  local bound_target = rawget(ctor, "_ljs_bound_target")
-  if bound_target then
-    local _unpack = unpack or table.unpack
-    local bound_args = rawget(ctor, "_ljs_bound_args") or {}
-    local bound_args_count = rawget(ctor, "_ljs_bound_args_count") or 0
-    local all_args = {}
-    for i = 1, bound_args_count do all_args[#all_args + 1] = bound_args[i] end
-    for i = 1, select("#", ...) do all_args[#all_args + 1] = select(i, ...) end
-    return _ljs_new(bound_target, _unpack(all_args))
-  end
-  local proto = ctor.prototype
-  local instance = setmetatable({}, {__index = proto})
-  local raw = rawget(ctor, "_ljs_raw")
-  local result
-  if raw then
-    result = raw(instance, ...)
-  else
-    result = ctor(instance, ...)
-  end
-  if type(result) == "table" and not _ljs_is_undef(result) and result ~= _ljs_null then
-    return result
-  end
-  return instance
-end]]
-
-HELPERS._ljs_arr_lit = [[local function _ljs_arr_lit(...)
-  local _t = _ljs_new(Array)
-  local _n = select("#", ...)
-  for _i = 1, _n do
-    rawset(_t, _i, select(_i, ...))
-  end
-  rawset(_t, "length", _n)
-  return _t
-end]]
-
-HELPERS._ljs_call_this = [[local function _ljs_call_this(fn, this_val, ...)
-  if not _ljs_is_function(fn) then
-    _ljs_type_error(_ljs_value_repr(fn) .. " is not a function")
-  end
-  if type(fn) == "table" then
-    local raw = rawget(fn, "_ljs_raw")
-    if raw then raw(this_val, ...); return this_val end
-  end
-  fn(this_val, ...)
-  return this_val
-end]]
-
-HELPERS._ljs_arguments = [[local function _ljs_arguments(callee, ...)
-  local args = _ljs_object({})
-  local n = select("#", ...)
-  for i = 1, n do
-    args[i] = select(i, ...)
-  end
-  _ljs_set_desc(args, "length", {
-    value = n, writable = true, enumerable = false, configurable = true
-  })
-  _ljs_set_desc(args, "callee", {
-    value = callee, writable = true, enumerable = false, configurable = true
-  })
-  _ljs_install_descriptor_hooks(args)
-  return args
-end]]
-
-HELPERS._ljs_spread_build = [[local function _ljs_spread_build(...)
-  local result = {}
-  result.n = 0
-  local nargs = select('#', ...)
-  local i = 1
-  while i <= nargs do
-    local val = select(i, ...)
-    local is_spread = select(i + 1, ...)
-    if is_spread then
-      local vt = type(val)
-      if vt == "string" then
-        for j = 1, #val do
-          result.n = result.n + 1
-          result[result.n] = val:sub(j, j)
-        end
-      else
-        for j = 1, val.length do
-          result.n = result.n + 1
-          result[result.n] = val[j]
-        end
-      end
-    else
-      result.n = result.n + 1
-      result[result.n] = val
-    end
-    i = i + 2
-  end
-  return result
-end]]
-
-HELPERS._ljs_unpack = [[local function _ljs_unpack(arr)
-  return table.unpack(arr, 1, arr.n)
-end]]
-
-HELPERS._ljs_rest = [[local function _ljs_rest(obj, excluded)
-  local result = {}
-  for k, v in pairs(obj) do
-    local skip = false
-    for _, e in ipairs(excluded) do
-      if k == e then skip = true; break end
-    end
-    if not skip then result[k] = v end
-  end
-  return setmetatable(result, { __index = _ljs_object_prototype })
-end]]
-
-HELPERS._ljs_instanceof = [[local function _ljs_instanceof(value, ctor)
-  if type(ctor) ~= "table" or ctor == _ljs_null or _ljs_is_undef(ctor) then
-    _ljs_type_error("Right-hand side of instanceof is not an object")
-  end
-  if not _ljs_is_function(ctor) then
-    _ljs_type_error("Right-hand side of instanceof is not callable")
-  end
-  if type(value) ~= "table" then
-    return false
-  end
-  local target = ctor.prototype
-  if target == nil then
-    return false
-  end
-  local proto = getmetatable(value)
-  if proto then
-    proto = proto.__index
-    if type(proto) ~= "table" then
-      proto = getmetatable(value).__ljs_proto
-    end
-  end
-  while proto ~= nil do
-    if proto == target then
-      return true
-    end
-    local mt = getmetatable(proto)
-    if mt then
-      proto = mt.__index
-      if type(proto) ~= "table" then
-        proto = mt.__ljs_proto
-      end
-    else
-      proto = nil
-    end
-  end
-  return false
-end]]
-
--- super.method() → looks up proto[key] and calls with the current instance.
-HELPERS._ljs_super_call = [[local function _ljs_super_call(proto, key, this_val, ...)
-  local method = proto[key]
-  if type(method) == "table" then
-    local raw = rawget(method, "_ljs_raw")
-    if raw then return raw(this_val, ...) end
-  end
-  return method(this_val, ...)
-end]]
-
--- ToPrimitive per §7.1.1: OrdinaryToPrimitive with hint=number.
--- Tries valueOf first, then toString. Returns first primitive result.
--- Throws TypeError if neither returns a primitive.
--- Per §7.1.1.1 step 3.b: only calls method if IsCallable is true.
-HELPERS._ljs_to_primitive = [[local function _ljs_to_primitive(obj)
-  local function _callable(v)
-    if type(v) == "function" then return true end
-    if type(v) == "table" then
-      local mt = getmetatable(v)
-      return mt and mt.__call ~= nil
-    end
-    return false
-  end
-  local function _ljs_invoke(fn, this_val)
-    if type(fn) == "table" then
-      local raw = rawget(fn, "_ljs_raw")
-      if raw then return raw(this_val) end
-    end
-    return fn(this_val)
-  end
-  local val_of = obj.valueOf
-  if _callable(val_of) then
-    local result = _ljs_invoke(val_of, obj)
-    if type(result) ~= "table" then return result end
-  end
-  local to_str = obj.toString
-  if _callable(to_str) then
-    local result = _ljs_invoke(to_str, obj)
-    if type(result) ~= "table" then return result end
-  end
-  _ljs_type_error("Cannot convert object to primitive value")
-end]]
-
--- StringToNumber per §7.1.4.1: converts a JS string to a number.
--- Lua's tonumber() doesn't handle "", whitespace-only, "Infinity".
-HELPERS._ljs_str_to_num = [[local function _ljs_str_to_num(s)
-  local t = s:match("^%s*(.-)%s*$")
-  if t == "" then return 0 end
-  if t == "Infinity" or t == "+Infinity" then return math.huge end
-  if t == "-Infinity" then return -math.huge end
-  local s, p = t:match("^([+-]?)(0[bBoOxX])")
-  if p then
-    if s ~= "" then return 0 / 0 end
-    local lo = p:lower()
-    local digits = t:sub(3)
-    if digits == "" then return 0 / 0 end
-    if lo == "0x" then
-      if not digits:match("^%x+$") then return 0 / 0 end
-      return tonumber(t)
-    elseif lo == "0o" then
-      if not digits:match("^[0-7]+$") then return 0 / 0 end
-      return tonumber(digits, 8)
-    else
-      if not digits:match("^[01]+$") then return 0 / 0 end
-      return tonumber(digits, 2)
-    end
-  end
-  return tonumber(t) or (0 / 0)
-end]]
-
--- IsLooselyEqual per §7.2.13. Handles == operator semantics.
--- Lua representation: nil = JS undefined, _ljs_null = JS null,
--- number/string/boolean/table = JS Number/String/Boolean/Object.
--- Depends on _ljs_to_primitive and _ljs_str_to_num (must be emitted first).
-HELPERS._ljs_eq = [[local function _ljs_eq(a, b)
-  local a_is_null = (a == _ljs_null)
-  local b_is_null = (b == _ljs_null)
-  local a_is_undef = _ljs_is_undef(a)
-  local b_is_undef = _ljs_is_undef(b)
-  local ta = a_is_null and "null" or a_is_undef and "undefined" or type(a)
-  local tb = b_is_null and "null" or b_is_undef and "undefined" or type(b)
-  if ta == tb then
-    if ta == "number" then
-      if a ~= a or b ~= b then return false end
-      return a == b
-    end
-    if ta == "undefined" then return true end
-    return a == b
-  end
-  if (ta == "null" and tb == "undefined") or (ta == "undefined" and tb == "null") then
-    return true
-  end
-  if ta == "number" and tb == "string" then
-    return _ljs_eq(a, _ljs_str_to_num(b))
-  end
-  if ta == "string" and tb == "number" then
-    return _ljs_eq(_ljs_str_to_num(a), b)
-  end
-  if ta == "boolean" then
-    return _ljs_eq(a and 1 or 0, b)
-  end
-  if tb == "boolean" then
-    return _ljs_eq(a, b and 1 or 0)
-  end
-  if (ta == "string" or ta == "number") and tb == "table" then
-    return _ljs_eq(a, _ljs_to_primitive(b))
-  end
-  if ta == "table" and (tb == "string" or tb == "number") then
-    return _ljs_eq(_ljs_to_primitive(a), b)
-  end
-  return false
-end]]
-
-HELPERS._ljs_strict_eq = [[local function _ljs_strict_eq(a, b)
-  if a == b then return true end
-  return (a == nil and b == _ljs_undefined) or (a == _ljs_undefined and b == nil)
-end]]
-
-HELPERS._ljs_lt = [[local function _ljs_lt(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a < b
-  end
-  return _ljs_to_number(a) < _ljs_to_number(b)
-end]]
-
-HELPERS._ljs_gt = [[local function _ljs_gt(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a > b
-  end
-  return _ljs_to_number(a) > _ljs_to_number(b)
-end]]
-
-HELPERS._ljs_le = [[local function _ljs_le(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a <= b
-  end
-  return _ljs_to_number(a) <= _ljs_to_number(b)
-end]]
-
-HELPERS._ljs_ge = [[local function _ljs_ge(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a >= b
-  end
-  return _ljs_to_number(a) >= _ljs_to_number(b)
-end]]
-
-HELPERS._ljs_has_property = [[local function _ljs_has_property(obj, key)
-  if type(obj) ~= "table" or obj == _ljs_null or _ljs_is_undef(obj) then
-    _ljs_type_error("Cannot use 'in' operator to search for " .. tostring(key) .. " in " .. _ljs_value_repr(obj))
-  end
-  local current = obj
-  while current ~= nil do
-    if rawget(current, key) ~= nil then
-      return true
-    end
-    local mt = getmetatable(current)
-    if mt == nil then break end
-    local idx = mt.__index
-    if type(idx) == "table" then
-      current = idx
-    else
-      if type(idx) == "function" then
-        local val = idx(current, key)
-        if val ~= nil and val ~= _ljs_undefined then return true end
-      end
-      local proto = mt.__ljs_proto
-      if type(proto) ~= "table" then break end
-      current = proto
-    end
-  end
-  return false
-end]]
-
--- ============================================================================
--- Section 3: Continue detection helper
--- ============================================================================
-
---- Check whether an AST subtree contains a ContinueStatement.
--- Stops at loop and function boundaries (each loop handles its own continue).
--- @param node (table|nil) AST node
--- @return (boolean) true if a ContinueStatement exists in the subtree
-local function has_continue(node)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT then
-    return true
-  end
-  if
-    node.type == ast.TYPE_WHILE_STATEMENT
-    or node.type == ast.TYPE_FOR_OF_STATEMENT
-    or node.type == ast.TYPE_FOR_IN_STATEMENT
-    or node.type == ast.TYPE_FOR_STATEMENT
-    or node.type == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return false
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if has_continue(v) then
-        return true
-      end
-    end
-  end
-  return false
-end
-
-local function has_continue_for(node, loop_labels)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT then
-    if node.label then
-      for _, lbl in ipairs(loop_labels) do
-        if lbl == node.label then
-          return true
-        end
-      end
-      return false
-    end
-    return true
-  end
-  if
-    node.type == ast.TYPE_WHILE_STATEMENT
-    or node.type == ast.TYPE_FOR_OF_STATEMENT
-    or node.type == ast.TYPE_FOR_IN_STATEMENT
-    or node.type == ast.TYPE_FOR_STATEMENT
-    or node.type == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    if #loop_labels == 0 then
-      return false
-    end
-    for _, v in pairs(node) do
-      if type(v) == "table" then
-        if has_continue_for(v, loop_labels) then
-          return true
-        end
-      end
-    end
-    return false
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if has_continue_for(v, loop_labels) then
-        return true
-      end
-    end
-  end
-  return false
-end
-
-local function body_ends_unconditionally(node)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  local stmts
-  if node.type == ast.TYPE_BLOCK_STATEMENT then
-    stmts = node.body
-  else
-    stmts = { node }
-  end
-  if not stmts or #stmts == 0 then
-    return false
-  end
-  local last = stmts[#stmts]
-  return last.type == ast.TYPE_BREAK_STATEMENT
-    or last.type == ast.TYPE_RETURN_STATEMENT
-    or last.type == ast.TYPE_THROW_STATEMENT
-end
+local HELPER_GROUPS = {
+  "type_check",
+  "errors",
+  "introspect",
+  "to_primitive",
+  "coerce",
+  "arithmetic",
+  "bitwise",
+  "function_wrap",
+  "prototype",
+  "call",
+  "comparison",
+  "property",
+  "construct",
+  "arguments",
+  "instanceof",
+  "iteration",
+  "super",
+}
 
 local function body_references_arguments(node)
   if not node or type(node) ~= "table" then
@@ -1036,563 +105,6 @@ local function body_references_arguments(node)
   end
   return false
 end
-
-local function references_identifier(node, name)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
-    return true
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return references_identifier(node.object, name)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return references_identifier(node.value, name)
-  end
-  if node.type == ast.TYPE_CATCH_CLAUSE then
-    if node.param and node.param.name == name then
-      return false
-    end
-    return references_identifier(node.body, name)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if references_identifier(v, name) then
-        return true
-      end
-    end
-  end
-  return false
-end
-local function extract_binding_names(target, out)
-  out = out or {}
-  if not target then
-    return out
-  end
-  if target.type == ast.TYPE_IDENTIFIER then
-    out[#out + 1] = target.name
-  elseif target.type == ast.TYPE_OBJECT_PATTERN then
-    for _, prop in ipairs(target.properties) do
-      if prop.type == ast.TYPE_REST_ELEMENT then
-        extract_binding_names(prop.argument, out)
-      else
-        extract_binding_names(prop.value, out)
-      end
-    end
-  elseif target.type == ast.TYPE_ARRAY_PATTERN then
-    for _, elem in ipairs(target.elements) do
-      extract_binding_names(elem, out)
-    end
-  elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
-    extract_binding_names(target.left, out)
-  elseif target.type == ast.TYPE_REST_ELEMENT then
-    extract_binding_names(target.argument, out)
-  end
-  return out
-end
-
-local function check_sequential_tdz(pattern, not_initialized)
-  if not pattern or type(pattern) ~= "table" then
-    return
-  end
-  if pattern.type == ast.TYPE_ASSIGNMENT_PATTERN then
-    for name, _ in pairs(not_initialized) do
-      if references_identifier(pattern.right, name) then
-        error("ReferenceError: Cannot access '" .. name .. "' before initialization", 0)
-      end
-    end
-    check_sequential_tdz(pattern.left, not_initialized)
-    for _, n in ipairs(extract_binding_names(pattern.left)) do
-      not_initialized[n] = nil
-    end
-  elseif pattern.type == ast.TYPE_OBJECT_PATTERN then
-    for _, prop in ipairs(pattern.properties) do
-      local target = prop.type == ast.TYPE_REST_ELEMENT and prop.argument or prop.value
-      check_sequential_tdz(target, not_initialized)
-      for _, n in ipairs(extract_binding_names(target)) do
-        not_initialized[n] = nil
-      end
-    end
-  elseif pattern.type == ast.TYPE_ARRAY_PATTERN then
-    for _, elem in ipairs(pattern.elements) do
-      if elem then
-        check_sequential_tdz(elem, not_initialized)
-        for _, n in ipairs(extract_binding_names(elem)) do
-          not_initialized[n] = nil
-        end
-      end
-    end
-  elseif pattern.type == ast.TYPE_REST_ELEMENT then
-    check_sequential_tdz(pattern.argument, not_initialized)
-    for _, n in ipairs(extract_binding_names(pattern.argument)) do
-      not_initialized[n] = nil
-    end
-  end
-end
-
-local function scope_shadows_name(node, name)
-  if node.type == ast.TYPE_BLOCK_STATEMENT then
-    for _, s in ipairs(node.body) do
-      if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" then
-        for _, d in ipairs(s.declarations) do
-          local names = extract_binding_names(d.name)
-          for _, n in ipairs(names) do
-            if n == name then
-              return true
-            end
-          end
-        end
-      end
-    end
-    return false
-  end
-  if node.type == ast.TYPE_FOR_STATEMENT then
-    if
-      node.init
-      and node.init.type == ast.TYPE_VARIABLE_DECLARATION
-      and node.init.kind ~= "var"
-    then
-      for _, d in ipairs(node.init.declarations) do
-        local names = extract_binding_names(d.name)
-        for _, n in ipairs(names) do
-          if n == name then
-            return true
-          end
-        end
-      end
-    end
-    return false
-  end
-  if node.type == ast.TYPE_FOR_OF_STATEMENT or node.type == ast.TYPE_FOR_IN_STATEMENT then
-    if node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind ~= "var" then
-      for _, d in ipairs(node.left.declarations) do
-        local names = extract_binding_names(d.name)
-        for _, n in ipairs(names) do
-          if n == name then
-            return true
-          end
-        end
-      end
-    end
-    return false
-  end
-  if node.type == ast.TYPE_SWITCH_STATEMENT then
-    for _, c in ipairs(node.cases) do
-      for _, s in ipairs(c.consequent) do
-        if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" then
-          for _, d in ipairs(s.declarations) do
-            local names = extract_binding_names(d.name)
-            for _, n in ipairs(names) do
-              if n == name then
-                return true
-              end
-            end
-          end
-        end
-      end
-    end
-    return false
-  end
-  return false
-end
-
-local function references_identifier_scope_aware(node, name)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
-    return true
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  if node.type == ast.TYPE_VARIABLE_DECLARATOR then
-    return node.init and references_identifier_scope_aware(node.init, name) or false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return references_identifier_scope_aware(node.object, name)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return references_identifier_scope_aware(node.value, name)
-  end
-  if node.type == ast.TYPE_CATCH_CLAUSE then
-    if node.param and node.param.name == name then
-      return false
-    end
-    return references_identifier_scope_aware(node.body, name)
-  end
-  if scope_shadows_name(node, name) then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if references_identifier_scope_aware(v, name) then
-        return true
-      end
-    end
-  end
-  return false
-end
--- that would cross a pcall function boundary.
--- Stops at loop boundaries (for break/continue) and function boundaries.
--- @param node (table|nil) AST node
--- @param in_switch (boolean|nil) true when inside a SwitchStatement (break exits switch, not loop)
--- @return (table|nil) { break, continue, return } flags, or nil if none
-local function detect_control_flow(node, in_switch)
-  if not node or type(node) ~= "table" then
-    return nil
-  end
-  local t = node.type
-  if t == ast.TYPE_BREAK_STATEMENT then
-    if in_switch then
-      return nil
-    end
-    local result = { break_ = true }
-    if node.label then
-      result.break_labeled = { [node.label] = true }
-    else
-      result.break_unlabeled = true
-    end
-    return result
-  end
-  if t == ast.TYPE_CONTINUE_STATEMENT then
-    local result = { continue_ = true }
-    if node.label then
-      result.continue_labeled = { [node.label] = true }
-    else
-      result.continue_unlabeled = true
-    end
-    return result
-  end
-  if t == ast.TYPE_RETURN_STATEMENT then
-    return { return_ = true }
-  end
-  if
-    t == ast.TYPE_WHILE_STATEMENT
-    or t == ast.TYPE_FOR_OF_STATEMENT
-    or t == ast.TYPE_FOR_IN_STATEMENT
-    or t == ast.TYPE_FOR_STATEMENT
-    or t == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return nil
-  end
-  if
-    t == ast.TYPE_FUNCTION_DECLARATION
-    or t == ast.TYPE_FUNCTION_EXPRESSION
-    or t == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return nil
-  end
-  local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
-  local result = nil
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      local inner = detect_control_flow(v, child_in_switch)
-      if inner then
-        if not result then
-          result = {}
-        end
-        if inner.break_ then
-          result.break_ = true
-        end
-        if inner.continue_ then
-          result.continue_ = true
-        end
-        if inner.return_ then
-          result.return_ = true
-        end
-        if inner.break_unlabeled then
-          result.break_unlabeled = true
-        end
-        if inner.continue_unlabeled then
-          result.continue_unlabeled = true
-        end
-        if inner.break_labeled then
-          result.break_labeled = result.break_labeled or {}
-          for lbl in pairs(inner.break_labeled) do
-            result.break_labeled[lbl] = true
-          end
-        end
-        if inner.continue_labeled then
-          result.continue_labeled = result.continue_labeled or {}
-          for lbl in pairs(inner.continue_labeled) do
-            result.continue_labeled[lbl] = true
-          end
-        end
-      end
-    end
-  end
-  return result
-end
-
-local DUMMY_TOKEN = { line = 0, col = 0 }
-
---- Deep-clone an AST subtree, replacing break/continue/return with throw-sentinel.
--- Stops at loop boundaries (for break/continue) and function boundaries.
--- @param node (table|nil) AST node
--- @param in_switch (boolean|nil) true when inside a SwitchStatement (break exits switch, not loop)
--- @return (table|nil) transformed node
-local function transform_control_flow(node, in_switch)
-  if not node or type(node) ~= "table" then
-    return node
-  end
-  local t = node.type
-  if t == ast.TYPE_BREAK_STATEMENT then
-    if in_switch then
-      return node
-    end
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("break", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.label then
-      props[#props + 1] = ast.property(
-        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
-        ast.string_literal(node.label, DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      )
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if t == ast.TYPE_CONTINUE_STATEMENT then
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("continue", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.label then
-      props[#props + 1] = ast.property(
-        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
-        ast.string_literal(node.label, DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      )
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if t == ast.TYPE_RETURN_STATEMENT then
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("return", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.argument then
-      props[#props + 1] =
-        ast.property(ast.identifier("_ljs_v", DUMMY_TOKEN), node.argument, false, DUMMY_TOKEN)
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if
-    t == ast.TYPE_WHILE_STATEMENT
-    or t == ast.TYPE_FOR_OF_STATEMENT
-    or t == ast.TYPE_FOR_IN_STATEMENT
-    or t == ast.TYPE_FOR_STATEMENT
-    or t == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return node
-  end
-  if
-    t == ast.TYPE_FUNCTION_DECLARATION
-    or t == ast.TYPE_FUNCTION_EXPRESSION
-    or t == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return node
-  end
-  local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
-  local copy = {}
-  for k, v in pairs(node) do
-    if type(v) == "table" then
-      copy[k] = transform_control_flow(v, child_in_switch)
-    else
-      copy[k] = v
-    end
-  end
-  return copy
-end
-
---- Generate post-pcall sentinel check code.
--- Checks if pcall error is a control-flow sentinel and re-emits it.
--- @param indent (number) indentation level
--- @return (string) Lua code for sentinel handling
-local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
-  err_var = err_var or "err"
-  local outer_test = cg.binop(
-    "and",
-    cg.binop("==", cg.call("type", { err_var }), cg.string("table")),
-    cg.call("rawget", { err_var, cg.string("_ljs_cf") })
-  )
-  local inner_body = ""
-  if cf.break_ then
-    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
-    if rethrow then
-      inner_body = inner_body
-        .. cg.if_stmt(
-          cg.binop("==", cf_val, cg.string("break")),
-          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
-          nil,
-          nil,
-          indent + 1
-        )
-    else
-      if cf.break_unlabeled then
-        local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
-        inner_body = inner_body
-          .. cg.if_stmt(
-            cg.binop(
-              "and",
-              cg.binop("==", cf_val, cg.string("break")),
-              cg.binop("==", lbl_val, cg.nil_val())
-            ),
-            cg.break_stmt(indent + 2),
-            nil,
-            nil,
-            indent + 1
-          )
-      end
-      if cf.break_labeled then
-        local targets_map = ctx._label_targets or {}
-        for label in pairs(cf.break_labeled) do
-          local targets = targets_map[label]
-          if targets then
-            local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
-            inner_body = inner_body
-              .. cg.if_stmt(
-                cg.binop(
-                  "and",
-                  cg.binop("==", cf_val, cg.string("break")),
-                  cg.binop("==", lbl_val, cg.string(label))
-                ),
-                cg.goto_stmt(targets.brk, indent + 2),
-                nil,
-                nil,
-                indent + 1
-              )
-          end
-        end
-      end
-      if not cf.break_unlabeled and not cf.break_labeled then
-        inner_body = inner_body
-          .. cg.if_stmt(
-            cg.binop("==", cf_val, cg.string("break")),
-            cg.break_stmt(indent + 2),
-            nil,
-            nil,
-            indent + 1
-          )
-      end
-    end
-  end
-  if cf.continue_ then
-    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
-    if rethrow then
-      inner_body = inner_body
-        .. cg.if_stmt(
-          cg.binop("==", cf_val, cg.string("continue")),
-          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
-          nil,
-          nil,
-          indent + 1
-        )
-    else
-      if cf.continue_unlabeled then
-        local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
-        inner_body = inner_body
-          .. cg.if_stmt(
-            cg.binop(
-              "and",
-              cg.binop("==", cf_val, cg.string("continue")),
-              cg.binop("==", lbl_val, cg.nil_val())
-            ),
-            cg.goto_stmt("_continue", indent + 2),
-            nil,
-            nil,
-            indent + 1
-          )
-      end
-      if cf.continue_labeled then
-        local targets_map = ctx._label_targets or {}
-        for label in pairs(cf.continue_labeled) do
-          local targets = targets_map[label]
-          if targets then
-            local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
-            inner_body = inner_body
-              .. cg.if_stmt(
-                cg.binop(
-                  "and",
-                  cg.binop("==", cf_val, cg.string("continue")),
-                  cg.binop("==", lbl_val, cg.string(label))
-                ),
-                cg.goto_stmt(targets.cont, indent + 2),
-                nil,
-                nil,
-                indent + 1
-              )
-          end
-        end
-      end
-      if not cf.continue_unlabeled and not cf.continue_labeled then
-        inner_body = inner_body
-          .. cg.if_stmt(
-            cg.binop("==", cf_val, cg.string("continue")),
-            cg.goto_stmt("_continue", indent + 2),
-            nil,
-            nil,
-            indent + 1
-          )
-      end
-    end
-  end
-  if cf.return_ then
-    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
-    if rethrow then
-      inner_body = inner_body
-        .. cg.if_stmt(
-          cg.binop("==", cf_val, cg.string("return")),
-          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
-          nil,
-          nil,
-          indent + 1
-        )
-    else
-      inner_body = inner_body
-        .. cg.if_stmt(
-          cg.binop("==", cf_val, cg.string("return")),
-          cg.return_stmt(cg.call("rawget", { err_var, cg.string("_ljs_v") }), indent + 2),
-          nil,
-          nil,
-          indent + 1
-        )
-    end
-  end
-  if rethrow then
-    inner_body = inner_body .. cg.expr_stmt(cg.call("error", { err_var, "0" }), indent + 1)
-  end
-  return cg.if_stmt(outer_test, inner_body, nil, nil, indent)
-end
--- ============================================================================
 
 -- ============================================================================
 -- Scope tracking (lexical variable declarations).
@@ -1679,6 +191,10 @@ end
 -- @return (string) Lua source fragment
 local function emit(node, indent, ctx)
   return gen[node.type](node, indent, ctx)
+end
+
+local function emit_test(node, indent, ctx)
+  return cg.call("_ljs_to_boolean", { emit(node, indent, ctx) })
 end
 
 --- Emit a sequence of statements, concatenating their output.
@@ -2081,7 +597,7 @@ end
 -- @param scopes (table) Transpilation context
 -- @return (string) test, (string) then_body, (table|nil) elseifs, (string|nil) else_body
 local function collect_if_chain(node, indent, ctx)
-  local test = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local test = emit_test(node.test, indent, ctx)
   local body = emit_controlled_body(node.consequent, indent, ctx)
   local elseifs = {}
   local else_body = nil
@@ -2091,7 +607,7 @@ local function collect_if_chain(node, indent, ctx)
     if is_elseif_chain(alternate) then
       local inner = alternate.type == ast.TYPE_IF_STATEMENT and alternate or alternate.body[1]
       elseifs[#elseifs + 1] = {
-        test = cg.call("_ljs_to_boolean", { emit(inner.test, indent, ctx) }),
+        test = emit_test(inner.test, indent, ctx),
         body = emit_controlled_body(inner.consequent, indent, ctx),
       }
       alternate = inner.alternate
@@ -2244,22 +760,6 @@ local label_counter = 0
 local function fresh_label()
   label_counter = label_counter + 1
   return "_ljs_lbl" .. label_counter
-end
-
-local ITERATION_TYPES = {
-  [ast.TYPE_FOR_STATEMENT] = true,
-  [ast.TYPE_WHILE_STATEMENT] = true,
-  [ast.TYPE_DO_WHILE_STATEMENT] = true,
-  [ast.TYPE_FOR_OF_STATEMENT] = true,
-  [ast.TYPE_FOR_IN_STATEMENT] = true,
-}
-
-local function labelled_body_is_iteration(body)
-  local node = body
-  while node.type == ast.TYPE_LABELLED_STATEMENT do
-    node = node.body
-  end
-  return ITERATION_TYPES[node.type] or false
 end
 
 local function emit_binding(target, access, indent, ctx, out, kind)
@@ -2502,6 +1002,51 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       end
     end
   end
+end
+
+local function push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
+  scope_push(ctx)
+  if var_name then
+    scope_declare(
+      ctx,
+      var_name,
+      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
+    )
+  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    local names = extract_binding_names(decl_name)
+    for _, n in ipairs(names) do
+      scope_declare(ctx, n, "let")
+    end
+  end
+end
+
+local function compute_for_loop_prefix(
+  node,
+  decl_name,
+  pattern_lhs,
+  var_name,
+  iter_tmp,
+  idx_tmp,
+  indent,
+  ctx
+)
+  local prefix
+  if pattern_lhs then
+    local val_tmp = fresh_tmp()
+    local out = {}
+    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+      local names = extract_binding_names(decl_name)
+      if #names > 0 then
+        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+      end
+    end
+    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
+    prefix = table.concat(out)
+  else
+    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+  end
+  return prefix
 end
 
 gen.VariableDeclaration = function(node, indent, ctx)
@@ -2866,21 +1411,31 @@ local function get_loop_labels(ctx)
   return {}
 end
 
-gen.WhileStatement = function(node, indent, ctx)
-  local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+local function emit_loop_body(body_node, indent, ctx)
   local cont_label = get_continue_label(ctx)
   local loop_labels = get_loop_labels(ctx)
-  local need_continue = has_continue_for(node.body, loop_labels)
+  local need_continue = has_continue_for(body_node, loop_labels)
   local prev = ctx._current_loop_label
   local prev_cont = ctx._current_continue_label
   ctx._current_loop_label = nil
   ctx._current_continue_label = cont_label
-  local body = emit_controlled_body(node.body, indent, ctx)
+  local body = emit_controlled_body(body_node, indent, ctx)
   ctx._current_loop_label = prev
   ctx._current_continue_label = prev_cont
+  return body, need_continue, cont_label
+end
+
+local function wrap_continue_body(body, need_continue, cont_label, indent)
   if need_continue then
-    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
+    return cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
+  return body
+end
+
+gen.WhileStatement = function(node, indent, ctx)
+  local test_code = emit_test(node.test, indent, ctx)
+  local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
+  body = wrap_continue_body(body, need_cont, cont_label, indent)
   return cg.while_stmt(test_code, body, indent)
 end
 
@@ -2888,19 +1443,8 @@ end
 -- test is negated: JS `do {} while(cond)` → Lua `repeat until not cond`.
 gen.DoWhileStatement = function(node, indent, ctx)
   local test_code = emit(node.test, indent, ctx)
-  local cont_label = get_continue_label(ctx)
-  local loop_labels = get_loop_labels(ctx)
-  local need_continue = has_continue_for(node.body, loop_labels)
-  local prev = ctx._current_loop_label
-  local prev_cont = ctx._current_continue_label
-  ctx._current_loop_label = nil
-  ctx._current_continue_label = cont_label
-  local body = emit_controlled_body(node.body, indent, ctx)
-  ctx._current_loop_label = prev
-  ctx._current_continue_label = prev_cont
-  if need_continue then
-    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
-  end
+  local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
+  body = wrap_continue_body(body, need_cont, cont_label, indent)
   local negated = cg.unop("not", cg.call("_ljs_to_boolean", { test_code }))
   return cg.repeat_until(negated, body, indent)
 end
@@ -2910,49 +1454,12 @@ gen.ForOfStatement = function(node, indent, ctx)
   local iterable = emit(node.right, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
-  scope_push(ctx)
-  if var_name then
-    scope_declare(
-      ctx,
-      var_name,
-      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-    )
-  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    local names = extract_binding_names(decl_name)
-    for _, n in ipairs(names) do
-      scope_declare(ctx, n, "let")
-    end
-  end
-  local cont_label = get_continue_label(ctx)
-  local loop_labels = get_loop_labels(ctx)
-  local need_continue = has_continue_for(node.body, loop_labels)
-  local prev = ctx._current_loop_label
-  local prev_cont = ctx._current_continue_label
-  ctx._current_loop_label = nil
-  ctx._current_continue_label = cont_label
-  local body = emit_controlled_body(node.body, indent, ctx)
-  ctx._current_loop_label = prev
-  ctx._current_continue_label = prev_cont
-  local prefix
-  if pattern_lhs then
-    local val_tmp = fresh_tmp()
-    local out = {}
-    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-      local names = extract_binding_names(decl_name)
-      if #names > 0 then
-        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
-      end
-    end
-    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
-    prefix = table.concat(out)
-  else
-    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  end
+  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
+  local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
+  local prefix =
+    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
-  if need_continue then
-    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
-  end
+  body = wrap_continue_body(body, need_cont, cont_label, indent)
   scope_pop(ctx)
   return cg.local_decl(iter_tmp, cg.call("_ljs_iter_string", { iterable }), indent)
     .. cg.numeric_for(idx_tmp, "1", cg.member_dot(iter_tmp, "length"), body, indent)
@@ -2962,51 +1469,14 @@ end
 -- _ljs_for_in_keys. Does not walk prototype chain.
 gen.ForInStatement = function(node, indent, ctx)
   local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
-  scope_push(ctx)
-  if var_name then
-    scope_declare(
-      ctx,
-      var_name,
-      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-    )
-  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    local names = extract_binding_names(decl_name)
-    for _, n in ipairs(names) do
-      scope_declare(ctx, n, "let")
-    end
-  end
+  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
-  local cont_label = get_continue_label(ctx)
-  local loop_labels = get_loop_labels(ctx)
-  local need_continue = has_continue_for(node.body, loop_labels)
-  local prev = ctx._current_loop_label
-  local prev_cont = ctx._current_continue_label
-  ctx._current_loop_label = nil
-  ctx._current_continue_label = cont_label
-  local body = emit_controlled_body(node.body, indent, ctx)
-  ctx._current_loop_label = prev
-  ctx._current_continue_label = prev_cont
-  local prefix
-  if pattern_lhs then
-    local val_tmp = fresh_tmp()
-    local out = {}
-    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-      local names = extract_binding_names(decl_name)
-      if #names > 0 then
-        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
-      end
-    end
-    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
-    prefix = table.concat(out)
-  else
-    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  end
+  local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
+  local prefix =
+    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
-  if need_continue then
-    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
-  end
+  body = wrap_continue_body(body, need_cont, cont_label, indent)
   scope_pop(ctx)
   local keys_expr = cg.call("_ljs_for_in_keys", { emit(node.right, indent, ctx) })
   return cg.local_decl(iter_tmp, keys_expr, indent)
@@ -3022,21 +1492,9 @@ gen.ForStatement = function(node, indent, ctx)
   if node.init then
     parts[#parts + 1] = emit(node.init, indent, ctx)
   end
-  local test_code = node.test and cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
-    or "true"
-  local cont_label = get_continue_label(ctx)
-  local loop_labels = get_loop_labels(ctx)
-  local has_cont = has_continue_for(node.body, loop_labels)
-  local prev = ctx._current_loop_label
-  local prev_cont = ctx._current_continue_label
-  ctx._current_loop_label = nil
-  ctx._current_continue_label = cont_label
-  local body = emit_controlled_body(node.body, indent, ctx)
-  ctx._current_loop_label = prev
-  ctx._current_continue_label = prev_cont
-  if has_cont then
-    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
-  end
+  local test_code = node.test and emit_test(node.test, indent, ctx) or "true"
+  local body, has_cont, cont_label = emit_loop_body(node.body, indent, ctx)
+  body = wrap_continue_body(body, has_cont, cont_label, indent)
   if node.update and (has_cont or not body_ends_unconditionally(node.body)) then
     local stmt_fn = gen_stmt[node.update.type]
     if stmt_fn then
@@ -3082,7 +1540,7 @@ end
 gen.LabelledStatement = function(node, indent, ctx)
   ctx._label_targets = ctx._label_targets or {}
 
-  local is_iteration = labelled_body_is_iteration(node.body)
+  local is_iteration = ast.labelled_body_is_iteration(node.body)
 
   if is_iteration then
     if ctx._pending_iteration_label then
@@ -3716,7 +2174,7 @@ gen.UpdateExpression = function(node, indent, ctx)
 end
 
 gen.ConditionalExpression = function(node, indent, ctx)
-  local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local test_code = emit_test(node.test, indent, ctx)
   local expr_ctx = {}
   for k, v in pairs(ctx) do
     expr_ctx[k] = v
@@ -4074,87 +2532,20 @@ end
 
 -- === Top-level preamble and emit ===
 
--- Emission order: _ljs_to_number before _ljs_to_int32 (which depends on it),
--- _ljs_to_number/_ljs_to_boolean before arithmetic and coercion helpers,
--- _ljs_fn before _ljs_ctor (which depends on it), _ljs_to_object before
--- _ljs_call_member (which calls it), _ljs_tostring, rest alphabetical.
--- All 45 helpers are always emitted unconditionally.
-local HELPER_ORDER = {
-  "_ljs_is_undef",
-  "_ljs_is_nilish",
-  "_ljs_type_error",
-  "_ljs_range_error",
-  "_ljs_require_object_coercible",
-  "_ljs_to_primitive",
-  "_ljs_to_number",
-  "_ljs_to_int32",
-  "_ljs_to_float",
-  "_ljs_neg",
-  "_ljs_to_boolean",
-  "_ljs_fn",
-  "_ljs_to_object",
-  "_ljs_iter_string",
-  "_ljs_tostring",
-  "_ljs_add",
-  "_ljs_sub",
-  "_ljs_mul",
-  "_ljs_div",
-  "_ljs_pow",
-  "_ljs_bnot",
-  "_ljs_band",
-  "_ljs_bor",
-  "_ljs_bxor",
-  "_ljs_shl",
-  "_ljs_shr",
-  "_ljs_usr",
-  "_ljs_mod",
-  "_ljs_typeof",
-  "_ljs_is_function",
-  "_ljs_is_constructor",
-  "_ljs_value_repr",
-  "_ljs_call",
-  "_ljs_call_member",
-  "_ljs_get_proto",
-  "_ljs_set_proto",
-  "_ljs_object",
-  "_ljs_object_create",
-  "_ljs_ctor",
-  "_ljs_new",
-  "_ljs_arr_lit",
-  "_ljs_arguments",
-  "_ljs_call_this",
-  "_ljs_instanceof",
-  "_ljs_for_in_keys",
-  "_ljs_str_to_num",
-  "_ljs_super_call",
-  "_ljs_spread_build",
-  "_ljs_unpack",
-  "_ljs_rest",
-  "_ljs_eq",
-  "_ljs_strict_eq",
-  "_ljs_lt",
-  "_ljs_gt",
-  "_ljs_le",
-  "_ljs_ge",
-  "_ljs_has_property",
-  "_ljs_index",
-}
-
 local _preamble_cache = nil
 
 --- Build the runtime preamble (helpers + stdlib). Result is cached after first call.
--- Structure: proto declarations → _ljs_arrow_this → _ljs_undefined → _ljs_null → setmetatable → _ljs_is_undef → _ljs_is_nilish → _ljs_to_primitive → _ljs_to_number → _ljs_to_int32 → remaining helpers → runtime stdlib files.
+-- Helpers are loaded from src/ljs/runtime/helpers/<group>.lua in HELPER_GROUPS order.
 -- Idempotent; safe to call for multi-file output (emit preamble once, then per-file emit).
 -- @return (string) Complete Lua preamble source
 function M.preamble()
   if _preamble_cache then
     return _preamble_cache
   end
-  local helper_parts = {}
-  for _, name in ipairs(HELPER_ORDER) do
-    helper_parts[#helper_parts + 1] = HELPERS[name]
+  local helpers_str = ""
+  for _, group in ipairs(HELPER_GROUPS) do
+    helpers_str = helpers_str .. read_runtime("helpers/" .. group)
   end
-  local helpers_str = table.concat(helper_parts, "\n\n")
   _preamble_cache = read_runtime("proto")
     .. "local _ljs_arrow_this = nil\n"
     .. "local _ljs_undefined = {}\n"
@@ -4163,7 +2554,6 @@ function M.preamble()
     .. "setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })\n\n"
     .. read_runtime("number_tostring")
     .. helpers_str
-    .. "\n\n"
     .. read_runtime("object")
     .. read_runtime("function")
     .. read_runtime("number")
@@ -4222,8 +2612,6 @@ function M.transpile_source(source, opts)
   end
   return M.transpile(ast, opts)
 end
-
-M.HELPERS = HELPERS
 
 -- ============================================================================
 -- Section 6: Module return
