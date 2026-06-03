@@ -161,6 +161,20 @@ test("arguments.callee is writable", function()
   )
 end)
 
+test("arguments.callee for shorthand method", function()
+  assert_eq(
+    exec_js([[ var o = { m() { return typeof arguments.callee; } }; return o.m(); ]]),
+    "function"
+  )
+end)
+
+test("arguments.callee === shorthand method itself", function()
+  assert_eq(
+    exec_js([[ var fn; var o = { m() { fn = arguments.callee; } }; o.m(); return fn === o.m; ]]),
+    true
+  )
+end)
+
 test("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[
