@@ -43,11 +43,12 @@ M.VALID_KINDS = {
 --- @param scope_type (string) One of VALID_TYPES
 --- @param parent (table|nil) Parent scope, nil for global
 --- @return table scope node
-function M.new(scope_type, parent)
+function M.new(scope_type, parent, ast_node)
   assert(M.VALID_TYPES[scope_type], "invalid scope type: " .. scope_type)
   return {
     type = scope_type,
     parent = parent or nil,
+    node = ast_node,
     bindings = {},
     children = {},
   }

@@ -232,3 +232,14 @@ test("declare: hoisted field defaults to false", function()
   assert(b ~= nil, "expected binding, got nil")
   assert_eq(b.hoisted, false)
 end)
+
+test("new: stores optional AST node reference", function()
+  local node = { type = "Program" }
+  local s = scope.new("global", nil, node)
+  assert_eq(s.node, node)
+end)
+
+test("new: node defaults to nil when not provided", function()
+  local s = scope.new("global")
+  assert_eq(s.node, nil)
+end)
