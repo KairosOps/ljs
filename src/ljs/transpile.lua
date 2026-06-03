@@ -3166,7 +3166,8 @@ gen.TryStatement = function(node, indent, ctx)
     else
       catch_inner = cg.expr_stmt(cg.call("error", { param, "0" }), indent + 2)
     end
-    local catch_block = cg.if_stmt("not _ljs_ok", cf_check .. catch_inner, nil, nil, indent)
+    local catch_block =
+      cg.if_stmt(cg.unop("not", "_ljs_ok"), cf_check .. catch_inner, nil, nil, indent)
     return pcall_line .. catch_block
   end
 
@@ -3206,7 +3207,7 @@ gen.TryStatement = function(node, indent, ctx)
 
   -- Then handle errors from catch (or rethrow original error if catch didn't run)
   local final_rethrow = cg.if_stmt(
-    "not _ljs_ok_wrap",
+    cg.unop("not", "_ljs_ok_wrap"),
     cg.expr_stmt(cg.call("error", { "_ljs_err_wrap", "0" }), indent + 1),
     nil,
     nil,
@@ -3217,7 +3218,7 @@ gen.TryStatement = function(node, indent, ctx)
   if not node.handler then
     final_rethrow = final_rethrow
       .. cg.if_stmt(
-        "not _ljs_ok",
+        cg.unop("not", "_ljs_ok"),
         cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
         nil,
         nil,
