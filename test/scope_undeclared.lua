@@ -77,3 +77,31 @@ test("check_undeclared: block-scoped let not visible outside", function()
   local result = scope.check_undeclared(root)
   assert(find_undeclared(result, "x") ~= nil, "x should be undeclared outside block")
 end)
+
+test("check_undeclared: typeof undeclared is not flagged (§13.5.3)", function()
+  local ast = parse("typeof x")
+  local root = scope.build(ast)
+  local result = scope.check_undeclared(root)
+  assert_eq(#result, 0)
+end)
+
+test("check_undeclared: typeof mixed with other refs", function()
+  local ast = parse('typeof x === "undefined" ? y : x')
+  local root = scope.build(ast)
+  local result = scope.check_undeclared(root)
+  local x_refs = {}
+  for _, u in ipairs(result) do
+    if u.name == "x" then
+      x_refs[#x_refs + 1] = u
+    end
+  end
+  assert_eq(#x_refs, 1, "second x (not under typeof) should be flagged")
+  assert(find_undeclared(result, "y") ~= nil, "y should be flagged")
+end)
+
+test("check_undeclared: delete undeclared is not flagged (sloppy mode)", function()
+  local ast = parse("delete x")
+  local root = scope.build(ast)
+  local result = scope.check_undeclared(root)
+  assert_eq(#result, 0)
+end)
