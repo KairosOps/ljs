@@ -20,13 +20,10 @@ test("_ljs_add present even when + unused", function()
   assert(code:find("_ljs_add"), "expected _ljs_add in preamble")
 end)
 
-test("transpile.HELPERS accessible", function()
-  assert(type(transpile.HELPERS) == "table", "expected HELPERS table")
-  assert(type(transpile.HELPERS._ljs_add) == "string", "expected _ljs_add helper")
-  assert(
-    type(transpile.HELPERS._ljs_object_create) == "string",
-    "expected _ljs_object_create helper"
-  )
+test("helpers present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_add"), "expected _ljs_add in preamble")
+  assert(code:find("local function _ljs_object_create"), "expected _ljs_object_create in preamble")
 end)
 
 test("shadowed console.log routes through _ljs_call_member", function()

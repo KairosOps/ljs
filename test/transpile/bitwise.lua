@@ -42,8 +42,9 @@ test("_ljs_bnot always in preamble", function()
   assert(code:find("_ljs_bnot"), "expected _ljs_bnot in preamble")
 end)
 
-test("transpile.HELPERS._ljs_bnot accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_bnot) == "string", "expected _ljs_bnot helper string")
+test("_ljs_bnot present in preamble", function()
+  local code = transpile_ok("let x = 1 + 2;")
+  assert(code:find("local function _ljs_bnot"), "expected _ljs_bnot in preamble")
 end)
 
 -- ============================================================================
@@ -471,35 +472,39 @@ end)
 -- Unit tests — HELPERS registry
 -- ============================================================================
 
-test("transpile.HELPERS._ljs_to_int32 accessible", function()
-  assert(
-    type(H.transpile.HELPERS._ljs_to_int32) == "string",
-    "expected _ljs_to_int32 helper string"
-  )
+test("_ljs_to_int32 present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_to_int32"), "expected _ljs_to_int32 in preamble")
 end)
 
-test("transpile.HELPERS._ljs_band accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_band) == "string", "expected _ljs_band helper string")
+test("_ljs_band present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_band"), "expected _ljs_band in preamble")
 end)
 
-test("transpile.HELPERS._ljs_bor accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_bor) == "string", "expected _ljs_bor helper string")
+test("_ljs_bor present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_bor"), "expected _ljs_bor in preamble")
 end)
 
-test("transpile.HELPERS._ljs_bxor accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_bxor) == "string", "expected _ljs_bxor helper string")
+test("_ljs_bxor present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_bxor"), "expected _ljs_bxor in preamble")
 end)
 
-test("transpile.HELPERS._ljs_shl accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_shl) == "string", "expected _ljs_shl helper string")
+test("_ljs_shl present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_shl"), "expected _ljs_shl in preamble")
 end)
 
-test("transpile.HELPERS._ljs_shr accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_shr) == "string", "expected _ljs_shr helper string")
+test("_ljs_shr present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_shr"), "expected _ljs_shr in preamble")
 end)
 
-test("transpile.HELPERS._ljs_usr accessible", function()
-  assert(type(H.transpile.HELPERS._ljs_usr) == "string", "expected _ljs_usr helper string")
+test("_ljs_usr present in preamble", function()
+  local code = transpile_ok("let x = 1;")
+  assert(code:find("local function _ljs_usr"), "expected _ljs_usr in preamble")
 end)
 
 -- ============================================================================
