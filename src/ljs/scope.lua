@@ -501,15 +501,17 @@ local function walk(node, current_scope, parent_node, opts)
     return
   end
 
-  if t == "DeleteExpression" or t == "VoidExpression" then
-    local child_opts = opts or {}
-    if t == "DeleteExpression" then
-      child_opts = {}
-      for k, v in pairs(opts or {}) do
-        child_opts[k] = v
-      end
-      child_opts.in_delete = true
+  if t == "VoidExpression" then
+    walk(node.argument, current_scope, node)
+    return
+  end
+
+  if t == "DeleteExpression" then
+    local child_opts = {}
+    for k, v in pairs(opts or {}) do
+      child_opts[k] = v
     end
+    child_opts.in_delete = true
     walk(node.argument, current_scope, node, child_opts)
     return
   end
