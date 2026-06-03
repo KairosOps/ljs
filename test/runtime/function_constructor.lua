@@ -6,3 +6,7 @@ local eval_js, exec_js = R.eval_js, R.exec_js
 test("Function constructor: body only returns value", function()
   assert_eq(eval_js([[Function("return 1")()]]), 1)
 end)
+
+test("Function constructor: single param", function()
+  assert_eq(eval_js([[Function("a", "return a + 1")(2)]]), 3)
+end)
