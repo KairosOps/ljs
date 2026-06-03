@@ -854,21 +854,37 @@ local function check_for_tdz(scope)
     return
   end
 
-  local expr
   if node.type == "ForOfStatement" or node.type == "ForInStatement" then
-    expr = node.right
-  elseif node.type == "ForStatement" then
-    if node.init and node.init.type == "VariableDeclaration" then
-      expr = nil
-    else
-      expr = node.init
+    if node.right then
+      local found = references_name_in(node.right, for_names, scope)
+      if found then
+        tdz_err(found)
+      end
     end
-  end
-
-  if expr then
-    local found = references_name_in(expr, for_names, scope)
-    if found then
-      tdz_err(found)
+  elseif node.type == "ForStatement" then
+    if node.init then
+      if node.init.type == "VariableDeclaration" then
+        local init_tdz = {}
+        for n, _ in pairs(for_names) do
+          init_tdz[n] = true
+        end
+        for _, decl in ipairs(node.init.declarations) do
+          if decl.init then
+            local found = references_name_in(decl.init, init_tdz, scope)
+            if found then
+              tdz_err(found)
+            end
+          end
+          for _, n in ipairs(M.extract_binding_names(decl.name)) do
+            init_tdz[n] = nil
+          end
+        end
+      else
+        local found = references_name_in(node.init, for_names, scope)
+        if found then
+          tdz_err(found)
+        end
+      end
     end
   end
 end

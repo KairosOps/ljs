@@ -123,3 +123,47 @@ end)
 test("destructure: let {a: {b = c}, c = 1} = {a: {}} errors", function()
   assert_tdz_error("let {a: {b = c}, c = 1} = {a: {}};", "c")
 end)
+
+test("for-of: const self-reference errors", function()
+  assert_tdz_error("for (const a of a) {}", "a")
+end)
+
+test("for-of: let self-reference errors", function()
+  assert_tdz_error("for (let a of a) {}", "a")
+end)
+
+test("for-in: const self-reference errors", function()
+  assert_tdz_error("for (const a in a) {}", "a")
+end)
+
+test("for-in: let self-reference errors", function()
+  assert_tdz_error("for (let a in a) {}", "a")
+end)
+
+test("for-loop: let init self-reference errors", function()
+  assert_tdz_error("for (let i = i; ;) {}", "i")
+end)
+
+test("for-loop: const init self-reference errors", function()
+  assert_tdz_error("for (const i = i; ;) {}", "i")
+end)
+
+test("for-of: different names is fine", function()
+  assert_tdz_ok("const a = [1]; for (const x of a) {}")
+end)
+
+test("for-in: different names is fine", function()
+  assert_tdz_ok("const obj = {a:1}; for (const k in obj) {}")
+end)
+
+test("for-loop: normal init is fine", function()
+  assert_tdz_ok("for (let i = 0; i < 3; i = i + 1) {}")
+end)
+
+test("for-of: self-reference shadows outer", function()
+  assert_tdz_error("const a = [1]; for (const a of a) {}", "a")
+end)
+
+test("for-loop: let init self-reference in expression errors", function()
+  assert_tdz_error("for (let i = i + 1; ;) {}", "i")
+end)
