@@ -39,6 +39,15 @@ end
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
+  local sdata = rawget(_ljs_this, "_ljs_string_data")
+  if sdata ~= nil then
+    if lua_key == "length" then
+      return true
+    end
+    if type(lua_key) == "number" and lua_key >= 1 and lua_key == math.floor(lua_key) then
+      return lua_key <= utf8.len(sdata)
+    end
+  end
   if rawget(_ljs_this, lua_key) ~= nil then
     return true
   end
