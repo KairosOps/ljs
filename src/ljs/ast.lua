@@ -62,6 +62,22 @@ M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
 M.TYPE_LABELLED_STATEMENT = "LabelledStatement"
 
+M.ITERATION_TYPES = {
+  [M.TYPE_FOR_STATEMENT] = true,
+  [M.TYPE_WHILE_STATEMENT] = true,
+  [M.TYPE_DO_WHILE_STATEMENT] = true,
+  [M.TYPE_FOR_OF_STATEMENT] = true,
+  [M.TYPE_FOR_IN_STATEMENT] = true,
+}
+
+function M.labelled_body_is_iteration(body)
+  local node = body
+  while node.type == M.TYPE_LABELLED_STATEMENT do
+    node = node.body
+  end
+  return M.ITERATION_TYPES[node.type] or false
+end
+
 --- @param name (string) Variable/parameter name
 --- @return table {type=M.TYPE_IDENTIFIER, name=name}
 function M.identifier(name, token)

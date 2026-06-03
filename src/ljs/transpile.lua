@@ -2246,22 +2246,6 @@ local function fresh_label()
   return "_ljs_lbl" .. label_counter
 end
 
-local ITERATION_TYPES = {
-  [ast.TYPE_FOR_STATEMENT] = true,
-  [ast.TYPE_WHILE_STATEMENT] = true,
-  [ast.TYPE_DO_WHILE_STATEMENT] = true,
-  [ast.TYPE_FOR_OF_STATEMENT] = true,
-  [ast.TYPE_FOR_IN_STATEMENT] = true,
-}
-
-local function labelled_body_is_iteration(body)
-  local node = body
-  while node.type == ast.TYPE_LABELLED_STATEMENT do
-    node = node.body
-  end
-  return ITERATION_TYPES[node.type] or false
-end
-
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
     local scope = ctx.scopes[#ctx.scopes]
@@ -3082,7 +3066,7 @@ end
 gen.LabelledStatement = function(node, indent, ctx)
   ctx._label_targets = ctx._label_targets or {}
 
-  local is_iteration = labelled_body_is_iteration(node.body)
+  local is_iteration = ast.labelled_body_is_iteration(node.body)
 
   if is_iteration then
     if ctx._pending_iteration_label then
