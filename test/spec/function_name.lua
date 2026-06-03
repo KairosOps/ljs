@@ -136,3 +136,35 @@ test('"name" in fn (in operator on function properties)', function()
   ]])
   assert_eq(out, "true\n")
 end)
+
+test("named function expression self-reference returns the function", function()
+  local out = run_js([[
+    console.log(typeof (function myFunc() { return myFunc; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named function expression self-reference equals the function object", function()
+  local out = run_js([[
+    var fn = function bar() { return bar; };
+    console.log(fn() === fn);
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+test("named function expression name does not leak to outer scope", function()
+  local out = run_js([[
+    var f = "outer";
+    var g = (function f() { return f; })();
+    console.log(f);
+    console.log(typeof g);
+  ]])
+  assert_eq(out, "outer\nfunction\n")
+end)
+
+test("named function expression self-reference with arguments", function()
+  local out = run_js([[
+    console.log((function f() { return arguments.callee === f; })());
+  ]])
+  assert_eq(out, "true\n")
+end)
