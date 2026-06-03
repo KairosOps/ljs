@@ -2744,12 +2744,23 @@ gen.ClassExpression = function(node, indent, ctx)
 end
 
 gen.FunctionExpression = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx, nil, node.is_method)
+  local callee_ref
+  if not node.is_method and body_references_arguments(node.body) then
+    callee_ref = fresh_tmp()
+  end
+  local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)
   local len = tostring(expected_arg_count(node.params))
   if node.is_method then
     return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
   local name = node.name and cg.string(node.name) or "nil"
+  if callee_ref then
+    return cg.iife({
+      cg.local_inline(callee_ref, "nil"),
+      cg.binop("=", callee_ref, cg.call("_ljs_ctor", { fn, name, len })),
+      cg.return_inline(callee_ref),
+    })
+  end
   return cg.call("_ljs_ctor", { fn, name, len })
 end
 

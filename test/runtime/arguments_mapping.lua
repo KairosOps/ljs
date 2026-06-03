@@ -143,6 +143,15 @@ test("arguments.callee equals the function (var expr)", function()
   )
 end)
 
+test("arguments.hasOwnProperty('callee') for anonymous IIFE", function()
+  assert_eq(
+    exec_js([[
+      return (function() { return arguments.hasOwnProperty("callee"); })()
+    ]]),
+    true
+  )
+end)
+
 test("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[
