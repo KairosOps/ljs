@@ -11,6 +11,15 @@ M.VALID_TYPES = {
   module = true,
 }
 
+M.VALID_KINDS = {
+  var = true,
+  let = true,
+  const = true,
+  ["function"] = true,
+  param = true,
+  catch = true,
+}
+
 function M.new(scope_type, parent)
   assert(M.VALID_TYPES[scope_type], "invalid scope type: " .. scope_type)
   return {
@@ -19,6 +28,25 @@ function M.new(scope_type, parent)
     bindings = {},
     children = {},
   }
+end
+
+function M.declare(self, name, kind, node)
+  assert(M.VALID_KINDS[kind], "invalid binding kind: " .. kind)
+  local existing = self.bindings[name]
+  if existing then
+    if kind == "var" and existing.kind == "var" then
+      return existing
+    end
+    return nil, "duplicate lexical declaration: " .. name
+  end
+  local binding = {
+    name = name,
+    kind = kind,
+    node = node,
+    hoisted = false,
+  }
+  self.bindings[name] = binding
+  return binding
 end
 
 return M
