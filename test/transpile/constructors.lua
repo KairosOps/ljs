@@ -222,6 +222,54 @@ test("42 instanceof Foo — false", function()
   assert_eq(out, "false\n")
 end)
 
+test("instanceof throws TypeError when RHS is non-callable object", function()
+  local out = run_js([[
+    let obj = {};
+    let rhs = {};
+    try { obj instanceof rhs; } catch(e) { console.log(e.message); }
+  ]])
+  assert(out:find("not callable", nil, true), "expected 'not callable' error, got: " .. out)
+end)
+
+test("instanceof throws TypeError when RHS is number", function()
+  local out = run_js([[
+    let obj = {};
+    try { obj instanceof 42; } catch(e) { console.log(e.message); }
+  ]])
+  assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
+end)
+
+test("instanceof throws TypeError when RHS is string", function()
+  local out = run_js([[
+    let obj = {};
+    try { obj instanceof "str"; } catch(e) { console.log(e.message); }
+  ]])
+  assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
+end)
+
+test("instanceof throws TypeError when RHS is null", function()
+  local out = run_js([[
+    let obj = {};
+    try { obj instanceof null; } catch(e) { console.log(e.message); }
+  ]])
+  assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
+end)
+
+test("instanceof throws TypeError when RHS is undefined", function()
+  local out = run_js([[
+    let obj = {};
+    try { obj instanceof undefined; } catch(e) { console.log(e.message); }
+  ]])
+  assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
+end)
+
+test("instanceof false with primitive LHS and valid RHS (#603)", function()
+  local out = run_js([[
+    console.log(1 instanceof Number);
+  ]])
+  assert_eq(out, "false\n")
+end)
+
 -- ============================================================================
 -- Integration tests — typeof
 -- ============================================================================
@@ -286,4 +334,14 @@ test("'in' operator walks prototype chain from constructor", function()
     console.log("method" in f);
   ]])
   assert_eq(out, "true\n")
+end)
+
+test("new-expression dot access with boolean key (#593)", function()
+  local out = run_js([[
+    function Foo() {}
+    Foo.true = function() { this.x = 42; };
+    let o = new Foo.true();
+    console.log(o.x);
+  ]])
+  assert_eq(out, "42\n")
 end)

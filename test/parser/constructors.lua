@@ -157,6 +157,38 @@ end)
 -- parse errors
 -- ============================================================================
 
-test("new without identifier — error", function()
-  assert_parse_fail("new 42;", "Expected Identifier")
+test("new with number literal — parses as NewExpression", function()
+  assert_parse_ok("new 42;", {
+    A.expr_stmt(A.new_expr(A.num(42), {})),
+  })
+end)
+
+test("new with boolean literal — parses as NewExpression", function()
+  assert_parse_ok("new true;", {
+    A.expr_stmt(A.new_expr(A.bool(true), {})),
+  })
+end)
+
+test("new with null literal — parses as NewExpression", function()
+  assert_parse_ok("new null;", {
+    A.expr_stmt(A.new_expr(A.null(), {})),
+  })
+end)
+
+test("new with string literal — parses as NewExpression", function()
+  assert_parse_ok("new 'hello';", {
+    A.expr_stmt(A.new_expr(A.str("hello"), {})),
+  })
+end)
+
+test("new with undefined literal — parses as NewExpression", function()
+  assert_parse_ok("new undefined;", {
+    A.expr_stmt(A.new_expr(A.undef(), {})),
+  })
+end)
+
+test("new with parenthesized expression — parses as NewExpression", function()
+  assert_parse_ok("new (Foo)();", {
+    A.expr_stmt(A.new_expr(A.id("Foo"), {})),
+  })
 end)

@@ -222,3 +222,42 @@ test("object shorthand with $ — runtime value", function()
   local out = run_js('let $x = 42; let o = {$x};\nconsole.log(o.$x);')
   assert_eq(out, "42\n")
 end)
+
+test("boolean key 'true' in object literal (#593)", function()
+  local out = run_js('let o = {true: 1};\nconsole.log(o["true"]);')
+  assert_eq(out, "1\n")
+end)
+
+test("boolean key 'false' in object literal (#593)", function()
+  local out = run_js('let o = {false: 0};\nconsole.log(o["false"]);')
+  assert_eq(out, "0\n")
+end)
+
+test("both boolean keys in object literal (#593)", function()
+  local out = run_js('let o = {true: 1, false: 0};\nconsole.log(o["true"], o["false"]);')
+  assert(out:find("1") and out:find("0"), "expected both 1 and 0 in output, got: " .. out)
+end)
+
+test("dot access with boolean key (#593)", function()
+  local out = run_js('let o = {true: 1};\nconsole.log(o.true);')
+  assert_eq(out, "1\n")
+end)
+
+-- ============================================================================
+-- UNICODE ESCAPE SEQUENCES IN IDENTIFIERS (#596)
+-- ============================================================================
+
+test("escaped reserved word 'in' as property key (#596)", function()
+  local out = run_js('let o = { \\u0069n: 42 };\nconsole.log(o["in"]);')
+  assert_eq(out, "42\n")
+end)
+
+test("dot access with escaped property name (#596)", function()
+  local out = run_js('let o = { foo: 99 };\nconsole.log(o.\\u0066oo);')
+  assert_eq(out, "99\n")
+end)
+
+test("escaped non-keyword as variable name (#596)", function()
+  local out = run_js('var \\u0066 = 7;\nconsole.log(f);')
+  assert_eq(out, "7\n")
+end)

@@ -26,6 +26,8 @@ local M = {}
 local cg = require("ljs.codegen")
 local ast = require("ljs.ast")
 
+local LUA_RESERVED = cg.LUA_RESERVED
+
 --- Read a runtime template file from the runtime/ directory.
 -- Uses debug.getinfo to resolve the path relative to this source file,
 -- so it works regardless of the working directory.
@@ -338,7 +340,7 @@ HELPERS._ljs_is_constructor = [[local function _ljs_is_constructor(x)
   if type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
     if raw then
-      if x.prototype then return true end
+      if rawget(x, "prototype") then return true end
       local bound_target = rawget(x, "_ljs_bound_target")
       if bound_target then return _ljs_is_constructor(bound_target) end
     end
@@ -407,17 +409,25 @@ HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
         for i = 1, len do
           keys[#keys + 1] = tostring(i - 1)
         end
+        local descs = _ljs_prop_descs[obj]
         for k in pairs(obj) do
           if type(k) == "string" and k ~= "_ljs_string_data" then
-            keys[#keys + 1] = k
+            local d = descs and descs[k]
+            if not (d and d.enumerable == false) then
+              keys[#keys + 1] = k
+            end
           end
         end
         return keys
       end
     end
+    local descs = _ljs_prop_descs[obj]
     for k in pairs(obj) do
       if type(k) == "string" then
-        keys[#keys + 1] = k
+        local d = descs and descs[k]
+        if not (d and d.enumerable == false) then
+          keys[#keys + 1] = k
+        end
       end
     end
   end
@@ -617,13 +627,19 @@ HELPERS._ljs_call_this = [[local function _ljs_call_this(fn, this_val, ...)
   return this_val
 end]]
 
-HELPERS._ljs_arguments = [[local function _ljs_arguments(...)
+HELPERS._ljs_arguments = [[local function _ljs_arguments(callee, ...)
   local args = _ljs_object({})
   local n = select("#", ...)
-  args.length = n
   for i = 1, n do
     args[i] = select(i, ...)
   end
+  _ljs_set_desc(args, "length", {
+    value = n, writable = true, enumerable = false, configurable = true
+  })
+  _ljs_set_desc(args, "callee", {
+    value = callee, writable = true, enumerable = false, configurable = true
+  })
+  _ljs_install_descriptor_hooks(args)
   return args
 end]]
 
@@ -673,8 +689,13 @@ HELPERS._ljs_rest = [[local function _ljs_rest(obj, excluded)
   return setmetatable(result, { __index = _ljs_object_prototype })
 end]]
 
--- Walks __index chain checking for ctor.prototype. Primitives always false.
 HELPERS._ljs_instanceof = [[local function _ljs_instanceof(value, ctor)
+  if type(ctor) ~= "table" or ctor == _ljs_null or _ljs_is_undef(ctor) then
+    _ljs_type_error("Right-hand side of instanceof is not an object")
+  end
+  if not _ljs_is_function(ctor) then
+    _ljs_type_error("Right-hand side of instanceof is not callable")
+  end
   if type(value) ~= "table" then
     return false
   end
@@ -853,6 +874,9 @@ HELPERS._ljs_ge = [[local function _ljs_ge(a, b)
 end]]
 
 HELPERS._ljs_has_property = [[local function _ljs_has_property(obj, key)
+  if type(obj) ~= "table" or obj == _ljs_null or _ljs_is_undef(obj) then
+    _ljs_type_error("Cannot use 'in' operator to search for " .. tostring(key) .. " in " .. _ljs_value_repr(obj))
+  end
   local current = obj
   while current ~= nil do
     if rawget(current, key) ~= nil then
@@ -910,6 +934,57 @@ local function has_continue(node)
   for _, v in pairs(node) do
     if type(v) == "table" then
       if has_continue(v) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+local function has_continue_for(node, loop_labels)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_CONTINUE_STATEMENT then
+    if node.label then
+      for _, lbl in ipairs(loop_labels) do
+        if lbl == node.label then
+          return true
+        end
+      end
+      return false
+    end
+    return true
+  end
+  if
+    node.type == ast.TYPE_WHILE_STATEMENT
+    or node.type == ast.TYPE_FOR_OF_STATEMENT
+    or node.type == ast.TYPE_FOR_IN_STATEMENT
+    or node.type == ast.TYPE_FOR_STATEMENT
+    or node.type == ast.TYPE_DO_WHILE_STATEMENT
+  then
+    if #loop_labels == 0 then
+      return false
+    end
+    for _, v in pairs(node) do
+      if type(v) == "table" then
+        if has_continue_for(v, loop_labels) then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  if
+    node.type == ast.TYPE_FUNCTION_DECLARATION
+    or node.type == ast.TYPE_FUNCTION_EXPRESSION
+    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  then
+    return false
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if has_continue_for(v, loop_labels) then
         return true
       end
     end
@@ -1184,10 +1259,22 @@ local function detect_control_flow(node, in_switch)
     if in_switch then
       return nil
     end
-    return { break_ = true }
+    local result = { break_ = true }
+    if node.label then
+      result.break_labeled = { [node.label] = true }
+    else
+      result.break_unlabeled = true
+    end
+    return result
   end
   if t == ast.TYPE_CONTINUE_STATEMENT then
-    return { continue_ = true }
+    local result = { continue_ = true }
+    if node.label then
+      result.continue_labeled = { [node.label] = true }
+    else
+      result.continue_unlabeled = true
+    end
+    return result
   end
   if t == ast.TYPE_RETURN_STATEMENT then
     return { return_ = true }
@@ -1226,6 +1313,24 @@ local function detect_control_flow(node, in_switch)
         if inner.return_ then
           result.return_ = true
         end
+        if inner.break_unlabeled then
+          result.break_unlabeled = true
+        end
+        if inner.continue_unlabeled then
+          result.continue_unlabeled = true
+        end
+        if inner.break_labeled then
+          result.break_labeled = result.break_labeled or {}
+          for lbl in pairs(inner.break_labeled) do
+            result.break_labeled[lbl] = true
+          end
+        end
+        if inner.continue_labeled then
+          result.continue_labeled = result.continue_labeled or {}
+          for lbl in pairs(inner.continue_labeled) do
+            result.continue_labeled[lbl] = true
+          end
+        end
       end
     end
   end
@@ -1248,30 +1353,42 @@ local function transform_control_flow(node, in_switch)
     if in_switch then
       return node
     end
-    return ast.throw_statement(
-      ast.object_expression({
-        ast.property(
-          ast.identifier("_ljs_cf", DUMMY_TOKEN),
-          ast.string_literal("break", DUMMY_TOKEN),
-          false,
-          DUMMY_TOKEN
-        ),
-      }, DUMMY_TOKEN),
-      DUMMY_TOKEN
-    )
+    local props = {
+      ast.property(
+        ast.identifier("_ljs_cf", DUMMY_TOKEN),
+        ast.string_literal("break", DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      ),
+    }
+    if node.label then
+      props[#props + 1] = ast.property(
+        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+        ast.string_literal(node.label, DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      )
+    end
+    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
   end
   if t == ast.TYPE_CONTINUE_STATEMENT then
-    return ast.throw_statement(
-      ast.object_expression({
-        ast.property(
-          ast.identifier("_ljs_cf", DUMMY_TOKEN),
-          ast.string_literal("continue", DUMMY_TOKEN),
-          false,
-          DUMMY_TOKEN
-        ),
-      }, DUMMY_TOKEN),
-      DUMMY_TOKEN
-    )
+    local props = {
+      ast.property(
+        ast.identifier("_ljs_cf", DUMMY_TOKEN),
+        ast.string_literal("continue", DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      ),
+    }
+    if node.label then
+      props[#props + 1] = ast.property(
+        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+        ast.string_literal(node.label, DUMMY_TOKEN),
+        false,
+        DUMMY_TOKEN
+      )
+    end
+    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
   end
   if t == ast.TYPE_RETURN_STATEMENT then
     local props = {
@@ -1304,9 +1421,6 @@ local function transform_control_flow(node, in_switch)
   then
     return node
   end
-  if t == ast.TYPE_TRY_STATEMENT then
-    return node
-  end
   local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
   local copy = {}
   for k, v in pairs(node) do
@@ -1323,58 +1437,160 @@ end
 -- Checks if pcall error is a control-flow sentinel and re-emits it.
 -- @param indent (number) indentation level
 -- @return (string) Lua code for sentinel handling
-local function sentinel_handler(indent, err_var, cf, rethrow)
+local function sentinel_handler(indent, err_var, cf, rethrow, ctx)
   err_var = err_var or "err"
-  local pad = cg.pad(indent)
-  local lines = {
-    pad .. "if type(" .. err_var .. ') == "table" and ' .. err_var .. "._ljs_cf then",
-  }
+  local outer_test = cg.binop(
+    "and",
+    cg.binop("==", cg.call("type", { err_var }), cg.string("table")),
+    cg.call("rawget", { err_var, cg.string("_ljs_cf") })
+  )
+  local inner_body = ""
   if cf.break_ then
+    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
     if rethrow then
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "break" then error('
-        .. err_var
-        .. ") end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("break")),
+          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     else
-      lines[#lines + 1] = pad .. "  if " .. err_var .. '._ljs_cf == "break" then break end'
+      if cf.break_unlabeled then
+        local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop(
+              "and",
+              cg.binop("==", cf_val, cg.string("break")),
+              cg.binop("==", lbl_val, cg.nil_val())
+            ),
+            cg.break_stmt(indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
+      end
+      if cf.break_labeled then
+        local targets_map = ctx._label_targets or {}
+        for label in pairs(cf.break_labeled) do
+          local targets = targets_map[label]
+          if targets then
+            local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+            inner_body = inner_body
+              .. cg.if_stmt(
+                cg.binop(
+                  "and",
+                  cg.binop("==", cf_val, cg.string("break")),
+                  cg.binop("==", lbl_val, cg.string(label))
+                ),
+                cg.goto_stmt(targets.brk, indent + 2),
+                nil,
+                nil,
+                indent + 1
+              )
+          end
+        end
+      end
+      if not cf.break_unlabeled and not cf.break_labeled then
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop("==", cf_val, cg.string("break")),
+            cg.break_stmt(indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
+      end
     end
   end
   if cf.continue_ then
+    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
     if rethrow then
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "continue" then error('
-        .. err_var
-        .. ") end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("continue")),
+          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     else
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "continue" then goto _continue end'
+      if cf.continue_unlabeled then
+        local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop(
+              "and",
+              cg.binop("==", cf_val, cg.string("continue")),
+              cg.binop("==", lbl_val, cg.nil_val())
+            ),
+            cg.goto_stmt("_continue", indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
+      end
+      if cf.continue_labeled then
+        local targets_map = ctx._label_targets or {}
+        for label in pairs(cf.continue_labeled) do
+          local targets = targets_map[label]
+          if targets then
+            local lbl_val = cg.call("rawget", { err_var, cg.string("_ljs_lbl") })
+            inner_body = inner_body
+              .. cg.if_stmt(
+                cg.binop(
+                  "and",
+                  cg.binop("==", cf_val, cg.string("continue")),
+                  cg.binop("==", lbl_val, cg.string(label))
+                ),
+                cg.goto_stmt(targets.cont, indent + 2),
+                nil,
+                nil,
+                indent + 1
+              )
+          end
+        end
+      end
+      if not cf.continue_unlabeled and not cf.continue_labeled then
+        inner_body = inner_body
+          .. cg.if_stmt(
+            cg.binop("==", cf_val, cg.string("continue")),
+            cg.goto_stmt("_continue", indent + 2),
+            nil,
+            nil,
+            indent + 1
+          )
+      end
     end
   end
   if cf.return_ then
+    local cf_val = cg.call("rawget", { err_var, cg.string("_ljs_cf") })
     if rethrow then
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "return" then error('
-        .. err_var
-        .. ") end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("return")),
+          cg.expr_stmt(cg.call("error", { err_var }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     else
-      lines[#lines + 1] = pad
-        .. "  if "
-        .. err_var
-        .. '._ljs_cf == "return" then return '
-        .. err_var
-        .. "._ljs_v end"
+      inner_body = inner_body
+        .. cg.if_stmt(
+          cg.binop("==", cf_val, cg.string("return")),
+          cg.return_stmt(cg.call("rawget", { err_var, cg.string("_ljs_v") }), indent + 2),
+          nil,
+          nil,
+          indent + 1
+        )
     end
   end
-  lines[#lines + 1] = pad .. "end\n"
-  return table.concat(lines, "\n") .. "\n"
+  if rethrow then
+    inner_body = inner_body .. cg.expr_stmt(cg.call("error", { err_var, "0" }), indent + 1)
+  end
+  return cg.if_stmt(outer_test, inner_body, nil, nil, indent)
 end
 -- ============================================================================
 
@@ -1414,9 +1630,14 @@ local function scope_lookup(ctx, name)
 end
 
 local function check_assign(ctx, name)
-  if scope_lookup(ctx, name) == "const" then
+  local kind = scope_lookup(ctx, name)
+  if kind == "const" then
     error("TypeError: Assignment to constant variable '" .. name .. "'", 0)
   end
+  if kind == "immutable_fn" then
+    return false
+  end
+  return true
 end
 
 -- gen[node_type] handles expression-context emission.
@@ -1642,7 +1863,7 @@ local function prepare_for_loop_lhs(node)
   return decl_name, pattern_lhs, var_name
 end
 
-local function emit_fn(fn_node, indent, ctx, extra_scope_names)
+local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, callee_ref)
   local params = { "_ljs_this" }
   local has_rest = false
   local destructuring_params = {}
@@ -1684,7 +1905,11 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
     end
   end
   if fn_node.name then
-    scope_declare(ctx, fn_node.name, "let")
+    if fn_node.type == ast.TYPE_FUNCTION_EXPRESSION then
+      scope_declare(ctx, fn_node.name, "immutable_fn")
+    else
+      scope_declare(ctx, fn_node.name, "let")
+    end
   end
   local has_arguments_param = false
   for _, p in ipairs(fn_node.params) do
@@ -1693,11 +1918,33 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       has_arguments_param = true
     end
     if name then
-      scope_declare(ctx, name, "let")
+      if all_simple_params and not unique_params then
+        ctx.scopes[#ctx.scopes][name] = "let"
+      else
+        scope_declare(ctx, name, "let")
+      end
     end
+  end
+  local needs_arguments = body_references_arguments(fn_node.body)
+    and not has_arguments_param
+    and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  if needs_arguments then
+    scope_declare(ctx, "arguments", "let")
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
+  if fn_node.name and callee_ref then
+    local shadowed = false
+    for _, p in ipairs(fn_node.params) do
+      if param_name(p) == fn_node.name then
+        shadowed = true
+        break
+      end
+    end
+    if not shadowed then
+      preamble = preamble .. cg.local_decl(cg.mangle_ident(fn_node.name), callee_ref, indent + 1)
+    end
+  end
   if needs_varargs then
     for i, p in ipairs(fn_node.params) do
       local raw = param_name(p)
@@ -1763,13 +2010,13 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names)
       preamble = preamble .. line
     end
   end
-  if
-    body_references_arguments(fn_node.body)
-    and not has_arguments_param
-    and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
+  if needs_arguments then
     preamble = preamble
-      .. cg.local_decl("arguments", cg.call("_ljs_arguments", { "..." }), indent + 1)
+      .. cg.local_decl(
+        "arguments",
+        cg.call("_ljs_arguments", { callee_ref or "nil", "..." }),
+        indent + 1
+      )
     if all_simple_params then
       local seen = {}
       for i = #fn_node.params, 1, -1 do
@@ -1992,6 +2239,29 @@ fresh_tmp = function()
   return "_ljs_d" .. destructure_counter
 end
 
+local label_counter = 0
+
+local function fresh_label()
+  label_counter = label_counter + 1
+  return "_ljs_lbl" .. label_counter
+end
+
+local ITERATION_TYPES = {
+  [ast.TYPE_FOR_STATEMENT] = true,
+  [ast.TYPE_WHILE_STATEMENT] = true,
+  [ast.TYPE_DO_WHILE_STATEMENT] = true,
+  [ast.TYPE_FOR_OF_STATEMENT] = true,
+  [ast.TYPE_FOR_IN_STATEMENT] = true,
+}
+
+local function labelled_body_is_iteration(body)
+  local node = body
+  while node.type == ast.TYPE_LABELLED_STATEMENT do
+    node = node.body
+  end
+  return ITERATION_TYPES[node.type] or false
+end
+
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
     local scope = ctx.scopes[#ctx.scopes]
@@ -2124,8 +2394,9 @@ local emit_assign_binding
 
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, target.name)
-    out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
+    if check_assign(ctx, target.name) then
+      out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
+    end
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
     local obj = emit(target.object, indent, ctx)
     local is_proto = is_proto_member(target)
@@ -2306,7 +2577,9 @@ gen.VariableDeclaration = function(node, indent, ctx)
         init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
         or init.type == ast.TYPE_FUNCTION_EXPRESSION
       then
-        local fn = emit_fn(init, indent, ctx)
+        local is_unique = init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+          or (init.type == ast.TYPE_FUNCTION_EXPRESSION and init.is_method)
+        local fn = emit_fn(init, indent, ctx, nil, is_unique, cg.mangle_ident(decl.name.name))
         local wrapper = (init.type == ast.TYPE_FUNCTION_EXPRESSION and not init.is_method)
             and "_ljs_ctor"
           or "_ljs_fn"
@@ -2376,7 +2649,7 @@ end
 -- Declarations use the same split pattern as VariableDeclaration for the
 -- Lua 5.5 closure upvalue workaround.
 gen.FunctionDeclaration = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx)
+  local fn = emit_fn(node, indent, ctx, nil, nil, cg.mangle_ident(node.name))
   local len = tostring(expected_arg_count(node.params))
   return cg.expr_stmt(
     cg.binop(
@@ -2423,7 +2696,7 @@ local function lower_class(node, indent, ctx, opts)
 
   local ctor_fn
   if constructor_method then
-    ctor_fn = emit_fn(constructor_method.value, indent, ctx, extra_scope)
+    ctor_fn = emit_fn(constructor_method.value, indent, ctx, extra_scope, true)
   elseif has_super then
     local params = { "_ljs_this", "..." }
     local body_code =
@@ -2450,7 +2723,7 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   for _, m in ipairs(methods) do
-    local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
+    local m_fn = emit_fn(m.value, indent, ctx, extra_scope, true)
     local m_name = method_key(m)
     local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
@@ -2461,7 +2734,7 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   for _, m in ipairs(statics) do
-    local m_fn = emit_fn(m.value, indent, ctx, extra_scope)
+    local m_fn = emit_fn(m.value, indent, ctx, extra_scope, true)
     local m_name = method_key(m)
     local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
@@ -2513,17 +2786,36 @@ gen.ClassExpression = function(node, indent, ctx)
 end
 
 gen.FunctionExpression = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx)
+  local callee_ref
+  local fn_name_self_ref = node.name and references_identifier(node.body, node.name)
+  if body_references_arguments(node.body) or fn_name_self_ref then
+    callee_ref = fresh_tmp()
+  end
+  local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)
   local len = tostring(expected_arg_count(node.params))
   if node.is_method then
+    if callee_ref then
+      return cg.iife({
+        cg.local_inline(callee_ref, "nil"),
+        cg.binop("=", callee_ref, cg.call("_ljs_fn", { fn, cg.string(node.name), len })),
+        cg.return_inline(callee_ref),
+      })
+    end
     return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
   local name = node.name and cg.string(node.name) or "nil"
+  if callee_ref then
+    return cg.iife({
+      cg.local_inline(callee_ref, "nil"),
+      cg.binop("=", callee_ref, cg.call("_ljs_ctor", { fn, name, len })),
+      cg.return_inline(callee_ref),
+    })
+  end
   return cg.call("_ljs_ctor", { fn, name, len })
 end
 
 gen.ArrowFunctionExpression = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx)
+  local fn = emit_fn(node, indent, ctx, nil, true)
   local len = tostring(expected_arg_count(node.params))
   return cg.call("_ljs_fn", { fn, "nil", len })
 end
@@ -2556,11 +2848,38 @@ gen.IfStatement = function(node, indent, ctx)
   return cg.if_stmt(test, body, elseifs, else_body, indent)
 end
 
+local function get_continue_label(ctx)
+  if
+    ctx._current_loop_label
+    and ctx._label_targets
+    and ctx._label_targets[ctx._current_loop_label]
+  then
+    return ctx._label_targets[ctx._current_loop_label].cont
+  end
+  return "_continue"
+end
+
+local function get_loop_labels(ctx)
+  if ctx._current_loop_label then
+    return { ctx._current_loop_label }
+  end
+  return {}
+end
+
 gen.WhileStatement = function(node, indent, ctx)
   local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
+  ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   return cg.while_stmt(test_code, body, indent)
 end
@@ -2569,9 +2888,18 @@ end
 -- test is negated: JS `do {} while(cond)` → Lua `repeat until not cond`.
 gen.DoWhileStatement = function(node, indent, ctx)
   local test_code = emit(node.test, indent, ctx)
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
+  ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   local negated = cg.unop("not", cg.call("_ljs_to_boolean", { test_code }))
   return cg.repeat_until(negated, body, indent)
@@ -2595,7 +2923,16 @@ gen.ForOfStatement = function(node, indent, ctx)
       scope_declare(ctx, n, "let")
     end
   end
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
+  ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
+  ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2613,8 +2950,8 @@ gen.ForOfStatement = function(node, indent, ctx)
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
   end
   body = prefix .. body
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   scope_pop(ctx)
   return cg.local_decl(iter_tmp, cg.call("_ljs_iter_string", { iterable }), indent)
@@ -2640,7 +2977,16 @@ gen.ForInStatement = function(node, indent, ctx)
   end
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local need_continue = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
+  ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
+  ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -2658,8 +3004,8 @@ gen.ForInStatement = function(node, indent, ctx)
     prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
   end
   body = prefix .. body
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  if need_continue then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
   scope_pop(ctx)
   local keys_expr = cg.call("_ljs_for_in_keys", { emit(node.right, indent, ctx) })
@@ -2678,11 +3024,20 @@ gen.ForStatement = function(node, indent, ctx)
   end
   local test_code = node.test and cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
     or "true"
+  local cont_label = get_continue_label(ctx)
+  local loop_labels = get_loop_labels(ctx)
+  local has_cont = has_continue_for(node.body, loop_labels)
+  local prev = ctx._current_loop_label
+  local prev_cont = ctx._current_continue_label
+  ctx._current_loop_label = nil
+  ctx._current_continue_label = cont_label
   local body = emit_controlled_body(node.body, indent, ctx)
-  if has_continue(node.body) then
-    body = cg.do_block(body, indent + 1) .. cg.label("_continue", indent + 1)
+  ctx._current_loop_label = prev
+  ctx._current_continue_label = prev_cont
+  if has_cont then
+    body = cg.do_block(body, indent + 1) .. cg.label(cont_label, indent + 1)
   end
-  if node.update and (has_continue(node.body) or not body_ends_unconditionally(node.body)) then
+  if node.update and (has_cont or not body_ends_unconditionally(node.body)) then
     local stmt_fn = gen_stmt[node.update.type]
     if stmt_fn then
       body = body .. stmt_fn(node.update, indent + 1, ctx)
@@ -2724,12 +3079,55 @@ gen.SwitchStatement = function(node, indent, ctx)
   return table.concat(parts)
 end
 
+gen.LabelledStatement = function(node, indent, ctx)
+  ctx._label_targets = ctx._label_targets or {}
+
+  local is_iteration = labelled_body_is_iteration(node.body)
+
+  if is_iteration then
+    if ctx._pending_iteration_label then
+      ctx._label_targets[node.label] = ctx._label_targets[ctx._pending_iteration_label]
+      local body_code = emit(node.body, indent, ctx)
+      return body_code
+    end
+    local prefix = fresh_label()
+    local targets = { brk = prefix .. "_brk", cont = prefix .. "_cont" }
+    ctx._label_targets[node.label] = targets
+    ctx._pending_iteration_label = node.label
+    local prev_loop_label = ctx._current_loop_label
+    ctx._current_loop_label = node.label
+    local body_code = emit(node.body, indent, ctx)
+    ctx._current_loop_label = prev_loop_label
+    ctx._pending_iteration_label = nil
+    return body_code .. cg.label(targets.brk, indent)
+  end
+
+  local prefix = fresh_label()
+  local targets = { brk = prefix .. "_brk" }
+  ctx._label_targets[node.label] = targets
+  local body_code = emit(node.body, indent, ctx)
+  ctx._label_targets[node.label] = nil
+  return body_code .. cg.label(targets.brk, indent)
+end
+
 gen.BreakStatement = function(node, indent, ctx)
+  if node.label then
+    local targets = ctx._label_targets and ctx._label_targets[node.label]
+    if targets then
+      return cg.goto_stmt(targets.brk, indent)
+    end
+  end
   return cg.break_stmt(indent)
 end
 
 gen.ContinueStatement = function(node, indent, ctx)
-  return cg.goto_stmt("_continue", indent)
+  if node.label then
+    local targets = ctx._label_targets and ctx._label_targets[node.label]
+    if targets then
+      return cg.goto_stmt(targets.cont, indent)
+    end
+  end
+  return cg.goto_stmt(ctx._current_continue_label or "_continue", indent)
 end
 
 -- === Exception handling ===
@@ -2741,82 +3139,104 @@ end
 -- The pcall wraps the try body in an anonymous function to delimit its scope.
 gen.TryStatement = function(node, indent, ctx)
   local rethrow = not not ctx._in_try_pcall
-  local cf = detect_control_flow(node.block)
-  local block = cf and transform_control_flow(node.block) or node.block
+  local cf = detect_control_flow(node.block) or {}
+  local block = (next(cf) ~= nil) and transform_control_flow(node.block) or node.block
 
   local prev = ctx._in_try_pcall
   ctx._in_try_pcall = true
   local try_body = emit(block, indent + 1, ctx)
   ctx._in_try_pcall = prev
 
-  local param = node.handler and node.handler.param.name or nil
-  local catch_body = nil
+  local param = node.handler and node.handler.param.name or "_ljs_err"
+  local catch_body = ""
   if node.handler then
     scope_push(ctx)
-    if param then
-      scope_declare(ctx, param, "let")
-    end
+    scope_declare(ctx, param, "let")
     catch_body = emit_block_body(node.handler.body, indent + 1, ctx)
     scope_pop(ctx)
   end
 
-  local finalizer_body = nil
+  local finalizer_body = ""
   if node.finalizer then
-    finalizer_body = emit(node.finalizer, indent + 1, ctx)
+    finalizer_body = emit(node.finalizer, indent, ctx)
   end
 
   local pcall_fn = cg.fn_expr("", try_body, indent + 1)
   local pcall_expr = cg.call("pcall", { pcall_fn })
 
-  if cf and not node.handler and not node.finalizer then
-    error("try with control flow requires surrounding loop or function")
-  end
+  -- Base pcall for the try block
+  local pcall_line = cg.local_decl(cg.join({ "_ljs_ok", param }), pcall_expr, indent)
 
-  if node.finalizer and not node.handler then
-    local names = "_ljs_ok, _ljs_err"
-    local pcall_line = cg.local_decl(names, pcall_expr, indent)
-    local finally_block = finalizer_body
-    local rethrow_inner = ""
-    if cf then
-      rethrow_inner = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow)
-    end
-    local rethrow_block = cg.if_stmt(
-      "not _ljs_ok",
-      rethrow_inner ~= "" and rethrow_inner
-        or cg.expr_stmt(cg.call("error", { "_ljs_err", "0" }), indent + 2),
-      nil,
-      nil,
-      indent
-    )
-    return pcall_line .. finally_block .. rethrow_block
-  end
-
-  if cf then
-    local err_var = "_ljs_err"
-    local pcall_line = cg.local_decl(cg.join({ "ok", err_var }), pcall_expr, indent)
-    local cf_check = sentinel_handler(indent + 1, err_var, cf, rethrow)
+  if not node.finalizer then
+    -- No finally: standard try/catch logic
+    local cf_check = sentinel_handler(indent + 1, param, cf, rethrow, ctx)
     local catch_inner = ""
     if node.handler then
-      if param then
-        catch_inner = cg.local_decl(param, err_var, indent + 2)
-      end
-      catch_inner = catch_inner .. catch_body
+      catch_inner = catch_body
+    else
+      catch_inner = cg.expr_stmt(cg.call("error", { param, "0" }), indent + 2)
     end
-    local catch_block = cg.if_stmt("not ok", cf_check .. catch_inner, nil, nil, indent)
-    if node.finalizer then
-      return pcall_line .. catch_block .. finalizer_body
-    end
+    local catch_block =
+      cg.if_stmt(cg.unop("not", "_ljs_ok"), cf_check .. catch_inner, nil, nil, indent)
     return pcall_line .. catch_block
   end
 
-  if node.finalizer and node.handler then
-    local pcall_line = cg.local_decl(cg.join({ "ok", param }), pcall_expr, indent)
-    local catch_block = cg.if_stmt("not ok", catch_body, nil, nil, indent)
-    return pcall_line .. catch_block .. finalizer_body
+  -- With finally: we must ensure finally runs even if catch throws.
+  -- We'll use a 'handler' pcall if catch is present.
+  local sentinel_test = cg.binop(
+    "and",
+    cg.binop("==", cg.call("type", { param }), cg.string("table")),
+    cg.call("rawget", { param, cg.string("_ljs_cf") })
+  )
+  local handler_body = ""
+  if node.handler then
+    handler_body = cg.if_stmt(
+      cg.binop("and", cg.unop("not", "_ljs_ok"), cg.unop("not", cg.paren(sentinel_test))),
+      catch_body,
+      nil,
+      nil,
+      indent + 1
+    )
   end
 
-  local pcall_line = cg.local_decl(cg.join({ "ok", param }), pcall_expr, indent)
-  return pcall_line .. cg.if_stmt("not ok", catch_body, nil, nil, indent)
+  -- Wrap catch + try result in ANOTHER pcall if we have a finally
+  local wrapper_fn = cg.fn_expr("", handler_body, indent + 1)
+  local wrapper_pcall = cg.call("pcall", { wrapper_fn })
+  local wrapper_line = cg.local_decl("_ljs_ok_wrap, _ljs_err_wrap", wrapper_pcall, indent)
+
+  -- The finally block runs now
+  local result = pcall_line .. wrapper_line .. finalizer_body
+
+  -- Now handle re-throwing or control flow
+  -- We need to check both the original try pcall and the wrapper pcall.
+  -- If original was a sentinel, it's in `param`.
+  -- If wrapper failed, the error is in `_ljs_err_wrap`.
+
+  -- First, check for sentinels from the try block.
+  local cf_check = sentinel_handler(indent, param, cf, rethrow, ctx)
+
+  -- Then handle errors from catch (or rethrow original error if catch didn't run)
+  local final_rethrow = cg.if_stmt(
+    cg.unop("not", "_ljs_ok_wrap"),
+    cg.expr_stmt(cg.call("error", { "_ljs_err_wrap", "0" }), indent + 1),
+    nil,
+    nil,
+    indent
+  )
+
+  -- If there was no catch, we still need to rethrow the original error if it wasn't a sentinel.
+  if not node.handler then
+    final_rethrow = final_rethrow
+      .. cg.if_stmt(
+        cg.unop("not", "_ljs_ok"),
+        cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
+        nil,
+        nil,
+        indent
+      )
+  end
+
+  return result .. cf_check .. final_rethrow
 end
 
 -- === Expressions ===
@@ -2867,8 +3287,9 @@ local emit_ref_inits
 --- Handles member expression LHS (via member_ref) and simple identifier LHS.
 local function emit_compound_expr(node, indent, ctx)
   local lhs = node.left
+  local can_assign = true
   if lhs.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, lhs.name)
+    can_assign = check_assign(ctx, lhs.name)
   end
   local refs = { build_member_ref(lhs, indent, ctx) }
   local inner_ref = refs[#refs]
@@ -2887,7 +3308,6 @@ local function emit_compound_expr(node, indent, ctx)
   if helper then
     value = cg.call(helper, { inner_val, right_val })
   else
-    -- %= case
     value = cg.call("_ljs_mod", {
       cg.call("_ljs_to_number", { inner_val }),
       cg.call("_ljs_to_number", { right_val }),
@@ -2897,8 +3317,10 @@ local function emit_compound_expr(node, indent, ctx)
   local stmts = {}
   emit_ref_inits(refs, stmts)
   stmts[#stmts + 1] = cg.local_inline(vtmp, value)
-  for i = #refs, 1, -1 do
-    stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), vtmp)
+  if can_assign then
+    for i = #refs, 1, -1 do
+      stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), vtmp)
+    end
   end
   stmts[#stmts + 1] = cg.return_inline(vtmp)
   return cg.iife(stmts)
@@ -2935,9 +3357,12 @@ gen.BinaryExpression = function(node, indent, ctx)
         targets[#targets + 1] = current.left
         current = current.right
       end
-      for _, lhs in ipairs(targets) do
+      local can_assign = {}
+      for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          check_assign(ctx, lhs.name)
+          can_assign[i] = check_assign(ctx, lhs.name)
+        else
+          can_assign[i] = true
         end
       end
       local refs = {}
@@ -2958,8 +3383,10 @@ gen.BinaryExpression = function(node, indent, ctx)
       local tmp = fresh_tmp()
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
       for i = #refs, 1, -1 do
-        local r = refs[i]
-        stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+        if can_assign[i] then
+          local r = refs[i]
+          stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+        end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
       return cg.iife(stmts)
@@ -2968,9 +3395,12 @@ gen.BinaryExpression = function(node, indent, ctx)
       -- Per §13.15.2: evaluate LHS refs outer→inner, compute value,
       -- then PutValue inner→outer (reverse of evaluation order)
       local targets = { node.left, node.right.left }
-      for _, lhs in ipairs(targets) do
+      local can_assign = {}
+      for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          check_assign(ctx, lhs.name)
+          can_assign[i] = check_assign(ctx, lhs.name)
+        else
+          can_assign[i] = true
         end
       end
       local refs = {}
@@ -2994,15 +3424,18 @@ gen.BinaryExpression = function(node, indent, ctx)
       emit_ref_inits(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
       for i = #refs, 1, -1 do
-        stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), tmp)
+        if can_assign[i] then
+          stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), tmp)
+        end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
       return cg.iife(stmts)
     end
   end
+  local ident_can_assign = true
   if node.left.type == ast.TYPE_IDENTIFIER then
     if op == "=" or COMPOUND_OPS[op] or op == "%=" then
-      check_assign(ctx, node.left.name)
+      ident_can_assign = check_assign(ctx, node.left.name)
     end
   end
   if op == "=" and node.left.type == ast.TYPE_MEMBER_EXPRESSION then
@@ -3027,6 +3460,9 @@ gen.BinaryExpression = function(node, indent, ctx)
   end
   local compound_helper = COMPOUND_OPS[op]
   if compound_helper then
+    if not ident_can_assign then
+      return emit_compound_expr(node, indent, ctx)
+    end
     if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
@@ -3034,6 +3470,9 @@ gen.BinaryExpression = function(node, indent, ctx)
     end
   end
   if op == "%=" then
+    if not ident_can_assign then
+      return emit_compound_expr(node, indent, ctx)
+    end
     if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
@@ -3047,11 +3486,15 @@ gen.BinaryExpression = function(node, indent, ctx)
       )
     end
   end
-  -- Direct mappings
   if op == "=" then
+    if not ident_can_assign then
+      local tmp = fresh_tmp()
+      return cg.iife({
+        cg.local_inline(tmp, right),
+        cg.return_inline(tmp),
+      })
+    end
     if ctx.force_expr then
-      -- For assignment in expression context, wrap in IIFE
-      -- Store the right value, assign to left, and return it
       local tmp = fresh_tmp()
       return cg.iife({
         cg.local_inline(tmp, right),
@@ -3080,6 +3523,11 @@ gen.BinaryExpression = function(node, indent, ctx)
     return cg.iife({
       cg.local_inline("_ljs_v", left),
       cg.inline_if_return(cg.call("_ljs_to_boolean", { "_ljs_v" }), "_ljs_v", right),
+    })
+  elseif op == "??" then
+    return cg.iife({
+      cg.local_inline("_ljs_v", left),
+      cg.inline_if_return(cg.call("_ljs_is_nilish", { "_ljs_v" }), right, "_ljs_v"),
     })
   -- in operator
   elseif op == "in" then
@@ -3240,8 +3688,9 @@ end
 -- Expression-context ++/--: wrapped in IIFE to return the value.
 -- Prefix returns the new value; postfix saves old value, increments, returns old.
 gen.UpdateExpression = function(node, indent, ctx)
+  local can_assign = true
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, node.argument.name)
+    can_assign = check_assign(ctx, node.argument.name)
   end
   local arg = emit(node.argument, indent, ctx)
   local val
@@ -3249,6 +3698,12 @@ gen.UpdateExpression = function(node, indent, ctx)
     val = cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")
   else
     val = cg.call("_ljs_sub", { arg, "1" })
+  end
+  if not can_assign then
+    if node.prefix then
+      return val
+    end
+    return cg.call("_ljs_to_number", { arg })
   end
   if node.prefix then
     return cg.iife({ cg.binop("=", arg, val), cg.return_inline(arg) })
@@ -3270,6 +3725,20 @@ gen.ConditionalExpression = function(node, indent, ctx)
   local cons_code = emit(node.consequent, indent, expr_ctx)
   local alt_code = emit(node.alternate, indent, expr_ctx)
   return cg.iife({ cg.inline_if_return(test_code, cons_code, alt_code) })
+end
+
+gen.SequenceExpression = function(node, indent, ctx)
+  local stmts = {}
+  for i = 1, #node.expressions - 1 do
+    local expr = emit(node.expressions[i], indent, ctx)
+    if expr_produces_valid_stmt(node.expressions[i]) then
+      stmts[#stmts + 1] = expr
+    else
+      stmts[#stmts + 1] = cg.local_inline("_", expr)
+    end
+  end
+  stmts[#stmts + 1] = cg.return_inline(emit(node.expressions[#node.expressions], indent, ctx))
+  return cg.iife(stmts)
 end
 
 -- Call emission: four dispatch paths checked in order:
@@ -3451,7 +3920,7 @@ gen.ObjectExpression = function(node, indent, ctx)
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      if prop.key.name:find("%$") then
+      if prop.key.name:find("%$") or LUA_RESERVED[prop.key.name] then
         key = cg.bracket_key(cg.string(prop.key.name))
       else
         key = prop.key.name
@@ -3519,7 +3988,9 @@ end
 -- Statement-context ++/--: direct assignment, no IIFE needed.
 gen_stmt.UpdateExpression = function(node, indent, ctx)
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, node.argument.name)
+    if not check_assign(ctx, node.argument.name) then
+      return ""
+    end
   end
   local arg = emit(node.argument, indent, ctx)
   if node.operator == "++" then
@@ -3583,6 +4054,22 @@ gen_stmt.BinaryExpression = function(node, indent, ctx)
     return cg.expr_stmt(expr, indent)
   end
   return cg.discard_stmt(expr, indent)
+end
+
+gen_stmt.SequenceExpression = function(node, indent, ctx)
+  local parts = {}
+  for i = 1, #node.expressions do
+    local expr = node.expressions[i]
+    local stmt_fn = gen_stmt[expr.type]
+    if stmt_fn then
+      parts[#parts + 1] = stmt_fn(expr, indent, ctx)
+    elseif expr_produces_valid_stmt(expr) then
+      parts[#parts + 1] = cg.expr_stmt(emit(expr, indent, ctx), indent)
+    else
+      parts[#parts + 1] = cg.discard_stmt(emit(expr, indent, ctx), indent)
+    end
+  end
+  return table.concat(parts)
 end
 
 -- === Top-level preamble and emit ===
@@ -3699,11 +4186,13 @@ end
 -- @return (string) Lua source code (user code only)
 function M.emit(ast, opts)
   destructure_counter = 0
+  label_counter = 0
   opts = opts or {}
   local ctx = {
     eval_mode = (opts.mode == "eval"),
     super_stack = {},
     scopes = {},
+    _label_targets = {},
   }
   return emit(ast, 0, ctx)
 end

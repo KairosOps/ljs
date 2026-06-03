@@ -291,7 +291,7 @@ Holes are represented as `nil` (Lua sparse table). The `count` field tracks the 
 | 2.5 | `^` | Left |
 | 2.25 | `\|` | Left |
 | 2 | `&&` | Left |
-| 1 | `\|\|` | Left |
+| 1 | `\|\|` `??` | Left |
 | 0.75 | `? :` (ternary) | Right |
 | 0.5 | `=` `+=` `-=` `*=` `/=` `%=` `**=` `&=` `\|=` `^=` `<<=` `>>=` `>>>=` | Right |
 
@@ -377,6 +377,18 @@ The ternary operator `? :` has precedence 0.75 (between `\|\|` and assignment) a
 Both branches allow full expressions including assignment and nested ternaries. The `:` delimiter naturally ends the consequent expression.
 
 **Source:** `x ? 1 : 0`, `a ? b ? 1 : 2 : 3`, `let x = flag ? "yes" : "no"`, `a || b ? 1 : 0`
+
+### SequenceExpression
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"SequenceExpression"` | |
+| `expressions` | `node[]` | Two or more expressions evaluated left-to-right |
+
+The comma operator evaluates all operands left-to-right and returns the value of the last. It has the lowest precedence of any operator (below assignment). Only produced when commas appear in `Expression` contexts (not `AssignmentExpression` contexts where commas are delimiters).
+
+**Source:** `(1, 2, 3)`, `(x = 1, x + 1)`, `for (; ; i++, j--) {}`
+**NOT produced:** `f(1, 2, 3)` (comma is delimiter), `[1, 2, 3]` (comma is delimiter), `let x = 1, y = 2` (comma is delimiter)
 
 ### CallExpression
 
@@ -586,16 +598,28 @@ All three clauses (`init`, `test`, `update`) can be nil independently. When `ini
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"BreakStatement"` | |
+| `label` | `string?` | Label identifier, nil for unlabeled break |
 
-**Source:** `break;`
+**Source:** `break;` or `break label;`
 
 ### ContinueStatement
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"ContinueStatement"` | |
+| `label` | `string?` | Label identifier, nil for unlabeled continue |
 
-**Source:** `continue;`
+**Source:** `continue;` or `continue label;`
+
+### LabelledStatement
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"LabelledStatement"` | |
+| `label` | `string` | Label identifier |
+| `body` | `node` | The labelled statement |
+
+**Source:** `outer: for (;;) { break outer; }`
 
 ---
 

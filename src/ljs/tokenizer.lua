@@ -87,6 +87,7 @@ local TOKEN = {
   -- Logical
   AND = "&&",
   OR = "||",
+  NULLISH = "??",
   -- Bitwise binary
   BITWISE_AND = "&",
   BITWISE_OR = "|",
@@ -207,7 +208,10 @@ local OP_TABLE = {
     { s = "...", n = 3, tok = TOKEN.ELLIPSIS },
     { s = ".", n = 1, tok = TOKEN.DOT },
   },
-  ["?"] = { { s = "?", n = 1, tok = TOKEN.QUESTION } },
+  ["?"] = {
+    { s = "??", n = 2, tok = TOKEN.NULLISH },
+    { s = "?", n = 1, tok = TOKEN.QUESTION },
+  },
   ["+"] = {
     { s = "++", n = 2, tok = TOKEN.INCREMENT },
     { s = "+=", n = 2, tok = TOKEN.PLUS_ASSIGN },
@@ -440,6 +444,40 @@ local function tokenize(source)
     return c:match("[%w_$]")
   end
 
+  local function read_unicode_escape()
+    local hex_str = ""
+    if current() == "{" then
+      advance()
+      while current() and current() ~= "}" do
+        local hc = current()
+        if not hc or not hc:match("%x") then
+          return nil, make_parse_error("Invalid unicode escape sequence", line, col)
+        end
+        hex_str = hex_str .. hc
+        advance()
+      end
+      if not current() or #hex_str == 0 or #hex_str > 6 then
+        return nil, make_parse_error("Invalid unicode escape sequence", line, col)
+      end
+    else
+      for i = 1, 4 do
+        local hc = current()
+        if not hc or not hc:match("%x") then
+          return nil, make_parse_error("Invalid unicode escape sequence", line, col)
+        end
+        hex_str = hex_str .. hc
+        if i < 4 then
+          advance()
+        end
+      end
+    end
+    local cp = tonumber(hex_str, 16)
+    if not cp or cp > 0x10FFFF then
+      return nil, make_parse_error("Invalid unicode codepoint", line, col)
+    end
+    return cp
+  end
+
   while pos <= len do
     local ok, err = skip_trivia()
     if not ok then
@@ -456,26 +494,56 @@ local function tokenize(source)
       break
     end
 
-    -- Identifiers and keywords: start with letter/underscore, continue with
-    -- alnum+underscore. Look up the resulting text in KEYWORDS to distinguish
-    -- keywords from plain identifiers. true/false/null get literal values.
-    if is_alpha(c) then
-      local start_pos = pos
+    -- Identifiers and keywords: start with letter/underscore or \u escape,
+    -- continue with alnum+underscore or \u escape. Look up the resulting text
+    -- in KEYWORDS to distinguish keywords from plain identifiers.
+    -- When unicode escapes are present, always produce IDENTIFIER token with
+    -- the resolved name as value and escaped=true. Per ECMA-262:
+    --   IdentifierStart ::= IdentifierStartChar | \ UnicodeEscapeSequence
+    --   IdentifierPart  ::= IdentifierPartChar  | \ UnicodeEscapeSequence
+    if is_alpha(c) or (c == "\\" and lookahead(2) == "\\u") then
       local start_col = col
-      while current() and is_alnum(current()) do
-        advance()
+      local chars = {}
+      local has_escape = false
+
+      while current() do
+        local ch = current()
+        if is_alnum(ch) then
+          chars[#chars + 1] = ch
+          advance()
+        elseif ch == "\\" and lookahead(2) == "\\u" then
+          advance()
+          advance()
+          local cp, err = read_unicode_escape()
+          if not cp then
+            return nil, err
+          end
+          advance()
+          chars[#chars + 1] = codepoint_to_utf8(cp)
+          has_escape = true
+        else
+          break
+        end
       end
-      local text = source:sub(start_pos, pos - 1)
-      local token_type = KEYWORDS[text] or TOKEN.IDENTIFIER
-      if token_type == TOKEN.BOOLEAN then
-        table.insert(tokens, make_token(TOKEN.BOOLEAN, text == "true", line, start_col))
-      elseif token_type == TOKEN.NULL then
-        table.insert(tokens, make_token(TOKEN.NULL, nil, line, start_col))
-      elseif token_type == TOKEN.UNDEFINED then
-        table.insert(tokens, make_token(TOKEN.UNDEFINED, nil, line, start_col))
+
+      local text = table.concat(chars)
+      local token
+      if has_escape then
+        token = make_token(TOKEN.IDENTIFIER, text, line, start_col)
+        token.escaped = true
       else
-        table.insert(tokens, make_token(token_type, text, line, start_col))
+        local token_type = KEYWORDS[text] or TOKEN.IDENTIFIER
+        if token_type == TOKEN.BOOLEAN then
+          token = make_token(TOKEN.BOOLEAN, text == "true", line, start_col)
+        elseif token_type == TOKEN.NULL then
+          token = make_token(TOKEN.NULL, nil, line, start_col)
+        elseif token_type == TOKEN.UNDEFINED then
+          token = make_token(TOKEN.UNDEFINED, nil, line, start_col)
+        else
+          token = make_token(token_type, text, line, start_col)
+        end
       end
+      table.insert(tokens, token)
 
     -- Numbers: integer and float. Dots only start fractional part if followed
     -- by a digit (otherwise it's a member access like obj.length).
@@ -554,7 +622,7 @@ local function tokenize(source)
             ch = '"'
           elseif ch == "'" then
             ch = "'"
-          elseif ch:match("[0-7]") then
+          elseif ch and ch:match("[0-7]") then
             local max_digits = (tonumber(ch) <= 3) and 3 or 2
             local octal = ch
             local extra_to_consume = 0
@@ -589,35 +657,9 @@ local function tokenize(source)
             ch = string.char(tonumber(h1 .. h2, 16))
           elseif ch == "u" then
             advance()
-            local hex_str = ""
-            if current() == "{" then
-              advance()
-              while current() and current() ~= "}" do
-                local hc = current()
-                if not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                advance()
-              end
-              if not current() or #hex_str == 0 or #hex_str > 6 then
-                return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-              end
-            else
-              for i = 1, 4 do
-                local hc = current()
-                if not hc or not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                if i < 4 then
-                  advance()
-                end
-              end
-            end
-            local cp = tonumber(hex_str, 16)
-            if not cp or cp > 0x10FFFF then
-              return nil, make_parse_error("Invalid unicode codepoint", line, col)
+            local cp, err = read_unicode_escape()
+            if not cp then
+              return nil, err
             end
             ch = codepoint_to_utf8(cp)
           else
@@ -793,35 +835,9 @@ local function tokenize(source)
             chars[#chars + 1] = string.char(tonumber(h1 .. h2, 16))
           elseif esc == "u" then
             advance()
-            local hex_str = ""
-            if current() == "{" then
-              advance()
-              while current() and current() ~= "}" do
-                local hc = current()
-                if not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                advance()
-              end
-              if not current() or #hex_str == 0 or #hex_str > 6 then
-                return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-              end
-            else
-              for i = 1, 4 do
-                local hc = current()
-                if not hc or not hc:match("%x") then
-                  return nil, make_parse_error("Invalid unicode escape sequence", line, col)
-                end
-                hex_str = hex_str .. hc
-                if i < 4 then
-                  advance()
-                end
-              end
-            end
-            local cp = tonumber(hex_str, 16)
-            if not cp or cp > 0x10FFFF then
-              return nil, make_parse_error("Invalid unicode codepoint", line, col)
+            local cp, err = read_unicode_escape()
+            if not cp then
+              return nil, err
             end
             chars[#chars + 1] = codepoint_to_utf8(cp)
           else
@@ -887,8 +903,6 @@ local function make_token_stream(tokens)
   local len = #tokens
 
   local stream = {}
-  stream.loop_depth = 0
-  stream.switch_depth = 0
 
   --- Peek at the current token without consuming it.
   -- Falls back to the last token (EOF) if past the end.
@@ -933,6 +947,12 @@ local function make_token_stream(tokens)
     local token = stream.peek()
     pos = pos + 1
     return token
+  end
+
+  --- Return the last consumed token (one before current position).
+  -- @return token (table) The previously consumed token, or the first token if at start
+  function stream.prev()
+    return tokens[math.max(1, pos - 1)]
   end
 
   --- Consume the current token if it matches the expected type (soft match).

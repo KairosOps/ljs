@@ -11,7 +11,7 @@ local _ljs_internal_keys = {
   _ljs_param_map = true,
 }
 
-local _ljs_prop_descs = setmetatable({}, { __mode = "k" })
+_ljs_prop_descs = setmetatable({}, { __mode = "k" })
 
 local function _ljs_get_desc(obj, lua_key)
   local descs = _ljs_prop_descs[obj]
@@ -21,7 +21,7 @@ local function _ljs_get_desc(obj, lua_key)
   return descs[lua_key]
 end
 
-local function _ljs_set_desc(obj, lua_key, desc)
+function _ljs_set_desc(obj, lua_key, desc)
   local descs = _ljs_prop_descs[obj]
   if not descs then
     descs = {}
@@ -39,6 +39,15 @@ end
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
+  local sdata = rawget(_ljs_this, "_ljs_string_data")
+  if sdata ~= nil then
+    if lua_key == "length" then
+      return true
+    end
+    if type(lua_key) == "number" and lua_key >= 1 and lua_key == math.floor(lua_key) then
+      return lua_key <= utf8.len(sdata)
+    end
+  end
   if rawget(_ljs_this, lua_key) ~= nil then
     return true
   end
@@ -51,7 +60,7 @@ _ljs_object_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_call_member(_ljs_this, "toString")
 end)
 
-local function _ljs_install_descriptor_hooks(obj)
+function _ljs_install_descriptor_hooks(obj)
   local mt = getmetatable(obj)
   if not mt then
     mt = { __index = _ljs_object_prototype }
@@ -109,7 +118,10 @@ local function _ljs_install_descriptor_hooks(obj)
 end
 
 function _ljs_map_param(args, lua_idx, getter, setter)
-  local n = rawget(args, "length")
+  local n = _ljs_get_desc(args, "length")
+  if n then
+    n = n.value
+  end
   if type(n) ~= "number" or lua_idx > n then
     return
   end

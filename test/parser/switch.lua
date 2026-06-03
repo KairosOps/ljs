@@ -422,10 +422,8 @@ test("error: continue as expression operand", function()
   assert_parse_fail("let x = continue;", nil)
 end)
 
-test("note: labeled continue accepted (labels ignored, same as break)", function()
-  local ast = parser.parse("while (x) { continue foo; }")
-  assert(ast)
-  assert_eq(ast.body[1].body.body[1].type, "ContinueStatement")
+test("error: labeled continue with undefined label", function()
+  assert_parse_fail("while (x) { continue foo; }", "undefined label")
 end)
 
 -- Integration
@@ -570,28 +568,37 @@ end)
 
 test("ok: continue in switch inside loop", function()
   assert_parse_ok("while (x) { switch (a) { case 1: continue; } }", {
-    A.while_(A.id("x"), A.block({
-      A.switch(A.id("a"), {
-        A.case(A.num(1), { A.continue_() }),
-      }),
-    })),
+    A.while_(
+      A.id("x"),
+      A.block({
+        A.switch(A.id("a"), {
+          A.case(A.num(1), { A.continue_() }),
+        }),
+      })
+    ),
   })
 end)
 
 test("ok: break in nested loop", function()
   assert_parse_ok("while (a) { for (;;) { break; } }", {
-    A.while_(A.id("a"), A.block({
-      A.for_(nil, nil, nil, A.block({ A.break_() })),
-    })),
+    A.while_(
+      A.id("a"),
+      A.block({
+        A.for_(nil, nil, nil, A.block({ A.break_() })),
+      })
+    ),
   })
 end)
 
 test("ok: break/continue inside if within loop", function()
   assert_parse_ok("while (x) { if (a) { break; } if (b) { continue; } }", {
-    A.while_(A.id("x"), A.block({
-      A.if_(A.id("a"), A.block({ A.break_() })),
-      A.if_(A.id("b"), A.block({ A.continue_() })),
-    })),
+    A.while_(
+      A.id("x"),
+      A.block({
+        A.if_(A.id("a"), A.block({ A.break_() })),
+        A.if_(A.id("b"), A.block({ A.continue_() })),
+      })
+    ),
   })
 end)
 
@@ -607,11 +614,14 @@ end)
 
 test("ok: break in switch inside loop (both valid)", function()
   assert_parse_ok("while (x) { switch (a) { case 1: break; } }", {
-    A.while_(A.id("x"), A.block({
-      A.switch(A.id("a"), {
-        A.case(A.num(1), { A.break_() }),
-      }),
-    })),
+    A.while_(
+      A.id("x"),
+      A.block({
+        A.switch(A.id("a"), {
+          A.case(A.num(1), { A.break_() }),
+        }),
+      })
+    ),
   })
 end)
 

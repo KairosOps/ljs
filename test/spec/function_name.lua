@@ -136,3 +136,103 @@ test('"name" in fn (in operator on function properties)', function()
   ]])
   assert_eq(out, "true\n")
 end)
+
+test("named function expression self-reference returns the function", function()
+  local out = run_js([[
+    console.log(typeof (function myFunc() { return myFunc; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named function expression self-reference equals the function object", function()
+  local out = run_js([[
+    var fn = function bar() { return bar; };
+    console.log(fn() === fn);
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+test("named function expression name does not leak to outer scope", function()
+  local out = run_js([[
+    var f = "outer";
+    var g = (function f() { return f; })();
+    console.log(f);
+    console.log(typeof g);
+  ]])
+  assert_eq(out, "outer\nfunction\n")
+end)
+
+test("named function expression self-reference with arguments", function()
+  local out = run_js([[
+    console.log((function f() { return arguments.callee === f; })());
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+test("param shadows function name binding", function()
+  local out = run_js([[
+    console.log((function f(f) { return typeof f; })(42));
+  ]])
+  assert_eq(out, "number\n")
+end)
+
+test("named function expression recursion via name", function()
+  local out = run_js([[
+    console.log((function f(n) { return n > 0 ? f(n-1) + 1 : 0; })(5));
+  ]])
+  assert_eq(out, "5\n")
+end)
+
+test("nested named function expressions", function()
+  local out = run_js([[
+    var result = (function outer(a) {
+      return (function inner(b) {
+        return a + b + (inner === inner ? 1 : 0);
+      })(2);
+    })(3);
+    console.log(result);
+  ]])
+  assert_eq(out, "6\n")
+end)
+
+test("named fn expr: assignment to name silently fails (sloppy)", function()
+  local out = run_js([[
+    console.log((function f() { f = 123; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: assignment returns RHS even though binding unchanged", function()
+  local out = run_js([[
+    console.log((function f() { return f = 123; })());
+  ]])
+  assert_eq(out, "123\n")
+end)
+
+test("named fn expr: multiple assignments all fail", function()
+  local out = run_js([[
+    console.log((function f() { f = 1; f = 2; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: compound assignment silently fails", function()
+  local out = run_js([[
+    console.log((function f() { f += 1; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: postfix update silently fails", function()
+  local out = run_js([[
+    console.log((function f() { f++; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: prefix update silently fails", function()
+  local out = run_js([[
+    console.log((function f() { ++f; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)

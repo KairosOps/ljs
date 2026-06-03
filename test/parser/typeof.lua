@@ -341,8 +341,12 @@ test("parse precedence: typeof x * y (typeof x then multiply)", function()
   })
 end)
 
-test("parse precedence: typeof x ** y (typeof x then exponentiate)", function()
-  assert_parse_ok("typeof x ** y;", {
+test("reject typeof x ** y (typeof before **)", function()
+  assert_parse_fail("typeof x ** y;", "exponentiation")
+end)
+
+test("parse (typeof x) ** y (parenthesized typeof before **)", function()
+  assert_parse_ok("(typeof x) ** y;", {
     A.expr_stmt(A.bin("**", A.typeof_(A.id("x")), A.id("y"))),
   })
 end)

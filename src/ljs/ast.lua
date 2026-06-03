@@ -58,7 +58,9 @@ M.TYPE_OBJECT_PATTERN = "ObjectPattern"
 M.TYPE_ARRAY_PATTERN = "ArrayPattern"
 M.TYPE_TEMPLATE_LITERAL = "TemplateLiteral"
 M.TYPE_TEMPLATE_ELEMENT = "TemplateElement"
+M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
+M.TYPE_LABELLED_STATEMENT = "LabelledStatement"
 
 --- @param name (string) Variable/parameter name
 --- @return table {type=M.TYPE_IDENTIFIER, name=name}
@@ -94,7 +96,7 @@ function M.undefined_literal(token)
   return { type = M.TYPE_UNDEFINED_LITERAL, line = token.line, col = token.col }
 end
 
---- @param operator (string) One of: + - * / % ** == != === !== < > <= >= && || in = += -= *= /= %= **= & | ^ << >> >>> &= |= ^= <<= >>= >>>=
+--- @param operator (string) One of: + - * / % ** == != === !== < > <= >= && || ?? in = += -= *= /= %= **= & | ^ << >> >>> &= |= ^= <<= >>= >>>=
 --- @param left (table) Left-hand AST expression
 --- @param right (table) Right-hand AST expression
 --- @return table {type=M.TYPE_BINARY_EXPRESSION, operator, left, right}
@@ -520,6 +522,15 @@ function M.expression_statement(expression, token)
   }
 end
 
+function M.sequence_expression(expressions, token)
+  return {
+    type = M.TYPE_SEQUENCE_EXPRESSION,
+    expressions = expressions,
+    line = token.line,
+    col = token.col,
+  }
+end
+
 --- Empty statement (bare semicolon). No-op at runtime.
 --- @param token (table) The semicolon token
 --- @return table {type=M.TYPE_EMPTY_STATEMENT}
@@ -627,13 +638,30 @@ function M.switch_case(test, consequent, token)
 end
 
 --- @return table {type=M.TYPE_BREAK_STATEMENT}
-function M.break_statement(token)
-  return { type = M.TYPE_BREAK_STATEMENT, line = token.line, col = token.col }
+function M.break_statement(token, label)
+  local node = { type = M.TYPE_BREAK_STATEMENT, line = token.line, col = token.col }
+  if label then
+    node.label = label
+  end
+  return node
 end
 
---- @return table {type=M.TYPE_CONTINUE_STATEMENT}
-function M.continue_statement(token)
-  return { type = M.TYPE_CONTINUE_STATEMENT, line = token.line, col = token.col }
+function M.continue_statement(token, label)
+  local node = { type = M.TYPE_CONTINUE_STATEMENT, line = token.line, col = token.col }
+  if label then
+    node.label = label
+  end
+  return node
+end
+
+function M.labelled_statement(label, body, token)
+  return {
+    type = M.TYPE_LABELLED_STATEMENT,
+    label = label,
+    body = body,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 return M

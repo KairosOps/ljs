@@ -27,14 +27,17 @@ test("compute_prefix with multiple numeric patterns applies first match", functi
 end)
 
 test("parse_csv_line happy path with detail", function()
-  local status, path, detail = M.parse_csv_line("FAIL,test/language/expressions/addition/S11.6.1_A1.js,expected true got false")
+  local status, path, detail = M.parse_csv_line(
+    "FAIL,test/language/expressions/addition/S11.6.1_A1.js,expected true got false"
+  )
   assert_eq(status, "FAIL")
   assert_eq(path, "test/language/expressions/addition/S11.6.1_A1.js")
   assert_eq(detail, "expected true got false")
 end)
 
 test("parse_csv_line no detail", function()
-  local status, path, detail = M.parse_csv_line("SKIP,test/language/expressions/addition/S11.6.1_A2.js")
+  local status, path, detail =
+    M.parse_csv_line("SKIP,test/language/expressions/addition/S11.6.1_A2.js")
   assert_eq(status, "SKIP")
   assert_eq(path, "test/language/expressions/addition/S11.6.1_A2.js")
   assert_eq(detail, "")
@@ -51,4 +54,39 @@ end)
 
 test("compute_group_key without directory", function()
   assert_eq(M.compute_group_key("bar1.js"), "bar")
+end)
+
+test("require does not invoke main when arg[1] is non-empty", function()
+  local cmd = 'LUA_PATH="src/?.lua;;" lua -e '
+    .. "'"
+    .. 'arg = { [0] = "some_other_script.lua", [1] = "-v" };'
+    .. 'local ok, err = pcall(require, "test.test262.triage");'
+    .. "io.write(tostring(ok));"
+    .. "io.flush()"
+    .. "'"
+  local handle = io.popen(cmd .. " 2>&1")
+  local result = handle:read("*a")
+  handle:close()
+  assert_eq(
+    result,
+    "true",
+    "require triage with arg[1]='-v' should not error: " .. tostring(result)
+  )
+end)
+
+test("main still runs when executed directly", function()
+  local tmp = os.tmpname()
+  local f = io.open(tmp, "w")
+  f:write("PASS,test/foo.js,detail\n")
+  f:close()
+  local cmd = 'LUA_PATH="src/?.lua;;" lua test/test262/triage.lua ' .. tmp .. " 2>&1"
+  local handle = io.popen(cmd)
+  local result = handle:read("*a")
+  handle:close()
+  os.remove(tmp)
+  assert_eq(
+    result:find("no failures") ~= nil,
+    true,
+    "triage CLI should report no failures: " .. tostring(result)
+  )
 end)
