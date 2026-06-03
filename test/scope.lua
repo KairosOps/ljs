@@ -122,6 +122,37 @@ test("declare: let then var in same scope returns error", function()
   assert_eq(err:match("duplicate lexical declaration") ~= nil, true)
 end)
 
+test("declare: var merges with existing param", function()
+  local s = scope.new("function")
+  local param_node = { type = "Identifier", id = 1 }
+  local var_node = { type = "VariableDeclarator", id = 2 }
+  scope.declare(s, "a", "param", param_node)
+  local b = scope.declare(s, "a", "var", var_node)
+  assert(b ~= nil, "expected binding, got nil")
+  assert_eq(b.kind, "param")
+  assert_eq(b.node, param_node)
+end)
+
+test("declare: var merges with existing function", function()
+  local s = scope.new("global")
+  local fn_node = { type = "FunctionDeclaration", id = 1 }
+  local var_node = { type = "VariableDeclarator", id = 2 }
+  scope.declare(s, "f", "function", fn_node)
+  local b = scope.declare(s, "f", "var", var_node)
+  assert(b ~= nil, "expected binding, got nil")
+  assert_eq(b.kind, "function")
+  assert_eq(b.node, fn_node)
+end)
+
+test("declare: param rejects duplicate let", function()
+  local s = scope.new("function")
+  local node = { type = "Identifier" }
+  scope.declare(s, "x", "param", node)
+  local b, err = scope.declare(s, "x", "let", node)
+  assert_eq(b, nil)
+  assert(err ~= nil, "expected error message, got nil")
+end)
+
 test("resolve: finds binding in same scope", function()
   local s = scope.new("global")
   scope.declare(s, "x", "var", { type = "VariableDeclarator" })
@@ -231,4 +262,15 @@ test("declare: hoisted field defaults to false", function()
   local b = scope.declare(s, "x", "var", { type = "VariableDeclarator" })
   assert(b ~= nil, "expected binding, got nil")
   assert_eq(b.hoisted, false)
+end)
+
+test("new: stores optional AST node reference", function()
+  local node = { type = "Program" }
+  local s = scope.new("global", nil, node)
+  assert_eq(s.node, node)
+end)
+
+test("new: node defaults to nil when not provided", function()
+  local s = scope.new("global")
+  assert_eq(s.node, nil)
 end)

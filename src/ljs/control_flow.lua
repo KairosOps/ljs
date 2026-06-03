@@ -9,6 +9,7 @@ local M = {}
 
 local ast = require("ljs.ast")
 local cg = require("ljs.codegen")
+local scope = require("ljs.scope")
 
 local DUMMY_TOKEN = { line = 0, col = 0 }
 
@@ -155,32 +156,7 @@ function M.references_identifier(node, name)
   return false
 end
 
-function M.extract_binding_names(target, out)
-  out = out or {}
-  if not target then
-    return out
-  end
-  if target.type == ast.TYPE_IDENTIFIER then
-    out[#out + 1] = target.name
-  elseif target.type == ast.TYPE_OBJECT_PATTERN then
-    for _, prop in ipairs(target.properties) do
-      if prop.type == ast.TYPE_REST_ELEMENT then
-        M.extract_binding_names(prop.argument, out)
-      else
-        M.extract_binding_names(prop.value, out)
-      end
-    end
-  elseif target.type == ast.TYPE_ARRAY_PATTERN then
-    for _, elem in ipairs(target.elements) do
-      M.extract_binding_names(elem, out)
-    end
-  elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
-    M.extract_binding_names(target.left, out)
-  elseif target.type == ast.TYPE_REST_ELEMENT then
-    M.extract_binding_names(target.argument, out)
-  end
-  return out
-end
+M.extract_binding_names = scope.extract_binding_names
 
 function M.check_sequential_tdz(pattern, not_initialized)
   if not pattern or type(pattern) ~= "table" then
