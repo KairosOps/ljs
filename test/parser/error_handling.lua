@@ -533,3 +533,51 @@ test("all AST nodes have a type field for diverse programs", function()
     assert_all_nodes_typed(src)
   end
 end)
+
+-- ============================================================================
+-- ASI RESTRICTED PRODUCTION: break/continue labels
+-- ECMA-262 §14.8/§14.9: break/continue [no LineTerminator here] LabelIdentifier
+-- A LineTerminator between the keyword and label triggers ASI.
+-- ============================================================================
+
+test("break\\nlabel is bare break (ASI restricted production)", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("label1: while(true) { break\nlabel1 }")
+  local block = ast.body[1].body.body.body
+  assert_eq(#block, 2, "should have break + expression statement")
+  assert_eq(block[1].type, "BreakStatement")
+  assert(block[1].label == nil, "break should have no label")
+  assert_eq(block[2].type, "ExpressionStatement")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("continue\\nlabel is bare continue (ASI restricted production)", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("label1: for(;;) { continue\nlabel1 }")
+  local block = ast.body[1].body.body.body
+  assert_eq(#block, 2, "should have continue + expression statement")
+  assert_eq(block[1].type, "ContinueStatement")
+  assert(block[1].label == nil, "continue should have no label")
+  assert_eq(block[2].type, "ExpressionStatement")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("break label on same line still consumes label", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("label1: while(true) { break label1 }")
+  local block = ast.body[1].body.body.body
+  assert_eq(#block, 1, "should have only break statement")
+  assert_eq(block[1].type, "BreakStatement")
+  assert_eq(block[1].label, "label1")
+  ---@diagnostic enable: need-check-nil
+end)
+
+test("continue label on same line still consumes label", function()
+  ---@diagnostic disable: need-check-nil
+  local ast = parser.parse("label1: for(;;) { continue label1 }")
+  local block = ast.body[1].body.body.body
+  assert_eq(#block, 1, "should have only continue statement")
+  assert_eq(block[1].type, "ContinueStatement")
+  assert_eq(block[1].label, "label1")
+  ---@diagnostic enable: need-check-nil
+end)

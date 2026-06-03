@@ -1034,7 +1034,7 @@ end
 function P.break_statement(stream)
   local kw = stream.consume(TOKEN.BREAK)
   local label
-  if stream.is(TOKEN.IDENTIFIER) then
+  if stream.is(TOKEN.IDENTIFIER) and not line_terminator_before(stream, kw) then
     label = stream.peek().value
     if not label_find(label) then
       parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
@@ -1057,7 +1057,7 @@ function P.continue_statement(stream)
     parse_error("continue not allowed outside of loop", kw.line, kw.col)
   end
   local label
-  if stream.is(TOKEN.IDENTIFIER) then
+  if stream.is(TOKEN.IDENTIFIER) and not line_terminator_before(stream, kw) then
     label = stream.peek().value
     if not label_find(label) then
       parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
