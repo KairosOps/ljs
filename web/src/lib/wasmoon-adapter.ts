@@ -59,23 +59,56 @@ export class WasmoonAdapter implements LuaVM {
     await this.factory.mountFile("ljs/control_flow.lua", ljsControlFlowSource);
     await this.factory.mountFile("ljs/utf8.lua", ljsUtf8Source);
     await this.factory.mountFile("ljs/runtime/array.lua", runtimeArraySource);
-    await this.factory.mountFile("ljs/runtime/helpers/arguments.lua", runtimeHelpersArgumentsSource);
-    await this.factory.mountFile("ljs/runtime/helpers/arithmetic.lua", runtimeHelpersArithmeticSource);
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/arguments.lua",
+      runtimeHelpersArgumentsSource,
+    );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/arithmetic.lua",
+      runtimeHelpersArithmeticSource,
+    );
     await this.factory.mountFile("ljs/runtime/helpers/bitwise.lua", runtimeHelpersBitwiseSource);
     await this.factory.mountFile("ljs/runtime/helpers/call.lua", runtimeHelpersCallSource);
     await this.factory.mountFile("ljs/runtime/helpers/coerce.lua", runtimeHelpersCoerceSource);
-    await this.factory.mountFile("ljs/runtime/helpers/comparison.lua", runtimeHelpersComparisonSource);
-    await this.factory.mountFile("ljs/runtime/helpers/construct.lua", runtimeHelpersConstructSource);
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/comparison.lua",
+      runtimeHelpersComparisonSource,
+    );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/construct.lua",
+      runtimeHelpersConstructSource,
+    );
     await this.factory.mountFile("ljs/runtime/helpers/errors.lua", runtimeHelpersErrorsSource);
-    await this.factory.mountFile("ljs/runtime/helpers/function_wrap.lua", runtimeHelpersFunctionWrapSource);
-    await this.factory.mountFile("ljs/runtime/helpers/instanceof.lua", runtimeHelpersInstanceofSource);
-    await this.factory.mountFile("ljs/runtime/helpers/introspect.lua", runtimeHelpersIntrospectSource);
-    await this.factory.mountFile("ljs/runtime/helpers/iteration.lua", runtimeHelpersIterationSource);
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/function_wrap.lua",
+      runtimeHelpersFunctionWrapSource,
+    );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/instanceof.lua",
+      runtimeHelpersInstanceofSource,
+    );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/introspect.lua",
+      runtimeHelpersIntrospectSource,
+    );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/iteration.lua",
+      runtimeHelpersIterationSource,
+    );
     await this.factory.mountFile("ljs/runtime/helpers/property.lua", runtimeHelpersPropertySource);
-    await this.factory.mountFile("ljs/runtime/helpers/prototype.lua", runtimeHelpersPrototypeSource);
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/prototype.lua",
+      runtimeHelpersPrototypeSource,
+    );
     await this.factory.mountFile("ljs/runtime/helpers/super.lua", runtimeHelpersSuperSource);
-    await this.factory.mountFile("ljs/runtime/helpers/to_primitive.lua", runtimeHelpersToPrimitiveSource);
-    await this.factory.mountFile("ljs/runtime/helpers/type_check.lua", runtimeHelpersTypeCheckSource);
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/to_primitive.lua",
+      runtimeHelpersToPrimitiveSource,
+    );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/type_check.lua",
+      runtimeHelpersTypeCheckSource,
+    );
     await this.factory.mountFile("ljs/runtime/boolean.lua", runtimeBooleanSource);
     await this.factory.mountFile("ljs/runtime/console.lua", runtimeConsoleSource);
     await this.factory.mountFile("ljs/runtime/error.lua", runtimeErrorSource);
