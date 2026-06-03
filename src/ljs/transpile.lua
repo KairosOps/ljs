@@ -1916,6 +1916,12 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
+  local needs_arguments = body_references_arguments(fn_node.body)
+    and not has_arguments_param
+    and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  if needs_arguments then
+    scope_declare(ctx, "arguments", "let")
+  end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
   if needs_varargs then
@@ -1983,11 +1989,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       preamble = preamble .. line
     end
   end
-  if
-    body_references_arguments(fn_node.body)
-    and not has_arguments_param
-    and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
+  if needs_arguments then
     preamble = preamble
       .. cg.local_decl(
         "arguments",
