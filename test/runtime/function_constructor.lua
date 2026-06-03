@@ -10,3 +10,55 @@ end)
 test("Function constructor: single param", function()
   assert_eq(eval_js([[Function("a", "return a + 1")(2)]]), 3)
 end)
+
+test("Function constructor: comma-separated params in single arg", function()
+  assert_eq(eval_js([[Function("a, b", "return a + b")(1, 2)]]), 3)
+end)
+
+test("Function constructor: multiple param args", function()
+  assert_eq(eval_js([[Function("a", "b", "return a + b")(3, 4)]]), 7)
+end)
+
+test("Function constructor: new keyword", function()
+  assert_eq(eval_js([[new Function("return 42")()]]), 42)
+end)
+
+test("Function constructor: no args returns undefined", function()
+  assert_eq(exec_js([[return Function()() === undefined;]]), true)
+end)
+
+test("Function constructor: empty body returns undefined", function()
+  assert_eq(exec_js([[return Function("")() === undefined;]]), true)
+end)
+
+test("Function constructor: Function.length is 1", function()
+  assert_eq(eval_js([[Function.length]]), 1)
+end)
+
+test("Function constructor: typeof Function is function", function()
+  assert_eq(eval_js([[typeof Function]]), "function")
+end)
+
+test("Function constructor: result is instanceof Function", function()
+  assert_eq(eval_js([[Function("return 1") instanceof Function]]), true)
+end)
+
+test("Function constructor: result inherits Function.prototype methods", function()
+  assert_eq(eval_js([[typeof Function("return 1").call]]), "function")
+  assert_eq(eval_js([[typeof Function("return 1").apply]]), "function")
+  assert_eq(eval_js([[typeof Function("return 1").bind]]), "function")
+end)
+
+test("Function constructor: SyntaxError on invalid body", function()
+  local ok, _ = pcall(function()
+    exec_js([[Function("return {")]])
+  end)
+  assert(not ok, "expected SyntaxError for invalid body")
+end)
+
+test("Function constructor: SyntaxError on invalid params", function()
+  local ok, _ = pcall(function()
+    exec_js([[Function("123bad", "return 1")]])
+  end)
+  assert(not ok, "expected SyntaxError for invalid params")
+end)
