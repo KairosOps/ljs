@@ -1925,7 +1925,16 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
   if fn_node.name and callee_ref then
-    preamble = preamble .. cg.local_decl(cg.mangle_ident(fn_node.name), callee_ref, indent + 1)
+    local shadowed = false
+    for _, p in ipairs(fn_node.params) do
+      if param_name(p) == fn_node.name then
+        shadowed = true
+        break
+      end
+    end
+    if not shadowed then
+      preamble = preamble .. cg.local_decl(cg.mangle_ident(fn_node.name), callee_ref, indent + 1)
+    end
   end
   if needs_varargs then
     for i, p in ipairs(fn_node.params) do

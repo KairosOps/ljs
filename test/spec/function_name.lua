@@ -168,3 +168,29 @@ test("named function expression self-reference with arguments", function()
   ]])
   assert_eq(out, "true\n")
 end)
+
+test("param shadows function name binding", function()
+  local out = run_js([[
+    console.log((function f(f) { return typeof f; })(42));
+  ]])
+  assert_eq(out, "number\n")
+end)
+
+test("named function expression recursion via name", function()
+  local out = run_js([[
+    console.log((function f(n) { return n > 0 ? f(n-1) + 1 : 0; })(5));
+  ]])
+  assert_eq(out, "5\n")
+end)
+
+test("nested named function expressions", function()
+  local out = run_js([[
+    var result = (function outer(a) {
+      return (function inner(b) {
+        return a + b + (inner === inner ? 1 : 0);
+      })(2);
+    })(3);
+    console.log(result);
+  ]])
+  assert_eq(out, "6\n")
+end)
