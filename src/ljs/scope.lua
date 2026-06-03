@@ -6,7 +6,7 @@
 ---   var declarations hoist to the nearest var-scoped container (function/global/module).
 ---   let/const are block-scoped with duplicate-rejection semantics (§14.3).
 ---
---- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type.
+--- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type, check_undeclared, DEFAULT_GLOBALS.
 
 local M = {}
 
@@ -51,6 +51,7 @@ function M.new(scope_type, parent, ast_node)
     node = ast_node,
     bindings = {},
     children = {},
+    references = {},
   }
 end
 
@@ -185,7 +186,7 @@ local function is_function_body_block(node, parent)
   return false
 end
 
-local function walk(node, current_scope, parent_node)
+local function walk(node, current_scope, parent_node, opts)
   if not node or type(node) ~= "table" then
     return
   end
@@ -500,8 +501,28 @@ local function walk(node, current_scope, parent_node)
     return
   end
 
-  if t == "DeleteExpression" or t == "TypeofExpression" or t == "VoidExpression" then
+  if t == "VoidExpression" then
     walk(node.argument, current_scope, node)
+    return
+  end
+
+  if t == "DeleteExpression" then
+    local child_opts = {}
+    for k, v in pairs(opts or {}) do
+      child_opts[k] = v
+    end
+    child_opts.in_delete = true
+    walk(node.argument, current_scope, node, child_opts)
+    return
+  end
+
+  if t == "TypeofExpression" then
+    local child_opts = {}
+    for k, v in pairs(opts or {}) do
+      child_opts[k] = v
+    end
+    child_opts.in_typeof = true
+    walk(node.argument, current_scope, node, child_opts)
     return
   end
 
@@ -517,8 +538,34 @@ local function walk(node, current_scope, parent_node)
   end
 
   if t == "AssignmentPattern" then
-    walk(node.left, current_scope, node)
-    walk(node.right, current_scope, node)
+    walk(node.left, current_scope, node, opts)
+    walk(node.right, current_scope, node, opts)
+    return
+  end
+
+  if t == "Identifier" then
+    if parent_node then
+      if
+        parent_node.type == "MemberExpression"
+        and parent_node.property == node
+        and not parent_node.computed
+      then
+        return
+      end
+      if
+        parent_node.type == "Property"
+        and parent_node.key == node
+        and not parent_node.computed
+      then
+        return
+      end
+    end
+    current_scope.references[#current_scope.references + 1] = {
+      name = node.name,
+      node = node,
+      in_typeof = opts and opts.in_typeof or false,
+      in_delete = opts and opts.in_delete or false,
+    }
     return
   end
 end
@@ -530,6 +577,81 @@ function M.build(ast)
   local root = M.new("global", nil, ast)
   walk(ast, root, nil)
   return root
+end
+
+M.DEFAULT_GLOBALS = {
+  Error = true,
+  TypeError = true,
+  RangeError = true,
+  SyntaxError = true,
+  ReferenceError = true,
+  EvalError = true,
+  URIError = true,
+  NaN = true,
+  Infinity = true,
+  undefined = true,
+  parseFloat = true,
+  parseInt = true,
+  isNaN = true,
+  isFinite = true,
+  Math = true,
+  console = true,
+  JSON = true,
+  Object = true,
+  Function = true,
+  Array = true,
+  Number = true,
+  String = true,
+  Boolean = true,
+  require = true,
+  print = true,
+  tostring = true,
+  tonumber = true,
+  type = true,
+  pairs = true,
+  ipairs = true,
+  pcall = true,
+  error = true,
+  select = true,
+  unpack = true,
+  rawget = true,
+  rawset = true,
+  setmetatable = true,
+  getmetatable = true,
+  table = true,
+  string = true,
+  math = true,
+  coroutine = true,
+  io = true,
+  os = true,
+  debug = true,
+  _VERSION = true,
+  arg = true,
+}
+
+function M.check_undeclared(root, opts)
+  opts = opts or {}
+  local globals = opts.globals or M.DEFAULT_GLOBALS
+  local undeclared = {}
+  local function visit(scope)
+    for _, ref in ipairs(scope.references) do
+      if not ref.in_typeof and not ref.in_delete then
+        local binding = M.resolve(scope, ref.name)
+        if not binding and not globals[ref.name] then
+          undeclared[#undeclared + 1] = {
+            name = ref.name,
+            node = ref.node,
+            scope = scope,
+          }
+        end
+      end
+    end
+    for _, child in ipairs(scope.children) do
+      visit(child)
+    end
+  end
+  visit(root)
+  return undeclared
 end
 
 return M

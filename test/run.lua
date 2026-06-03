@@ -45,6 +45,8 @@ describe("scope", "test.scope")
 
 describe("scope_builder", "test.scope_builder")
 
+describe("scope_undeclared", "test.scope_undeclared")
+
 describe("codegen", "test.codegen")
 
 describe("public_api", "test.public_api")
