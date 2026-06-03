@@ -1630,9 +1630,14 @@ local function scope_lookup(ctx, name)
 end
 
 local function check_assign(ctx, name)
-  if scope_lookup(ctx, name) == "const" then
+  local kind = scope_lookup(ctx, name)
+  if kind == "const" then
     error("TypeError: Assignment to constant variable '" .. name .. "'", 0)
   end
+  if kind == "immutable_fn" then
+    return false
+  end
+  return true
 end
 
 -- gen[node_type] handles expression-context emission.
@@ -1900,7 +1905,11 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
   end
   if fn_node.name then
-    scope_declare(ctx, fn_node.name, "let")
+    if fn_node.type == ast.TYPE_FUNCTION_EXPRESSION then
+      scope_declare(ctx, fn_node.name, "immutable_fn")
+    else
+      scope_declare(ctx, fn_node.name, "let")
+    end
   end
   local has_arguments_param = false
   for _, p in ipairs(fn_node.params) do
@@ -2385,8 +2394,9 @@ local emit_assign_binding
 
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, target.name)
-    out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
+    if check_assign(ctx, target.name) then
+      out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
+    end
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
     local obj = emit(target.object, indent, ctx)
     local is_proto = is_proto_member(target)
@@ -3277,8 +3287,9 @@ local emit_ref_inits
 --- Handles member expression LHS (via member_ref) and simple identifier LHS.
 local function emit_compound_expr(node, indent, ctx)
   local lhs = node.left
+  local can_assign = true
   if lhs.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, lhs.name)
+    can_assign = check_assign(ctx, lhs.name)
   end
   local refs = { build_member_ref(lhs, indent, ctx) }
   local inner_ref = refs[#refs]
@@ -3297,7 +3308,6 @@ local function emit_compound_expr(node, indent, ctx)
   if helper then
     value = cg.call(helper, { inner_val, right_val })
   else
-    -- %= case
     value = cg.call("_ljs_mod", {
       cg.call("_ljs_to_number", { inner_val }),
       cg.call("_ljs_to_number", { right_val }),
@@ -3307,8 +3317,10 @@ local function emit_compound_expr(node, indent, ctx)
   local stmts = {}
   emit_ref_inits(refs, stmts)
   stmts[#stmts + 1] = cg.local_inline(vtmp, value)
-  for i = #refs, 1, -1 do
-    stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), vtmp)
+  if can_assign then
+    for i = #refs, 1, -1 do
+      stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), vtmp)
+    end
   end
   stmts[#stmts + 1] = cg.return_inline(vtmp)
   return cg.iife(stmts)
@@ -3345,9 +3357,12 @@ gen.BinaryExpression = function(node, indent, ctx)
         targets[#targets + 1] = current.left
         current = current.right
       end
-      for _, lhs in ipairs(targets) do
+      local can_assign = {}
+      for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          check_assign(ctx, lhs.name)
+          can_assign[i] = check_assign(ctx, lhs.name)
+        else
+          can_assign[i] = true
         end
       end
       local refs = {}
@@ -3368,8 +3383,10 @@ gen.BinaryExpression = function(node, indent, ctx)
       local tmp = fresh_tmp()
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
       for i = #refs, 1, -1 do
-        local r = refs[i]
-        stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+        if can_assign[i] then
+          local r = refs[i]
+          stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+        end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
       return cg.iife(stmts)
@@ -3378,9 +3395,12 @@ gen.BinaryExpression = function(node, indent, ctx)
       -- Per §13.15.2: evaluate LHS refs outer→inner, compute value,
       -- then PutValue inner→outer (reverse of evaluation order)
       local targets = { node.left, node.right.left }
-      for _, lhs in ipairs(targets) do
+      local can_assign = {}
+      for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          check_assign(ctx, lhs.name)
+          can_assign[i] = check_assign(ctx, lhs.name)
+        else
+          can_assign[i] = true
         end
       end
       local refs = {}
@@ -3404,15 +3424,18 @@ gen.BinaryExpression = function(node, indent, ctx)
       emit_ref_inits(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
       for i = #refs, 1, -1 do
-        stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), tmp)
+        if can_assign[i] then
+          stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), tmp)
+        end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
       return cg.iife(stmts)
     end
   end
+  local ident_can_assign = true
   if node.left.type == ast.TYPE_IDENTIFIER then
     if op == "=" or COMPOUND_OPS[op] or op == "%=" then
-      check_assign(ctx, node.left.name)
+      ident_can_assign = check_assign(ctx, node.left.name)
     end
   end
   if op == "=" and node.left.type == ast.TYPE_MEMBER_EXPRESSION then
@@ -3437,6 +3460,9 @@ gen.BinaryExpression = function(node, indent, ctx)
   end
   local compound_helper = COMPOUND_OPS[op]
   if compound_helper then
+    if not ident_can_assign then
+      return emit_compound_expr(node, indent, ctx)
+    end
     if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
@@ -3444,6 +3470,9 @@ gen.BinaryExpression = function(node, indent, ctx)
     end
   end
   if op == "%=" then
+    if not ident_can_assign then
+      return emit_compound_expr(node, indent, ctx)
+    end
     if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
@@ -3457,11 +3486,15 @@ gen.BinaryExpression = function(node, indent, ctx)
       )
     end
   end
-  -- Direct mappings
   if op == "=" then
+    if not ident_can_assign then
+      local tmp = fresh_tmp()
+      return cg.iife({
+        cg.local_inline(tmp, right),
+        cg.return_inline(tmp),
+      })
+    end
     if ctx.force_expr then
-      -- For assignment in expression context, wrap in IIFE
-      -- Store the right value, assign to left, and return it
       local tmp = fresh_tmp()
       return cg.iife({
         cg.local_inline(tmp, right),
@@ -3655,8 +3688,9 @@ end
 -- Expression-context ++/--: wrapped in IIFE to return the value.
 -- Prefix returns the new value; postfix saves old value, increments, returns old.
 gen.UpdateExpression = function(node, indent, ctx)
+  local can_assign = true
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, node.argument.name)
+    can_assign = check_assign(ctx, node.argument.name)
   end
   local arg = emit(node.argument, indent, ctx)
   local val
@@ -3664,6 +3698,12 @@ gen.UpdateExpression = function(node, indent, ctx)
     val = cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")
   else
     val = cg.call("_ljs_sub", { arg, "1" })
+  end
+  if not can_assign then
+    if node.prefix then
+      return val
+    end
+    return cg.call("_ljs_to_number", { arg })
   end
   if node.prefix then
     return cg.iife({ cg.binop("=", arg, val), cg.return_inline(arg) })
@@ -3948,7 +3988,9 @@ end
 -- Statement-context ++/--: direct assignment, no IIFE needed.
 gen_stmt.UpdateExpression = function(node, indent, ctx)
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    check_assign(ctx, node.argument.name)
+    if not check_assign(ctx, node.argument.name) then
+      return ""
+    end
   end
   local arg = emit(node.argument, indent, ctx)
   if node.operator == "++" then
