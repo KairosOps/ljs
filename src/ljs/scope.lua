@@ -49,4 +49,16 @@ function M.declare(self, name, kind, node)
   return binding
 end
 
+function M.resolve(self, name)
+  local current = self
+  while current do
+    local binding = current.bindings[name]
+    if binding then
+      return binding
+    end
+    current = current.parent
+  end
+  return nil
+end
+
 return M
