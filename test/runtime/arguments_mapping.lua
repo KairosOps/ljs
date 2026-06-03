@@ -152,6 +152,15 @@ test("arguments.hasOwnProperty('callee') for anonymous IIFE", function()
   )
 end)
 
+test("arguments.callee is writable", function()
+  assert_eq(
+    exec_js([[
+      return (function() { arguments.callee = 42; return arguments.callee; })()
+    ]]),
+    42
+  )
+end)
+
 test("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[
