@@ -167,7 +167,7 @@ test("parser: expected case or default in switch", function()
 end)
 
 test("parser: arrow function with non-identifier param", function()
-  check_parse_err("(a, 1) => x", "Arrow function parameters", 1, 5, "arrow non-ident")
+  check_parse_err("(a, 1) => x", "Expected Identifier", 1, 5, "arrow non-ident")
 end)
 
 test("parser: bare arrow token", function()
