@@ -71,3 +71,55 @@ end)
 test("self-reference: let x = x + 1 errors", function()
   assert_tdz_error("let x = x + 1;", "x")
 end)
+
+test("destructure: let {x = x} = {} errors", function()
+  assert_tdz_error("let {x = x} = {};", "x")
+end)
+
+test("destructure: let [x = x] = [] errors", function()
+  assert_tdz_error("let [x = x] = [];", "x")
+end)
+
+test("destructure: let {x = y, y = 1} = {} errors", function()
+  assert_tdz_error("let {x = y, y = 1} = {};", "y")
+end)
+
+test("destructure: let {y = 1, x = y} = {} is fine", function()
+  assert_tdz_ok("let {y = 1, x = y} = {};")
+end)
+
+test("destructure: let [y = 1, x = y] = [] is fine", function()
+  assert_tdz_ok("let [y = 1, x = y] = [];")
+end)
+
+test("destructure: let {x = 1} = {} is fine", function()
+  assert_tdz_ok("let {x = 1} = {};")
+end)
+
+test("destructure: let {x = y} = {} is fine", function()
+  assert_tdz_ok("let {x = y} = {};")
+end)
+
+test("destructure: let {y = x} = {}, x = 1 errors", function()
+  assert_tdz_error("let {y = x} = {}, x = 1;", "x")
+end)
+
+test("destructure: let x = 1, {y = x} = {} is fine", function()
+  assert_tdz_ok("let x = 1, {y = x} = {};")
+end)
+
+test("destructure: let {a = 1, b = a, c = b} = {} is fine", function()
+  assert_tdz_ok("let {a = 1, b = a, c = b} = {};")
+end)
+
+test("destructure: let {x: {y = y}} = {x: {}} errors", function()
+  assert_tdz_error("let {x: {y = y}} = {x: {}};", "y")
+end)
+
+test("destructure: let {c = 1, a: {b = c}} = {a: {}} is fine", function()
+  assert_tdz_ok("let {c = 1, a: {b = c}} = {a: {}};")
+end)
+
+test("destructure: let {a: {b = c}, c = 1} = {a: {}} errors", function()
+  assert_tdz_error("let {a: {b = c}, c = 1} = {a: {}};", "c")
+end)
