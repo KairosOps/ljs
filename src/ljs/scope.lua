@@ -6,7 +6,7 @@
 ---   var declarations hoist to the nearest var-scoped container (function/global/module).
 ---   let/const are block-scoped with duplicate-rejection semantics (§14.3).
 ---
---- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type.
+--- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type, check_undeclared, DEFAULT_GLOBALS.
 
 local M = {}
 
