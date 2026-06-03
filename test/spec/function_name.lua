@@ -194,3 +194,45 @@ test("nested named function expressions", function()
   ]])
   assert_eq(out, "6\n")
 end)
+
+test("named fn expr: assignment to name silently fails (sloppy)", function()
+  local out = run_js([[
+    console.log((function f() { f = 123; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: assignment returns RHS even though binding unchanged", function()
+  local out = run_js([[
+    console.log((function f() { return f = 123; })());
+  ]])
+  assert_eq(out, "123\n")
+end)
+
+test("named fn expr: multiple assignments all fail", function()
+  local out = run_js([[
+    console.log((function f() { f = 1; f = 2; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: compound assignment silently fails", function()
+  local out = run_js([[
+    console.log((function f() { f += 1; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: postfix update silently fails", function()
+  local out = run_js([[
+    console.log((function f() { f++; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
+
+test("named fn expr: prefix update silently fails", function()
+  local out = run_js([[
+    console.log((function f() { ++f; return typeof f; })());
+  ]])
+  assert_eq(out, "function\n")
+end)
