@@ -62,3 +62,21 @@ test("Function constructor: SyntaxError on invalid params", function()
   end)
   assert(not ok, "expected SyntaxError for invalid params")
 end)
+
+test("Function constructor: runtime globals access in dynamic function", function()
+  assert_eq(eval_js([[Function("return typeof parseInt")()]]), "function")
+  assert_eq(eval_js([[Function("return typeof isNaN")()]]), "function")
+  assert_eq(eval_js([[Function("return typeof NaN")()]]), "number")
+end)
+
+test("Function constructor: Function self-reference", function()
+  assert_eq(eval_js([[Function("return typeof Function")()]]), "function")
+end)
+
+test("Function constructor: new with this", function()
+  assert_eq(eval_js([[(new (Function("this.x = 1"))()).x]]), 1)
+end)
+
+test("Function constructor: Function.prototype.constructor === Function", function()
+  assert_eq(eval_js([[Function.prototype.constructor === Function]]), true)
+end)

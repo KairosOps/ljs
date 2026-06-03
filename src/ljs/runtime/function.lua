@@ -87,7 +87,9 @@ setmetatable(_ljs_function_prototype, {
 })
 
 local _ljs_dynamic_env
-local Function = _ljs_ctor(function(_ljs_this, ...)
+local _ljs_populate_dynamic_env
+local Function
+Function = _ljs_ctor(function(_ljs_this, ...)
   local args = { ... }
   local n = select("#", ...)
   local body_str = ""
@@ -111,95 +113,7 @@ local Function = _ljs_ctor(function(_ljs_this, ...)
   local transpile = require("ljs.transpile")
   local lua_code = transpile.emit(ast)
   if not _ljs_dynamic_env then
-    _ljs_dynamic_env = setmetatable({
-      _ljs_undefined = _ljs_undefined,
-      _ljs_null = _ljs_null,
-      _ljs_arrow_this = _ljs_arrow_this,
-      _ljs_object_prototype = _ljs_object_prototype,
-      _ljs_function_prototype = _ljs_function_prototype,
-      _ljs_is_undef = _ljs_is_undef,
-      _ljs_is_nilish = _ljs_is_nilish,
-      _ljs_type_error = _ljs_type_error,
-      _ljs_range_error = _ljs_range_error,
-      _ljs_require_object_coercible = _ljs_require_object_coercible,
-      _ljs_to_primitive = _ljs_to_primitive,
-      _ljs_to_number = _ljs_to_number,
-      _ljs_to_int32 = _ljs_to_int32,
-      _ljs_to_float = _ljs_to_float,
-      _ljs_neg = _ljs_neg,
-      _ljs_to_boolean = _ljs_to_boolean,
-      _ljs_fn = _ljs_fn,
-      _ljs_to_object = _ljs_to_object,
-      _ljs_iter_string = _ljs_iter_string,
-      _ljs_tostring = _ljs_tostring,
-      _ljs_add = _ljs_add,
-      _ljs_sub = _ljs_sub,
-      _ljs_mul = _ljs_mul,
-      _ljs_div = _ljs_div,
-      _ljs_pow = _ljs_pow,
-      _ljs_bnot = _ljs_bnot,
-      _ljs_band = _ljs_band,
-      _ljs_bor = _ljs_bor,
-      _ljs_bxor = _ljs_bxor,
-      _ljs_shl = _ljs_shl,
-      _ljs_shr = _ljs_shr,
-      _ljs_usr = _ljs_usr,
-      _ljs_mod = _ljs_mod,
-      _ljs_typeof = _ljs_typeof,
-      _ljs_is_function = _ljs_is_function,
-      _ljs_is_constructor = _ljs_is_constructor,
-      _ljs_value_repr = _ljs_value_repr,
-      _ljs_call = _ljs_call,
-      _ljs_call_member = _ljs_call_member,
-      _ljs_get_proto = _ljs_get_proto,
-      _ljs_set_proto = _ljs_set_proto,
-      _ljs_object = _ljs_object,
-      _ljs_object_create = _ljs_object_create,
-      _ljs_ctor = _ljs_ctor,
-      _ljs_new = _ljs_new,
-      _ljs_arr_lit = _ljs_arr_lit,
-      _ljs_arguments = _ljs_arguments,
-      _ljs_call_this = _ljs_call_this,
-      _ljs_instanceof = _ljs_instanceof,
-      _ljs_for_in_keys = _ljs_for_in_keys,
-      _ljs_str_to_num = _ljs_str_to_num,
-      _ljs_super_call = _ljs_super_call,
-      _ljs_spread_build = _ljs_spread_build,
-      _ljs_unpack = _ljs_unpack,
-      _ljs_rest = _ljs_rest,
-      _ljs_eq = _ljs_eq,
-      _ljs_strict_eq = _ljs_strict_eq,
-      _ljs_lt = _ljs_lt,
-      _ljs_gt = _ljs_gt,
-      _ljs_le = _ljs_le,
-      _ljs_ge = _ljs_ge,
-      _ljs_has_property = _ljs_has_property,
-      _ljs_index = _ljs_index,
-      TypeError = TypeError,
-      RangeError = RangeError,
-      SyntaxError = SyntaxError,
-      ReferenceError = ReferenceError,
-      EvalError = EvalError,
-      URIError = URIError,
-      Math = Math,
-      console = console,
-      JSON = JSON,
-      Object = Object,
-      Function = Function,
-      Array = Array,
-      Number = Number,
-      String = String,
-      Boolean = Boolean,
-      Error = Error,
-      parseFloat = parseFloat,
-      parseInt = parseInt,
-      isNaN = isNaN,
-      isFinite = isFinite,
-      NaN = NaN,
-      Infinity = Infinity,
-      undefined = _ljs_undefined,
-      null = _ljs_null,
-    }, { __index = _G })
+    _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end
   local fn, load_err = load(lua_code, "anonymous", "t", _ljs_dynamic_env)
   if not fn then
@@ -208,3 +122,4 @@ local Function = _ljs_ctor(function(_ljs_this, ...)
   return fn()
 end, "Function", 1)
 Function.prototype = _ljs_function_prototype
+_ljs_function_prototype.constructor = Function
