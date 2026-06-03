@@ -1681,6 +1681,10 @@ local function emit(node, indent, ctx)
   return gen[node.type](node, indent, ctx)
 end
 
+local function emit_test(node, indent, ctx)
+  return cg.call("_ljs_to_boolean", { emit(node, indent, ctx) })
+end
+
 --- Emit a sequence of statements, concatenating their output.
 -- @param stmts (table) Array of AST statement nodes
 -- @param indent (number) Current indentation level
@@ -2081,7 +2085,7 @@ end
 -- @param scopes (table) Transpilation context
 -- @return (string) test, (string) then_body, (table|nil) elseifs, (string|nil) else_body
 local function collect_if_chain(node, indent, ctx)
-  local test = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local test = emit_test(node.test, indent, ctx)
   local body = emit_controlled_body(node.consequent, indent, ctx)
   local elseifs = {}
   local else_body = nil
@@ -2091,7 +2095,7 @@ local function collect_if_chain(node, indent, ctx)
     if is_elseif_chain(alternate) then
       local inner = alternate.type == ast.TYPE_IF_STATEMENT and alternate or alternate.body[1]
       elseifs[#elseifs + 1] = {
-        test = cg.call("_ljs_to_boolean", { emit(inner.test, indent, ctx) }),
+        test = emit_test(inner.test, indent, ctx),
         body = emit_controlled_body(inner.consequent, indent, ctx),
       }
       alternate = inner.alternate
@@ -2851,7 +2855,7 @@ local function get_loop_labels(ctx)
 end
 
 gen.WhileStatement = function(node, indent, ctx)
-  local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local test_code = emit_test(node.test, indent, ctx)
   local cont_label = get_continue_label(ctx)
   local loop_labels = get_loop_labels(ctx)
   local need_continue = has_continue_for(node.body, loop_labels)
@@ -3006,8 +3010,7 @@ gen.ForStatement = function(node, indent, ctx)
   if node.init then
     parts[#parts + 1] = emit(node.init, indent, ctx)
   end
-  local test_code = node.test and cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
-    or "true"
+  local test_code = node.test and emit_test(node.test, indent, ctx) or "true"
   local cont_label = get_continue_label(ctx)
   local loop_labels = get_loop_labels(ctx)
   local has_cont = has_continue_for(node.body, loop_labels)
@@ -3700,7 +3703,7 @@ gen.UpdateExpression = function(node, indent, ctx)
 end
 
 gen.ConditionalExpression = function(node, indent, ctx)
-  local test_code = cg.call("_ljs_to_boolean", { emit(node.test, indent, ctx) })
+  local test_code = emit_test(node.test, indent, ctx)
   local expr_ctx = {}
   for k, v in pairs(ctx) do
     expr_ctx[k] = v
