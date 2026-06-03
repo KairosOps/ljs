@@ -123,6 +123,16 @@ test("mapped arguments: defineProperty nonconfigurable keeps value", function()
   )
 end)
 
+test("arguments.callee equals the function (declaration)", function()
+  assert_eq(
+    exec_js([[
+      function f() { return arguments.callee === f; }
+      return f();
+    ]]),
+    true
+  )
+end)
+
 test("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[
