@@ -132,22 +132,6 @@ local function label_pop_boundary()
   end
 end
 
-local ITERATION_TYPES = {
-  [ast.TYPE_FOR_STATEMENT] = true,
-  [ast.TYPE_WHILE_STATEMENT] = true,
-  [ast.TYPE_DO_WHILE_STATEMENT] = true,
-  [ast.TYPE_FOR_OF_STATEMENT] = true,
-  [ast.TYPE_FOR_IN_STATEMENT] = true,
-}
-
-local function labelled_body_is_iteration(body)
-  local node = body
-  while node.type == ast.TYPE_LABELLED_STATEMENT do
-    node = node.body
-  end
-  return ITERATION_TYPES[node.type] or false
-end
-
 local function walk_validate_continue_labels(node, label_chain)
   if not node or type(node) ~= "table" then
     return
@@ -165,7 +149,7 @@ local function walk_validate_continue_labels(node, label_chain)
       new_chain[#new_chain + 1] = l
     end
     new_chain[#new_chain + 1] =
-      { label = node.label, is_iteration = labelled_body_is_iteration(node.body) }
+      { label = node.label, is_iteration = ast.labelled_body_is_iteration(node.body) }
     walk_validate_continue_labels(node.body, new_chain)
     return
   end
