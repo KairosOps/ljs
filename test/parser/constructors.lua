@@ -157,6 +157,8 @@ end)
 -- parse errors
 -- ============================================================================
 
-test("new without identifier — error", function()
-  assert_parse_fail("new 42;", "Expected Identifier")
+test("new with number literal — parses as NewExpression", function()
+  assert_parse_ok("new 42;", {
+    A.expr_stmt(A.new_expr(A.num(42), {})),
+  })
 end)
