@@ -409,17 +409,25 @@ HELPERS._ljs_for_in_keys = [[local function _ljs_for_in_keys(obj)
         for i = 1, len do
           keys[#keys + 1] = tostring(i - 1)
         end
+        local descs = _ljs_prop_descs[obj]
         for k in pairs(obj) do
           if type(k) == "string" and k ~= "_ljs_string_data" then
-            keys[#keys + 1] = k
+            local d = descs and descs[k]
+            if not (d and d.enumerable == false) then
+              keys[#keys + 1] = k
+            end
           end
         end
         return keys
       end
     end
+    local descs = _ljs_prop_descs[obj]
     for k in pairs(obj) do
       if type(k) == "string" then
-        keys[#keys + 1] = k
+        local d = descs and descs[k]
+        if not (d and d.enumerable == false) then
+          keys[#keys + 1] = k
+        end
       end
     end
   end
@@ -622,11 +630,16 @@ end]]
 HELPERS._ljs_arguments = [[local function _ljs_arguments(callee, ...)
   local args = _ljs_object({})
   local n = select("#", ...)
-  args.length = n
   for i = 1, n do
     args[i] = select(i, ...)
   end
-  rawset(args, "callee", callee)
+  _ljs_set_desc(args, "length", {
+    value = n, writable = true, enumerable = false, configurable = true
+  })
+  _ljs_set_desc(args, "callee", {
+    value = callee, writable = true, enumerable = false, configurable = true
+  })
+  _ljs_install_descriptor_hooks(args)
   return args
 end]]
 
