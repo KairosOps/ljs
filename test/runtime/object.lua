@@ -734,6 +734,18 @@ test("(42).hasOwnProperty('toString') returns false (inherited)", function()
   assert_eq(exec_js("return (42).hasOwnProperty('toString');"), false)
 end)
 
+test("''.hasOwnProperty('length') returns true", function()
+  assert_eq(exec_js([[return "".hasOwnProperty("length");]]), true)
+end)
+
+test("''.hasOwnProperty('0') returns false", function()
+  assert_eq(exec_js([[return "".hasOwnProperty("0");]]), false)
+end)
+
+test("(42).hasOwnProperty('length') returns false", function()
+  assert_eq(exec_js("return (42).hasOwnProperty('length');"), false)
+end)
+
 -- ============================================================================
 -- Object.defineProperty
 -- ============================================================================
