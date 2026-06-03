@@ -1924,6 +1924,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
+  if fn_node.name and callee_ref then
+    preamble = preamble .. cg.local_decl(cg.mangle_ident(fn_node.name), callee_ref, indent + 1)
+  end
   if needs_varargs then
     for i, p in ipairs(fn_node.params) do
       local raw = param_name(p)
@@ -2765,7 +2768,8 @@ end
 
 gen.FunctionExpression = function(node, indent, ctx)
   local callee_ref
-  if not node.is_method and body_references_arguments(node.body) then
+  local fn_name_self_ref = node.name and references_identifier(node.body, node.name)
+  if not node.is_method and (body_references_arguments(node.body) or fn_name_self_ref) then
     callee_ref = fresh_tmp()
   end
   local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)
