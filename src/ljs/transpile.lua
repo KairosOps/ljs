@@ -689,8 +689,13 @@ HELPERS._ljs_rest = [[local function _ljs_rest(obj, excluded)
   return setmetatable(result, { __index = _ljs_object_prototype })
 end]]
 
--- Walks __index chain checking for ctor.prototype. Primitives always false.
 HELPERS._ljs_instanceof = [[local function _ljs_instanceof(value, ctor)
+  if type(ctor) ~= "table" or ctor == _ljs_null or _ljs_is_undef(ctor) then
+    _ljs_type_error("Right-hand side of instanceof is not an object")
+  end
+  if not _ljs_is_function(ctor) then
+    _ljs_type_error("Right-hand side of instanceof is not callable")
+  end
   if type(value) ~= "table" then
     return false
   end
