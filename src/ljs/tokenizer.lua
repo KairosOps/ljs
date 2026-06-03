@@ -515,7 +515,9 @@ local function tokenize(source)
           advance()
           advance()
           local cp, err = read_unicode_escape()
-          if not cp then return nil, err end
+          if not cp then
+            return nil, err
+          end
           advance()
           chars[#chars + 1] = codepoint_to_utf8(cp)
           has_escape = true
@@ -620,7 +622,7 @@ local function tokenize(source)
             ch = '"'
           elseif ch == "'" then
             ch = "'"
-          elseif ch:match("[0-7]") then
+          elseif ch and ch:match("[0-7]") then
             local max_digits = (tonumber(ch) <= 3) and 3 or 2
             local octal = ch
             local extra_to_consume = 0
@@ -656,7 +658,9 @@ local function tokenize(source)
           elseif ch == "u" then
             advance()
             local cp, err = read_unicode_escape()
-            if not cp then return nil, err end
+            if not cp then
+              return nil, err
+            end
             ch = codepoint_to_utf8(cp)
           else
             return nil, make_parse_error("Invalid escape sequence", line, col)
@@ -832,7 +836,9 @@ local function tokenize(source)
           elseif esc == "u" then
             advance()
             local cp, err = read_unicode_escape()
-            if not cp then return nil, err end
+            if not cp then
+              return nil, err
+            end
             chars[#chars + 1] = codepoint_to_utf8(cp)
           else
             return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
