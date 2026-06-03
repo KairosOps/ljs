@@ -69,9 +69,9 @@ test('tostring: "" + (-6/2) → "-3" (negative integer-valued float from divisio
 end)
 
 test(
-  'tostring: "" + (-2**3) → "-8" (negative integer-valued float from exponentiation)',
+  'tostring: "" + (-(2**3)) → "-8" (negative integer-valued float from exponentiation)',
   function()
-    assert_eq(eval_js('"" + (-2**3)'), "-8")
+    assert_eq(eval_js('"" + (-(2**3))'), "-8")
   end
 )
 
@@ -142,8 +142,8 @@ test('String(-6/2) → "-3" (negative integer-valued float from division)', func
   assert_eq(eval_js("String(-6/2)"), "-3")
 end)
 
-test('String(-2**3) → "-8" (negative integer-valued float from exponentiation)', function()
-  assert_eq(eval_js("String(-2**3)"), "-8")
+test('String(-(2**3)) → "-8" (negative integer-valued float from exponentiation)', function()
+  assert_eq(eval_js("String(-(2**3))"), "-8")
 end)
 
 test('String(0.5) → "0.5" (true float)', function()
@@ -214,8 +214,8 @@ test('(-6/2).toString() → "-3" (negative integer-valued float from division)',
   assert_eq(eval_js("(-6/2).toString()"), "-3")
 end)
 
-test('(-2**3).toString() → "-8" (negative integer-valued float from exponentiation)', function()
-  assert_eq(eval_js("(-2**3).toString()"), "-8")
+test('(-(2**3)).toString() → "-8" (negative integer-valued float from exponentiation)', function()
+  assert_eq(eval_js("(-(2**3)).toString()"), "-8")
 end)
 
 test('(0.5).toString() → "0.5" (true float)', function()
@@ -598,27 +598,27 @@ test('tostring: (10).toString(2.7) → "1010" (fractional radix truncated)', fun
   assert_eq(eval_js("(10).toString(2.7)"), "1010")
 end)
 
-test('tostring: (42).toString(1) throws RangeError', function()
+test("tostring: (42).toString(1) throws RangeError", function()
   local _, err = pcall(eval_js, "(42).toString(1)")
   assert_eq(err.name, "RangeError")
 end)
 
-test('tostring: (42).toString(37) throws RangeError', function()
+test("tostring: (42).toString(37) throws RangeError", function()
   local _, err = pcall(eval_js, "(42).toString(37)")
   assert_eq(err.name, "RangeError")
 end)
 
-test('tostring: (42).toString(0) throws RangeError', function()
+test("tostring: (42).toString(0) throws RangeError", function()
   local _, err = pcall(eval_js, "(42).toString(0)")
   assert_eq(err.name, "RangeError")
 end)
 
-test('tostring: (42).toString(NaN) throws RangeError', function()
+test("tostring: (42).toString(NaN) throws RangeError", function()
   local _, err = pcall(eval_js, "(42).toString(NaN)")
   assert_eq(err.name, "RangeError")
 end)
 
-test('tostring: (42).toString(Infinity) throws RangeError', function()
+test("tostring: (42).toString(Infinity) throws RangeError", function()
   local _, err = pcall(eval_js, "(42).toString(Infinity)")
   assert_eq(err.name, "RangeError")
 end)

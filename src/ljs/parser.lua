@@ -1568,6 +1568,22 @@ end
 
 leds[TOKEN.STAR] = led_binary_left(TOKEN.STAR)
 leds[TOKEN.STARSTAR] = function(stream, tok, left, no_in)
+  local t = left.type
+  if
+    not left._parenthesized
+    and (
+      t == ast.TYPE_UNARY_EXPRESSION
+      or t == ast.TYPE_TYPEOF_EXPRESSION
+      or t == ast.TYPE_DELETE_EXPRESSION
+      or t == ast.TYPE_VOID_EXPRESSION
+    )
+  then
+    parse_error(
+      "Unary operator used immediately before exponentiation expression. Parenthesis must be used to disambiguate operator precedence",
+      tok.line,
+      tok.col
+    )
+  end
   local right = pratt_expr(stream, PRECEDENCE[TOKEN.STARSTAR], no_in)
   return ast.binary_expression(TOKEN.STARSTAR, left, right, tok)
 end

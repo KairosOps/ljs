@@ -227,6 +227,8 @@ test("all parse errors have line >= 1, col >= 1, non-empty message", function()
     "let x = ;",
     "function f( { }",
     "await x",
+    "-1 ** 2;",
+    "typeof x ** 2;",
   }
   for _, src in ipairs(sources) do
     local ast, err = parser.parse(src)
