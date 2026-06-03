@@ -1837,6 +1837,51 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
   end
 end
 
+local function push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
+  scope_push(ctx)
+  if var_name then
+    scope_declare(
+      ctx,
+      var_name,
+      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
+    )
+  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+    local names = extract_binding_names(decl_name)
+    for _, n in ipairs(names) do
+      scope_declare(ctx, n, "let")
+    end
+  end
+end
+
+local function compute_for_loop_prefix(
+  node,
+  decl_name,
+  pattern_lhs,
+  var_name,
+  iter_tmp,
+  idx_tmp,
+  indent,
+  ctx
+)
+  local prefix
+  if pattern_lhs then
+    local val_tmp = fresh_tmp()
+    local out = {}
+    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
+      local names = extract_binding_names(decl_name)
+      if #names > 0 then
+        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+      end
+    end
+    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
+    prefix = table.concat(out)
+  else
+    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+  end
+  return prefix
+end
+
 gen.VariableDeclaration = function(node, indent, ctx)
   if node.kind ~= "var" then
     local names_by_index = {}
@@ -2242,36 +2287,10 @@ gen.ForOfStatement = function(node, indent, ctx)
   local iterable = emit(node.right, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
-  scope_push(ctx)
-  if var_name then
-    scope_declare(
-      ctx,
-      var_name,
-      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-    )
-  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    local names = extract_binding_names(decl_name)
-    for _, n in ipairs(names) do
-      scope_declare(ctx, n, "let")
-    end
-  end
+  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
   local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
-  local prefix
-  if pattern_lhs then
-    local val_tmp = fresh_tmp()
-    local out = {}
-    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-      local names = extract_binding_names(decl_name)
-      if #names > 0 then
-        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
-      end
-    end
-    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
-    prefix = table.concat(out)
-  else
-    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  end
+  local prefix =
+    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
   scope_pop(ctx)
@@ -2283,38 +2302,12 @@ end
 -- _ljs_for_in_keys. Does not walk prototype chain.
 gen.ForInStatement = function(node, indent, ctx)
   local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
-  scope_push(ctx)
-  if var_name then
-    scope_declare(
-      ctx,
-      var_name,
-      node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
-    )
-  elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-    local names = extract_binding_names(decl_name)
-    for _, n in ipairs(names) do
-      scope_declare(ctx, n, "let")
-    end
-  end
+  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
-  local prefix
-  if pattern_lhs then
-    local val_tmp = fresh_tmp()
-    local out = {}
-    out[#out + 1] = cg.local_decl(val_tmp, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-    if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
-      local names = extract_binding_names(decl_name)
-      if #names > 0 then
-        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
-      end
-    end
-    emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
-    prefix = table.concat(out)
-  else
-    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
-  end
+  local prefix =
+    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
   scope_pop(ctx)
