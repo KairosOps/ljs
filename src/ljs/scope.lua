@@ -1,12 +1,12 @@
 --- Scope tree data structure for JavaScript semantic analysis.
---- Pure data structure — no AST walking, no integration with the parser or
---- transpiler. Consumers build and query the tree via the public API.
+--- Builds scope trees from parsed ASTs, extracts binding names from patterns,
+--- and walks the AST to populate scope entries.
 ---
 --- Based on ECMAScript Environment Record hierarchy (§9.1.1):
 ---   var declarations hoist to the nearest var-scoped container (function/global/module).
 ---   let/const are block-scoped with duplicate-rejection semantics (§14.3).
 ---
---- API: new, declare, resolve, add_child, children_of_type.
+--- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type.
 
 local M = {}
 
@@ -508,6 +508,11 @@ local function walk(node, current_scope, parent_node)
   if t == "AssignmentExpression" then
     walk(node.left, current_scope, node)
     walk(node.right, current_scope, node)
+    return
+  end
+
+  if t == "SpreadElement" then
+    walk(node.argument, current_scope, node)
     return
   end
 
