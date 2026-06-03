@@ -370,8 +370,12 @@ test("parse precedence: delete x * y (delete x then multiply)", function()
   })
 end)
 
-test("parse precedence: delete x ** y (delete x then exponentiate)", function()
-  assert_parse_ok("delete x ** y;", {
+test("reject delete x ** y (delete before **)", function()
+  assert_parse_fail("delete x ** y;", "exponentiation")
+end)
+
+test("parse (delete x) ** y (parenthesized delete before **)", function()
+  assert_parse_ok("(delete x) ** y;", {
     A.expr_stmt(A.bin("**", A.del(A.id("x")), A.id("y"))),
   })
 end)

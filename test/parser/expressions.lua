@@ -352,6 +352,36 @@ test("reject delete x ** 2 (delete before **)", function()
   assert_parse_fail("delete x ** 2;", "exponentiation")
 end)
 
+test("parse (-1) ** 2 (parenthesized unary minus before **)", function()
+  assert_parse_ok("(-1) ** 2;", {
+    A.expr_stmt(A.bin("**", A.una("-", A.num(1)), A.num(2))),
+  })
+end)
+
+test("parse (!0) ** 2 (parenthesized unary not before **)", function()
+  assert_parse_ok("(!0) ** 2;", {
+    A.expr_stmt(A.bin("**", A.una("!", A.num(0)), A.num(2))),
+  })
+end)
+
+test("parse (typeof 1) ** 2 (parenthesized typeof before **)", function()
+  assert_parse_ok("(typeof 1) ** 2;", {
+    A.expr_stmt(A.bin("**", A.typeof_(A.num(1)), A.num(2))),
+  })
+end)
+
+test("parse (void 0) ** 2 (parenthesized void before **)", function()
+  assert_parse_ok("(void 0) ** 2;", {
+    A.expr_stmt(A.bin("**", A.void_(A.num(0)), A.num(2))),
+  })
+end)
+
+test("parse (delete x) ** 2 (parenthesized delete before **)", function()
+  assert_parse_ok("(delete x) ** 2;", {
+    A.expr_stmt(A.bin("**", A.del(A.id("x")), A.num(2))),
+  })
+end)
+
 test("parse -(2 ** 3) (parens override unary)", function()
   assert_parse_ok("-(2 ** 3);", {
     A.expr_stmt(A.una("-", A.bin("**", A.num(2), A.num(3)))),
