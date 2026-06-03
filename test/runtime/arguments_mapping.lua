@@ -123,6 +123,44 @@ test("mapped arguments: defineProperty nonconfigurable keeps value", function()
   )
 end)
 
+test("arguments.callee equals the function (declaration)", function()
+  assert_eq(
+    exec_js([[
+      function f() { return arguments.callee === f; }
+      return f();
+    ]]),
+    true
+  )
+end)
+
+test("arguments.callee equals the function (var expr)", function()
+  assert_eq(
+    exec_js([[
+      var f = function() { return arguments.callee === f; };
+      return f();
+    ]]),
+    true
+  )
+end)
+
+test("arguments.hasOwnProperty('callee') for anonymous IIFE", function()
+  assert_eq(
+    exec_js([[
+      return (function() { return arguments.hasOwnProperty("callee"); })()
+    ]]),
+    true
+  )
+end)
+
+test("arguments.callee is writable", function()
+  assert_eq(
+    exec_js([[
+      return (function() { arguments.callee = 42; return arguments.callee; })()
+    ]]),
+    42
+  )
+end)
+
 test("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[

@@ -619,13 +619,14 @@ HELPERS._ljs_call_this = [[local function _ljs_call_this(fn, this_val, ...)
   return this_val
 end]]
 
-HELPERS._ljs_arguments = [[local function _ljs_arguments(...)
+HELPERS._ljs_arguments = [[local function _ljs_arguments(callee, ...)
   local args = _ljs_object({})
   local n = select("#", ...)
   args.length = n
   for i = 1, n do
     args[i] = select(i, ...)
   end
+  rawset(args, "callee", callee)
   return args
 end]]
 
@@ -1839,7 +1840,7 @@ local function prepare_for_loop_lhs(node)
   return decl_name, pattern_lhs, var_name
 end
 
-local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params)
+local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, callee_ref)
   local params = { "_ljs_this" }
   local has_rest = false
   local destructuring_params = {}
@@ -1970,7 +1971,11 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params)
     and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
   then
     preamble = preamble
-      .. cg.local_decl("arguments", cg.call("_ljs_arguments", { "..." }), indent + 1)
+      .. cg.local_decl(
+        "arguments",
+        cg.call("_ljs_arguments", { callee_ref or "nil", "..." }),
+        indent + 1
+      )
     if all_simple_params then
       local seen = {}
       for i = #fn_node.params, 1, -1 do
@@ -2532,7 +2537,7 @@ gen.VariableDeclaration = function(node, indent, ctx)
       then
         local is_unique = init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
           or (init.type == ast.TYPE_FUNCTION_EXPRESSION and init.is_method)
-        local fn = emit_fn(init, indent, ctx, nil, is_unique)
+        local fn = emit_fn(init, indent, ctx, nil, is_unique, cg.mangle_ident(decl.name.name))
         local wrapper = (init.type == ast.TYPE_FUNCTION_EXPRESSION and not init.is_method)
             and "_ljs_ctor"
           or "_ljs_fn"
@@ -2602,7 +2607,7 @@ end
 -- Declarations use the same split pattern as VariableDeclaration for the
 -- Lua 5.5 closure upvalue workaround.
 gen.FunctionDeclaration = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx)
+  local fn = emit_fn(node, indent, ctx, nil, nil, cg.mangle_ident(node.name))
   local len = tostring(expected_arg_count(node.params))
   return cg.expr_stmt(
     cg.binop(
@@ -2739,12 +2744,23 @@ gen.ClassExpression = function(node, indent, ctx)
 end
 
 gen.FunctionExpression = function(node, indent, ctx)
-  local fn = emit_fn(node, indent, ctx, nil, node.is_method)
+  local callee_ref
+  if not node.is_method and body_references_arguments(node.body) then
+    callee_ref = fresh_tmp()
+  end
+  local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)
   local len = tostring(expected_arg_count(node.params))
   if node.is_method then
     return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
   local name = node.name and cg.string(node.name) or "nil"
+  if callee_ref then
+    return cg.iife({
+      cg.local_inline(callee_ref, "nil"),
+      cg.binop("=", callee_ref, cg.call("_ljs_ctor", { fn, name, len })),
+      cg.return_inline(callee_ref),
+    })
+  end
   return cg.call("_ljs_ctor", { fn, name, len })
 end
 
