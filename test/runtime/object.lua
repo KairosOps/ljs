@@ -707,6 +707,34 @@ test("({a:1}).hasOwnProperty('b') returns false", function()
 end)
 
 -- ============================================================================
+-- Issue #602: hasOwnProperty for String exotic own properties
+-- ============================================================================
+
+test("'hello'.hasOwnProperty('length') returns true (string exotic)", function()
+  assert_eq(exec_js([[return "hello".hasOwnProperty("length");]]), true)
+end)
+
+test("'hello'.hasOwnProperty('0') returns true (string exotic index)", function()
+  assert_eq(exec_js([[return "hello".hasOwnProperty("0");]]), true)
+end)
+
+test("'hello'.hasOwnProperty('5') returns false (out of bounds)", function()
+  assert_eq(exec_js([[return "hello".hasOwnProperty("5");]]), false)
+end)
+
+test("'hello'.hasOwnProperty('-1') returns false", function()
+  assert_eq(exec_js([[return "hello".hasOwnProperty("-1");]]), false)
+end)
+
+test("'hello'.hasOwnProperty('charAt') returns false (inherited)", function()
+  assert_eq(exec_js([[return "hello".hasOwnProperty("charAt");]]), false)
+end)
+
+test("(42).hasOwnProperty('toString') returns false (inherited)", function()
+  assert_eq(exec_js("return (42).hasOwnProperty('toString');"), false)
+end)
+
+-- ============================================================================
 -- Object.defineProperty
 -- ============================================================================
 
