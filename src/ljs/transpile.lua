@@ -2778,12 +2778,19 @@ end
 gen.FunctionExpression = function(node, indent, ctx)
   local callee_ref
   local fn_name_self_ref = node.name and references_identifier(node.body, node.name)
-  if not node.is_method and (body_references_arguments(node.body) or fn_name_self_ref) then
+  if body_references_arguments(node.body) or fn_name_self_ref then
     callee_ref = fresh_tmp()
   end
   local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)
   local len = tostring(expected_arg_count(node.params))
   if node.is_method then
+    if callee_ref then
+      return cg.iife({
+        cg.local_inline(callee_ref, "nil"),
+        cg.binop("=", callee_ref, cg.call("_ljs_fn", { fn, cg.string(node.name), len })),
+        cg.return_inline(callee_ref),
+      })
+    end
     return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
   local name = node.name and cg.string(node.name) or "nil"

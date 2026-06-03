@@ -170,7 +170,7 @@ end)
 
 test("arguments.callee === shorthand method itself", function()
   assert_eq(
-    exec_js([[ var o = { m() { return arguments.callee === o.m; } }; return o.m(); ]]),
+    exec_js([[ var fn; var o = { m() { fn = arguments.callee; } }; o.m(); return fn === o.m; ]]),
     true
   )
 end)
