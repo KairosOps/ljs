@@ -1,6 +1,6 @@
 -- Function.prototype: call, apply, toString. Wires _ljs_function_prototype into
 -- the Object.prototype chain via __index so functions inherit Object methods too.
--- Function constructor is _ljs_ctor(nil) — no user-defined body.
+-- Function constructor parses/transpiles a dynamic function body per ECMA-262 §20.2.1.1.
 _ljs_function_prototype.call = _ljs_fn(function(_ljs_this, thisArg, ...)
   local raw = rawget(_ljs_this, "_ljs_raw")
   if raw then
@@ -86,5 +86,33 @@ setmetatable(_ljs_function_prototype, {
   __ljs_proto = _ljs_object_prototype,
 })
 
-local Function = _ljs_ctor(nil)
+local Function = _ljs_ctor(function(_ljs_this, ...)
+  local args = { ... }
+  local n = select("#", ...)
+  local body_str = ""
+  local params_str = ""
+  if n >= 2 then
+    body_str = _ljs_tostring(args[n])
+    local parts = {}
+    for i = 1, n - 1 do
+      parts[#parts + 1] = _ljs_tostring(args[i])
+    end
+    params_str = table.concat(parts, ",")
+  elseif n == 1 then
+    body_str = _ljs_tostring(args[1])
+  end
+  local source = "return function anonymous(" .. params_str .. ") { " .. body_str .. " }"
+  local parser = require("ljs.parser")
+  local ast, err = parser.parse(source)
+  if not ast then
+    error(SyntaxError(tostring(err)), 0)
+  end
+  local transpile = require("ljs.transpile")
+  local lua_code = transpile.transpile(ast)
+  local fn, load_err = load(lua_code)
+  if not fn then
+    error(SyntaxError(tostring(load_err)), 0)
+  end
+  return fn()
+end, "Function", 1)
 Function.prototype = _ljs_function_prototype
