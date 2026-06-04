@@ -1,11 +1,28 @@
---- Semantic analysis passes for JavaScript scope trees.
---- Provides undeclared variable checking and Temporal Dead Zone (TDZ) enforcement.
+--- Semantic analysis passes and AST analysis queries.
 ---
---- Based on ECMAScript Environment Record semantics:
+--- Three groups of functionality (all query-only — this module never mutates
+--- the scope tree or emits code):
+---
+---   1. Semantic analysis passes
+---      - check_undeclared: finds references with no binding or global
+---      - check_tdz:       enforces Temporal Dead Zone for let/const/class
+---
+---   2. AST analysis helpers (pure structural queries used by the transpiler)
+---      - body_references_arguments, body_uses_this, references_identifier
+---      - params_reference_arguments, param_defaults_reference_arguments
+---      - is_pattern, is_proto_member, has_spread_element
+---
+---   3. Control flow analysis & transformation
+---      - has_continue, has_continue_for, body_ends_unconditionally
+---      - detect_control_flow, transform_control_flow
+---
+--- This module is NOT responsible for:
+---   - scope tree construction (→ ljs.scope)
+---   - Lua source generation     (→ ljs.codegen / ljs.transpile)
+---
+--- ECMAScript references:
 ---   undeclared check: §9.4.1 ScriptJob abstract operation
 ---   TDZ: §14.2.1, §14.3.1.1, §14.3.2.1 (let/const/class before initialization)
----
---- API: check_undeclared, check_tdz, DEFAULT_GLOBALS.
 
 local scope_mod = require("ljs.scope")
 
@@ -13,6 +30,9 @@ local M = {}
 
 local FUNCTION_TYPES = scope_mod.FUNCTION_TYPES
 
+--- Set of identifier names treated as predefined globals during undeclared checks.
+--- Mixes standard JS globals (Error, console, JSON, …) with Lua runtime globals
+--- (tostring, pcall, setmetatable, …) that ljs exposes to transpiled code.
 M.DEFAULT_GLOBALS = {
   Error = true,
   TypeError = true,
@@ -64,6 +84,14 @@ M.DEFAULT_GLOBALS = {
   arg = true,
 }
 
+--- Check for undeclared variable references in a scope tree.
+--- Walks every scope, resolves each reference against the scope tree and the
+--- provided globals set.  Skips references inside `typeof` and `delete`
+--- expressions (they are safe per ES spec — never throw ReferenceError).
+---
+--- @param root table  root scope node (from scope.build)
+--- @param opts table?  { globals = { [name]=true, … } }  (default: DEFAULT_GLOBALS)
+--- @return table  list of { name, node, scope } entries for unresolved references
 function M.check_undeclared(root, opts)
   opts = opts or {}
   local globals = opts.globals or M.DEFAULT_GLOBALS
@@ -95,6 +123,11 @@ local function tdz_err(name)
   error(TDZ_ERROR:format(name), 0)
 end
 
+--- Recursively search `node` for any Identifier whose name is in `names` and
+--- resolves in `scope_node`.  Stops at function boundaries (new scope).
+--- For CatchClause / BlockStatement, excludes names that are shadowed by local
+--- declarations inside that block — they refer to a different binding so cannot
+--- constitute a TDZ violation.
 local function references_name_in(node, names, scope_node)
   if not node or type(node) ~= "table" then
     return nil
@@ -187,6 +220,10 @@ local function references_name_in(node, names, scope_node)
   return nil
 end
 
+--- Check a destructuring pattern for TDZ violations in its default values.
+--- ES semantics: each binding becomes available immediately after its initializer
+--- completes, so `let { a = b, b } = …` is a TDZ error but `let { b, a = b } = …`
+--- is not.  We remove each binding from tdz_set as soon as it is processed.
 local function check_destructuring_tdz(pattern, tdz_set, scope_node)
   if not pattern or type(pattern) ~= "table" then
     return
@@ -225,6 +262,8 @@ local function check_destructuring_tdz(pattern, tdz_set, scope_node)
   end
 end
 
+--- Get the statement list associated with a scope node (block body, function body, etc.).
+--- Returns nil if the scope has no iterable statement list.
 local function get_stmt_list(scope_node)
   local node = scope_node.node
   if not node then
@@ -244,6 +283,10 @@ local function get_stmt_list(scope_node)
   return nil
 end
 
+--- Check a single statement for TDZ violations and remove initialised names from tdz_set.
+--- Two phases: (1) check if the statement references any name still in current_tdz,
+--- (2) remove any let/const/class names declared by this statement from tdz_set
+--- so they are no longer dead for subsequent statements.
 local function check_stmt_tdz(stmt, current_tdz, scope_node, tdz_set)
   if next(current_tdz) then
     if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
@@ -296,6 +339,10 @@ local function check_stmt_tdz(stmt, current_tdz, scope_node, tdz_set)
   end
 end
 
+--- Check TDZ for let/const bindings in a block/function/global scope.
+--- Builds a tdz_set mapping binding names → their statement index, then walks
+--- statements in order, checking each against only names declared at or after
+--- that statement index.
 local function check_scope_tdz(scope_node)
   local stmts = get_stmt_list(scope_node)
   if not stmts then
@@ -326,6 +373,9 @@ local function check_scope_tdz(scope_node)
   end
 end
 
+--- TDZ check for switch statements, which have flat scoping across all cases.
+--- We assign a single global index across all case consequents so that a
+--- let/const declared in one case is dead in all preceding cases.
 local function check_switch_tdz(scope_node, switch_node)
   local tdz_set = {}
   local global_idx = 0
@@ -363,6 +413,9 @@ local function check_switch_tdz(scope_node, switch_node)
   end
 end
 
+--- TDZ check for for-loop scopes (ForStatement, ForInStatement, ForOfStatement).
+--- The loop's own bindings are dead in the init/right/test/update expressions.
+--- For destructuring in for-of/for-in, also checks defaults against the tdz_set.
 local function check_for_tdz(scope_node)
   local node = scope_node.node
   if not node then
@@ -424,6 +477,11 @@ local function check_for_tdz(scope_node)
   end
 end
 
+--- Enforce Temporal Dead Zone rules across an entire scope tree.
+--- Walks the tree checking block scopes, for-loop scopes, and switch statements.
+--- Throws an error with a ReferenceError message on violation.
+---
+--- @param root table  root scope node (from scope.build)
 function M.check_tdz(root)
   local function visit(scope_node)
     check_scope_tdz(scope_node)
@@ -444,6 +502,9 @@ end
 
 local ast = require("ljs.ast")
 
+--- Extract the binding name from a simple parameter node.
+--- Returns the name string for Identifier, AssignmentPattern (left.name),
+--- and RestElement (argument.name).  Returns nil for patterns.
 local function param_name(p)
   if p.type == ast.TYPE_IDENTIFIER then
     return p.name
@@ -455,6 +516,15 @@ local function param_name(p)
   return nil
 end
 
+--- Check whether an AST subtree contains a reference to an identifier by name.
+--- Stops at function boundaries (new scope — `this` inside is a different `this`).
+--- For non-computed MemberExpression, only walks the object (property is not a reference).
+--- For non-computed Property, only walks the value (key is not a reference).
+--- For CatchClause, skips the catch parameter if it shadows `name`.
+---
+--- @param node table   AST node to search
+--- @param name string  identifier name to look for
+--- @return boolean
 function M.references_identifier(node, name)
   if not node or type(node) ~= "table" then
     return false
@@ -491,6 +561,11 @@ function M.references_identifier(node, name)
   return false
 end
 
+--- Check whether an AST subtree references the `arguments` identifier.
+--- Stops at function boundaries (each function gets its own `arguments`).
+---
+--- @param node table  AST node (typically a function body)
+--- @return boolean
 function M.body_references_arguments(node)
   if not node or type(node) ~= "table" then
     return false
@@ -517,6 +592,12 @@ function M.body_references_arguments(node)
   return false
 end
 
+--- Check whether any parameter default value in a destructuring pattern references `arguments`.
+--- Recursively walks ObjectPattern, ArrayPattern, and AssignmentPattern nodes,
+--- checking only the right-hand side (default) of AssignmentPattern nodes.
+---
+--- @param node table  a pattern node (ObjectPattern, ArrayPattern, AssignmentPattern)
+--- @return boolean
 function M.param_defaults_reference_arguments(node)
   if not node or type(node) ~= "table" then
     return false
@@ -552,6 +633,12 @@ function M.param_defaults_reference_arguments(node)
   return false
 end
 
+--- Check whether an AST subtree uses `this` or `super`.
+--- Stops at regular function boundaries (their own `this`), but NOT at arrow
+--- functions (they inherit `this` from the enclosing scope).
+---
+--- @param node table  AST node (typically a function body)
+--- @return boolean
 function M.body_uses_this(node)
   if not node or type(node) ~= "table" then
     return false
@@ -581,10 +668,19 @@ function M.body_uses_this(node)
   return false
 end
 
+--- Check whether a node is a destructuring pattern.
+--- @param p table  AST node
+--- @return boolean  true if ArrayPattern or ObjectPattern
 function M.is_pattern(p)
   return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
 end
 
+--- Check whether any parameter default value in a params list references `arguments`.
+--- If a parameter is explicitly named `arguments`, the implicit `arguments` object
+--- is shadowed and this returns false (no need to alias it).
+---
+--- @param params table  list of parameter AST nodes
+--- @return boolean
 function M.params_reference_arguments(params)
   local has_arguments_param = false
   for _, p in ipairs(params) do
@@ -611,6 +707,12 @@ function M.params_reference_arguments(params)
   return false
 end
 
+--- Check whether a MemberExpression accesses the `__proto__` property.
+--- Matches both dotted (`obj.__proto__`) and computed-string (`obj["__proto__"]`)
+--- forms — both trigger ES prototype-pollution semantics.
+---
+--- @param node table  MemberExpression AST node
+--- @return boolean
 function M.is_proto_member(node)
   if not node.computed and node.property.name == "__proto__" then
     return true
@@ -625,6 +727,11 @@ function M.is_proto_member(node)
   return false
 end
 
+--- Check whether a list of nodes (typically CallExpression arguments or
+--- ArrayExpression elements) contains at least one SpreadElement.
+---
+--- @param nodes table  list of AST nodes
+--- @return boolean
 function M.has_spread_element(nodes)
   for _, n in ipairs(nodes) do
     if n.type == ast.TYPE_SPREAD_ELEMENT then
@@ -634,8 +741,12 @@ function M.has_spread_element(nodes)
   return false
 end
 
-local DUMMY_TOKEN = { line = 0, col = 0 }
-
+--- Check whether an AST subtree contains a `continue` statement that targets the
+--- *enclosing* loop.  Stops at nested loops (their `continue` targets *them*, not
+--- the outer loop) and at function boundaries.
+---
+--- @param node table  AST node (typically a loop body)
+--- @return boolean
 function M.has_continue(node)
   if not node or type(node) ~= "table" then
     return false
@@ -669,6 +780,14 @@ function M.has_continue(node)
   return false
 end
 
+--- Like has_continue, but scoped to a specific set of loop labels.
+--- Unlabeled `continue` always matches.  Labeled `continue` matches only if its
+--- label is in `loop_labels`.  Stops at nested loops unless their label is in
+--- `loop_labels` (an inner loop's unlabeled continue targets that inner loop, not us).
+---
+--- @param node table       AST node (typically a loop body)
+--- @param loop_labels table list of label strings for the target loop(s)
+--- @return boolean
 function M.has_continue_for(node, loop_labels)
   if not node or type(node) ~= "table" then
     return false
@@ -720,6 +839,12 @@ function M.has_continue_for(node, loop_labels)
   return false
 end
 
+--- Check whether a block (or single statement) ends with an unconditional
+--- control-flow statement (break, return, or throw).  Used to determine
+--- whether a switch case "falls through" to the next case.
+---
+--- @param node table  BlockStatement or any statement AST node
+--- @return boolean
 function M.body_ends_unconditionally(node)
   if not node or type(node) ~= "table" then
     return false
@@ -739,6 +864,22 @@ function M.body_ends_unconditionally(node)
     or last.type == ast.TYPE_THROW_STATEMENT
 end
 
+--- Walk an AST subtree and collect the set of control-flow effects that escape it.
+--- Returns a table with some combination of:
+---   break_            — any break escapes
+---   break_unlabeled   — an unlabeled break escapes
+---   break_labeled     — { [label]=true } set of labeled breaks that escape
+---   continue_         — any continue escapes
+---   continue_unlabeled — an unlabeled continue escapes
+---   continue_labeled  — { [label]=true } set of labeled continues that escape
+---   return_           — a return escapes
+---
+--- Breaks inside switch bodies are NOT counted (they don't escape the switch).
+--- Loops and functions are boundaries — their inner control flow doesn't escape.
+---
+--- @param node table      AST node
+--- @param in_switch boolean?  true when recursing inside a switch (suppresses break)
+--- @return table|nil  control-flow summary, or nil if none escape
 function M.detect_control_flow(node, in_switch)
   if not node or type(node) ~= "table" then
     return nil
@@ -826,6 +967,20 @@ function M.detect_control_flow(node, in_switch)
   return result
 end
 
+local DUMMY_TOKEN = { line = 0, col = 0 }
+
+--- Transform break / continue / return statements into `throw` statements that
+--- throw a tagged object (`{ _ljs_cf = "break"|"continue"|"return", ... }`).
+--- This lets the codegen wrap blocks in `pcall` to intercept control flow that
+--- Lua cannot express natively (e.g. break/continue across if/else branches).
+--- Returns a shallow copy of the subtree with transformed nodes; original is not mutated.
+---
+--- Breaks inside switch bodies are left as-is (they map to Lua's native behavior).
+--- Loops and functions are boundaries — their bodies are not transformed.
+---
+--- @param node table      AST node
+--- @param in_switch boolean?  true when recursing inside a switch (preserves breaks)
+--- @return table  transformed AST node
 function M.transform_control_flow(node, in_switch)
   if not node or type(node) ~= "table" then
     return node
