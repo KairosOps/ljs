@@ -44,7 +44,7 @@ M.VALID_KINDS = {
 --- @param scope_type (string) One of VALID_TYPES
 --- @param parent (table|nil) Parent scope, nil for global
 --- @return table scope node
-function M.new(scope_type, parent, ast_node)
+function M.new(scope_type, parent, ast_node, strict)
   assert(M.VALID_TYPES[scope_type], "invalid scope type: " .. scope_type)
   return {
     type = scope_type,
@@ -53,6 +53,7 @@ function M.new(scope_type, parent, ast_node)
     bindings = {},
     children = {},
     references = {},
+    strict = strict or false,
   }
 end
 
@@ -209,7 +210,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   if t == "FunctionDeclaration" then
     local var_scope = M.find_var_scope(current_scope) --[[@as table]]
     M.declare(var_scope, node.name, "function", node)
-    local fn_scope = M.new("function", current_scope, node)
+    local fn_strict = node.strict or false
+    local fn_scope = M.new("function", current_scope, node, fn_strict)
     M.add_child(current_scope, fn_scope)
     local has_arguments_param = false
     for _, param in ipairs(node.params) do
@@ -234,7 +236,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "FunctionExpression" then
-    local fn_scope = M.new("function", current_scope, node)
+    local fn_strict = node.strict or false
+    local fn_scope = M.new("function", current_scope, node, fn_strict)
     M.add_child(current_scope, fn_scope)
     if node.name then
       M.declare(fn_scope, node.name, "function", node)
@@ -262,7 +265,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "ArrowFunctionExpression" then
-    local fn_scope = M.new("function", current_scope, node)
+    local fn_strict = node.strict or false
+    local fn_scope = M.new("function", current_scope, node, fn_strict)
     M.add_child(current_scope, fn_scope)
     for _, param in ipairs(node.params) do
       local names = M.extract_binding_names(param)
@@ -305,7 +309,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
         walk(stmt, current_scope, node, nil, i)
       end
     else
-      local block_scope = M.new("block", current_scope, node)
+      local block_scope = M.new("block", current_scope, node, current_scope.strict)
       M.add_child(current_scope, block_scope)
       for i, stmt in ipairs(node.body) do
         walk(stmt, block_scope, node, nil, i)
@@ -318,7 +322,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     local for_scope = nil
     if node.init and node.init.type == "VariableDeclaration" then
       if node.init.kind ~= "var" then
-        for_scope = M.new("for", current_scope, node)
+        for_scope = M.new("for", current_scope, node, current_scope.strict)
         M.add_child(current_scope, for_scope)
       end
     end
@@ -340,7 +344,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     local for_scope = nil
     if node.left and node.left.type == "VariableDeclaration" then
       if node.left.kind ~= "var" then
-        for_scope = M.new("for", current_scope, node)
+        for_scope = M.new("for", current_scope, node, current_scope.strict)
         M.add_child(current_scope, for_scope)
       end
     end
@@ -356,7 +360,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "CatchClause" then
-    local catch_scope = M.new("catch", current_scope, node)
+    local catch_scope = M.new("catch", current_scope, node, current_scope.strict)
     M.add_child(current_scope, catch_scope)
     if node.param then
       local names = M.extract_binding_names(node.param)
@@ -416,7 +420,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "MethodDefinition" then
-    local fn_scope = M.new("function", current_scope, node)
+    local fn_strict = node.strict or false
+    local fn_scope = M.new("function", current_scope, node, fn_strict)
     M.add_child(current_scope, fn_scope)
     if node.value then
       local has_arguments_param = false
@@ -628,7 +633,7 @@ end
 --- @param ast table Program node from parser
 --- @return table root scope (global)
 function M.build(ast)
-  local root = M.new("global", nil, ast)
+  local root = M.new("global", nil, ast, ast.strict or false)
   _scope_map = {}
   walk(ast, root, nil)
   root.scope_map = _scope_map
