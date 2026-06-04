@@ -571,7 +571,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
   end
   local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
-    or "_ljs_this"
+    or "_ljs_bind_this(_ljs_this)"
   local stmts = fn_node.body.body
   local last = stmts[#stmts]
   local trailing = ""
@@ -2531,6 +2531,7 @@ function M.preamble()
     .. "local _ljs_arrow_this = nil\n"
     .. "local _ljs_undefined = {}\n"
     .. "local _ljs_null = {}\n"
+    .. "local _ljs_global = {}\n"
     .. "local TypeError, RangeError\n"
     .. "setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })\n\n"
     .. read_runtime("number_tostring")
