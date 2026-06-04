@@ -1149,6 +1149,16 @@ function P.parameters(stream)
         break
       end
       stream.advance()
+      if found_rest then
+        parse_error(
+          "Rest parameter must be the last parameter",
+          stream.peek().line,
+          stream.peek().col
+        )
+      end
+      if stream.is(TOKEN.RPAREN) then
+        break
+      end
     end
   end
   return params
