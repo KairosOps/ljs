@@ -175,6 +175,7 @@ local FUNCTION_TYPES = {
   FunctionExpression = true,
   ArrowFunctionExpression = true,
 }
+M.FUNCTION_TYPES = FUNCTION_TYPES
 
 local function is_function_body_block(node, parent)
   if not parent then
