@@ -164,10 +164,10 @@ test("for...in nested with for...of transpiles correctly", function()
   assert(code:find("%.length"), "expected numeric for loop for for..of")
 end)
 
-test("for...in with console.log uses _ljs_call_member", function()
+test("for...in with console.log uses _ljs_console_log", function()
   local code = transpile_ok("for (let k in obj) { console.log(k); }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
-  assert(code:find("_ljs_call_member"), "expected _ljs_call_member for console.log")
+  assert(code:find("_ljs_console_log"), "expected _ljs_console_log for console.log")
 end)
 
 test("for-of still transpiles correctly after for-in (regression)", function()

@@ -2295,6 +2295,23 @@ gen.CallExpression = function(node, indent, ctx)
   end
 
   if node.callee.type == ast.TYPE_MEMBER_EXPRESSION then
+    if
+      not node.callee.computed
+      and node.callee.object.type == ast.TYPE_IDENTIFIER
+      and node.callee.object.name == "console"
+      and scope_lookup(ctx, "console") == nil
+    then
+      local method = node.callee.property.name
+      if method == "log" or method == "error" or method == "warn" or method == "info" then
+        local helper = "_ljs_console_" .. method
+        local call_args = {}
+        for _, a in ipairs(args) do
+          call_args[#call_args + 1] = a
+        end
+        return cg.call(helper, call_args)
+      end
+    end
+
     local obj_expr = emit(node.callee.object, indent, ctx)
     local key_expr = member_key(node.callee, indent, ctx)
     local call_args = { obj_expr, key_expr }

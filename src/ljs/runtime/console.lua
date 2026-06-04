@@ -324,6 +324,22 @@ local function _console_write(handle, ...)
   handle:write(table.concat(parts, " ") .. "\n")
 end
 
+function _ljs_console_log(...)
+  _console_write(io.stdout, ...)
+end
+
+function _ljs_console_error(...)
+  _console_write(io.stderr, ...)
+end
+
+function _ljs_console_warn(...)
+  _console_write(io.stderr, ...)
+end
+
+function _ljs_console_info(...)
+  _console_write(io.stdout, ...)
+end
+
 console.log = _ljs_fn(function(_ljs_this, ...)
   _console_write(io.stdout, ...)
 end)
