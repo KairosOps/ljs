@@ -31,3 +31,36 @@ end)
 test("call: null thisArg replaced with global object (OrdinaryCallBindThis)", function()
   assert_eq(exec_js([[return (function() { return this === null; }).call(null)]]), false)
 end)
+
+test("call: undefined thisArg replaced with global object", function()
+  assert_eq(exec_js([[return (function() { return this === undefined; }).call(undefined)]]), false)
+end)
+
+test("apply: null thisArg replaced with global object", function()
+  assert_eq(exec_js([[return (function() { return this === null; }).apply(null)]]), false)
+end)
+
+test("apply: undefined thisArg replaced with global object", function()
+  assert_eq(exec_js([[return (function() { return this === undefined; }).apply(undefined)]]), false)
+end)
+
+test("call: number thisArg boxed to Number object", function()
+  assert_eq(exec_js([[return typeof (function() { return this; }).call(42)]]), "object")
+end)
+
+test("call: string thisArg boxed to String object", function()
+  assert_eq(exec_js([[return typeof (function() { return this; }).call("hello")]]), "object")
+end)
+
+test("call: boolean thisArg boxed to Boolean object", function()
+  assert_eq(exec_js([[return typeof (function() { return this; }).call(true)]]), "object")
+end)
+
+test("call: same global object identity across calls", function()
+  assert_eq(
+    exec_js(
+      [[return (function() { return this; }).call(null) === (function() { return this; }).call(null)]]
+    ),
+    true
+  )
+end)
