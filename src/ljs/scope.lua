@@ -208,8 +208,13 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "FunctionDeclaration" then
-    local var_scope = M.find_var_scope(current_scope) --[[@as table]]
-    M.declare(var_scope, node.name, "function", node)
+    local decl_scope
+    if current_scope.strict then
+      decl_scope = current_scope
+    else
+      decl_scope = M.find_var_scope(current_scope) --[[@as table]]
+    end
+    M.declare(decl_scope, node.name, "function", node)
     local fn_strict = node.strict or false
     local fn_scope = M.new("function", current_scope, node, fn_strict)
     M.add_child(current_scope, fn_scope)
