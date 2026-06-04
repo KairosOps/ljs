@@ -497,7 +497,8 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
   end
   local params_ref_args = params_reference_arguments(fn_node.params)
-  local needs_varargs = (body_references_arguments(fn_node.body) or params_ref_args) and all_simple_params
+  local needs_varargs = (body_references_arguments(fn_node.body) or params_ref_args)
+    and all_simple_params
   for i, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       has_rest = true
@@ -2729,6 +2730,7 @@ function M.run_semantic(ast, opts)
   end
 
   local scope = require("ljs.scope")
+  local analysis = require("ljs.analysis")
   local root = scope.build(ast)
 
   if mode == "runtime" then
@@ -2737,15 +2739,15 @@ function M.run_semantic(ast, opts)
   end
 
   if mode == "error" then
-    local ok, err = pcall(scope.check_tdz, root)
+    local ok, err = pcall(analysis.check_tdz, root)
     if not ok then
       return false, { message = err, line = 0, col = 0 }
     end
   end
 
   if opts.semantic == true or (cfg.mode and cfg.mode ~= "off") then
-    local globals = cfg.globals or scope.DEFAULT_GLOBALS
-    local undeclared = scope.check_undeclared(root, { globals = globals })
+    local globals = cfg.globals or analysis.DEFAULT_GLOBALS
+    local undeclared = analysis.check_undeclared(root, { globals = globals })
     if #undeclared > 0 and mode == "error" then
       local first = undeclared[1]
       return false,
