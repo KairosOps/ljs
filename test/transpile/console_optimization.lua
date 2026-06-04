@@ -51,3 +51,23 @@ test("console.error with spread args emits _ljs_console_error", function()
   local code = emit_ok("console.error(...arr)")
   assert(code:find("_ljs_console_error"), "spread console.error should use _ljs_console_error")
 end)
+
+test("run_js: console.log prints to stdout", function()
+  local output = run_js('console.log("hello")')
+  assert_eq(output, "hello\n")
+end)
+
+test("run_js: console.error prints to stderr", function()
+  local output = run_js('console.error("err")')
+  assert_eq(output, "err\n")
+end)
+
+test("run_js: console.log with multiple args", function()
+  local output = run_js("console.log(1, 2, 3)")
+  assert_eq(output, "1 2 3\n")
+end)
+
+test("run_js: console.log with object arg", function()
+  local output = run_js("console.log({a: 1})")
+  assert_eq(output, "{ a: 1 }\n")
+end)
