@@ -179,6 +179,32 @@ end
 -- @param source (string) JavaScript source code
 -- @return ast (table) The AST root node (Program)
 -- @return err (string) Error message if parsing failed
+local function parse_program_body(stream)
+  local stmts = {}
+  local in_prologue = true
+  local found_strict = false
+  while not stream.eof() do
+    local stmt = P.statement(stream)
+    table.insert(stmts, stmt)
+    if in_prologue then
+      if
+        stmt.type == ast.TYPE_EXPRESSION_STATEMENT
+        and stmt.expression.type == ast.TYPE_STRING_LITERAL
+      then
+        if stmt.expression.value == "use strict" and not found_strict then
+          found_strict = true
+          in_strict = true
+        end
+      else
+        in_prologue = false
+      end
+    end
+  end
+  local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+  program.strict = found_strict
+  return program
+end
+
 function M.parse(source)
   local tokens, tokenize_err = tokenize(source)
   if not tokens then
@@ -193,29 +219,7 @@ function M.parse(source)
   in_strict = false
 
   local ok, result = pcall(function()
-    local stmts = {}
-    local in_prologue = true
-    local found_strict = false
-    while not stream.eof() do
-      local stmt = P.statement(stream)
-      table.insert(stmts, stmt)
-      if in_prologue then
-        if
-          stmt.type == ast.TYPE_EXPRESSION_STATEMENT
-          and stmt.expression.type == ast.TYPE_STRING_LITERAL
-        then
-          if stmt.expression.value == "use strict" and not found_strict then
-            found_strict = true
-            in_strict = true
-          end
-        else
-          in_prologue = false
-        end
-      end
-    end
-    local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
-    program.strict = found_strict
-    return program
+    return parse_program_body(stream)
   end)
 
   if ok then
@@ -243,29 +247,7 @@ function M.parse_tokens(tokens)
   in_strict = false
 
   local ok, result = pcall(function()
-    local stmts = {}
-    local in_prologue = true
-    local found_strict = false
-    while not stream.eof() do
-      local stmt = P.statement(stream)
-      table.insert(stmts, stmt)
-      if in_prologue then
-        if
-          stmt.type == ast.TYPE_EXPRESSION_STATEMENT
-          and stmt.expression.type == ast.TYPE_STRING_LITERAL
-        then
-          if stmt.expression.value == "use strict" and not found_strict then
-            found_strict = true
-            in_strict = true
-          end
-        else
-          in_prologue = false
-        end
-      end
-    end
-    local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
-    program.strict = found_strict
-    return program
+    return parse_program_body(stream)
   end)
 
   if ok then
