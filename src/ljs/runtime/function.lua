@@ -106,6 +106,14 @@ Function = _ljs_ctor(function(_ljs_this, ...)
   end
   local source = "return function anonymous(" .. params_str .. ") { " .. body_str .. " }"
   local parser = require("ljs.parser")
+  local _, perr = parser.parse_formal_parameters(params_str)
+  if not _ then
+    error(SyntaxError(tostring(perr)), 0)
+  end
+  local _, berr = parser.parse_function_body(body_str)
+  if not _ then
+    error(SyntaxError(tostring(berr)), 0)
+  end
   local ast, err = parser.parse(source)
   if not ast then
     error(SyntaxError(tostring(err)), 0)

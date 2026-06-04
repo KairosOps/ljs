@@ -1791,6 +1791,68 @@ M.ParseError = tokenizer.ParseError
 M.is_parse_error = is_parse_error
 M.make_parse_error = make_parse_error
 
+--- Parse a source string as FormalParameters.
+-- Per ECMA-262 §20.2.1.1.1 step 17: validates parameter list in isolation
+-- to prevent comment injection attacks across param/body boundaries.
+-- @param source (string) Parameter source text (e.g. "a, b" or "/*")
+-- @return params (table|nil) Array of parameter AST nodes, or nil on error
+-- @return err (table|nil) ParseError if parsing failed
+function M.parse_formal_parameters(source)
+  local tokens, tokenize_err = tokenize(source)
+  if not tokens then
+    return nil, tokenize_err
+  end
+  local stream = make_token_stream(tokens)
+  if stream.eof() then
+    return {}
+  end
+  local ok, result = pcall(function()
+    local params = P.parameters(stream)
+    if not stream.eof() then
+      local tok = stream.peek()
+      parse_error("Unexpected token after parameters: " .. tok.value, tok.line, tok.col)
+    end
+    return params
+  end)
+  if ok then
+    return result
+  end
+  if is_parse_error(result) then
+    return nil, result
+  end
+  return nil, make_parse_error(tostring(result), 0, 0)
+end
+
+--- Parse a source string as FunctionBody.
+-- Per ECMA-262 §20.2.1.1.1 step 19: validates body in isolation
+-- to prevent comment injection attacks across param/body boundaries.
+-- @param source (string) Function body source text
+-- @return body (table|nil) BlockStatement AST node, or nil on error
+-- @return err (table|nil) ParseError if parsing failed
+function M.parse_function_body(source)
+  local wrapped = "{ " .. source .. " }"
+  local tokens, tokenize_err = tokenize(wrapped)
+  if not tokens then
+    return nil, tokenize_err
+  end
+  local stream = make_token_stream(tokens)
+  local ok, result = pcall(function()
+    local body = P.block_statement(stream)
+    if not stream.eof() then
+      local tok = stream.peek()
+      parse_error("Unexpected token after function body: " .. tok.value, tok.line, tok.col)
+    end
+    return body
+  end)
+  if ok then
+    return result
+  end
+  if is_parse_error(result) then
+    return nil, result
+  end
+  return nil, make_parse_error(tostring(result), 0, 0)
+end
+
 --- Format a ParseError with source context for terminal display.
 -- @param err (table) ParseError {message, line, col}
 -- @param source (string) The original source code
