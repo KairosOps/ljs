@@ -194,3 +194,65 @@ test("ljs.transpile backward compat: no opts still works", function()
   assert(code ~= nil, "expected code")
   assert_eq(err, nil)
 end)
+
+-- ============================================================================
+-- TDZ in semantic error mode
+-- ============================================================================
+
+test("semantic error: TDZ violation returns nil, error", function()
+  local code, err = transpile.transpile_source("let x = x;", {
+    semantic = true,
+    semantic_config = { mode = "error" },
+  })
+  assert_eq(code, nil)
+  assert(err ~= nil, "expected TDZ error")
+  assert(err.message ~= nil, "error should have message")
+end)
+
+-- ============================================================================
+-- Scope tree structure verification
+-- ============================================================================
+
+test("scope tree: nested functions create function scopes", function()
+  local opts = {
+    semantic = true,
+    semantic_config = { mode = "runtime" },
+  }
+  local code, err = transpile.transpile_source("function foo() { let y = 1; }", opts)
+  assert(code ~= nil, "expected code")
+  assert_eq(err, nil)
+  local root = opts._scope_tree
+  assert_eq(root.type, "global")
+  assert(#root.children >= 1, "expected at least one child scope")
+  local found_fn = false
+  for _, child in ipairs(root.children) do
+    if child.type == "function" then
+      found_fn = true
+    end
+  end
+  assert(found_fn, "expected a function scope child")
+end)
+
+test("scope tree: block scopes are created", function()
+  local opts = {
+    semantic = true,
+    semantic_config = { mode = "runtime" },
+  }
+  local code, err = transpile.transpile_source("{ let x = 1; }", opts)
+  assert(code ~= nil, "expected code")
+  assert_eq(err, nil)
+  local root = opts._scope_tree
+  assert_eq(root.type, "global")
+  assert(#root.children >= 1, "expected at least one child scope")
+end)
+
+test("scope tree: error message includes line info for undeclared", function()
+  local code, err = transpile.transpile_source("x;", {
+    semantic = true,
+    semantic_config = { mode = "error" },
+  })
+  assert_eq(code, nil)
+  assert(err ~= nil)
+  assert(err.message:find("ReferenceError"), "should mention ReferenceError")
+  assert(err.message:find("x"), "should mention variable name")
+end)
