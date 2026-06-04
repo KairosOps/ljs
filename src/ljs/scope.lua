@@ -765,6 +765,58 @@ local function get_stmt_list(scope)
   return nil
 end
 
+local function check_stmt_tdz(stmt, current_tdz, scope, tdz_set)
+  if next(current_tdz) then
+    if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
+      for _, decl in ipairs(stmt.declarations) do
+        if decl.init then
+          local found = references_name_in(decl.init, current_tdz, scope)
+          if found then
+            tdz_err(found)
+          end
+        end
+        if decl.name and decl.name.type ~= "Identifier" then
+          local nested_tdz = {}
+          for n, _ in pairs(current_tdz) do
+            nested_tdz[n] = true
+          end
+          for _, n in ipairs(M.extract_binding_names(decl.name)) do
+            if not nested_tdz[n] then
+              nested_tdz[n] = true
+            end
+          end
+          check_destructuring_tdz(decl.name, nested_tdz, scope)
+        end
+        for _, n in ipairs(M.extract_binding_names(decl.name)) do
+          current_tdz[n] = nil
+        end
+      end
+    elseif stmt.type == "ClassDeclaration" then
+      if stmt.superClass then
+        local found = references_name_in(stmt.superClass, current_tdz, scope)
+        if found then
+          tdz_err(found)
+        end
+      end
+    else
+      local found = references_name_in(stmt, current_tdz, scope)
+      if found then
+        tdz_err(found)
+      end
+    end
+  end
+
+  if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
+    for _, decl in ipairs(stmt.declarations) do
+      for _, n in ipairs(M.extract_binding_names(decl.name)) do
+        tdz_set[n] = nil
+      end
+    end
+  elseif stmt.type == "ClassDeclaration" then
+    tdz_set[stmt.name] = nil
+  end
+end
+
 local function check_scope_tdz(scope)
   local stmts = get_stmt_list(scope)
   if not stmts then
@@ -791,55 +843,7 @@ local function check_scope_tdz(scope)
       end
     end
 
-    if next(current_tdz) then
-      if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
-        for _, decl in ipairs(stmt.declarations) do
-          if decl.init then
-            local found = references_name_in(decl.init, current_tdz, scope)
-            if found then
-              tdz_err(found)
-            end
-          end
-          if decl.name and decl.name.type ~= "Identifier" then
-            local nested_tdz = {}
-            for n, _ in pairs(current_tdz) do
-              nested_tdz[n] = true
-            end
-            for _, n in ipairs(M.extract_binding_names(decl.name)) do
-              if not nested_tdz[n] then
-                nested_tdz[n] = true
-              end
-            end
-            check_destructuring_tdz(decl.name, nested_tdz, scope)
-          end
-          for _, n in ipairs(M.extract_binding_names(decl.name)) do
-            current_tdz[n] = nil
-          end
-        end
-      elseif stmt.type == "ClassDeclaration" then
-        if stmt.superClass then
-          local found = references_name_in(stmt.superClass, current_tdz, scope)
-          if found then
-            tdz_err(found)
-          end
-        end
-      else
-        local found = references_name_in(stmt, current_tdz, scope)
-        if found then
-          tdz_err(found)
-        end
-      end
-    end
-
-    if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
-      for _, decl in ipairs(stmt.declarations) do
-        for _, n in ipairs(M.extract_binding_names(decl.name)) do
-          tdz_set[n] = nil
-        end
-      end
-    elseif stmt.type == "ClassDeclaration" then
-      tdz_set[stmt.name] = nil
-    end
+    check_stmt_tdz(stmt, current_tdz, scope, tdz_set)
   end
 end
 
@@ -875,55 +879,7 @@ local function check_switch_tdz(scope, switch_node)
         end
       end
 
-      if next(current_tdz) then
-        if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
-          for _, decl in ipairs(stmt.declarations) do
-            if decl.init then
-              local found = references_name_in(decl.init, current_tdz, scope)
-              if found then
-                tdz_err(found)
-              end
-            end
-            if decl.name and decl.name.type ~= "Identifier" then
-              local nested_tdz = {}
-              for n, _ in pairs(current_tdz) do
-                nested_tdz[n] = true
-              end
-              for _, n in ipairs(M.extract_binding_names(decl.name)) do
-                if not nested_tdz[n] then
-                  nested_tdz[n] = true
-                end
-              end
-              check_destructuring_tdz(decl.name, nested_tdz, scope)
-            end
-            for _, n in ipairs(M.extract_binding_names(decl.name)) do
-              current_tdz[n] = nil
-            end
-          end
-        elseif stmt.type == "ClassDeclaration" then
-          if stmt.superClass then
-            local found = references_name_in(stmt.superClass, current_tdz, scope)
-            if found then
-              tdz_err(found)
-            end
-          end
-        else
-          local found = references_name_in(stmt, current_tdz, scope)
-          if found then
-            tdz_err(found)
-          end
-        end
-      end
-
-      if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
-        for _, decl in ipairs(stmt.declarations) do
-          for _, n in ipairs(M.extract_binding_names(decl.name)) do
-            tdz_set[n] = nil
-          end
-        end
-      elseif stmt.type == "ClassDeclaration" then
-        tdz_set[stmt.name] = nil
-      end
+      check_stmt_tdz(stmt, current_tdz, scope, tdz_set)
     end
   end
 end
