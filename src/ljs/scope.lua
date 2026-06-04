@@ -190,10 +190,6 @@ end
 
 local _scope_map
 
-local function annotate(node, scope)
-  _scope_map[node] = scope
-end
-
 local function walk(node, current_scope, parent_node, opts, stmt_index)
   if not node or type(node) ~= "table" then
     return
