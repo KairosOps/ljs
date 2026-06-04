@@ -16,6 +16,7 @@ The top-level node returned by `parser.parse()`.
 |-------|------|-------------|
 | `type` | `"Program"` | |
 | `body` | `table[]` | Array of statement nodes |
+| `strict` | `boolean` | `true` if directive prologue contains `"use strict"` |
 
 **Source:** any JS input  
 **Example:**
@@ -173,6 +174,7 @@ Represents the `this` keyword. Binds to the calling context at runtime: the rece
 | `name` | `string` | Function name |
 | `params` | `(Identifier | AssignmentPattern | RestElement)[]` | Parameter list |
 | `body` | `BlockStatement` | Function body |
+| `strict` | `boolean` | `true` if own directive or inherited from parent |
 
 **Source:** `function add(a, b) { return a + b; }`
 
@@ -185,6 +187,7 @@ Represents the `this` keyword. Binds to the calling context at runtime: the rece
 | `params` | `(Identifier | AssignmentPattern | RestElement)[]` | Parameter list |
 | `body` | `BlockStatement` | Function body |
 | `is_method` | `boolean?` | `true` when created by method shorthand `{ m() {} }` — skips `_ljs_ctor` wrapping |
+| `strict` | `boolean` | `true` if own directive or inherited from parent |
 
 **Source:** `function(x) { return x; }` (anonymous), `function fact(n) { return n; }` (named)
 
@@ -195,6 +198,7 @@ Represents the `this` keyword. Binds to the calling context at runtime: the rece
 | `type` | `"ArrowFunctionExpression"` | |
 | `params` | `(Identifier | AssignmentPattern | RestElement)[]` | Parameter list |
 | `body` | `BlockStatement` | Always a BlockStatement |
+| `strict` | `boolean` | `true` if inherited from parent |
 
 Expression bodies are desugared: `x => x + 1` becomes a `BlockStatement` containing a single `ReturnStatement`.
 
@@ -682,6 +686,7 @@ At least one of `handler` or `finalizer` must be present.
 | `name` | `string` | Class name (required) |
 | `superClass` | `node?` | Parent class expression, or `nil` |
 | `body` | `MethodDefinition[]` | Array of method definitions |
+| `strict` | `boolean` | Always `true` |
 
 **Source:** `class Foo { constructor() {} method() {} }`, `class Bar extends Foo {}`
 
@@ -693,6 +698,7 @@ At least one of `handler` or `finalizer` must be present.
 | `name` | `string?` | Class name (optional for anonymous classes) |
 | `superClass` | `node?` | Parent class expression, or `nil` |
 | `body` | `MethodDefinition[]` | Array of method definitions |
+| `strict` | `boolean` | Always `true` |
 
 **Source:** `let F = class {}`, `let F = class Foo extends Bar {}`
 
@@ -705,6 +711,7 @@ At least one of `handler` or `finalizer` must be present.
 | `key` | `Identifier` or `StringLiteral` | Method name |
 | `value` | `FunctionExpression` | Method body (with `is_method` set appropriately) |
 | `static` | `boolean` | `true` for static methods |
+| `strict` | `boolean` | `true` if in class or inherited from parent |
 
 **Source:** `method() {}`, `static create() {}`, `"computed-name"() {}`
 
