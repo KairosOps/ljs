@@ -59,20 +59,23 @@ end
 --- Transpile JavaScript source to Lua source code.
 -- Uses "script" mode: no implicit returns.
 -- @param source (string) JavaScript source code
+-- @param opts (table|nil) Options table
 -- @return (string|nil) Lua source code, or nil on failure
 -- @return (table|nil) ParseError {message, line, col}, or nil on success
-function ljs.transpile(source)
+function ljs.transpile(source, opts)
   local transpiler = require("ljs.transpile")
-  return transpiler.transpile_source(source)
+  return transpiler.transpile_source(source, opts)
 end
 
 --- Transpile an AST directly to Lua source code.
 -- Use this after ljs.parse() when you want to inspect or modify the AST.
 -- @param ast (table) AST root node (Program)
--- @return (string) Lua source code
-function ljs.transpile_ast(ast)
+-- @param opts (table|nil) Options table
+-- @return (string|nil) Lua source code, or nil on semantic error
+-- @return (table|nil) Error table, or nil on success
+function ljs.transpile_ast(ast, opts)
   local transpiler = require("ljs.transpile")
-  return transpiler.preamble() .. transpiler.emit(ast)
+  return transpiler.transpile(ast, opts)
 end
 
 -- ============================================================================
@@ -83,11 +86,18 @@ end
 -- Uses "eval" mode: the completion value of the last expression is returned
 -- when the compiled function is called.
 -- @param source (string) JavaScript source code
+-- @param opts (table|nil) Options table (merged with { mode = "eval" })
 -- @return (function|nil) Callable Lua function, or nil on failure
 -- @return (table|nil) ParseError {message, line, col}, or nil on success
-function ljs.load(source)
+function ljs.load(source, opts)
   local transpiler = require("ljs.transpile")
-  local code, err = transpiler.transpile_source(source, { mode = "eval" })
+  local merged_opts = { mode = "eval" }
+  if opts then
+    for k, v in pairs(opts) do
+      merged_opts[k] = v
+    end
+  end
+  local code, err = transpiler.transpile_source(source, merged_opts)
   if not code then
     return nil, err
   end

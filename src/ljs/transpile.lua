@@ -244,7 +244,7 @@ local function emit_body(stmts, indent, ctx)
     end
   end
   for i, s in ipairs(stmts) do
-    if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" then
+    if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" and not ctx.skip_inline_tdz then
       for _, decl in ipairs(s.declarations) do
         local names = extract_binding_names(decl.name)
         for _, n in ipairs(names) do
@@ -1050,7 +1050,7 @@ local function compute_for_loop_prefix(
 end
 
 gen.VariableDeclaration = function(node, indent, ctx)
-  if node.kind ~= "var" then
+  if node.kind ~= "var" and not ctx.skip_inline_tdz then
     local names_by_index = {}
     for i, decl in ipairs(node.declarations) do
       local names = extract_binding_names(decl.name)
@@ -1069,6 +1069,8 @@ gen.VariableDeclaration = function(node, indent, ctx)
         end
       end
     end
+  end
+  if node.kind ~= "var" then
     local not_initialized = {}
     for _, d in ipairs(node.declarations) do
       for _, n in ipairs(extract_binding_names(d.name)) do
@@ -2583,19 +2585,84 @@ function M.emit(ast, opts)
     super_stack = {},
     scopes = {},
     _label_targets = {},
+    skip_inline_tdz = opts._skip_inline_tdz,
   }
   return emit(ast, 0, ctx)
 end
 
 -- ============================================================================
--- Section 5: Public API
+-- Section 5: Semantic Analysis
+-- ============================================================================
+
+function M.run_semantic(ast, opts)
+  opts = opts or {}
+  local cfg = opts.semantic_config or {}
+  local mode = cfg.mode or "off"
+  local skip_inline_tdz = false
+
+  if opts.semantic ~= true and mode == "off" then
+    return true
+  end
+
+  if mode == "off" then
+    mode = "error"
+  end
+
+  if mode == "warning" then
+    skip_inline_tdz = true
+  end
+
+  local scope = require("ljs.scope")
+  local root = scope.build(ast)
+
+  if mode == "runtime" then
+    opts._scope_tree = root
+    return true
+  end
+
+  if mode == "error" then
+    local ok, err = pcall(scope.check_tdz, root)
+    if not ok then
+      return false, { message = err, line = 0, col = 0 }
+    end
+  end
+
+  local globals = cfg.globals or scope.DEFAULT_GLOBALS
+  local undeclared = scope.check_undeclared(root, { globals = globals })
+  if #undeclared > 0 and mode == "error" then
+    local first = undeclared[1]
+    return false,
+      {
+        message = "ReferenceError: " .. first.name .. " is not defined",
+        line = first.node.line or 0,
+        col = first.node.col or 0,
+      }
+  end
+  for _, u in ipairs(undeclared) do
+    io.stderr:write("warning: " .. u.name .. " is not defined\n")
+  end
+
+  if skip_inline_tdz then
+    opts._skip_inline_tdz = true
+  end
+
+  return true
+end
+
+-- ============================================================================
+-- Section 6: Public API
 -- ============================================================================
 
 --- Transpile a parsed JS AST into Lua source code.
 -- @param ast (table) AST from parser.parse()
 -- @param opts (table|nil) Options table; opts.mode = "script" (default) or "eval"
--- @return (string) Lua source code
+-- @return (string|nil) Lua source code, or nil on semantic error
+-- @return (table|nil) Error {message, line, col}, or nil on success
 function M.transpile(ast, opts)
+  local semantic_ok, semantic_err = M.run_semantic(ast, opts)
+  if not semantic_ok then
+    return nil, semantic_err
+  end
   return M.preamble() .. M.emit(ast, opts)
 end
 
