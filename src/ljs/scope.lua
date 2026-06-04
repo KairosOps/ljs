@@ -6,7 +6,7 @@
 ---   var declarations hoist to the nearest var-scoped container (function/global/module).
 ---   let/const are block-scoped with duplicate-rejection semantics (§14.3).
 ---
---- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type, check_undeclared, DEFAULT_GLOBALS.
+--- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type, check_undeclared, check_tdz, DEFAULT_GLOBALS.
 
 local M = {}
 
@@ -186,15 +186,15 @@ local function is_function_body_block(node, parent)
   return false
 end
 
-local function walk(node, current_scope, parent_node, opts)
+local function walk(node, current_scope, parent_node, opts, stmt_index)
   if not node or type(node) ~= "table" then
     return
   end
   local t = node.type
 
   if t == "Program" then
-    for _, stmt in ipairs(node.body) do
-      walk(stmt, current_scope, node)
+    for i, stmt in ipairs(node.body) do
+      walk(stmt, current_scope, node, nil, i)
     end
     return
   end
@@ -255,7 +255,10 @@ local function walk(node, current_scope, parent_node, opts)
             b.hoisted = true
           end
         else
-          M.declare(current_scope, name, kind, decl)
+          local b = M.declare(current_scope, name, kind, decl)
+          if b and stmt_index then
+            b.stmt_index = stmt_index
+          end
         end
       end
       if decl.init then
@@ -267,14 +270,14 @@ local function walk(node, current_scope, parent_node, opts)
 
   if t == "BlockStatement" then
     if is_function_body_block(node, parent_node) then
-      for _, stmt in ipairs(node.body) do
-        walk(stmt, current_scope, node)
+      for i, stmt in ipairs(node.body) do
+        walk(stmt, current_scope, node, nil, i)
       end
     else
       local block_scope = M.new("block", current_scope, node)
       M.add_child(current_scope, block_scope)
-      for _, stmt in ipairs(node.body) do
-        walk(stmt, block_scope, node)
+      for i, stmt in ipairs(node.body) do
+        walk(stmt, block_scope, node, nil, i)
       end
     end
     return
@@ -359,7 +362,13 @@ local function walk(node, current_scope, parent_node, opts)
   end
 
   if t == "ClassDeclaration" then
-    M.declare(current_scope, node.name, "let", node)
+    local b = M.declare(current_scope, node.name, "let", node)
+    if b and stmt_index then
+      b.stmt_index = stmt_index
+    end
+    if node.superClass then
+      walk(node.superClass, current_scope, node)
+    end
     for _, member in ipairs(node.body) do
       walk(member, current_scope, node)
     end
@@ -652,6 +661,248 @@ function M.check_undeclared(root, opts)
   end
   visit(root)
   return undeclared
+end
+
+local TDZ_ERROR = "ReferenceError: Cannot access '%s' before initialization"
+
+local function tdz_err(name)
+  error(TDZ_ERROR:format(name), 0)
+end
+
+local function references_name_in(node, names, scope)
+  if not node or type(node) ~= "table" then
+    return nil
+  end
+  local t = node.type
+  if t == "Identifier" then
+    if names[node.name] then
+      local b = M.resolve(scope, node.name)
+      if b then
+        return node.name
+      end
+    end
+    return nil
+  end
+  if FUNCTION_TYPES[t] then
+    return nil
+  end
+  if t == "BlockStatement" then
+    return nil
+  end
+  if t == "MemberExpression" and not node.computed then
+    return references_name_in(node.object, names, scope)
+  end
+  if t == "Property" and not node.computed then
+    return references_name_in(node.value, names, scope)
+  end
+  for _, child in pairs(node) do
+    if type(child) == "table" then
+      local found = references_name_in(child, names, scope)
+      if found then
+        return found
+      end
+    end
+  end
+  return nil
+end
+
+local function check_destructuring_tdz(pattern, tdz_set, scope)
+  if not pattern or type(pattern) ~= "table" then
+    return
+  end
+  if pattern.type == "AssignmentPattern" then
+    local found = references_name_in(pattern.right, tdz_set, scope)
+    if found then
+      tdz_err(found)
+    end
+    check_destructuring_tdz(pattern.left, tdz_set, scope)
+    for _, n in ipairs(M.extract_binding_names(pattern.left)) do
+      tdz_set[n] = nil
+    end
+  elseif pattern.type == "ObjectPattern" then
+    for _, prop in ipairs(pattern.properties) do
+      local target = prop.type == "RestElement" and prop.argument or prop.value
+      check_destructuring_tdz(target, tdz_set, scope)
+      for _, n in ipairs(M.extract_binding_names(target)) do
+        tdz_set[n] = nil
+      end
+    end
+  elseif pattern.type == "ArrayPattern" then
+    for _, elem in ipairs(pattern.elements) do
+      if elem then
+        check_destructuring_tdz(elem, tdz_set, scope)
+        for _, n in ipairs(M.extract_binding_names(elem)) do
+          tdz_set[n] = nil
+        end
+      end
+    end
+  elseif pattern.type == "RestElement" then
+    check_destructuring_tdz(pattern.argument, tdz_set, scope)
+    for _, n in ipairs(M.extract_binding_names(pattern.argument)) do
+      tdz_set[n] = nil
+    end
+  end
+end
+
+local function get_stmt_list(scope)
+  local node = scope.node
+  if not node then
+    return nil
+  end
+  if scope.type == "global" then
+    return node.body
+  elseif scope.type == "function" then
+    if node.body and node.body.type == "BlockStatement" then
+      return node.body.body
+    end
+  elseif scope.type == "block" or scope.type == "for" then
+    if node.type == "BlockStatement" then
+      return node.body
+    end
+  end
+  return nil
+end
+
+local function check_scope_tdz(scope)
+  local stmts = get_stmt_list(scope)
+  if not stmts then
+    return
+  end
+
+  local tdz_set = {}
+  for name, b in pairs(scope.bindings) do
+    if b.kind == "let" or b.kind == "const" then
+      if b.stmt_index then
+        tdz_set[name] = b.stmt_index
+      end
+    end
+  end
+  if not next(tdz_set) then
+    return
+  end
+
+  for i, stmt in ipairs(stmts) do
+    local current_tdz = {}
+    for name, idx in pairs(tdz_set) do
+      if idx >= i then
+        current_tdz[name] = true
+      end
+    end
+
+    if next(current_tdz) then
+      if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
+        for _, decl in ipairs(stmt.declarations) do
+          if decl.init then
+            local found = references_name_in(decl.init, current_tdz, scope)
+            if found then
+              tdz_err(found)
+            end
+          end
+          if decl.name and decl.name.type ~= "Identifier" then
+            local nested_tdz = {}
+            for n, _ in pairs(current_tdz) do
+              nested_tdz[n] = true
+            end
+            for _, n in ipairs(M.extract_binding_names(decl.name)) do
+              if not nested_tdz[n] then
+                nested_tdz[n] = true
+              end
+            end
+            check_destructuring_tdz(decl.name, nested_tdz, scope)
+          end
+          for _, n in ipairs(M.extract_binding_names(decl.name)) do
+            current_tdz[n] = nil
+          end
+        end
+      elseif stmt.type == "ClassDeclaration" then
+        if stmt.superClass then
+          local found = references_name_in(stmt.superClass, current_tdz, scope)
+          if found then
+            tdz_err(found)
+          end
+        end
+      else
+        local found = references_name_in(stmt, current_tdz, scope)
+        if found then
+          tdz_err(found)
+        end
+      end
+    end
+
+    if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
+      for _, decl in ipairs(stmt.declarations) do
+        for _, n in ipairs(M.extract_binding_names(decl.name)) do
+          tdz_set[n] = nil
+        end
+      end
+    elseif stmt.type == "ClassDeclaration" then
+      tdz_set[stmt.name] = nil
+    end
+  end
+end
+
+local function check_for_tdz(scope)
+  local node = scope.node
+  if not node then
+    return
+  end
+
+  local for_names = {}
+  for name, b in pairs(scope.bindings) do
+    if b.kind == "let" or b.kind == "const" then
+      for_names[name] = true
+    end
+  end
+  if not next(for_names) then
+    return
+  end
+
+  if node.type == "ForOfStatement" or node.type == "ForInStatement" then
+    if node.right then
+      local found = references_name_in(node.right, for_names, scope)
+      if found then
+        tdz_err(found)
+      end
+    end
+  elseif node.type == "ForStatement" then
+    if node.init then
+      if node.init.type == "VariableDeclaration" then
+        local init_tdz = {}
+        for n, _ in pairs(for_names) do
+          init_tdz[n] = true
+        end
+        for _, decl in ipairs(node.init.declarations) do
+          if decl.init then
+            local found = references_name_in(decl.init, init_tdz, scope)
+            if found then
+              tdz_err(found)
+            end
+          end
+          for _, n in ipairs(M.extract_binding_names(decl.name)) do
+            init_tdz[n] = nil
+          end
+        end
+      else
+        local found = references_name_in(node.init, for_names, scope)
+        if found then
+          tdz_err(found)
+        end
+      end
+    end
+  end
+end
+
+function M.check_tdz(root)
+  local function visit(scope)
+    check_scope_tdz(scope)
+    if scope.type == "for" then
+      check_for_tdz(scope)
+    end
+    for _, child in ipairs(scope.children) do
+      visit(child)
+    end
+  end
+  visit(root)
 end
 
 return M
