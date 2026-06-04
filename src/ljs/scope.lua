@@ -864,6 +864,16 @@ local function check_for_tdz(scope)
         tdz_err(found)
       end
     end
+    if node.left and node.left.type == "VariableDeclaration" then
+      local pattern = node.left.declarations[1].name
+      if pattern and pattern.type ~= "Identifier" then
+        local tdz_set = {}
+        for n, _ in pairs(for_names) do
+          tdz_set[n] = true
+        end
+        check_destructuring_tdz(pattern, tdz_set, scope)
+      end
+    end
   elseif node.type == "ForStatement" then
     if node.init then
       if node.init.type == "VariableDeclaration" then
