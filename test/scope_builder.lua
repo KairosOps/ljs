@@ -447,3 +447,22 @@ test("build: non-strict function scope is non-strict", function()
   local fn_scope = root.children[1]
   assert_eq(fn_scope.strict, false)
 end)
+
+test("build: sloppy fn decl in block — binding in function scope", function()
+  local ast = parse("function f() { if (true) { function foo() {} } }")
+  local root = scope.build(ast)
+  local fn_scope = root.children[1]
+  assert(fn_scope.bindings["foo"] ~= nil, "foo should be in function scope")
+  assert_eq(fn_scope.bindings["foo"].kind, "function")
+end)
+
+test("build: strict fn decl in block — binding in block scope", function()
+  local ast = parse('"use strict"; function f() { if (true) { function foo() {} } }')
+  local root = scope.build(ast)
+  local fn_scope = root.children[1]
+  assert_eq(fn_scope.bindings["foo"], nil, "foo should NOT be in function scope")
+  local block_scope = fn_scope.children[1]
+  assert_eq(block_scope.type, "block")
+  assert(block_scope.bindings["foo"] ~= nil, "foo should be in block scope")
+  assert_eq(block_scope.bindings["foo"].kind, "function")
+end)
