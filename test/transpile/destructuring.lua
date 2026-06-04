@@ -312,6 +312,47 @@ test("object destructuring with $ default — value present", function()
 end)
 
 test("destructuring with boolean key 'true' (#593)", function()
-  local out = run_js('var {true: a} = {true: 1};\nconsole.log(a);')
+  local out = run_js("var {true: a} = {true: 1};\nconsole.log(a);")
   assert_eq(out, "1\n")
+end)
+
+test("nested array destructuring with null throws TypeError (#711)", function()
+  local out = run_js([=[
+    try { let [[x]] = [null]; console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]=])
+  assert_eq(out, "caught\n")
+end)
+
+test("nested array destructuring with undefined throws TypeError (#711)", function()
+  local out = run_js([=[
+    try { let [[x]] = [undefined]; console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]=])
+  assert_eq(out, "caught\n")
+end)
+
+test("arrow param nested array destructuring null throws TypeError (#711)", function()
+  local out = run_js([=[
+    var f = ([[x]]) => {};
+    try { f([null]); console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]=])
+  assert_eq(out, "caught\n")
+end)
+
+test("array destructuring declaration with null throws TypeError (#711)", function()
+  local out = run_js([=[
+    try { let [a] = null; console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]=])
+  assert_eq(out, "caught\n")
+end)
+
+test("array destructuring declaration with undefined throws TypeError (#711)", function()
+  local out = run_js([=[
+    try { let [a] = undefined; console.log("no error"); }
+    catch(e) { console.log("caught"); }
+  ]=])
+  assert_eq(out, "caught\n")
 end)

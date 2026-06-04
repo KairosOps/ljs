@@ -196,7 +196,9 @@ local function collect_var_names(node, names)
 end
 
 local function collect_hoisted_fn_names(body_node, out)
-  if not body_node or type(body_node) ~= "table" then return end
+  if not body_node or type(body_node) ~= "table" then
+    return
+  end
   if body_node.type == "BlockStatement" then
     for _, stmt in ipairs(body_node.body) do
       if stmt.type == "FunctionDeclaration" then
@@ -214,12 +216,13 @@ local function collect_hoisted_fn_names(body_node, out)
         collect_hoisted_fn_names(body_node.alternate, out)
       end
     end
-  elseif body_node.type == "WhileStatement"
-    or body_node.type == "DoWhileStatement" then
+  elseif body_node.type == "WhileStatement" or body_node.type == "DoWhileStatement" then
     collect_hoisted_fn_names(body_node.body, out)
-  elseif body_node.type == "ForStatement"
+  elseif
+    body_node.type == "ForStatement"
     or body_node.type == "ForOfStatement"
-    or body_node.type == "ForInStatement" then
+    or body_node.type == "ForInStatement"
+  then
     collect_hoisted_fn_names(body_node.body, out)
   elseif body_node.type == "SwitchStatement" then
     for _, case in ipairs(body_node.cases) do
@@ -469,7 +472,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     collect_hoisted_fn_names(fn_node.body, hoisted_fns)
     for _, p in ipairs(fn_node.params) do
       local pn = param_name(p)
-      if pn then hoisted_fns[pn] = nil end
+      if pn then
+        hoisted_fns[pn] = nil
+      end
     end
     if fn_node.name then
       hoisted_fns[fn_node.name] = nil
@@ -913,6 +918,7 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
       end
     end
   elseif pattern.type == ast.TYPE_ARRAY_PATTERN then
+    out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
     local count = pattern.count or #pattern.elements
     for i = 1, count do
       local elem = pattern.elements[i]
