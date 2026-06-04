@@ -168,6 +168,45 @@ test("tokenize escape \\u{X...} emoji", function()
   assert_tok('"\\u{1F600}"', 1, "String", "\xF0\x9F\x98\x80")
 end)
 
+test("line continuation \\ + LF in double-quoted string", function()
+  assert_tok('"use str\\\nict"', 1, "String", "use strict")
+end)
+
+test("line continuation \\ + LF in single-quoted string", function()
+  assert_tok("'use str\\\nict'", 1, "String", "use strict")
+end)
+
+test("line continuation \\ + CR in string", function()
+  assert_tok('"abc\\\rdef"', 1, "String", "abcdef")
+end)
+
+test("line continuation \\ + CRLF in string", function()
+  assert_tok('"abc\\\r\ndef"', 1, "String", "abcdef")
+end)
+
+test("line continuation at start of string", function()
+  assert_tok('"\\\nhello"', 1, "String", "hello")
+end)
+
+test("line continuation at end of string", function()
+  assert_tok('"hello\\\n"', 1, "String", "hello")
+end)
+
+test("multiple line continuations", function()
+  assert_tok('"a\\\nb\\\nc"', 1, "String", "abc")
+end)
+
+test("line continuation does not affect line tracking", function()
+  local tokens, err = parser.tokenize('"\\\nx" + y')
+  assert(tokens ~= nil, "expected tokenization to succeed: " .. tostring(err))
+  assert_eq(tokens[1].type, "String", "first token type")
+  assert_eq(tokens[1].value, "x", "first token value")
+  assert_eq(tokens[1].line, 1, "string token line")
+  assert_eq(tokens[2].type, "+", "plus token type")
+  assert_eq(tokens[3].type, "Identifier", "y token type")
+  assert_eq(tokens[3].line, 2, "y token line after line continuation")
+end)
+
 test("tokenize true", function()
   assert_tok("true", 1, "Boolean", true)
 end)
