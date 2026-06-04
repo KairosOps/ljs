@@ -93,6 +93,15 @@ test("semantic warning: undeclared variable returns code (not error)", function(
   assert_eq(err, nil)
 end)
 
+test("semantic warning: TDZ violation does not crash (skips inline TDZ)", function()
+  local code, err = transpile.transpile_source("let x = x;", {
+    semantic = true,
+    semantic_config = { mode = "warning" },
+  })
+  assert(code ~= nil, "expected code, not crash: " .. tostring(err))
+  assert_eq(err, nil)
+end)
+
 -- ============================================================================
 -- Semantic on — mode: runtime
 -- ============================================================================

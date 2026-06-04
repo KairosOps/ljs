@@ -244,7 +244,7 @@ local function emit_body(stmts, indent, ctx)
     end
   end
   for i, s in ipairs(stmts) do
-    if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" then
+    if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" and not ctx.skip_inline_tdz then
       for _, decl in ipairs(s.declarations) do
         local names = extract_binding_names(decl.name)
         for _, n in ipairs(names) do
@@ -1050,7 +1050,7 @@ local function compute_for_loop_prefix(
 end
 
 gen.VariableDeclaration = function(node, indent, ctx)
-  if node.kind ~= "var" then
+  if node.kind ~= "var" and not ctx.skip_inline_tdz then
     local names_by_index = {}
     for i, decl in ipairs(node.declarations) do
       local names = extract_binding_names(decl.name)
@@ -1069,6 +1069,8 @@ gen.VariableDeclaration = function(node, indent, ctx)
         end
       end
     end
+  end
+  if node.kind ~= "var" then
     local not_initialized = {}
     for _, d in ipairs(node.declarations) do
       for _, n in ipairs(extract_binding_names(d.name)) do
@@ -2583,6 +2585,7 @@ function M.emit(ast, opts)
     super_stack = {},
     scopes = {},
     _label_targets = {},
+    skip_inline_tdz = opts._skip_inline_tdz,
   }
   return emit(ast, 0, ctx)
 end
@@ -2595,6 +2598,7 @@ function M.run_semantic(ast, opts)
   opts = opts or {}
   local cfg = opts.semantic_config or {}
   local mode = cfg.mode or "off"
+  local skip_inline_tdz = false
 
   if opts.semantic ~= true and mode == "off" then
     return true
@@ -2602,6 +2606,10 @@ function M.run_semantic(ast, opts)
 
   if mode == "off" then
     mode = "error"
+  end
+
+  if mode == "warning" then
+    skip_inline_tdz = true
   end
 
   local scope = require("ljs.scope")
@@ -2612,12 +2620,11 @@ function M.run_semantic(ast, opts)
     return true
   end
 
-  local ok, err = pcall(scope.check_tdz, root)
-  if not ok then
-    if mode == "error" then
+  if mode == "error" then
+    local ok, err = pcall(scope.check_tdz, root)
+    if not ok then
       return false, { message = err, line = 0, col = 0 }
     end
-    io.stderr:write("warning: " .. err .. "\n")
   end
 
   local globals = cfg.globals or scope.DEFAULT_GLOBALS
@@ -2633,6 +2640,10 @@ function M.run_semantic(ast, opts)
   end
   for _, u in ipairs(undeclared) do
     io.stderr:write("warning: " .. u.name .. " is not defined\n")
+  end
+
+  if skip_inline_tdz then
+    opts._skip_inline_tdz = true
   end
 
   return true
