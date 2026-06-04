@@ -442,4 +442,196 @@ function M.check_tdz(root)
   visit(root)
 end
 
+local ast = require("ljs.ast")
+
+local function param_name(p)
+  if p.type == ast.TYPE_IDENTIFIER then
+    return p.name
+  elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN then
+    return p.left.name
+  elseif p.type == ast.TYPE_REST_ELEMENT then
+    return p.argument.name
+  end
+  return nil
+end
+
+function M.references_identifier(node, name)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
+    return true
+  end
+  if
+    node.type == ast.TYPE_FUNCTION_DECLARATION
+    or node.type == ast.TYPE_FUNCTION_EXPRESSION
+    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  then
+    return false
+  end
+  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
+    return M.references_identifier(node.object, name)
+  end
+  if node.type == ast.TYPE_PROPERTY and not node.computed then
+    return M.references_identifier(node.value, name)
+  end
+  if node.type == ast.TYPE_CATCH_CLAUSE then
+    if node.param and node.param.name == name then
+      return false
+    end
+    return M.references_identifier(node.body, name)
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if M.references_identifier(v, name) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+function M.body_references_arguments(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_IDENTIFIER and node.name == "arguments" then
+    return true
+  end
+  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
+    return false
+  end
+  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
+    return M.body_references_arguments(node.object)
+  end
+  if node.type == ast.TYPE_PROPERTY and not node.computed then
+    return M.body_references_arguments(node.value)
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if M.body_references_arguments(v) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+function M.param_defaults_reference_arguments(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_ASSIGNMENT_PATTERN then
+    if M.body_references_arguments(node.right) then
+      return true
+    end
+    return M.param_defaults_reference_arguments(node.left)
+  end
+  if node.type == ast.TYPE_OBJECT_PATTERN then
+    for _, prop in ipairs(node.properties) do
+      if prop.type == ast.TYPE_PROPERTY then
+        if M.param_defaults_reference_arguments(prop.value) then
+          return true
+        end
+      elseif prop.type == ast.TYPE_REST_ELEMENT then
+        if M.param_defaults_reference_arguments(prop.argument) then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  if node.type == ast.TYPE_ARRAY_PATTERN then
+    for _, elem in ipairs(node.elements) do
+      if M.param_defaults_reference_arguments(elem) then
+        return true
+      end
+    end
+    return false
+  end
+  return false
+end
+
+function M.body_uses_this(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_THIS_EXPRESSION then
+    return true
+  end
+  if node.type == ast.TYPE_SUPER_EXPRESSION then
+    return true
+  end
+  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
+    return false
+  end
+  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
+    return M.body_uses_this(node.object)
+  end
+  if node.type == ast.TYPE_PROPERTY and not node.computed then
+    return M.body_uses_this(node.value)
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if M.body_uses_this(v) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+function M.is_pattern(p)
+  return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
+end
+
+function M.params_reference_arguments(params)
+  local has_arguments_param = false
+  for _, p in ipairs(params) do
+    if param_name(p) == "arguments" then
+      has_arguments_param = true
+      break
+    end
+  end
+  if has_arguments_param then
+    return false
+  end
+  for _, p in ipairs(params) do
+    if p.type == ast.TYPE_ASSIGNMENT_PATTERN then
+      if M.body_references_arguments(p.right) then
+        return true
+      end
+      if M.is_pattern(p.left) and M.param_defaults_reference_arguments(p.left) then
+        return true
+      end
+    elseif M.is_pattern(p) and M.param_defaults_reference_arguments(p) then
+      return true
+    end
+  end
+  return false
+end
+
+function M.is_proto_member(node)
+  if not node.computed and node.property.name == "__proto__" then
+    return true
+  end
+  if
+    node.computed
+    and node.property.type == ast.TYPE_STRING_LITERAL
+    and node.property.value == "__proto__"
+  then
+    return true
+  end
+  return false
+end
+
+function M.has_spread_element(nodes)
+  for _, n in ipairs(nodes) do
+    if n.type == ast.TYPE_SPREAD_ELEMENT then
+      return true
+    end
+  end
+  return false
+end
+
 return M
