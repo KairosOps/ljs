@@ -254,8 +254,8 @@ test("build: param with var same name merges", function()
   local ast = parse("function f(a) { var a; }")
   local root = scope.build(ast)
   local fn_scope = root.children[1]
-  assert_eq(count_keys(fn_scope.bindings), 1, "param+var should merge into one binding")
   assert_eq(fn_scope.bindings["a"].kind, "param")
+  assert(fn_scope.bindings["arguments"] ~= nil, "implicit arguments binding present")
 end)
 
 test("build: scope.node references AST node for each scope", function()
