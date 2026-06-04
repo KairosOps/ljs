@@ -267,3 +267,59 @@ end)
 test("for-loop: i referenced after init is fine", function()
   assert_tdz_ok("for (let i = 0; i < i + 3; i = i + 1) {}")
 end)
+
+test("for-of: destructure self-reference errors", function()
+  assert_tdz_error("for (const {x = x} of [{}]) {}", "x")
+end)
+
+test("for-of: destructure cross-reference errors", function()
+  assert_tdz_error("for (const {a = b, b = 1} of [{}]) {}", "b")
+end)
+
+test("for-of: destructure valid reference is fine", function()
+  assert_tdz_ok("for (const {a = 1, b = a} of [{}]) {}")
+end)
+
+test("for-of: let destructure self-reference errors", function()
+  assert_tdz_error("for (let {x = x} of [{}]) {}", "x")
+end)
+
+test("for-in: destructure self-reference errors", function()
+  assert_tdz_error("for (const {x = x} in {a:1}) {}", "x")
+end)
+
+test("for-of: array destructure self-reference errors", function()
+  assert_tdz_error("for (const [x = x] of [[1]]) {}", "x")
+end)
+
+test("switch: use before let decl in case body errors", function()
+  assert_tdz_error("switch(1) { case 1: console.log(y); let y = 5; }", "y")
+end)
+
+test("switch: let decl before use in case body is fine", function()
+  assert_tdz_ok("switch(1) { case 1: let y = 5; console.log(y); }")
+end)
+
+test("switch: use before let decl across cases errors", function()
+  assert_tdz_error("switch(1) { case 1: f(y); case 2: let y; }", "y")
+end)
+
+test("switch: default clause use before let errors", function()
+  assert_tdz_error("switch(1) { default: console.log(y); let y; }", "y")
+end)
+
+test("switch: var decl has no TDZ", function()
+  assert_tdz_ok("switch(1) { case 1: console.log(y); var y; }")
+end)
+
+test("switch: class TDZ errors", function()
+  assert_tdz_error("switch(1) { case 1: new Foo(); class Foo {} }", "Foo")
+end)
+
+test("switch: destructuring self-reference errors", function()
+  assert_tdz_error("switch(1) { case 1: let {x = x} = {}; }", "x")
+end)
+
+test("switch: const use before decl errors", function()
+  assert_tdz_error("switch(1) { case 1: f(w); const w = 1; }", "w")
+end)
