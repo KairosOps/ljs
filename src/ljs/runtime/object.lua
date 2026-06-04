@@ -776,6 +776,13 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   local mapped = pm and pm[lua_key]
 
   local old = _ljs_get_desc(obj, lua_key)
+  local mt = getmetatable(obj)
+  if not old and rawget(obj, lua_key) == nil and mt and rawget(mt, "_ljs_nonextensible") then
+    error(
+      _ljs_type_error("Cannot add property '" .. tostring(prop) .. "' to non-extensible object")
+    )
+  end
+
   local is_accessor
   if is_accessor_input then
     is_accessor = true
