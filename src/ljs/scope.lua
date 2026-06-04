@@ -1,12 +1,24 @@
---- Scope tree data structure for JavaScript semantic analysis.
---- Builds scope trees from parsed ASTs, extracts binding names from patterns,
---- and walks the AST to populate scope entries.
+--- Scope tree data structure and builder for JavaScript semantic analysis.
 ---
---- Based on ECMAScript Environment Record hierarchy (§9.1.1):
----   var declarations hoist to the nearest var-scoped container (function/global/module).
----   let/const are block-scoped with duplicate-rejection semantics (§14.3).
+--- Responsibilities:
+---   - Scope tree nodes (new, add_child, declare, resolve, find_var_scope)
+---   - AST → scope tree construction (build, walk)
+---   - scope_map annotation: maps every AST node → its enclosing scope tree node,
+---     stored as root.scope_map[ast_node] = scope_node; consumed by transpile.lua
+---   - Pattern destructuring name extraction (extract_binding_names)
+---   - Strict mode propagation through scope nodes
 ---
---- API: new, build, extract_binding_names, walk, declare, resolve, add_child, children_of_type, find_var_scope.
+--- NOT here (moved to analysis.lua):
+---   - Undeclared variable checking (check_undeclared)
+---   - Temporal Dead Zone enforcement (check_tdz)
+---   - DEFAULT_GLOBALS whitelist
+---
+--- Scope semantics follow ECMAScript Environment Record hierarchy (§9.1.1):
+---   var → nearest var-scoped container (function/global/module) via find_var_scope
+---   let/const → immediate enclosing block scope, duplicates rejected (§14.3)
+---   function declarations → var-scoped, but in strict mode declared in current scope
+---
+--- API: new, build, extract_binding_names, declare, resolve, add_child, children_of_type, find_var_scope.
 --- Constants: VAR_SCOPED_TYPES, VALID_TYPES, VALID_KINDS, FUNCTION_TYPES.
 
 local M = {}
@@ -43,7 +55,12 @@ M.VALID_KINDS = {
 --- Create a new scope node.
 --- @param scope_type (string) One of VALID_TYPES
 --- @param parent (table|nil) Parent scope, nil for global
---- @return table scope node
+--- @param ast_node (table|nil) AST node that created this scope (used by codegen for placement)
+--- @param strict (boolean|nil) Whether this scope is in strict mode
+--- @return table scope node with fields:
+---   type (string), parent (table|nil), node (table), bindings (table),
+---   children (table), references (table), strict (boolean),
+---   switches (table|nil, lazily created), scope_map (table, root only)
 function M.new(scope_type, parent, ast_node, strict)
   assert(M.VALID_TYPES[scope_type], "invalid scope type: " .. scope_type)
   return {
@@ -172,6 +189,7 @@ function M.find_var_scope(self)
   return nil
 end
 
+--- AST node types that create a new function scope.
 local FUNCTION_TYPES = {
   FunctionDeclaration = true,
   FunctionExpression = true,
@@ -179,6 +197,9 @@ local FUNCTION_TYPES = {
 }
 M.FUNCTION_TYPES = FUNCTION_TYPES
 
+--- Check whether a BlockStatement is the direct body of a function.
+--- Function body blocks reuse the function scope rather than creating a new block scope,
+--- because ECMAScript does not create a separate EnvironmentRecord for the function body.
 local function is_function_body_block(node, parent)
   if not parent then
     return false
@@ -189,8 +210,18 @@ local function is_function_body_block(node, parent)
   return false
 end
 
+--- Module-level map built during walk: ast_node → scope_node.
+--- Stored as root.scope_map after build() completes and cleared from module state.
+--- Used by transpile.lua to look up any AST node's enclosing scope (scope_map[node]).
 local _scope_map
 
+--- Recursively walk the AST, annotating scope_map and creating scopes/bindings.
+--- @param node table current AST node
+--- @param current_scope table scope tree node for this position
+--- @param parent_node table|nil parent AST node (used to skip property keys in Identifier)
+--- @param opts table|nil propagated flags: { in_delete=true, in_typeof=true }
+--- @param stmt_index number|nil 1-based position of this statement in its parent body —
+---   stored on let/const bindings for TDZ ordering (used by analysis.lua)
 local function walk(node, current_scope, parent_node, opts, stmt_index)
   if not node or type(node) ~= "table" then
     return
@@ -208,6 +239,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "FunctionDeclaration" then
+    -- In strict mode, FunctionDeclarations are block-scoped (§10.2.1.1.3);
+    -- in sloppy mode they hoist to the nearest var-scoped container.
     local decl_scope
     if current_scope.strict then
       decl_scope = current_scope
@@ -218,6 +251,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     local fn_strict = node.strict or false
     local fn_scope = M.new("function", current_scope, node, fn_strict)
     M.add_child(current_scope, fn_scope)
+    -- Inject implicit 'arguments' binding unless the function already has
+    -- a parameter named 'arguments' (which shadows the built-in).
     local has_arguments_param = false
     for _, param in ipairs(node.params) do
       local names = M.extract_binding_names(param)
@@ -247,6 +282,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     if node.name then
       M.declare(fn_scope, node.name, "function", node)
     end
+    -- Inject implicit 'arguments' binding unless the function already has
+    -- a parameter named 'arguments' (which shadows the built-in).
     local has_arguments_param = false
     for _, param in ipairs(node.params) do
       local names = M.extract_binding_names(param)
@@ -269,6 +306,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     return
   end
 
+  -- ArrowFunctions don't get an implicit 'arguments' binding (§6.1.7.1).
   if t == "ArrowFunctionExpression" then
     local fn_strict = node.strict or false
     local fn_scope = M.new("function", current_scope, node, fn_strict)
@@ -291,10 +329,15 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
         if kind == "var" then
           local var_scope = M.find_var_scope(current_scope) --[[@as table]]
           local b = M.declare(var_scope, name, "var", decl)
+          -- Mark as hoisted when the var lands in an ancestor scope, not the
+          -- current one — needed by codegen to emit a nil initializer at the
+          -- top of the target scope.
           if b and var_scope ~= current_scope then
             b.hoisted = true
           end
         else
+          -- stmt_index records the declaration position for TDZ ordering:
+          -- a let/const is in the TDZ from scope entry until this statement.
           local b = M.declare(current_scope, name, kind, decl)
           if b and stmt_index then
             b.stmt_index = stmt_index
@@ -309,6 +352,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "BlockStatement" then
+    -- Function body blocks reuse the function scope (no new EnvironmentRecord).
+    -- All other blocks create a new block scope for let/const.
     if is_function_body_block(node, parent_node) then
       for i, stmt in ipairs(node.body) do
         walk(stmt, current_scope, node, nil, i)
@@ -323,6 +368,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     return
   end
 
+  -- for-scopes are only created for let/const declarations; var declarations
+  -- hoist out to the nearest var-scoped container, so no new scope is needed.
   if t == "ForStatement" then
     local for_scope = nil
     if node.init and node.init.type == "VariableDeclaration" then
@@ -346,6 +393,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "ForOfStatement" or t == "ForInStatement" then
+    -- Same for-scope logic as ForStatement: only needed for let/const.
     local for_scope = nil
     if node.left and node.left.type == "VariableDeclaration" then
       if node.left.kind ~= "var" then
@@ -365,6 +413,7 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "CatchClause" then
+    -- Catch creates its own scope for the catch parameter (§14.3.3).
     local catch_scope = M.new("catch", current_scope, node, current_scope.strict)
     M.add_child(current_scope, catch_scope)
     if node.param then
@@ -390,6 +439,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
 
   if t == "SwitchStatement" then
     walk(node.discriminant, current_scope, node)
+    -- Track switch statements on the scope so analysis.lua can check for
+    -- duplicate let/const across case clauses (same switch scope).
     current_scope.switches = current_scope.switches or {}
     current_scope.switches[#current_scope.switches + 1] = node
     for _, case in ipairs(node.cases) do
@@ -609,6 +660,8 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
 
   if t == "Identifier" then
     if parent_node then
+      -- Skip non-computed property keys — they're not variable references,
+      -- just object literal keys or member expression property names.
       if
         parent_node.type == "MemberExpression"
         and parent_node.property == node
