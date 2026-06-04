@@ -112,6 +112,16 @@ local function fwd_check(ctx, name)
   return nil
 end
 
+local function fwd_check_deep(ctx, name)
+  for i = #ctx.fwd, 1, -1 do
+    local v = ctx.fwd[i][name]
+    if v then
+      return v
+    end
+  end
+  return nil
+end
+
 local function fwd_set(ctx, name, kind)
   local scope = ctx.fwd[#ctx.fwd]
   if scope then
@@ -185,6 +195,55 @@ local function collect_var_names(node, names)
   end
 end
 
+local function collect_hoisted_fn_names(body_node, out)
+  if not body_node or type(body_node) ~= "table" then return end
+  if body_node.type == "BlockStatement" then
+    for _, stmt in ipairs(body_node.body) do
+      if stmt.type == "FunctionDeclaration" then
+        out[stmt.name] = true
+      else
+        collect_hoisted_fn_names(stmt, out)
+      end
+    end
+  elseif body_node.type == "IfStatement" then
+    collect_hoisted_fn_names(body_node.consequent, out)
+    if body_node.alternate then
+      if body_node.alternate.type == "IfStatement" then
+        collect_hoisted_fn_names(body_node.alternate, out)
+      else
+        collect_hoisted_fn_names(body_node.alternate, out)
+      end
+    end
+  elseif body_node.type == "WhileStatement"
+    or body_node.type == "DoWhileStatement" then
+    collect_hoisted_fn_names(body_node.body, out)
+  elseif body_node.type == "ForStatement"
+    or body_node.type == "ForOfStatement"
+    or body_node.type == "ForInStatement" then
+    collect_hoisted_fn_names(body_node.body, out)
+  elseif body_node.type == "SwitchStatement" then
+    for _, case in ipairs(body_node.cases) do
+      for _, stmt in ipairs(case.consequent) do
+        if stmt.type == "FunctionDeclaration" then
+          out[stmt.name] = true
+        else
+          collect_hoisted_fn_names(stmt, out)
+        end
+      end
+    end
+  elseif body_node.type == "TryStatement" then
+    collect_hoisted_fn_names(body_node.block, out)
+    if body_node.handler then
+      collect_hoisted_fn_names(body_node.handler.body, out)
+    end
+    if body_node.finalizer then
+      collect_hoisted_fn_names(body_node.finalizer, out)
+    end
+  elseif body_node.type == "LabelledStatement" then
+    collect_hoisted_fn_names(body_node.body, out)
+  end
+end
+
 local function needs_semi_before(prev, code, indent)
   if #prev == 0 or #code == 0 then
     return false
@@ -231,7 +290,9 @@ local function emit_body(stmts, indent, ctx)
   end
   local func_names = {}
   for _, s in ipairs(func_decls) do
-    func_names[s.name] = true
+    if not fwd_check_deep(ctx, s.name) then
+      func_names[s.name] = true
+    end
   end
   local var_names = {}
   for _, s in ipairs(stmts) do
@@ -245,7 +306,7 @@ local function emit_body(stmts, indent, ctx)
     all_fwd[#all_fwd + 1] = name
   end
   for _, name in ipairs(var_names) do
-    if not func_names[name] then
+    if not func_names[name] and not fwd_check_deep(ctx, name) then
       all_fwd[#all_fwd + 1] = name
     end
   end
@@ -402,6 +463,21 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   if needs_arguments then
     fwd_declare(ctx, "arguments", "let")
   end
+  local hoisted_fns
+  if not fn_node.strict then
+    hoisted_fns = {}
+    collect_hoisted_fn_names(fn_node.body, hoisted_fns)
+    for _, p in ipairs(fn_node.params) do
+      local pn = param_name(p)
+      if pn then hoisted_fns[pn] = nil end
+    end
+    if fn_node.name then
+      hoisted_fns[fn_node.name] = nil
+    end
+    for name in pairs(hoisted_fns) do
+      fwd_declare(ctx, name, "__hoisted_func")
+    end
+  end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
   if fn_node.name and callee_ref then
@@ -530,6 +606,22 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       parts[#parts + 1] = maybe_insert_semi(prev, preamble, fn_indent)
     else
       parts[#parts + 1] = preamble
+    end
+  end
+  if hoisted_fns then
+    local hnames = {}
+    for name in pairs(hoisted_fns) do
+      hnames[#hnames + 1] = cg.mangle_ident(name)
+    end
+    if #hnames > 0 then
+      table.sort(hnames)
+      local hdecl = cg.local_decl(table.concat(hnames, ", "), nil, fn_indent)
+      local prev = parts[#parts]
+      if prev then
+        parts[#parts + 1] = maybe_insert_semi(prev, hdecl, fn_indent)
+      else
+        parts[#parts + 1] = hdecl
+      end
     end
   end
   if #body > 0 then
