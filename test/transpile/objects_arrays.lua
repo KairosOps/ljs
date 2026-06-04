@@ -1,7 +1,7 @@
 local T = require("test.ljs_test")
 local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
-local transpile_ok, expr_code, run_js = H.transpile_ok, H.expr_code, H.run_js
+local transpile_ok, emit_ok, expr_code, run_js = H.transpile_ok, H.emit_ok, H.expr_code, H.run_js
 
 -- ============================================================================
 -- Unit tests — objects and arrays
@@ -82,24 +82,14 @@ end)
 -- Unit tests — console.log
 -- ============================================================================
 
-test("console.log routes through _ljs_call_member", function()
-  local code = transpile_ok("console.log(x);")
-  assert(
-    code:find('_ljs_call_member(console, "log", x)', 1, true),
-    'expected _ljs_call_member(console, "log", x)'
-  )
-  assert(
-    code:find("local function _ljs_call_member"),
-    "expected _ljs_call_member helper definition"
-  )
+test("console.log emits _ljs_console_log", function()
+  local code = emit_ok("console.log(x);")
+  assert_eq(code, "_ljs_console_log(x)\n")
 end)
 
-test("console.log with multiple args routes through _ljs_call_member", function()
-  local code = transpile_ok('console.log("a", "b");')
-  assert(
-    code:find('_ljs_call_member(console, "log", "a", "b")', 1, true),
-    "expected _ljs_call_member with multiple args"
-  )
+test("console.log with multiple args emits _ljs_console_log", function()
+  local code = emit_ok('console.log("a", "b");')
+  assert_eq(code, '_ljs_console_log("a", "b")\n')
 end)
 
 -- ============================================================================
@@ -209,17 +199,17 @@ test("object literal with $ key produces bracket notation", function()
 end)
 
 test("object literal with $ key — runtime value", function()
-  local out = run_js('let o = {$x: 42};\nconsole.log(o.$x);')
+  local out = run_js("let o = {$x: 42};\nconsole.log(o.$x);")
   assert_eq(out, "42\n")
 end)
 
 test("object shorthand with $ produces valid Lua", function()
   local code = expr_code("let $x = 1; ({$x});")
-  assert(code:find('_0024_x'), "expected mangled $x")
+  assert(code:find("_0024_x"), "expected mangled $x")
 end)
 
 test("object shorthand with $ — runtime value", function()
-  local out = run_js('let $x = 42; let o = {$x};\nconsole.log(o.$x);')
+  local out = run_js("let $x = 42; let o = {$x};\nconsole.log(o.$x);")
   assert_eq(out, "42\n")
 end)
 
@@ -239,7 +229,7 @@ test("both boolean keys in object literal (#593)", function()
 end)
 
 test("dot access with boolean key (#593)", function()
-  local out = run_js('let o = {true: 1};\nconsole.log(o.true);')
+  local out = run_js("let o = {true: 1};\nconsole.log(o.true);")
   assert_eq(out, "1\n")
 end)
 
@@ -253,11 +243,11 @@ test("escaped reserved word 'in' as property key (#596)", function()
 end)
 
 test("dot access with escaped property name (#596)", function()
-  local out = run_js('let o = { foo: 99 };\nconsole.log(o.\\u0066oo);')
+  local out = run_js("let o = { foo: 99 };\nconsole.log(o.\\u0066oo);")
   assert_eq(out, "99\n")
 end)
 
 test("escaped non-keyword as variable name (#596)", function()
-  local out = run_js('var \\u0066 = 7;\nconsole.log(f);')
+  local out = run_js("var \\u0066 = 7;\nconsole.log(f);")
   assert_eq(out, "7\n")
 end)

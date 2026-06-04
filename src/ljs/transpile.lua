@@ -2213,6 +2213,29 @@ local function emit_spread_args(nodes, indent, ctx)
   return args
 end
 
+local CONSOLE_METHODS = { log = true, error = true, warn = true, info = true }
+
+local function console_helper_name(node, ctx)
+  local callee = node.callee
+  if callee.type ~= ast.TYPE_MEMBER_EXPRESSION then
+    return nil
+  end
+  if callee.computed then
+    return nil
+  end
+  if callee.object.type ~= ast.TYPE_IDENTIFIER or callee.object.name ~= "console" then
+    return nil
+  end
+  if scope_lookup(ctx, "console") ~= nil then
+    return nil
+  end
+  local method = callee.property.name
+  if not CONSOLE_METHODS[method] then
+    return nil
+  end
+  return "_ljs_console_" .. method
+end
+
 gen.CallExpression = function(node, indent, ctx)
   local has_spread = has_spread_element(node.arguments)
 
@@ -2247,6 +2270,14 @@ gen.CallExpression = function(node, indent, ctx)
     end
 
     if node.callee.type == ast.TYPE_MEMBER_EXPRESSION then
+      local helper = console_helper_name(node, ctx)
+      if helper then
+        return cg.iife({
+          cg.local_inline("_s", build_call),
+          cg.return_inline(cg.call(helper, { unpack_call })),
+        })
+      end
+
       local obj_expr = emit(node.callee.object, indent, ctx)
       local key_expr = member_key(node.callee, indent, ctx)
       return cg.iife({
@@ -2295,6 +2326,15 @@ gen.CallExpression = function(node, indent, ctx)
   end
 
   if node.callee.type == ast.TYPE_MEMBER_EXPRESSION then
+    local helper = console_helper_name(node, ctx)
+    if helper then
+      local call_args = {}
+      for _, a in ipairs(args) do
+        call_args[#call_args + 1] = a
+      end
+      return cg.call(helper, call_args)
+    end
+
     local obj_expr = emit(node.callee.object, indent, ctx)
     local key_expr = member_key(node.callee, indent, ctx)
     local call_args = { obj_expr, key_expr }
