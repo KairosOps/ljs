@@ -1810,11 +1810,16 @@ function P.object_literal(stream, tok)
       s.consume(TOKEN.LPAREN)
       local params = P.parameters(s)
       s.consume(TOKEN.RPAREN)
-      local body = P.block_statement(s)
+      local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
+      loop_depth, switch_depth = 0, 0
+      label_push_boundary()
+      local body, has_directive = parse_function_body(s)
+      label_pop_boundary()
+      loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
       local fn = ast.function_expression(params, body, key)
       fn.name = key.name
       fn.is_method = true
-      fn.strict = in_strict
+      fn.strict = saved_strict or has_directive
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
