@@ -14,8 +14,8 @@ test("function declaration", function()
     "expected two-step _ljs_ctor wrapping foo"
   )
   assert(
-    code:find("local _ljs_arrow_this = _ljs_bind_this(_ljs_this)", 1, true),
-    "expected _ljs_arrow_this init"
+    not code:find("_ljs_arrow_this = _ljs_bind_this", 1, true),
+    "expected no _ljs_arrow_this when this is unused"
   )
   assert(code:find("return a", 1, true), "expected return a")
 end)
@@ -27,8 +27,8 @@ test("arrow function in variable", function()
     "expected _ljs_fn wrapped arrow"
   )
   assert(
-    code:find("local _ljs_arrow_this = _ljs_arrow_this", 1, true),
-    "expected _ljs_arrow_this init"
+    not code:find("local _ljs_arrow_this = _ljs_arrow_this", 1, true),
+    "expected no _ljs_arrow_this when this is unused"
   )
 end)
 
