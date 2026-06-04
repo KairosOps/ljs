@@ -4,6 +4,7 @@
 
 local NaN = (0 / 0)
 local Infinity = math.huge
+local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
 local isNaN = _ljs_fn(function(_ljs_this, x)
@@ -233,6 +234,7 @@ _ljs_populate_dynamic_env = function()
     NaN = NaN,
     Infinity = Infinity,
     undefined = _ljs_undefined,
+    globalThis = _ljs_global,
     null = _ljs_null,
   }, { __index = _G })
 end
