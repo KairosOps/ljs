@@ -94,3 +94,15 @@ test("Function constructor: SyntaxError on comment injection in params (*/ alone
   end)
   assert(not ok, "expected SyntaxError for comment injection")
 end)
+
+test("Function constructor: valid params and body still work after separate parse", function()
+  assert_eq(eval_js([[Function("a, b", "return a + b")(1, 2)]]), 3)
+end)
+
+test("Function constructor: well-formed comments in params are allowed", function()
+  assert_eq(eval_js([[Function("a, /* x */ b", "return a + b")(1, 2)]]), 3)
+end)
+
+test("Function constructor: well-formed comments in body are allowed", function()
+  assert_eq(eval_js([[Function("a", "return a /* comment */ + 1")(5)]]), 6)
+end)
