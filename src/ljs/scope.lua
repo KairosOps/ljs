@@ -689,6 +689,41 @@ local function references_name_in(node, names, scope)
     return nil
   end
   if t == "BlockStatement" then
+    local shadowed = {}
+    for _, stmt in ipairs(node.body) do
+      if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
+        for _, decl in ipairs(stmt.declarations) do
+          for _, n in ipairs(M.extract_binding_names(decl.name)) do
+            shadowed[n] = true
+          end
+        end
+      elseif stmt.type == "FunctionDeclaration" then
+        if stmt.name then
+          shadowed[stmt.name] = true
+        end
+      elseif stmt.type == "ClassDeclaration" then
+        if stmt.name then
+          shadowed[stmt.name] = true
+        end
+      end
+    end
+    local filtered = {}
+    local has_any = false
+    for name, _ in pairs(names) do
+      if not shadowed[name] then
+        filtered[name] = true
+        has_any = true
+      end
+    end
+    if not has_any then
+      return nil
+    end
+    for _, child in ipairs(node.body) do
+      local found = references_name_in(child, filtered, scope)
+      if found then
+        return found
+      end
+    end
     return nil
   end
   if t == "MemberExpression" and not node.computed then

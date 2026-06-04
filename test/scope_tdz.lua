@@ -323,3 +323,7 @@ end)
 test("switch: const use before decl errors", function()
   assert_tdz_error("switch(1) { case 1: f(w); const w = 1; }", "w")
 end)
+
+test("block-nested: ref inside block before outer let errors", function()
+  assert_tdz_error("{ f(x); } let x;", "x")
+end)
