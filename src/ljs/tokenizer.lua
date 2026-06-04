@@ -664,6 +664,7 @@ local function tokenize(source)
       local quote = c
       local start_pos = pos
       local start_col = col
+      local start_line = line
       advance()
       local chars = {}
       local escaped = false
@@ -671,13 +672,22 @@ local function tokenize(source)
       while current() do
         local ch = current()
         if escaped then
-          local decoded, err = decode_escape(ch, "string")
-          if not decoded then
-            return nil, err
-          end
-          table.insert(chars, decoded)
           escaped = false
-          advance()
+          if ch == "\n" then
+            advance()
+          elseif ch == "\r" then
+            advance()
+            if current() == "\n" then
+              advance()
+            end
+          else
+            local decoded, err = decode_escape(ch, "string")
+            if not decoded then
+              return nil, err
+            end
+            table.insert(chars, decoded)
+            advance()
+          end
         elseif ch == "\\" then
           escaped = true
           advance()
@@ -696,7 +706,7 @@ local function tokenize(source)
         return nil, make_parse_error("Unterminated string literal", line, start_col)
       end
       local str = table.concat(chars, "")
-      table.insert(tokens, make_token(TOKEN.STRING, str, line, start_col))
+      table.insert(tokens, make_token(TOKEN.STRING, str, start_line, start_col))
     elseif c == "`" then
       local start_col = col
       advance()
