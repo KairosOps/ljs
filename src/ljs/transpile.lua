@@ -29,12 +29,12 @@ local cf = require("ljs.control_flow")
 local scope_mod = require("ljs.scope")
 local analysis = require("ljs.analysis")
 
-local has_continue = cf.has_continue
-local has_continue_for = cf.has_continue_for
-local body_ends_unconditionally = cf.body_ends_unconditionally
+local has_continue = analysis.has_continue
+local has_continue_for = analysis.has_continue_for
+local body_ends_unconditionally = analysis.body_ends_unconditionally
 local extract_binding_names = scope_mod.extract_binding_names
-local detect_control_flow = cf.detect_control_flow
-local transform_control_flow = cf.transform_control_flow
+local detect_control_flow = analysis.detect_control_flow
+local transform_control_flow = analysis.transform_control_flow
 local sentinel_handler = cf.sentinel_handler
 
 local LUA_RESERVED = cg.LUA_RESERVED
