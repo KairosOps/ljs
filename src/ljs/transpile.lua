@@ -599,7 +599,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local uses_this = body_uses_this(fn_node.body)
+  local uses_this = body_uses_this(fn_node.body) or body_uses_this(fn_node.params)
   local stmts = fn_node.body.body
   local last = stmts[#stmts]
   local trailing = ""
