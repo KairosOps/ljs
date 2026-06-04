@@ -88,13 +88,13 @@ test("this in method with params", function()
   assert_eq(output:gsub("%s+", ""), "15")
 end)
 
-test("direct call this is undefined (nil)", function()
+test("direct call this is global object (sloppy mode)", function()
   local output = run_js([[
     function getThis() { return this; }
     let t = getThis();
     console.log(t === undefined);
   ]])
-  assert_eq(output:gsub("%s+", ""), "true")
+  assert_eq(output:gsub("%s+", ""), "false")
 end)
 
 test("arrow function captures lexical this", function()

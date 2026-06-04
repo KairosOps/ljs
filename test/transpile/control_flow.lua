@@ -13,7 +13,10 @@ test("function declaration", function()
     code:find("local foo\nfoo = _ljs_ctor(function(_ljs_this, a, b)", 1, true),
     "expected two-step _ljs_ctor wrapping foo"
   )
-  assert(code:find("local _ljs_arrow_this = _ljs_this", 1, true), "expected _ljs_arrow_this init")
+  assert(
+    code:find("local _ljs_arrow_this = _ljs_bind_this(_ljs_this)", 1, true),
+    "expected _ljs_arrow_this init"
+  )
   assert(code:find("return a", 1, true), "expected return a")
 end)
 
