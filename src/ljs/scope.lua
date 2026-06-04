@@ -609,6 +609,7 @@ M.DEFAULT_GLOBALS = {
   console = true,
   JSON = true,
   Object = true,
+  globalThis = true,
   Function = true,
   Array = true,
   Number = true,
