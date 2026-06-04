@@ -1,0 +1,125 @@
+local T = require("test.ljs_test")
+local parser = require("ljs.parser")
+local test, assert_eq = T.test, T.assert_eq
+
+test("strict: non-strict by default", function()
+  local ast = parser.parse("let x = 1;")
+  assert_eq(ast.strict, false)
+end)
+
+test("strict: directive prologue with double quotes", function()
+  local ast = parser.parse('"use strict"; let x = 1;')
+  assert_eq(ast.strict, true)
+end)
+
+test("strict: directive prologue with single quotes", function()
+  local ast = parser.parse("'use strict'; let x = 1;")
+  assert_eq(ast.strict, true)
+end)
+
+test("strict: directive after non-directive statement is ignored", function()
+  local ast = parser.parse('42; "use strict";')
+  assert_eq(ast.strict, false)
+end)
+
+test("strict: multiple use strict directives", function()
+  local ast = parser.parse('"use strict"; "use strict";')
+  assert_eq(ast.strict, true)
+end)
+
+test("strict: function with use strict directive", function()
+  local ast = parser.parse('function f() { "use strict"; }')
+  local fn = ast.body[1]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: function inherits strict from program", function()
+  local ast = parser.parse('"use strict"; function f() {}')
+  local fn = ast.body[2]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: function in sloppy context is not strict", function()
+  local ast = parser.parse("function f() {}")
+  local fn = ast.body[1]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, false)
+end)
+
+test("strict: nested function inherits strict from parent function", function()
+  local ast = parser.parse('function outer() { "use strict"; function inner() {} }')
+  local outer = ast.body[1]
+  assert_eq(outer.strict, true)
+  local inner = outer.body.body[2]
+  assert_eq(inner.type, "FunctionDeclaration")
+  assert_eq(inner.strict, true)
+end)
+
+test("strict: function expression with use strict", function()
+  local ast = parser.parse('let f = function() { "use strict"; };')
+  local fn = ast.body[1].declarations[1].init
+  assert_eq(fn.type, "FunctionExpression")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: function expression inherits strict", function()
+  local ast = parser.parse('"use strict"; let f = function() {};')
+  local fn = ast.body[2].declarations[1].init
+  assert_eq(fn.type, "FunctionExpression")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: arrow function inherits from program", function()
+  local ast = parser.parse('"use strict"; let f = () => 1;')
+  local arrow = ast.body[2].declarations[1].init
+  assert_eq(arrow.type, "ArrowFunctionExpression")
+  assert_eq(arrow.strict, true)
+end)
+
+test("strict: arrow function non-strict by default", function()
+  local ast = parser.parse("let f = () => 1;")
+  local arrow = ast.body[1].declarations[1].init
+  assert_eq(arrow.type, "ArrowFunctionExpression")
+  assert_eq(arrow.strict, false)
+end)
+
+test("strict: class declaration is always strict", function()
+  local ast = parser.parse("class A {}")
+  local cls = ast.body[1]
+  assert_eq(cls.type, "ClassDeclaration")
+  assert_eq(cls.strict, true)
+end)
+
+test("strict: class expression is always strict", function()
+  local ast = parser.parse("let A = class {};")
+  local cls = ast.body[1].declarations[1].init
+  assert_eq(cls.type, "ClassExpression")
+  assert_eq(cls.strict, true)
+end)
+
+test("strict: method definition in class inherits strict", function()
+  local ast = parser.parse("class A { method() {} }")
+  local cls = ast.body[1]
+  local method = cls.body[1]
+  assert_eq(method.type, "MethodDefinition")
+  assert_eq(method.strict, true)
+end)
+
+test("strict: method definition in sloppy context is not strict", function()
+  local ast = parser.parse("let obj = { m() {} };")
+  local obj = ast.body[1].declarations[1].init
+  local method = obj.properties[1]
+  assert_eq(method.value.type, "FunctionExpression")
+  assert_eq(method.value.strict, false)
+end)
+
+test("strict: sloppy parent can have strict child", function()
+  local ast = parser.parse('function outer() { function inner() { "use strict"; } }')
+  local outer = ast.body[1]
+  assert_eq(outer.strict, false)
+  local inner = outer.body.body[1]
+  assert_eq(inner.type, "FunctionDeclaration")
+  assert_eq(inner.strict, true)
+end)
