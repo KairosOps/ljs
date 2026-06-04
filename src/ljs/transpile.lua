@@ -2707,10 +2707,13 @@ function M.emit(ast, opts)
   destructure_counter = 0
   label_counter = 0
   opts = opts or {}
+  local scope_tree = opts._scope_tree or scope_mod.build(ast)
   local ctx = {
     eval_mode = (opts.mode == "eval"),
     super_stack = {},
     scopes = {},
+    scope_tree = scope_tree,
+    scope_map = scope_tree.scope_map,
     _label_targets = {},
   }
   return emit(ast, 0, ctx)
@@ -2733,8 +2736,9 @@ function M.run_semantic(ast, opts)
   local analysis = require("ljs.analysis")
   local root = scope.build(ast)
 
+  opts._scope_tree = root
+
   if mode == "runtime" then
-    opts._scope_tree = root
     return true
   end
 
