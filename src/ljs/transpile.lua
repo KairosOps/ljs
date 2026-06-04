@@ -1633,12 +1633,14 @@ gen.TryStatement = function(node, indent, ctx)
   local try_body = emit(block, indent + 1, ctx)
   ctx._in_try_pcall = prev
 
-  local param = node.handler and node.handler.param.name or "_ljs_err"
+  local param_name = node.handler and node.handler.param.name
   local catch_body = ""
   if node.handler then
     fwd_push(ctx)
-    fwd_declare(ctx, param, "let")
-    catch_body = emit_block_body(node.handler.body, indent + 1, ctx)
+    fwd_declare(ctx, param_name, "let")
+    local body_code = emit_block_body(node.handler.body, indent + 1, ctx)
+    local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
+    catch_body = local_decl .. body_code
     fwd_pop(ctx)
   end
 
@@ -1651,16 +1653,16 @@ gen.TryStatement = function(node, indent, ctx)
   local pcall_expr = cg.call("pcall", { pcall_fn })
 
   -- Base pcall for the try block
-  local pcall_line = cg.local_decl(cg.join({ "_ljs_ok", param }), pcall_expr, indent)
+  local pcall_line = cg.local_decl(cg.join({ "_ljs_ok", "_ljs_err" }), pcall_expr, indent)
 
   if not node.finalizer then
     -- No finally: standard try/catch logic
-    local cf_check = sentinel_handler(indent + 1, param, cf, rethrow, ctx)
+    local cf_check = sentinel_handler(indent + 1, "_ljs_err", cf, rethrow, ctx)
     local catch_inner = ""
     if node.handler then
       catch_inner = catch_body
     else
-      catch_inner = cg.expr_stmt(cg.call("error", { param, "0" }), indent + 2)
+      catch_inner = cg.expr_stmt(cg.call("error", { "_ljs_err", "0" }), indent + 2)
     end
     local catch_block =
       cg.if_stmt(cg.unop("not", "_ljs_ok"), cf_check .. catch_inner, nil, nil, indent)
@@ -1671,8 +1673,8 @@ gen.TryStatement = function(node, indent, ctx)
   -- We'll use a 'handler' pcall if catch is present.
   local sentinel_test = cg.binop(
     "and",
-    cg.binop("==", cg.call("type", { param }), cg.string("table")),
-    cg.call("rawget", { param, cg.string("_ljs_cf") })
+    cg.binop("==", cg.call("type", { "_ljs_err" }), cg.string("table")),
+    cg.call("rawget", { "_ljs_err", cg.string("_ljs_cf") })
   )
   local handler_body = ""
   if node.handler then
@@ -1695,11 +1697,11 @@ gen.TryStatement = function(node, indent, ctx)
 
   -- Now handle re-throwing or control flow
   -- We need to check both the original try pcall and the wrapper pcall.
-  -- If original was a sentinel, it's in `param`.
+  -- If original was a sentinel, it's in `_ljs_err`.
   -- If wrapper failed, the error is in `_ljs_err_wrap`.
 
   -- First, check for sentinels from the try block.
-  local cf_check = sentinel_handler(indent, param, cf, rethrow, ctx)
+  local cf_check = sentinel_handler(indent, "_ljs_err", cf, rethrow, ctx)
 
   -- Then handle errors from catch (or rethrow original error if catch didn't run)
   local final_rethrow = cg.if_stmt(
@@ -1715,7 +1717,7 @@ gen.TryStatement = function(node, indent, ctx)
     final_rethrow = final_rethrow
       .. cg.if_stmt(
         cg.unop("not", "_ljs_ok"),
-        cg.expr_stmt(cg.call("error", { param, "0" }), indent + 1),
+        cg.expr_stmt(cg.call("error", { "_ljs_err", "0" }), indent + 1),
         nil,
         nil,
         indent

@@ -15,14 +15,14 @@ end)
 test("try/catch", function()
   local code = transpile_ok("try { x; } catch (e) { y; }")
   assert(code:find("pcall"), "expected pcall in output")
-  assert(code:find("local _ljs_ok, e"), "expected local _ljs_ok, e")
+  assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
   assert(code:find("if not _ljs_ok then"), "expected if not _ljs_ok then")
 end)
 
 test("try/catch/finally", function()
   local code = transpile_ok("try { x; } catch (e) { y; } finally { z; }")
   assert(code:find("pcall"), "expected pcall in output")
-  assert(code:find("local _ljs_ok, e"), "expected local _ljs_ok, e")
+  assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
   assert(code:find("z"), "expected finally body in output")
 end)
 
@@ -228,6 +228,28 @@ test("break inside switch inside try should NOT be sentinel", function()
     console.log(result);
   ]])
   assert(output:find("30"), "expected 30 (10+20, break in switch exits switch not loop)")
+end)
+
+test("catch param shadows outer let binding (#706)", function()
+  local output = run_js([[
+    {
+      let a = 3;
+      try { throw "x"; } catch(a) { a = 4; }
+      console.log(a);
+    }
+  ]])
+  assert(output:find("3"), "expected 3 (outer let not modified)")
+end)
+
+test("catch param shadows outer let with finally (#706)", function()
+  local output = run_js([[
+    {
+      let a = 3;
+      try { throw "x"; } catch(a) { a = 4; } finally { }
+      console.log(a);
+    }
+  ]])
+  assert(output:find("3"), "expected 3 (outer let not modified)")
 end)
 
 test("nested try with return in inner try", function()
