@@ -29,6 +29,9 @@ local function _ljs_spread_build(...)
     local val = select(i, ...)
     local is_spread = select(i + 1, ...)
     if is_spread then
+      if _ljs_is_nilish(val) then
+        _ljs_type_error("val is not iterable")
+      end
       local vt = type(val)
       if vt == "string" then
         for j = 1, #val do
