@@ -669,21 +669,6 @@ local function tdz_err(name)
   error(TDZ_ERROR:format(name), 0)
 end
 
-local FUNCTION_NODE_TYPES = {
-  FunctionDeclaration = true,
-  FunctionExpression = true,
-  ArrowFunctionExpression = true,
-}
-
-local BLOCK_SCOPE_CREATORS = {
-  BlockStatement = true,
-  ForStatement = true,
-  ForOfStatement = true,
-  ForInStatement = true,
-  CatchClause = true,
-  SwitchStatement = true,
-}
-
 local function references_name_in(node, names, scope)
   if not node or type(node) ~= "table" then
     return nil
@@ -698,7 +683,7 @@ local function references_name_in(node, names, scope)
     end
     return nil
   end
-  if FUNCTION_NODE_TYPES[t] then
+  if FUNCTION_TYPES[t] then
     return nil
   end
   if t == "BlockStatement" then
