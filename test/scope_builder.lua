@@ -384,3 +384,66 @@ test("build: let in block scope gets stmt_index", function()
   local block = root.children[1]
   assert_eq(block.bindings["x"].stmt_index, 1)
 end)
+
+test("build: non-strict program creates non-strict global scope", function()
+  local ast = parse("let x = 1;")
+  local root = scope.build(ast)
+  assert_eq(root.strict, false)
+end)
+
+test("build: strict program creates strict global scope", function()
+  local ast = parse('"use strict"; let x = 1;')
+  local root = scope.build(ast)
+  assert_eq(root.strict, true)
+end)
+
+test("build: function scope inherits strict from program", function()
+  local ast = parse('"use strict"; function f() {}')
+  local root = scope.build(ast)
+  local fn_scope = root.children[1]
+  assert_eq(fn_scope.strict, true)
+end)
+
+test("build: function scope with own use strict directive", function()
+  local ast = parse('function f() { "use strict"; }')
+  local root = scope.build(ast)
+  local fn_scope = root.children[1]
+  assert_eq(fn_scope.strict, true)
+end)
+
+test("build: nested function inherits strict from parent function", function()
+  local ast = parse('function outer() { "use strict"; function inner() {} }')
+  local root = scope.build(ast)
+  local outer_scope = root.children[1]
+  assert_eq(outer_scope.strict, true)
+  local inner_scope = outer_scope.children[1]
+  assert_eq(inner_scope.strict, true)
+end)
+
+test("build: class scope is always strict", function()
+  local ast = parse("class A { method() {} }")
+  local root = scope.build(ast)
+  local method_scope = root.children[1]
+  assert_eq(method_scope.strict, true)
+end)
+
+test("build: block scope inherits strict from parent", function()
+  local ast = parse('"use strict"; { let x; }')
+  local root = scope.build(ast)
+  local block_scope = root.children[1]
+  assert_eq(block_scope.strict, true)
+end)
+
+test("build: arrow function scope inherits strict", function()
+  local ast = parse('"use strict"; let f = () => 1;')
+  local root = scope.build(ast)
+  local arrow_scope = root.children[1]
+  assert_eq(arrow_scope.strict, true)
+end)
+
+test("build: non-strict function scope is non-strict", function()
+  local ast = parse("function f() {}")
+  local root = scope.build(ast)
+  local fn_scope = root.children[1]
+  assert_eq(fn_scope.strict, false)
+end)
