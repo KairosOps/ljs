@@ -1366,9 +1366,10 @@ nuds[TOKEN.IDENTIFIER] = function(stream, tok)
 
   if stream.is(TOKEN.ARROW) then
     stream.advance()
-    local body = P.arrow_function_body(stream)
+    local saved_strict = in_strict
+    local body, has_directive = P.arrow_function_body(stream)
     local node = ast.arrow_function_expression({ expr }, body, tok)
-    node.strict = in_strict
+    node.strict = saved_strict or has_directive
     return node
   end
 
@@ -1404,9 +1405,10 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
     local params = P.parameters(stream)
     stream.consume(TOKEN.RPAREN)
     stream.consume(TOKEN.ARROW)
-    local body = P.arrow_function_body(stream)
+    local saved_strict = in_strict
+    local body, has_directive = P.arrow_function_body(stream)
     local node = ast.arrow_function_expression(params, body, arrow_token)
-    node.strict = in_strict
+    node.strict = saved_strict or has_directive
     return node
   else
     local expr = P.expression(stream)
@@ -1519,18 +1521,18 @@ end
 
 function P.arrow_function_body(stream)
   if stream.is(TOKEN.LBRACE) then
-    local saved_loop, saved_switch = loop_depth, switch_depth
+    local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
     loop_depth, switch_depth = 0, 0
     label_push_boundary()
-    local body = P.block_statement(stream)
+    local body, has_directive = parse_function_body(stream)
     label_pop_boundary()
-    loop_depth, switch_depth = saved_loop, saved_switch
-    return body
+    loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+    return body, has_directive
   else
     local expr_token = stream.peek()
     local expr = P.expression(stream)
     local ret = ast.return_statement(expr, expr_token)
-    return ast.block_statement({ ret }, expr_token)
+    return ast.block_statement({ ret }, expr_token), false
   end
 end
 
