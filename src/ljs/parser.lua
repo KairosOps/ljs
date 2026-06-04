@@ -608,7 +608,7 @@ coerce_to_pattern = function(node)
     for i = 1, count do
       if elements[i] and elements[i].type == ast.TYPE_REST_ELEMENT then
         found_rest = true
-      elseif found_rest and elements[i] ~= nil then
+      elseif found_rest then
         parse_error("Rest element must be last element", node.line or 0, node.col or 0)
       end
     end

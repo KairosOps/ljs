@@ -266,6 +266,10 @@ test("rest element not last in coerced array pattern: [...x, y] = (#716)", funct
   assert_parse_fail("let x, y; [...x, y] = [1, 2];", "Rest")
 end)
 
+test("hole after rest in coerced array pattern: [...a, ,] = (#724)", function()
+  assert_parse_fail("let a; [...a, ,] = [1, 2, 3];", "Rest")
+end)
+
 test("rest property not last in object pattern: var { ...x, y } (#716)", function()
   assert_parse_fail("var { ...x, y } = {};", "Rest")
 end)
