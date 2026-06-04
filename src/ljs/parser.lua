@@ -82,6 +82,7 @@ local P = {}
 local loop_depth = 0
 local switch_depth = 0
 local label_stack = {}
+local in_strict = false
 
 local function label_push(name, is_iteration)
   label_stack[#label_stack + 1] = { name = name, is_iteration = is_iteration }
@@ -132,6 +133,32 @@ local function label_pop_boundary()
   end
 end
 
+local function parse_function_body(stream)
+  local lbrace = stream.consume(TOKEN.LBRACE)
+  local body = {}
+  local found_strict = false
+  local in_prologue = true
+  while not stream.is(TOKEN.RBRACE) and not stream.eof() do
+    local stmt = P.statement(stream)
+    table.insert(body, stmt)
+    if in_prologue then
+      if
+        stmt.type == ast.TYPE_EXPRESSION_STATEMENT
+        and stmt.expression.type == ast.TYPE_STRING_LITERAL
+      then
+        if stmt.expression.value == "use strict" and not found_strict then
+          found_strict = true
+          in_strict = true
+        end
+      else
+        in_prologue = false
+      end
+    end
+  end
+  stream.consume(TOKEN.RBRACE)
+  return ast.block_statement(body, lbrace), found_strict
+end
+
 local function lookahead_is_iteration(stream)
   local offset = 0
   while true do
@@ -163,13 +190,31 @@ function M.parse(source)
   loop_depth = 0
   switch_depth = 0
   label_stack = {}
+  in_strict = false
 
   local ok, result = pcall(function()
     local stmts = {}
+    local in_prologue = true
+    local found_strict = false
     while not stream.eof() do
-      table.insert(stmts, P.statement(stream))
+      local stmt = P.statement(stream)
+      table.insert(stmts, stmt)
+      if in_prologue then
+        if
+          stmt.type == ast.TYPE_EXPRESSION_STATEMENT
+          and stmt.expression.type == ast.TYPE_STRING_LITERAL
+        then
+          if stmt.expression.value == "use strict" and not found_strict then
+            found_strict = true
+            in_strict = true
+          end
+        else
+          in_prologue = false
+        end
+      end
     end
     local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+    program.strict = found_strict
     return program
   end)
 
@@ -195,13 +240,31 @@ function M.parse_tokens(tokens)
   loop_depth = 0
   switch_depth = 0
   label_stack = {}
+  in_strict = false
 
   local ok, result = pcall(function()
     local stmts = {}
+    local in_prologue = true
+    local found_strict = false
     while not stream.eof() do
-      table.insert(stmts, P.statement(stream))
+      local stmt = P.statement(stream)
+      table.insert(stmts, stmt)
+      if in_prologue then
+        if
+          stmt.type == ast.TYPE_EXPRESSION_STATEMENT
+          and stmt.expression.type == ast.TYPE_STRING_LITERAL
+        then
+          if stmt.expression.value == "use strict" and not found_strict then
+            found_strict = true
+            in_strict = true
+          end
+        else
+          in_prologue = false
+        end
+      end
     end
     local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
+    program.strict = found_strict
     return program
   end)
 
@@ -780,13 +843,15 @@ function P.function_declaration(stream)
   local params = P.parameters(stream)
   stream.consume(TOKEN.RPAREN)
 
-  local saved_loop, saved_switch = loop_depth, switch_depth
+  local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
   loop_depth, switch_depth = 0, 0
   label_push_boundary()
-  local body = P.block_statement(stream)
+  local body, has_directive = parse_function_body(stream)
   label_pop_boundary()
-  loop_depth, switch_depth = saved_loop, saved_switch
-  return ast.function_declaration(name, params, body, kw)
+  loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+  local node = ast.function_declaration(name, params, body, kw)
+  node.strict = saved_strict or has_directive
+  return node
 end
 
 --- Parse class body: { constructor(){} method(){} static fn(){} }
@@ -833,10 +898,13 @@ function P.class_body(stream)
     loop_depth, switch_depth = saved_loop, saved_switch
     local fn = ast.function_expression(params, body, key_token)
     fn.is_method = true
+    fn.strict = in_strict
     if kind == "constructor" then
       fn.is_method = false
     end
-    table.insert(methods, ast.method_definition(kind, key, fn, is_static, key_token))
+    local md = ast.method_definition(kind, key, fn, is_static, key_token)
+    md.strict = true
+    table.insert(methods, md)
   end
   stream.consume(TOKEN.RBRACE)
   return methods
@@ -855,8 +923,13 @@ function P.class_declaration(stream)
     stream.advance()
     superClass = P.expression(stream)
   end
+  local saved_strict = in_strict
+  in_strict = true
   local body = P.class_body(stream)
-  return ast.class_declaration(name, superClass, body, kw)
+  in_strict = saved_strict
+  local node = ast.class_declaration(name, superClass, body, kw)
+  node.strict = true
+  return node
 end
 
 --- Parse class expression: class [Name] [extends Super] { body }
@@ -869,8 +942,6 @@ function P.class_expression(stream, tok)
   local name = nil
   if stream.is(TOKEN.IDENTIFIER) then
     local next_tok = stream.peek_n(2)
-    -- Consume identifier as class name only if next token isn't ( — distinguishes
-    -- class Foo {} (named) from class {} (anonymous)
     if next_tok and next_tok.type ~= TOKEN.LPAREN then
       local name_token = stream.advance()
       name = name_token.value
@@ -881,8 +952,13 @@ function P.class_expression(stream, tok)
     stream.advance()
     superClass = P.expression(stream)
   end
+  local saved_strict = in_strict
+  in_strict = true
   local body = P.class_body(stream)
-  return ast.class_expression(name, superClass, body, kw)
+  in_strict = saved_strict
+  local node = ast.class_expression(name, superClass, body, kw)
+  node.strict = true
+  return node
 end
 
 --- Parse return: return expression?;
@@ -1291,7 +1367,9 @@ nuds[TOKEN.IDENTIFIER] = function(stream, tok)
   if stream.is(TOKEN.ARROW) then
     stream.advance()
     local body = P.arrow_function_body(stream)
-    return ast.arrow_function_expression({ expr }, body, tok)
+    local node = ast.arrow_function_expression({ expr }, body, tok)
+    node.strict = in_strict
+    return node
   end
 
   return expr
@@ -1327,7 +1405,9 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
     stream.consume(TOKEN.RPAREN)
     stream.consume(TOKEN.ARROW)
     local body = P.arrow_function_body(stream)
-    return ast.arrow_function_expression(params, body, arrow_token)
+    local node = ast.arrow_function_expression(params, body, arrow_token)
+    node.strict = in_strict
+    return node
   else
     local expr = P.expression(stream)
     stream.consume(TOKEN.RPAREN)
@@ -1732,6 +1812,7 @@ function P.object_literal(stream, tok)
       local fn = ast.function_expression(params, body, key)
       fn.name = key.name
       fn.is_method = true
+      fn.strict = in_strict
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
@@ -1764,20 +1845,19 @@ function P.function_expression(stream, tok)
   local params = P.parameters(stream)
   stream.consume(TOKEN.RPAREN)
 
-  local saved_loop, saved_switch = loop_depth, switch_depth
+  local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
   loop_depth, switch_depth = 0, 0
   label_push_boundary()
-  local body = P.block_statement(stream)
+  local body, has_directive = parse_function_body(stream)
   label_pop_boundary()
-  loop_depth, switch_depth = saved_loop, saved_switch
+  loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
 
+  local fn = ast.function_expression(params, body, kw)
   if name then
-    local fn = ast.function_expression(params, body, kw)
     fn.name = name
-    return fn
-  else
-    return ast.function_expression(params, body, kw)
   end
+  fn.strict = saved_strict or has_directive
+  return fn
 end
 
 -- ============================================================================
