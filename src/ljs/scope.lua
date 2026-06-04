@@ -688,6 +688,26 @@ local function references_name_in(node, names, scope)
   if FUNCTION_TYPES[t] then
     return nil
   end
+  if t == "CatchClause" then
+    local shadowed = {}
+    if node.param then
+      for _, n in ipairs(M.extract_binding_names(node.param)) do
+        shadowed[n] = true
+      end
+    end
+    local filtered = {}
+    local has_any = false
+    for name, _ in pairs(names) do
+      if not shadowed[name] then
+        filtered[name] = true
+        has_any = true
+      end
+    end
+    if not has_any then
+      return nil
+    end
+    return references_name_in(node.body, filtered, scope)
+  end
   if t == "BlockStatement" then
     local shadowed = {}
     for _, stmt in ipairs(node.body) do
