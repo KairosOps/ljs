@@ -2247,6 +2247,22 @@ gen.CallExpression = function(node, indent, ctx)
     end
 
     if node.callee.type == ast.TYPE_MEMBER_EXPRESSION then
+      if
+        not node.callee.computed
+        and node.callee.object.type == ast.TYPE_IDENTIFIER
+        and node.callee.object.name == "console"
+        and scope_lookup(ctx, "console") == nil
+      then
+        local method = node.callee.property.name
+        if method == "log" or method == "error" or method == "warn" or method == "info" then
+          local helper = "_ljs_console_" .. method
+          return cg.iife({
+            cg.local_inline("_s", build_call),
+            cg.return_inline(cg.call(helper, { unpack_call })),
+          })
+        end
+      end
+
       local obj_expr = emit(node.callee.object, indent, ctx)
       local key_expr = member_key(node.callee, indent, ctx)
       return cg.iife({
