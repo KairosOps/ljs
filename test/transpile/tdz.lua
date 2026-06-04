@@ -10,11 +10,16 @@ local function assert_transpile_error(src, expected_msg)
   if not ast then
     error("parse failed: " .. tostring(perr))
   end
-  local ok, err = pcall(transpile.transpile, ast)
-  if ok then
+  local pok, code, err = pcall(transpile.transpile, ast)
+  if pok and code then
     error("expected transpile error for: " .. src .. ", but transpile succeeded")
   end
-  local msg = tostring(err)
+  local msg
+  if not pok then
+    msg = tostring(code)
+  else
+    msg = err and err.message or tostring(err)
+  end
   assert(
     msg:find(expected_msg, 1, true),
     "expected error containing '" .. expected_msg .. "', got: " .. msg
