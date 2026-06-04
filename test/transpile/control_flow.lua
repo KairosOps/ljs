@@ -455,6 +455,26 @@ test("parameter named arguments does not emit arguments binding (#358)", functio
 end)
 
 -- ============================================================================
+-- arguments in parameter defaults (#680)
+-- ============================================================================
+
+test("arguments in default param triggers arguments binding (#680)", function()
+  local code = transpile_ok("function f(x = arguments[0]) { return x; }")
+  assert(
+    code:find("local arguments = _ljs_arguments"),
+    "arguments in default param should trigger arguments binding"
+  )
+end)
+
+test("arguments in destructuring default triggers arguments binding (#680)", function()
+  local code = transpile_ok("function f({ x = arguments[0] }) { return x; }")
+  assert(
+    code:find("local arguments = _ljs_arguments"),
+    "arguments in destructuring default should trigger arguments binding"
+  )
+end)
+
+-- ============================================================================
 -- for-of/for-in with bare destructuring left-hand side (#440)
 -- ============================================================================
 
