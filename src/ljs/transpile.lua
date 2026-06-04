@@ -27,6 +27,7 @@ local cg = require("ljs.codegen")
 local ast = require("ljs.ast")
 local cf = require("ljs.control_flow")
 local scope_mod = require("ljs.scope")
+local analysis = require("ljs.analysis")
 
 local has_continue = cf.has_continue
 local has_continue_for = cf.has_continue_for
@@ -35,42 +36,6 @@ local extract_binding_names = scope_mod.extract_binding_names
 local detect_control_flow = cf.detect_control_flow
 local transform_control_flow = cf.transform_control_flow
 local sentinel_handler = cf.sentinel_handler
-
-local function references_identifier(node, name)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
-    return true
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return references_identifier(node.object, name)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return references_identifier(node.value, name)
-  end
-  if node.type == ast.TYPE_CATCH_CLAUSE then
-    if node.param and node.param.name == name then
-      return false
-    end
-    return references_identifier(node.body, name)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if references_identifier(v, name) then
-        return true
-      end
-    end
-  end
-  return false
-end
 
 local LUA_RESERVED = cg.LUA_RESERVED
 
@@ -112,96 +77,6 @@ local HELPER_GROUPS = {
   "iteration",
   "super",
 }
-
-local function body_references_arguments(node)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == "arguments" then
-    return true
-  end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return body_references_arguments(node.object)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return body_references_arguments(node.value)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if body_references_arguments(v) then
-        return true
-      end
-    end
-  end
-  return false
-end
-
-local function param_defaults_reference_arguments(node)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_ASSIGNMENT_PATTERN then
-    if body_references_arguments(node.right) then
-      return true
-    end
-    return param_defaults_reference_arguments(node.left)
-  end
-  if node.type == ast.TYPE_OBJECT_PATTERN then
-    for _, prop in ipairs(node.properties) do
-      if prop.type == ast.TYPE_PROPERTY then
-        if param_defaults_reference_arguments(prop.value) then
-          return true
-        end
-      elseif prop.type == ast.TYPE_REST_ELEMENT then
-        if param_defaults_reference_arguments(prop.argument) then
-          return true
-        end
-      end
-    end
-    return false
-  end
-  if node.type == ast.TYPE_ARRAY_PATTERN then
-    for _, elem in ipairs(node.elements) do
-      if param_defaults_reference_arguments(elem) then
-        return true
-      end
-    end
-    return false
-  end
-  return false
-end
-
-local function body_uses_this(node)
-  if not node or type(node) ~= "table" then
-    return false
-  end
-  if node.type == ast.TYPE_THIS_EXPRESSION then
-    return true
-  end
-  if node.type == ast.TYPE_SUPER_EXPRESSION then
-    return true
-  end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return body_uses_this(node.object)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return body_uses_this(node.value)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if body_uses_this(v) then
-        return true
-      end
-    end
-  end
-  return false
-end
 
 -- ============================================================================
 -- Scope tracking.
@@ -282,20 +157,6 @@ local function method_key(m)
     return cg.string(m.key.name)
   end
   return cg.string(m.key.value)
-end
-
-local function is_proto_member(node)
-  if not node.computed and node.property.name == "__proto__" then
-    return true
-  end
-  if
-    node.computed
-    and node.property.type == ast.TYPE_STRING_LITERAL
-    and node.property.value == "__proto__"
-  then
-    return true
-  end
-  return false
 end
 
 --- Dispatch to the type-specific emitter for the given AST node.
@@ -455,41 +316,11 @@ local function expected_arg_count(params)
   return count
 end
 
-local function is_pattern(p)
-  return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
-end
-
-local function params_reference_arguments(params)
-  local has_arguments_param = false
-  for _, p in ipairs(params) do
-    if param_name(p) == "arguments" then
-      has_arguments_param = true
-      break
-    end
-  end
-  if has_arguments_param then
-    return false
-  end
-  for _, p in ipairs(params) do
-    if p.type == ast.TYPE_ASSIGNMENT_PATTERN then
-      if body_references_arguments(p.right) then
-        return true
-      end
-      if is_pattern(p.left) and param_defaults_reference_arguments(p.left) then
-        return true
-      end
-    elseif is_pattern(p) and param_defaults_reference_arguments(p) then
-      return true
-    end
-  end
-  return false
-end
-
 local function prepare_for_loop_lhs(node)
   local decl_name = node.left.type == ast.TYPE_VARIABLE_DECLARATION
       and node.left.declarations[1].name
     or node.left
-  local pattern_lhs = is_pattern(decl_name)
+  local pattern_lhs = analysis.is_pattern(decl_name)
   local var_name
   if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
     if not pattern_lhs then
@@ -512,17 +343,17 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       break
     end
   end
-  local params_ref_args = params_reference_arguments(fn_node.params)
-  local needs_varargs = (body_references_arguments(fn_node.body) or params_ref_args)
+  local params_ref_args = analysis.params_reference_arguments(fn_node.params)
+  local needs_varargs = (analysis.body_references_arguments(fn_node.body) or params_ref_args)
     and all_simple_params
   for i, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       has_rest = true
-    elseif is_pattern(p) then
+    elseif analysis.is_pattern(p) then
       local tmp = fresh_tmp()
       params[#params + 1] = tmp
       destructuring_params[i] = { pattern = p, tmp = tmp }
-    elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and is_pattern(p.left) then
+    elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and analysis.is_pattern(p.left) then
       local tmp = fresh_tmp()
       params[#params + 1] = tmp
       destructuring_params[i] = { pattern = p.left, tmp = tmp, default = p.right }
@@ -535,7 +366,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   end
   if has_rest or needs_varargs then
     params[#params + 1] = "..."
-  elseif body_references_arguments(fn_node.body) or params_ref_args then
+  elseif analysis.body_references_arguments(fn_node.body) or params_ref_args then
     params[#params + 1] = "..."
   end
   fwd_push(ctx)
@@ -565,7 +396,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local needs_arguments = (body_references_arguments(fn_node.body) or params_ref_args)
+  local needs_arguments = (analysis.body_references_arguments(fn_node.body) or params_ref_args)
     and not has_arguments_param
     and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
   if needs_arguments then
@@ -598,7 +429,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   for _, p in ipairs(fn_node.params) do
     if
       p.type ~= ast.TYPE_REST_ELEMENT
-      and not is_pattern(p)
+      and not analysis.is_pattern(p)
       and p.type ~= ast.TYPE_ASSIGNMENT_PATTERN
     then
       local raw = param_name(p)
@@ -619,7 +450,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     if p.type == ast.TYPE_REST_ELEMENT then
       preamble = preamble
         .. cg.local_decl(p.argument.name, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
-    elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not is_pattern(p.left) then
+    elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not analysis.is_pattern(p.left) then
       local pname = cg.mangle_ident(p.left.name)
       local default_code = emit(p.right, indent + 1, ctx)
       preamble = preamble
@@ -672,7 +503,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local uses_this = body_uses_this(fn_node.body) or body_uses_this(fn_node.params)
+  local uses_this = analysis.body_uses_this(fn_node.body) or analysis.body_uses_this(fn_node.params)
   local stmts = fn_node.body.body
   local last = stmts[#stmts]
   local trailing = ""
@@ -1033,7 +864,7 @@ local function emit_assign_target(target, access, indent, ctx, out)
     end
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
     local obj = emit(target.object, indent, ctx)
-    local is_proto = is_proto_member(target)
+    local is_proto = analysis.is_proto_member(target)
     if is_proto then
       out[#out + 1] = cg.expr_stmt(cg.call("_ljs_set_proto", { obj, access }), indent)
     else
@@ -1430,9 +1261,9 @@ end
 
 gen.FunctionExpression = function(node, indent, ctx)
   local callee_ref
-  local fn_name_self_ref = node.name and references_identifier(node.body, node.name)
-  local params_ref_args = params_reference_arguments(node.params)
-  if body_references_arguments(node.body) or params_ref_args or fn_name_self_ref then
+  local fn_name_self_ref = node.name and analysis.references_identifier(node.body, node.name)
+  local params_ref_args = analysis.params_reference_arguments(node.params)
+  if analysis.body_references_arguments(node.body) or params_ref_args or fn_name_self_ref then
     callee_ref = fresh_tmp()
   end
   local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)
@@ -1997,7 +1828,7 @@ gen.BinaryExpression = function(node, indent, ctx)
   end
   if op == "=" and node.left.type == ast.TYPE_MEMBER_EXPRESSION then
     local lhs = node.left
-    local is_proto = is_proto_member(lhs)
+    local is_proto = analysis.is_proto_member(lhs)
     if is_proto then
       local obj = emit(lhs.object, indent, ctx)
       local value = emit(node.right, indent, ctx)
@@ -2303,15 +2134,6 @@ end
 --   2) super.method() → _ljs_super_call with parent prototype
 --   3) obj.method() → _ljs_call_member (passes obj as _ljs_this)
 --   4) fn() → _ljs_call (passes nil as _ljs_this)
-local function has_spread_element(nodes)
-  for _, n in ipairs(nodes) do
-    if n.type == ast.TYPE_SPREAD_ELEMENT then
-      return true
-    end
-  end
-  return false
-end
-
 local function emit_spread_args(nodes, indent, ctx)
   local args = {}
   local spread_ctx = {}
@@ -2355,7 +2177,7 @@ local function console_helper_name(node, ctx)
 end
 
 gen.CallExpression = function(node, indent, ctx)
-  local has_spread = has_spread_element(node.arguments)
+  local has_spread = analysis.has_spread_element(node.arguments)
 
   if has_spread then
     local spread_args = emit_spread_args(node.arguments, indent, ctx)
@@ -2470,7 +2292,7 @@ gen.CallExpression = function(node, indent, ctx)
 end
 
 gen.NewExpression = function(node, indent, ctx)
-  if has_spread_element(node.arguments) then
+  if analysis.has_spread_element(node.arguments) then
     local spread_args = emit_spread_args(node.arguments, indent, ctx)
     return cg.iife({
       cg.local_inline("_s", cg.call("_ljs_spread_build", spread_args)),
@@ -2495,7 +2317,7 @@ gen.MemberExpression = function(node, indent, ctx)
     obj = emit(node.object, indent, ctx)
   end
   obj = cg.call("_ljs_to_object", { obj })
-  local is_proto = is_proto_member(node)
+  local is_proto = analysis.is_proto_member(node)
   if is_proto then
     return cg.call("_ljs_get_proto", { obj })
   end
