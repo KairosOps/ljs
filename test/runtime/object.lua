@@ -416,12 +416,54 @@ test("Object.freeze prevents adding new properties", function()
   assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
 end)
 
+test("Object.freeze prevents modifying existing properties", function()
+  local result = exec_js([[
+    var obj = Object.freeze({a: 1});
+    obj.a = 99;
+    return obj.a;
+  ]])
+  assert_eq(result, 1)
+end)
+
+test("Object.freeze prevents deleting properties", function()
+  local result = exec_js([[
+    var obj = Object.freeze({a: 1});
+    delete obj.a;
+    return obj.a;
+  ]])
+  assert_eq(result, 1)
+end)
+
+test("Object.freeze makes properties non-writable", function()
+  local result = exec_js([[
+    var obj = {a: 1};
+    Object.freeze(obj);
+    var d = Object.getOwnPropertyDescriptor(obj, 'a');
+    return d.writable;
+  ]])
+  assert_eq(result, false)
+end)
+
+test("Object.freeze makes properties non-configurable", function()
+  local result = exec_js([[
+    var obj = {a: 1};
+    Object.freeze(obj);
+    var d = Object.getOwnPropertyDescriptor(obj, 'a');
+    return d.configurable;
+  ]])
+  assert_eq(result, false)
+end)
+
 test("Object.freeze on non-object returns the value", function()
   assert_eq(exec_js("return Object.freeze(42);"), 42)
 end)
 
 test("Object.freeze on string returns the string", function()
   assert_eq(exec_js("return Object.freeze('hello');"), "hello")
+end)
+
+test("Object.freeze on undefined returns undefined", function()
+  assert_eq(exec_js("return Object.freeze(undefined) === undefined;"), true)
 end)
 
 -- ============================================================================
@@ -457,8 +499,115 @@ test("Object.seal allows modifying existing properties", function()
   assert_eq(result, 99)
 end)
 
+test("Object.seal makes properties non-configurable", function()
+  local result = exec_js([[
+    var obj = {a: 1};
+    Object.seal(obj);
+    var d = Object.getOwnPropertyDescriptor(obj, 'a');
+    return d.configurable;
+  ]])
+  assert_eq(result, false)
+end)
+
+test("Object.seal keeps writable properties writable", function()
+  local result = exec_js([[
+    var obj = {a: 1};
+    Object.seal(obj);
+    var d = Object.getOwnPropertyDescriptor(obj, 'a');
+    return d.writable;
+  ]])
+  assert_eq(result, true)
+end)
+
+test("Object.seal prevents deleting properties", function()
+  local result = exec_js([[
+    var obj = Object.seal({a: 1});
+    delete obj.a;
+    return obj.a;
+  ]])
+  assert_eq(result, 1)
+end)
+
 test("Object.seal on non-object returns the value", function()
   assert_eq(exec_js("return Object.seal(42);"), 42)
+end)
+
+-- ============================================================================
+-- Object.preventExtensions
+-- ============================================================================
+
+test("Object.preventExtensions returns the object", function()
+  local result = exec_js([[
+    var obj = {a: 1};
+    return Object.preventExtensions(obj) === obj;
+  ]])
+  assert_eq(result, true)
+end)
+
+test("Object.preventExtensions prevents adding new properties", function()
+  local ok, err = pcall(
+    exec_js,
+    [[
+    var obj = Object.preventExtensions({a: 1});
+    obj.b = 2;
+  ]]
+  )
+  assert(not ok, "expected TypeError on non-extensible object")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Object.preventExtensions allows modifying existing properties", function()
+  local result = exec_js([[
+    var obj = Object.preventExtensions({a: 1});
+    obj.a = 99;
+    return obj.a;
+  ]])
+  assert_eq(result, 99)
+end)
+
+test("Object.preventExtensions allows deleting properties", function()
+  local result = exec_js([[
+    var obj = Object.preventExtensions({a: 1});
+    delete obj.a;
+    return obj.a === undefined;
+  ]])
+  assert_eq(result, true)
+end)
+
+test("Object.preventExtensions on non-object returns the value", function()
+  assert_eq(exec_js("return Object.preventExtensions(42);"), 42)
+end)
+
+test("Object.preventExtensions on string returns the string", function()
+  assert_eq(exec_js("return Object.preventExtensions('hello');"), "hello")
+end)
+
+-- ============================================================================
+-- Object.isExtensible
+-- ============================================================================
+
+test("Object.isExtensible returns true for plain object", function()
+  assert_eq(exec_js("return Object.isExtensible({});"), true)
+end)
+
+test("Object.isExtensible returns false for frozen object", function()
+  assert_eq(exec_js("return Object.isExtensible(Object.freeze({}));"), false)
+end)
+
+test("Object.isExtensible returns false for sealed object", function()
+  assert_eq(exec_js("return Object.isExtensible(Object.seal({}));"), false)
+end)
+
+test("Object.isExtensible returns false for preventExtensions object", function()
+  assert_eq(exec_js("return Object.isExtensible(Object.preventExtensions({}));"), false)
+end)
+
+test("Object.isExtensible returns false for non-object", function()
+  assert_eq(exec_js("return Object.isExtensible(42);"), false)
+end)
+
+test("Object.isExtensible returns false for null", function()
+  assert_eq(exec_js("return Object.isExtensible(null);"), false)
 end)
 
 -- ============================================================================
@@ -477,8 +626,20 @@ test("Object.isFrozen returns true for non-object", function()
   assert_eq(exec_js("return Object.isFrozen(42);"), true)
 end)
 
-test("Object.isFrozen returns false for sealed object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.seal({}));"), false)
+test("Object.isFrozen returns false for sealed object with writable props", function()
+  assert_eq(exec_js("return Object.isFrozen(Object.seal({a: 1}));"), false)
+end)
+
+test("Object.isFrozen returns true for empty sealed object", function()
+  assert_eq(exec_js("return Object.isFrozen(Object.seal({}));"), true)
+end)
+
+test("Object.isFrozen returns false for preventExtensions object", function()
+  assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({a: 1}));"), false)
+end)
+
+test("Object.isFrozen returns true for empty preventExtensions object", function()
+  assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({}));"), true)
 end)
 
 -- ============================================================================
@@ -499,6 +660,14 @@ end)
 
 test("Object.isSealed returns true for non-object", function()
   assert_eq(exec_js("return Object.isSealed('hello');"), true)
+end)
+
+test("Object.isSealed returns false for preventExtensions object", function()
+  assert_eq(exec_js("return Object.isSealed(Object.preventExtensions({a: 1}));"), false)
+end)
+
+test("Object.isSealed returns true for empty preventExtensions object", function()
+  assert_eq(exec_js("return Object.isSealed(Object.preventExtensions({}));"), true)
 end)
 
 -- ============================================================================
@@ -1467,4 +1636,27 @@ test("delete non-existent property returns true (regression)", function()
   ]],
     true
   )
+end)
+
+test("Object.defineProperty on non-extensible adding new property throws TypeError", function()
+  local ok, err = pcall(
+    exec_js,
+    [[
+    var o = {};
+    Object.preventExtensions(o);
+    Object.defineProperty(o, "x", {value: 1});
+  ]]
+  )
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Object.defineProperty on preventExtensions modifying existing property succeeds", function()
+  local result = exec_js([[
+    var o = {x: 1};
+    Object.preventExtensions(o);
+    Object.defineProperty(o, "x", {value: 42});
+    return o.x;
+  ]])
+  assert_eq(result, 42)
 end)
