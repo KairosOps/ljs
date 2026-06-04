@@ -1,6 +1,7 @@
 ---@diagnostic disable: param-type-mismatch
 local parser = require("ljs.parser")
 local scope = require("ljs.scope")
+local analysis = require("ljs.analysis")
 local T = require("test.ljs_test")
 local test, assert_eq = T.test, T.assert_eq
 
@@ -11,7 +12,7 @@ end
 local function assert_tdz_error(src, expected_name)
   local ast = parse(src)
   local root = scope.build(ast)
-  local ok, err = pcall(scope.check_tdz, root)
+  local ok, err = pcall(analysis.check_tdz, root)
   if ok then
     error("expected TDZ error for: " .. src .. ", but check_tdz succeeded")
   end
@@ -26,7 +27,7 @@ end
 local function assert_tdz_ok(src)
   local ast = parse(src)
   local root = scope.build(ast)
-  local ok, err = pcall(scope.check_tdz, root)
+  local ok, err = pcall(analysis.check_tdz, root)
   if not ok then
     error("expected no TDZ error for: " .. src .. ", got: " .. tostring(err))
   end
