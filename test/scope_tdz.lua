@@ -207,3 +207,11 @@ end)
 test("inner refs outer, no inner let: OK", function()
   assert_tdz_ok("let x = 1; { console.log(x); }")
 end)
+
+test("class: self-reference in extends errors", function()
+  assert_tdz_error("class Foo extends Foo {}", "Foo")
+end)
+
+test("class: extends different name is fine", function()
+  assert_tdz_ok("class Base {} class Foo extends Base {}")
+end)

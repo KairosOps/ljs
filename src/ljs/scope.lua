@@ -362,7 +362,13 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
   end
 
   if t == "ClassDeclaration" then
-    M.declare(current_scope, node.name, "let", node)
+    local b = M.declare(current_scope, node.name, "let", node)
+    if b and stmt_index then
+      b.stmt_index = stmt_index
+    end
+    if node.superClass then
+      walk(node.superClass, current_scope, node)
+    end
     for _, member in ipairs(node.body) do
       walk(member, current_scope, node)
     end
@@ -823,6 +829,13 @@ local function check_scope_tdz(scope)
             current_tdz[n] = nil
           end
         end
+      elseif stmt.type == "ClassDeclaration" then
+        if stmt.superClass then
+          local found = references_name_in(stmt.superClass, current_tdz, scope)
+          if found then
+            tdz_err(found)
+          end
+        end
       else
         local found = references_name_in(stmt, current_tdz, scope)
         if found then
@@ -837,6 +850,8 @@ local function check_scope_tdz(scope)
           tdz_set[n] = nil
         end
       end
+    elseif stmt.type == "ClassDeclaration" then
+      tdz_set[stmt.name] = nil
     end
   end
 end
