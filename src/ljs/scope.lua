@@ -188,9 +188,18 @@ local function is_function_body_block(node, parent)
   return false
 end
 
+local _scope_map
+
+local function annotate(node, scope)
+  _scope_map[node] = scope
+end
+
 local function walk(node, current_scope, parent_node, opts, stmt_index)
   if not node or type(node) ~= "table" then
     return
+  end
+  if node.type then
+    _scope_map[node] = current_scope
   end
   local t = node.type
 
@@ -588,7 +597,10 @@ end
 --- @return table root scope (global)
 function M.build(ast)
   local root = M.new("global", nil, ast)
+  _scope_map = {}
   walk(ast, root, nil)
+  root.scope_map = _scope_map
+  _scope_map = nil
   return root
 end
 
