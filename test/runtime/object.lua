@@ -642,14 +642,6 @@ test("Object.isFrozen returns true for empty preventExtensions object", function
   assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({}));"), true)
 end)
 
-test("Object.isFrozen returns false for preventExtensions object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({a: 1}));"), false)
-end)
-
-test("Object.isFrozen returns true for empty non-extensible object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({}));"), true)
-end)
-
 -- ============================================================================
 -- Object.isSealed
 -- ============================================================================
@@ -1644,4 +1636,27 @@ test("delete non-existent property returns true (regression)", function()
   ]],
     true
   )
+end)
+
+test("Object.defineProperty on non-extensible adding new property throws TypeError", function()
+  local ok, err = pcall(
+    exec_js,
+    [[
+    var o = {};
+    Object.preventExtensions(o);
+    Object.defineProperty(o, "x", {value: 1});
+  ]]
+  )
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError in: " .. tostring(err.name))
+end)
+
+test("Object.defineProperty on preventExtensions modifying existing property succeeds", function()
+  local result = exec_js([[
+    var o = {x: 1};
+    Object.preventExtensions(o);
+    Object.defineProperty(o, "x", {value: 42});
+    return o.x;
+  ]])
+  assert_eq(result, 42)
 end)
