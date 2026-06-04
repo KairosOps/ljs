@@ -215,3 +215,55 @@ end)
 test("class: extends different name is fine", function()
   assert_tdz_ok("class Base {} class Foo extends Base {}")
 end)
+
+test("for-of: nested self-reference errors", function()
+  assert_tdz_error("for (let i of [1]) { for (let i of i) {} }", "i")
+end)
+
+test("for-in: let self-reference shadows outer", function()
+  assert_tdz_error("let a = {x:1}; for (let a in a) {}", "a")
+end)
+
+test("for-in: const self-reference shadows outer", function()
+  assert_tdz_error("const a = {x:1}; for (const a in a) {}", "a")
+end)
+
+test("for-loop: var init self-reference is fine", function()
+  assert_tdz_ok("for (var i = i; i < 3; i = i + 1) {}")
+end)
+
+test("const: block-level use before decl errors", function()
+  assert_tdz_error("console.log(x); const x = 5;", "x")
+end)
+
+test("destructure: let {x} = x errors (init refs binding)", function()
+  assert_tdz_error("let {x} = x;", "x")
+end)
+
+test("destructure: let [a] = a errors (init refs binding)", function()
+  assert_tdz_error("let [a] = a;", "a")
+end)
+
+test("block-level: bare ref before decl errors", function()
+  assert_tdz_error("x; let x = 5;", "x")
+end)
+
+test("block-level: arg before decl errors", function()
+  assert_tdz_error("f(x); let x;", "x")
+end)
+
+test("block-level: condition before decl errors", function()
+  assert_tdz_error("if (x) {} let x;", "x")
+end)
+
+test("block-level: assignment before decl errors", function()
+  assert_tdz_error("x = 3; let x;", "x")
+end)
+
+test("multi-decl: let x = 1, {y = x} = {} is fine", function()
+  assert_tdz_ok("let x = 1, {y = x} = {};")
+end)
+
+test("for-loop: i referenced after init is fine", function()
+  assert_tdz_ok("for (let i = 0; i < i + 3; i = i + 1) {}")
+end)
