@@ -139,6 +139,41 @@ local function body_references_arguments(node)
   return false
 end
 
+local function param_defaults_reference_arguments(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_ASSIGNMENT_PATTERN then
+    if body_references_arguments(node.right) then
+      return true
+    end
+    return param_defaults_reference_arguments(node.left)
+  end
+  if node.type == ast.TYPE_OBJECT_PATTERN then
+    for _, prop in ipairs(node.properties) do
+      if prop.type == ast.TYPE_PROPERTY then
+        if param_defaults_reference_arguments(prop.value) then
+          return true
+        end
+      elseif prop.type == ast.TYPE_REST_ELEMENT then
+        if param_defaults_reference_arguments(prop.argument) then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  if node.type == ast.TYPE_ARRAY_PATTERN then
+    for _, elem in ipairs(node.elements) do
+      if param_defaults_reference_arguments(elem) then
+        return true
+      end
+    end
+    return false
+  end
+  return false
+end
+
 local function body_uses_this(node)
   if not node or type(node) ~= "table" then
     return false
@@ -408,6 +443,32 @@ local function is_pattern(p)
   return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
 end
 
+local function params_reference_arguments(params)
+  local has_arguments_param = false
+  for _, p in ipairs(params) do
+    if param_name(p) == "arguments" then
+      has_arguments_param = true
+      break
+    end
+  end
+  if has_arguments_param then
+    return false
+  end
+  for _, p in ipairs(params) do
+    if p.type == ast.TYPE_ASSIGNMENT_PATTERN then
+      if body_references_arguments(p.right) then
+        return true
+      end
+      if is_pattern(p.left) and param_defaults_reference_arguments(p.left) then
+        return true
+      end
+    elseif is_pattern(p) and param_defaults_reference_arguments(p) then
+      return true
+    end
+  end
+  return false
+end
+
 local function prepare_for_loop_lhs(node)
   local decl_name = node.left.type == ast.TYPE_VARIABLE_DECLARATION
       and node.left.declarations[1].name
@@ -435,7 +496,8 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       break
     end
   end
-  local needs_varargs = body_references_arguments(fn_node.body) and all_simple_params
+  local params_ref_args = params_reference_arguments(fn_node.params)
+  local needs_varargs = (body_references_arguments(fn_node.body) or params_ref_args) and all_simple_params
   for i, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
       has_rest = true
@@ -456,7 +518,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   end
   if has_rest or needs_varargs then
     params[#params + 1] = "..."
-  elseif body_references_arguments(fn_node.body) then
+  elseif body_references_arguments(fn_node.body) or params_ref_args then
     params[#params + 1] = "..."
   end
   scope_push(ctx)
@@ -486,7 +548,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local needs_arguments = body_references_arguments(fn_node.body)
+  local needs_arguments = (body_references_arguments(fn_node.body) or params_ref_args)
     and not has_arguments_param
     and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
   if needs_arguments then
@@ -572,12 +634,6 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
   end
   if needs_arguments then
-    preamble = preamble
-      .. cg.local_decl(
-        "arguments",
-        cg.call("_ljs_arguments", { callee_ref or "nil", "..." }),
-        indent + 1
-      )
     if all_simple_params then
       local seen = {}
       for i = #fn_node.params, 1, -1 do
@@ -612,6 +668,13 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
       or "_ljs_bind_this(_ljs_this)"
     parts[#parts + 1] = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
+  end
+  if needs_arguments then
+    parts[#parts + 1] = cg.local_decl(
+      "arguments",
+      cg.call("_ljs_arguments", { callee_ref or "nil", "..." }),
+      fn_indent
+    )
   end
   if #preamble > 0 then
     local prev = parts[#parts]
@@ -1356,7 +1419,8 @@ end
 gen.FunctionExpression = function(node, indent, ctx)
   local callee_ref
   local fn_name_self_ref = node.name and references_identifier(node.body, node.name)
-  if body_references_arguments(node.body) or fn_name_self_ref then
+  local params_ref_args = params_reference_arguments(node.params)
+  if body_references_arguments(node.body) or params_ref_args or fn_name_self_ref then
     callee_ref = fresh_tmp()
   end
   local fn = emit_fn(node, indent, ctx, nil, node.is_method, callee_ref)

@@ -455,6 +455,38 @@ test("parameter named arguments does not emit arguments binding (#358)", functio
 end)
 
 -- ============================================================================
+-- arguments in parameter defaults (#680)
+-- ============================================================================
+
+test("arguments in default param triggers arguments binding (#680)", function()
+  local out = run_js([[
+    function f(x = arguments[0]) { return x; }
+    console.log(f(42));
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("arguments in default param: declaration precedes defaults in output (#680)", function()
+  local code = transpile_ok("function f(x = arguments[0]) { return x; }")
+  local fn_pos = code:find('f = _ljs_ctor')
+  assert(fn_pos, "expected function definition")
+  local fn_body = code:sub(fn_pos)
+  local decl_pos = fn_body:find("local arguments = _ljs_arguments")
+  local default_pos = fn_body:find("_ljs_is_undef")
+  assert(decl_pos, "expected arguments declaration")
+  assert(default_pos, "expected default-value guard")
+  assert(decl_pos < default_pos, "arguments declaration must precede default-value guards")
+end)
+
+test("arguments in destructuring default triggers arguments binding (#680)", function()
+  local out = run_js([[
+    function f({ x = arguments[0] }) { return x; }
+    console.log(f({}));
+  ]])
+  assert_eq(out, "undefined\n")
+end)
+
+-- ============================================================================
 -- for-of/for-in with bare destructuring left-hand side (#440)
 -- ============================================================================
 
