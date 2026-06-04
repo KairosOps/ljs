@@ -204,21 +204,22 @@ local function body_uses_this(node)
 end
 
 -- ============================================================================
--- Scope tracking (lexical variable declarations).
--- Scopes are a stack of sets; used only for tracking declared names,
--- not for Lua `local` emission (that's handled structurally by emit).
+-- Scope tracking.
+-- Scope resolution uses the scope tree (built during semantic analysis).
+-- Forward declarations and duplicate detection use a lightweight per-scope
+-- stack (ctx.fwd), which is a codegen-only concern for hoisting bookkeeping.
 -- ============================================================================
 
-local function scope_push(ctx)
-  ctx.scopes[#ctx.scopes + 1] = {}
+local function fwd_push(ctx)
+  ctx.fwd[#ctx.fwd + 1] = {}
 end
 
-local function scope_pop(ctx)
-  ctx.scopes[#ctx.scopes] = nil
+local function fwd_pop(ctx)
+  ctx.fwd[#ctx.fwd] = nil
 end
 
-local function scope_declare(ctx, name, kind)
-  local scope = ctx.scopes[#ctx.scopes]
+local function fwd_declare(ctx, name, kind)
+  local scope = ctx.fwd[#ctx.fwd]
   local existing = scope[name]
   if existing then
     if not (existing == "var" and kind == "var") then
@@ -228,22 +229,38 @@ local function scope_declare(ctx, name, kind)
   scope[name] = kind or "let"
 end
 
-local function scope_lookup(ctx, name)
-  for i = #ctx.scopes, 1, -1 do
-    local k = ctx.scopes[i][name]
-    if k then
-      return k
-    end
+local function fwd_check(ctx, name)
+  local scope = ctx.fwd[#ctx.fwd]
+  if scope then
+    return scope[name]
   end
   return nil
 end
 
-local function check_assign(ctx, name)
-  local kind = scope_lookup(ctx, name)
-  if kind == "const" then
+local function fwd_set(ctx, name, kind)
+  local scope = ctx.fwd[#ctx.fwd]
+  if scope then
+    scope[name] = kind
+  end
+end
+
+local function scope_resolve(ctx, node, name)
+  local scope = ctx.scope_map[node]
+  if not scope then
+    return nil
+  end
+  return scope_mod.resolve(scope, name)
+end
+
+local function check_assign(ctx, node, name)
+  local binding = scope_resolve(ctx, node, name)
+  if not binding then
+    return true
+  end
+  if binding.kind == "const" then
     error("TypeError: Assignment to constant variable '" .. name .. "'", 0)
   end
-  if kind == "immutable_fn" then
+  if binding.kind == "function" and binding.node.type == "FunctionExpression" then
     return false
   end
   return true
@@ -374,9 +391,8 @@ local function emit_body(stmts, indent, ctx)
   if #all_fwd > 0 then
     table.sort(all_fwd)
     parts[#parts + 1] = cg.local_decl(table.concat(all_fwd, ", "), nil, indent)
-    local scope = ctx.scopes[#ctx.scopes]
     for _, name in ipairs(all_fwd) do
-      scope[name] = func_names[name] and "__fwd_func" or "__fwd_var"
+      fwd_set(ctx, name, func_names[name] and "__fwd_func" or "__fwd_var")
     end
   end
   for _, s in ipairs(func_decls) do
@@ -522,17 +538,17 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   elseif body_references_arguments(fn_node.body) or params_ref_args then
     params[#params + 1] = "..."
   end
-  scope_push(ctx)
+  fwd_push(ctx)
   if extra_scope_names then
     for _, name in ipairs(extra_scope_names) do
-      scope_declare(ctx, name, "let")
+      fwd_declare(ctx, name, "let")
     end
   end
   if fn_node.name then
     if fn_node.type == ast.TYPE_FUNCTION_EXPRESSION then
-      scope_declare(ctx, fn_node.name, "immutable_fn")
+      fwd_declare(ctx, fn_node.name, "immutable_fn")
     else
-      scope_declare(ctx, fn_node.name, "let")
+      fwd_declare(ctx, fn_node.name, "let")
     end
   end
   local has_arguments_param = false
@@ -543,9 +559,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
     if name then
       if all_simple_params and not unique_params then
-        ctx.scopes[#ctx.scopes][name] = "let"
+        ctx.fwd[#ctx.fwd][name] = "let"
       else
-        scope_declare(ctx, name, "let")
+        fwd_declare(ctx, name, "let")
       end
     end
   end
@@ -553,7 +569,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     and not has_arguments_param
     and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
   if needs_arguments then
-    scope_declare(ctx, "arguments", "let")
+    fwd_declare(ctx, "arguments", "let")
   end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
@@ -695,7 +711,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   end
   parts[#parts + 1] = trailing
   body = table.concat(parts)
-  scope_pop(ctx)
+  fwd_pop(ctx)
   return cg.fn_expr(cg.join(params), body, indent)
 end
 
@@ -745,7 +761,7 @@ end
 -- === Program ===
 
 gen.Program = function(node, indent, ctx)
-  scope_push(ctx)
+  fwd_push(ctx)
   local body = node.body
 
   -- In eval mode the last expression is returned as the program's value.
@@ -757,12 +773,12 @@ gen.Program = function(node, indent, ctx)
     local code = emit_body(prefix, indent, ctx)
     local last_expr = emit(body[#body].expression, indent, ctx)
     code = code .. cg.return_expr(last_expr, indent)
-    scope_pop(ctx)
+    fwd_pop(ctx)
     return code
   end
 
   local code = emit_body(body, indent, ctx)
-  scope_pop(ctx)
+  fwd_pop(ctx)
   return code
 end
 
@@ -886,16 +902,15 @@ end
 
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
-    local scope = ctx.scopes[#ctx.scopes]
-    local existing = scope[target.name]
+    local existing = fwd_check(ctx, target.name)
     local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
     if is_fwd then
       if existing == "__fwd_func" and (kind == "let" or kind == "const") then
         error("SyntaxError: Identifier '" .. target.name .. "' has already been declared", 0)
       end
-      scope[target.name] = kind
+      fwd_set(ctx, target.name, kind)
     else
-      scope_declare(ctx, target.name, kind)
+      fwd_declare(ctx, target.name, kind)
     end
     out[#out + 1] = cg.local_decl(target.name, access, indent)
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
@@ -904,16 +919,15 @@ local function emit_binding(target, access, indent, ctx, out, kind)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
-      local scope = ctx.scopes[#ctx.scopes]
-      local existing = scope[inner.name]
+      local existing = fwd_check(ctx, inner.name)
       local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
       if is_fwd then
         if existing == "__fwd_func" and (kind == "let" or kind == "const") then
           error("SyntaxError: Identifier '" .. inner.name .. "' has already been declared", 0)
         end
-        scope[inner.name] = kind
+        fwd_set(ctx, inner.name, kind)
       else
-        scope_declare(ctx, inner.name, kind)
+        fwd_declare(ctx, inner.name, kind)
       end
     else
       var_name = fresh_tmp()
@@ -944,16 +958,15 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
     for _, prop_node in ipairs(pattern.properties) do
       if prop_node.type == ast.TYPE_REST_ELEMENT then
         local rest_name = prop_node.argument.name
-        local scope = ctx.scopes[#ctx.scopes]
-        local existing = scope[rest_name]
+        local existing = fwd_check(ctx, rest_name)
         local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
         if is_fwd then
           if existing == "__fwd_func" and (kind == "let" or kind == "const") then
             error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
           end
-          scope[rest_name] = kind
+          fwd_set(ctx, rest_name, kind)
         else
-          scope_declare(ctx, rest_name, kind)
+          fwd_declare(ctx, rest_name, kind)
         end
         local collected = {}
         for _, p in ipairs(pattern.properties) do
@@ -984,16 +997,15 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
         local rest_name = elem.argument.name
-        local scope = ctx.scopes[#ctx.scopes]
-        local existing = scope[rest_name]
+        local existing = fwd_check(ctx, rest_name)
         local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
         if is_fwd then
           if existing == "__fwd_func" and (kind == "let" or kind == "const") then
             error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
           end
-          scope[rest_name] = kind
+          fwd_set(ctx, rest_name, kind)
         else
-          scope_declare(ctx, rest_name, kind)
+          fwd_declare(ctx, rest_name, kind)
         end
         out[#out + 1] = cg.local_decl(
           rest_name,
@@ -1016,7 +1028,7 @@ local emit_assign_binding
 
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
-    if check_assign(ctx, target.name) then
+    if check_assign(ctx, target, target.name) then
       out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
     end
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
@@ -1127,9 +1139,9 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
 end
 
 local function push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
-  scope_push(ctx)
+  fwd_push(ctx)
   if var_name then
-    scope_declare(
+    fwd_declare(
       ctx,
       var_name,
       node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind or "let"
@@ -1137,7 +1149,7 @@ local function push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
   elseif pattern_lhs and node.left.type == ast.TYPE_VARIABLE_DECLARATION then
     local names = extract_binding_names(decl_name)
     for _, n in ipairs(names) do
-      scope_declare(ctx, n, "let")
+      fwd_declare(ctx, n, "let")
     end
   end
 end
@@ -1186,16 +1198,15 @@ gen.VariableDeclaration = function(node, indent, ctx)
         emit_destructure(decl.name, tmp, indent, ctx, out, node.kind)
       end
     else
-      local scope = ctx.scopes[#ctx.scopes]
-      local existing = scope[decl.name.name]
+      local existing = fwd_check(ctx, decl.name.name)
       local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
       if is_fwd then
         if existing == "__fwd_func" and (node.kind == "let" or node.kind == "const") then
           error("SyntaxError: Identifier '" .. decl.name.name .. "' has already been declared", 0)
         end
-        scope[decl.name.name] = node.kind
+        fwd_set(ctx, decl.name.name, node.kind)
       else
-        scope_declare(ctx, decl.name.name, node.kind)
+        fwd_declare(ctx, decl.name.name, node.kind)
       end
       local init = decl.init
       if not init then
@@ -1388,7 +1399,7 @@ local function lower_class(node, indent, ctx, opts)
 end
 
 gen.ClassDeclaration = function(node, indent, ctx)
-  scope_declare(ctx, node.name, "let")
+  fwd_declare(ctx, node.name, "let")
   local result = lower_class(node, indent, ctx, {
     class_name = cg.mangle_ident(node.name),
     raw_name = node.name,
@@ -1456,16 +1467,16 @@ end
 -- === Control flow ===
 
 gen.BlockStatement = function(node, indent, ctx)
-  scope_push(ctx)
+  fwd_push(ctx)
   local code = emit_body(node.body, indent + 1, ctx)
-  scope_pop(ctx)
+  fwd_pop(ctx)
   return cg.do_block(code, indent)
 end
 
 emit_block_body = function(block_node, indent, ctx)
-  scope_push(ctx)
+  fwd_push(ctx)
   local code = emit_body(block_node.body, indent + 1, ctx)
-  scope_pop(ctx)
+  fwd_pop(ctx)
   return code
 end
 
@@ -1548,7 +1559,7 @@ gen.ForOfStatement = function(node, indent, ctx)
     compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
-  scope_pop(ctx)
+  fwd_pop(ctx)
   return cg.local_decl(iter_tmp, cg.call("_ljs_iter_string", { iterable }), indent)
     .. cg.numeric_for(idx_tmp, "1", cg.member_dot(iter_tmp, "length"), body, indent)
 end
@@ -1565,7 +1576,7 @@ gen.ForInStatement = function(node, indent, ctx)
     compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
-  scope_pop(ctx)
+  fwd_pop(ctx)
   local keys_expr = cg.call("_ljs_for_in_keys", { emit(node.right, indent, ctx) })
   return cg.local_decl(iter_tmp, keys_expr, indent)
     .. cg.numeric_for(idx_tmp, "1", "#" .. iter_tmp, body, indent)
@@ -1576,7 +1587,7 @@ end
 -- each loop iteration body (before the continue label, if present).
 gen.ForStatement = function(node, indent, ctx)
   local parts = {}
-  scope_push(ctx)
+  fwd_push(ctx)
   if node.init then
     parts[#parts + 1] = emit(node.init, indent, ctx)
   end
@@ -1591,7 +1602,7 @@ gen.ForStatement = function(node, indent, ctx)
       body = body .. cg.expr_stmt(emit(node.update, indent + 1, ctx), indent + 1)
     end
   end
-  scope_pop(ctx)
+  fwd_pop(ctx)
   parts[#parts + 1] = cg.while_stmt(test_code, body, indent)
   return table.concat(parts)
 end
@@ -1605,7 +1616,7 @@ gen.SwitchStatement = function(node, indent, ctx)
   local parts = {}
   parts[#parts + 1] = cg.local_decl("_ljs_sw", disc, indent)
   parts[#parts + 1] = cg.local_decl("_ljs_matched", "false", indent)
-  scope_push(ctx)
+  fwd_push(ctx)
   local cases_body = {}
   for _, case in ipairs(node.cases) do
     local case_body = cg.expr_stmt("_ljs_matched = true", indent + 2)
@@ -1620,7 +1631,7 @@ gen.SwitchStatement = function(node, indent, ctx)
       cases_body[#cases_body + 1] = cg.if_stmt("true", case_body, nil, nil, indent + 1)
     end
   end
-  scope_pop(ctx)
+  fwd_pop(ctx)
   parts[#parts + 1] = cg.numeric_for("_", "1", "1", table.concat(cases_body), indent)
   return table.concat(parts)
 end
@@ -1696,10 +1707,10 @@ gen.TryStatement = function(node, indent, ctx)
   local param = node.handler and node.handler.param.name or "_ljs_err"
   local catch_body = ""
   if node.handler then
-    scope_push(ctx)
-    scope_declare(ctx, param, "let")
+    fwd_push(ctx)
+    fwd_declare(ctx, param, "let")
     catch_body = emit_block_body(node.handler.body, indent + 1, ctx)
-    scope_pop(ctx)
+    fwd_pop(ctx)
   end
 
   local finalizer_body = ""
@@ -1835,7 +1846,7 @@ local function emit_compound_expr(node, indent, ctx)
   local lhs = node.left
   local can_assign = true
   if lhs.type == ast.TYPE_IDENTIFIER then
-    can_assign = check_assign(ctx, lhs.name)
+    can_assign = check_assign(ctx, lhs, lhs.name)
   end
   local refs = { build_member_ref(lhs, indent, ctx) }
   local inner_ref = refs[#refs]
@@ -1906,7 +1917,7 @@ gen.BinaryExpression = function(node, indent, ctx)
       local can_assign = {}
       for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          can_assign[i] = check_assign(ctx, lhs.name)
+          can_assign[i] = check_assign(ctx, lhs, lhs.name)
         else
           can_assign[i] = true
         end
@@ -1944,7 +1955,7 @@ gen.BinaryExpression = function(node, indent, ctx)
       local can_assign = {}
       for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          can_assign[i] = check_assign(ctx, lhs.name)
+          can_assign[i] = check_assign(ctx, lhs, lhs.name)
         else
           can_assign[i] = true
         end
@@ -1981,7 +1992,7 @@ gen.BinaryExpression = function(node, indent, ctx)
   local ident_can_assign = true
   if node.left.type == ast.TYPE_IDENTIFIER then
     if op == "=" or COMPOUND_OPS[op] or op == "%=" then
-      ident_can_assign = check_assign(ctx, node.left.name)
+      ident_can_assign = check_assign(ctx, node.left, node.left.name)
     end
   end
   if op == "=" and node.left.type == ast.TYPE_MEMBER_EXPRESSION then
@@ -2215,7 +2226,7 @@ gen.DeleteExpression = function(node, indent, ctx)
     if arg.name == "NaN" or arg.name == "Infinity" then
       return "false"
     end
-    if scope_lookup(ctx, arg.name) then
+    if scope_resolve(ctx, arg, arg.name) then
       return "false"
     end
   end
@@ -2236,7 +2247,7 @@ end
 gen.UpdateExpression = function(node, indent, ctx)
   local can_assign = true
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    can_assign = check_assign(ctx, node.argument.name)
+    can_assign = check_assign(ctx, node.argument, node.argument.name)
   end
   local arg = emit(node.argument, indent, ctx)
   local val
@@ -2333,7 +2344,7 @@ local function console_helper_name(node, ctx)
   if callee.object.type ~= ast.TYPE_IDENTIFIER or callee.object.name ~= "console" then
     return nil
   end
-  if scope_lookup(ctx, "console") ~= nil then
+  if scope_resolve(ctx, node, "console") then
     return nil
   end
   local method = callee.property.name
@@ -2574,7 +2585,7 @@ end
 -- Statement-context ++/--: direct assignment, no IIFE needed.
 gen_stmt.UpdateExpression = function(node, indent, ctx)
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    if not check_assign(ctx, node.argument.name) then
+    if not check_assign(ctx, node.argument, node.argument.name) then
       return ""
     end
   end
@@ -2711,7 +2722,7 @@ function M.emit(ast, opts)
   local ctx = {
     eval_mode = (opts.mode == "eval"),
     super_stack = {},
-    scopes = {},
+    fwd = {},
     scope_tree = scope_tree,
     scope_map = scope_tree.scope_map,
     _label_targets = {},

@@ -215,11 +215,23 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     M.declare(var_scope, node.name, "function", node)
     local fn_scope = M.new("function", current_scope, node)
     M.add_child(current_scope, fn_scope)
+    local has_arguments_param = false
     for _, param in ipairs(node.params) do
       local names = M.extract_binding_names(param)
       for _, name in ipairs(names) do
+        if name == "arguments" then
+          has_arguments_param = true
+        end
         M.declare(fn_scope, name, "param", param)
       end
+    end
+    if not has_arguments_param then
+      fn_scope.bindings["arguments"] = {
+        name = "arguments",
+        kind = "param",
+        node = node,
+        hoisted = false,
+      }
     end
     walk(node.body, fn_scope, node)
     return
@@ -231,11 +243,23 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     if node.name then
       M.declare(fn_scope, node.name, "function", node)
     end
+    local has_arguments_param = false
     for _, param in ipairs(node.params) do
       local names = M.extract_binding_names(param)
       for _, name in ipairs(names) do
+        if name == "arguments" then
+          has_arguments_param = true
+        end
         M.declare(fn_scope, name, "param", param)
       end
+    end
+    if not has_arguments_param then
+      fn_scope.bindings["arguments"] = {
+        name = "arguments",
+        kind = "param",
+        node = node,
+        hoisted = false,
+      }
     end
     walk(node.body, fn_scope, node)
     return
@@ -399,11 +423,23 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     local fn_scope = M.new("function", current_scope, node)
     M.add_child(current_scope, fn_scope)
     if node.value then
+      local has_arguments_param = false
       for _, param in ipairs(node.value.params) do
         local names = M.extract_binding_names(param)
         for _, name in ipairs(names) do
+          if name == "arguments" then
+            has_arguments_param = true
+          end
           M.declare(fn_scope, name, "param", param)
         end
+      end
+      if not has_arguments_param then
+        fn_scope.bindings["arguments"] = {
+          name = "arguments",
+          kind = "param",
+          node = node,
+          hoisted = false,
+        }
       end
       walk(node.value.body, fn_scope, node.value)
     end
