@@ -150,3 +150,47 @@ test("run_semantic returns true when semantic is nil", function()
   assert_eq(ok, true)
   assert_eq(err, nil)
 end)
+
+-- ============================================================================
+-- Public API forwarding (ljs module)
+-- ============================================================================
+
+test("ljs.transpile forwards semantic opts", function()
+  local ljs = require("ljs")
+  local code, err =
+    ljs.transpile("let x = 1;", { semantic = true, semantic_config = { mode = "error" } })
+  assert(code ~= nil, "expected code, got error: " .. tostring(err))
+  assert_eq(err, nil)
+end)
+
+test("ljs.transpile rejects undeclared with semantic error", function()
+  local ljs = require("ljs")
+  local code, err =
+    ljs.transpile("undeclaredVar;", { semantic = true, semantic_config = { mode = "error" } })
+  assert_eq(code, nil)
+  assert(err ~= nil, "expected error")
+end)
+
+test("ljs.transpile_ast forwards semantic opts", function()
+  local ljs = require("ljs")
+  local ast = ljs.parse("let x = 1;")
+  local code, err =
+    ljs.transpile_ast(ast, { semantic = true, semantic_config = { mode = "error" } })
+  assert(code ~= nil, "expected code, got error: " .. tostring(err))
+  assert_eq(err, nil)
+end)
+
+test("ljs.load forwards semantic opts", function()
+  local ljs = require("ljs")
+  local fn, err = ljs.load("1 + 2", { semantic = true, semantic_config = { mode = "error" } })
+  assert(fn ~= nil, "expected function, got error: " .. tostring(err))
+  assert_eq(err, nil)
+  assert_eq(fn(), 3)
+end)
+
+test("ljs.transpile backward compat: no opts still works", function()
+  local ljs = require("ljs")
+  local code, err = ljs.transpile("let x = 1;")
+  assert(code ~= nil, "expected code")
+  assert_eq(err, nil)
+end)
