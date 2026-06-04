@@ -351,3 +351,11 @@ end)
 test("block-nested: function decl shadows outer OK", function()
   assert_tdz_ok("{ function x() {} console.log(x); } let x;")
 end)
+
+test("catch: catch param shadows outer let", function()
+  assert_tdz_ok("try {} catch(x) { console.log(x); } let x = 1;")
+end)
+
+test("catch: different param name does not shadow", function()
+  assert_tdz_error("try {} catch(e) { console.log(x); } let x;", "x")
+end)
