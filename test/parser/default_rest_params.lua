@@ -121,16 +121,68 @@ end)
 
 test("parse function expression with default parameter", function()
   assert_parse_ok("let f = function(x = 10) {};", {
-    A.let("f", A.func_expr({
-      assignment_pattern(A.id("x"), A.num(10)),
-    }, A.block({}))),
+    A.let(
+      "f",
+      A.func_expr({
+        assignment_pattern(A.id("x"), A.num(10)),
+      }, A.block({}))
+    ),
   })
 end)
 
 test("parse function expression with rest parameter", function()
   assert_parse_ok("let f = function(...args) {};", {
-    A.let("f", A.func_expr({
-      rest_element(A.id("args")),
+    A.let(
+      "f",
+      A.func_expr({
+        rest_element(A.id("args")),
+      }, A.block({}))
+    ),
+  })
+end)
+
+-- ============================================================================
+-- Trailing comma in function parameters (#712)
+-- ============================================================================
+
+test("trailing comma in function declaration params (#712)", function()
+  assert_parse_ok("function f(a, b,) {}", {
+    A.func("f", {
+      A.id("a"),
+      A.id("b"),
+    }, A.block({})),
+  })
+end)
+
+test("trailing comma in arrow function params (#712)", function()
+  assert_parse_ok("(a,) => a;", {
+    A.expr_stmt(A.arrow({
+      A.id("a"),
+    }, A.block({ A.ret(A.id("a")) }))),
+  })
+end)
+
+test("trailing comma with default param (#712)", function()
+  assert_parse_ok("(a, b = 39,) => {};", {
+    A.expr_stmt(A.arrow({
+      A.id("a"),
+      assignment_pattern(A.id("b"), A.num(39)),
     }, A.block({}))),
   })
+end)
+
+test("trailing comma in function expression params (#712)", function()
+  assert_parse_ok("let f = function(a, b,) {};", {
+    A.let(
+      "f",
+      A.func_expr({
+        A.id("a"),
+        A.id("b"),
+      }, A.block({}))
+    ),
+  })
+end)
+
+test("trailing comma after rest param is SyntaxError (#712)", function()
+  assert_parse_fail("(a, ...b,) => {};", "Rest")
 end)

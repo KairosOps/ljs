@@ -434,6 +434,10 @@ function P.object_pattern(stream)
       local id_token = consume_identifier(stream)
       properties[#properties + 1] =
         ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+      if not stream.is(TOKEN.RBRACE) then
+        parse_error("Rest element must be last element", stream.peek().line, stream.peek().col)
+      end
+      break
     else
       local key_token = stream.consume_property_name()
       local key = ast.identifier(property_name_value(key_token), key_token)
@@ -483,8 +487,8 @@ function P.array_pattern(stream)
       local id_token = consume_identifier(stream)
       elements[idx] = ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
       idx = idx + 1
-      if stream.is(TOKEN.COMMA) then
-        stream.advance()
+      if not stream.is(TOKEN.RBRACKET) then
+        parse_error("Rest element must be last element", stream.peek().line, stream.peek().col)
       end
     else
       local elem = P.binding_element(stream)
@@ -600,6 +604,14 @@ coerce_to_pattern = function(node)
     end
     local result = ast.array_pattern(elements, node)
     result.count = count
+    local found_rest = false
+    for i = 1, count do
+      if elements[i] and elements[i].type == ast.TYPE_REST_ELEMENT then
+        found_rest = true
+      elseif found_rest then
+        parse_error("Rest element must be last element", node.line or 0, node.col or 0)
+      end
+    end
     return result
   elseif node.type == ast.TYPE_OBJECT_EXPRESSION then
     local properties = {}
@@ -620,6 +632,14 @@ coerce_to_pattern = function(node)
         end
         properties[#properties + 1] =
           ast.property(prop_node.key, new_value, prop_node.computed, prop_node, prop_node.shorthand)
+      end
+    end
+    local found_rest = false
+    for _, p in ipairs(properties) do
+      if p.type == ast.TYPE_REST_ELEMENT then
+        found_rest = true
+      elseif found_rest then
+        parse_error("Rest element must be last element", node.line or 0, node.col or 0)
       end
     end
     return ast.object_pattern(properties, node)
@@ -1149,6 +1169,16 @@ function P.parameters(stream)
         break
       end
       stream.advance()
+      if found_rest then
+        parse_error(
+          "Rest parameter must be the last parameter",
+          stream.peek().line,
+          stream.peek().col
+        )
+      end
+      if stream.is(TOKEN.RPAREN) then
+        break
+      end
     end
   end
   return params

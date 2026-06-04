@@ -23,7 +23,13 @@ local function assign_pat(left, right)
 end
 
 local function prop(key, value, shorthand)
-  return { type = ast.TYPE_PROPERTY, key = key, value = value, computed = false, shorthand = shorthand or false }
+  return {
+    type = ast.TYPE_PROPERTY,
+    key = key,
+    value = value,
+    computed = false,
+    shorthand = shorthand or false,
+  }
 end
 
 test("parse array destructuring: let [a, b] = [1, 2]", function()
@@ -37,10 +43,13 @@ end)
 test("parse object destructuring: let {x, y} = obj", function()
   assert_parse_ok("let {x, y} = obj;", {
     A.var_decl("let", {
-      A.declarator(obj_pattern({
-        prop(A.id("x"), A.id("x"), true),
-        prop(A.id("y"), A.id("y"), true),
-      }), A.id("obj")),
+      A.declarator(
+        obj_pattern({
+          prop(A.id("x"), A.id("x"), true),
+          prop(A.id("y"), A.id("y"), true),
+        }),
+        A.id("obj")
+      ),
     }),
   })
 end)
@@ -48,9 +57,12 @@ end)
 test("parse object rename: let {x: y} = obj", function()
   assert_parse_ok("let {x: y} = obj;", {
     A.var_decl("let", {
-      A.declarator(obj_pattern({
-        prop(A.id("x"), A.id("y"), false),
-      }), A.id("obj")),
+      A.declarator(
+        obj_pattern({
+          prop(A.id("x"), A.id("y"), false),
+        }),
+        A.id("obj")
+      ),
     }),
   })
 end)
@@ -58,9 +70,12 @@ end)
 test("parse default value in object pattern: let {x = 10} = obj", function()
   assert_parse_ok("let {x = 10} = obj;", {
     A.var_decl("let", {
-      A.declarator(obj_pattern({
-        prop(A.id("x"), assign_pat(A.id("x"), A.num(10)), true),
-      }), A.id("obj")),
+      A.declarator(
+        obj_pattern({
+          prop(A.id("x"), assign_pat(A.id("x"), A.num(10)), true),
+        }),
+        A.id("obj")
+      ),
     }),
   })
 end)
@@ -68,9 +83,12 @@ end)
 test("parse default value in array pattern: let [a = 5] = arr", function()
   assert_parse_ok("let [a = 5] = arr;", {
     A.var_decl("let", {
-      A.declarator(arr_pattern({
-        assign_pat(A.id("a"), A.num(5)),
-      }), A.id("arr")),
+      A.declarator(
+        arr_pattern({
+          assign_pat(A.id("a"), A.num(5)),
+        }),
+        A.id("arr")
+      ),
     }),
   })
 end)
@@ -78,10 +96,13 @@ end)
 test("parse rest in array pattern: let [a, ...rest] = arr", function()
   assert_parse_ok("let [a, ...rest] = arr;", {
     A.var_decl("let", {
-      A.declarator(arr_pattern({
-        A.id("a"),
-        rest(A.id("rest")),
-      }), A.id("arr")),
+      A.declarator(
+        arr_pattern({
+          A.id("a"),
+          rest(A.id("rest")),
+        }),
+        A.id("arr")
+      ),
     }),
   })
 end)
@@ -97,11 +118,18 @@ end)
 test("parse nested destructuring: let {a: {b}} = obj", function()
   assert_parse_ok("let {a: {b}} = obj;", {
     A.var_decl("let", {
-      A.declarator(obj_pattern({
-        prop(A.id("a"), obj_pattern({
-          prop(A.id("b"), A.id("b"), true),
-        }), false),
-      }), A.id("obj")),
+      A.declarator(
+        obj_pattern({
+          prop(
+            A.id("a"),
+            obj_pattern({
+              prop(A.id("b"), A.id("b"), true),
+            }),
+            false
+          ),
+        }),
+        A.id("obj")
+      ),
     }),
   })
 end)
@@ -109,9 +137,12 @@ end)
 test("parse nested array in object: let {a: [b]} = obj", function()
   assert_parse_ok("let {a: [b]} = obj;", {
     A.var_decl("let", {
-      A.declarator(obj_pattern({
-        prop(A.id("a"), arr_pattern({ A.id("b") }), false),
-      }), A.id("obj")),
+      A.declarator(
+        obj_pattern({
+          prop(A.id("a"), arr_pattern({ A.id("b") }), false),
+        }),
+        A.id("obj")
+      ),
     }),
   })
 end)
@@ -119,10 +150,13 @@ end)
 test("parse rest in object pattern: let {x, ...rest} = obj", function()
   assert_parse_ok("let {x, ...rest} = obj;", {
     A.var_decl("let", {
-      A.declarator(obj_pattern({
-        prop(A.id("x"), A.id("x"), true),
-        rest(A.id("rest")),
-      }), A.id("obj")),
+      A.declarator(
+        obj_pattern({
+          prop(A.id("x"), A.id("x"), true),
+          rest(A.id("rest")),
+        }),
+        A.id("obj")
+      ),
     }),
   })
 end)
@@ -145,52 +179,101 @@ end)
 test("bare array destructuring with holes: [a, , b] = [1, 2, 3] (#181)", function()
   assert_parse_ok("let a, b; [a, , b] = [1, 2, 3];", {
     A.var_decl("let", { A.declarator(A.id("a")), A.declarator(A.id("b")) }),
-    A.expr_stmt(A.bin("=", arr_pattern({ A.id("a"), nil, A.id("b") }), A.arr({ A.num(1), A.num(2), A.num(3) }))),
+    A.expr_stmt(
+      A.bin(
+        "=",
+        arr_pattern({ A.id("a"), nil, A.id("b") }),
+        A.arr({ A.num(1), A.num(2), A.num(3) })
+      )
+    ),
   })
 end)
 
 test("function expression with array destructuring param (#182)", function()
   assert_parse_ok("(function([a, b]) {})([1, 2]);", {
-    A.expr_stmt(A.call(
-      A.func_expr({ arr_pattern({ A.id("a"), A.id("b") }) }, A.block({})),
-      { A.arr({ A.num(1), A.num(2) }) }
-    )),
+    A.expr_stmt(
+      A.call(
+        A.func_expr({ arr_pattern({ A.id("a"), A.id("b") }) }, A.block({})),
+        { A.arr({ A.num(1), A.num(2) }) }
+      )
+    ),
   })
 end)
 
 test("function expression with array destructuring param and hole (#182)", function()
   assert_parse_ok("(function([, b]) {})([10, 20]);", {
-    A.expr_stmt(A.call(
-      A.func_expr({ arr_pattern({ nil, A.id("b") }) }, A.block({})),
-      { A.arr({ A.num(10), A.num(20) }) }
-    )),
+    A.expr_stmt(
+      A.call(
+        A.func_expr({ arr_pattern({ nil, A.id("b") }) }, A.block({})),
+        { A.arr({ A.num(10), A.num(20) }) }
+      )
+    ),
   })
 end)
 
 test("arrow function with array destructuring param (#182)", function()
   assert_parse_ok("(([a, b]) => a)([1, 2]);", {
-    A.expr_stmt(A.call(
-      A.arrow({ arr_pattern({ A.id("a"), A.id("b") }) }, A.block({ A.ret(A.id("a")) })),
-      { A.arr({ A.num(1), A.num(2) }) }
-    )),
+    A.expr_stmt(
+      A.call(
+        A.arrow({ arr_pattern({ A.id("a"), A.id("b") }) }, A.block({ A.ret(A.id("a")) })),
+        { A.arr({ A.num(1), A.num(2) }) }
+      )
+    ),
   })
 end)
 
 test("function expression with object destructuring param (#182)", function()
   assert_parse_ok("(function({x, y}) {})({x: 1, y: 2});", {
-    A.expr_stmt(A.call(
-      A.func_expr({ obj_pattern({ prop(A.id("x"), A.id("x"), true), prop(A.id("y"), A.id("y"), true) }) }, A.block({})),
-      { A.obj({ A.prop(A.id("x"), A.num(1)), A.prop(A.id("y"), A.num(2)) }) }
-    )),
+    A.expr_stmt(
+      A.call(
+        A.func_expr(
+          { obj_pattern({ prop(A.id("x"), A.id("x"), true), prop(A.id("y"), A.id("y"), true) }) },
+          A.block({})
+        ),
+        { A.obj({ A.prop(A.id("x"), A.num(1)), A.prop(A.id("y"), A.num(2)) }) }
+      )
+    ),
   })
 end)
 
 test("bare object destructuring assignment: ({x, y} = obj) (#181)", function()
   assert_parse_ok("let x, y; ({x, y} = {x: 1, y: 2});", {
     A.var_decl("let", { A.declarator(A.id("x")), A.declarator(A.id("y")) }),
-    A.expr_stmt(A.bin("=", obj_pattern({
-      prop(A.id("x"), A.id("x"), true),
-      prop(A.id("y"), A.id("y"), true),
-    }), A.obj({ A.prop(A.id("x"), A.num(1)), A.prop(A.id("y"), A.num(2)) }))),
+    A.expr_stmt(A.bin(
+      "=",
+      obj_pattern({
+        prop(A.id("x"), A.id("x"), true),
+        prop(A.id("y"), A.id("y"), true),
+      }),
+      A.obj({ A.prop(A.id("x"), A.num(1)), A.prop(A.id("y"), A.num(2)) })
+    )),
   })
+end)
+
+-- ============================================================================
+-- Rest element must be in final position (#716)
+-- ============================================================================
+
+test("rest element not last in array pattern: var [...x, y] (#716)", function()
+  assert_parse_fail("var [...x, y] = [1, 2];", "Rest")
+end)
+
+test("rest element not last in array pattern: var [a, ...x, y] (#716)", function()
+  assert_parse_fail("var [a, ...x, y] = [1, 2, 3];", "Rest")
+end)
+
+test("rest element not last in coerced array pattern: [...x, y] = (#716)", function()
+  assert_parse_fail("let x, y; [...x, y] = [1, 2];", "Rest")
+end)
+
+test("hole after rest in coerced array pattern: [...a, ,] = (#724)", function()
+  assert_parse_fail("let a; [...a, ,] = [1, 2, 3];", "Rest")
+end)
+
+test("rest property not last in object pattern: var { ...x, y } (#716)", function()
+  assert_parse_fail("var { ...x, y } = {};", "Rest")
+end)
+
+test("rest property not last in object pattern: var { a, ...x, y } (#716)", function()
+  assert_parse_fail("var { a, ...x, y } = {};", "Rest")
 end)
