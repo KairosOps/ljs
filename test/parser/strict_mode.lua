@@ -124,3 +124,82 @@ test("strict: sloppy parent can have strict child", function()
   assert_eq(inner.type, "FunctionDeclaration")
   assert_eq(inner.strict, true)
 end)
+
+test("strict: arrow function with use strict in block body", function()
+  local ast = parser.parse('let f = () => { "use strict"; };')
+  local arrow = ast.body[1].declarations[1].init
+  assert_eq(arrow.type, "ArrowFunctionExpression")
+  assert_eq(arrow.strict, true)
+end)
+
+test("strict: arrow function block body inherits from program", function()
+  local ast = parser.parse('"use strict"; let f = () => {};')
+  local arrow = ast.body[2].declarations[1].init
+  assert_eq(arrow.type, "ArrowFunctionExpression")
+  assert_eq(arrow.strict, true)
+end)
+
+test("strict: arrow function with use strict does not leak to parent", function()
+  local ast = parser.parse('let f = () => { "use strict"; }; function g() {}')
+  local arrow = ast.body[1].declarations[1].init
+  assert_eq(arrow.strict, true)
+  local fn = ast.body[2]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, false)
+end)
+
+test("strict: object method shorthand with use strict in body", function()
+  local ast = parser.parse('let obj = { m() { "use strict"; } };')
+  local obj = ast.body[1].declarations[1].init
+  local method = obj.properties[1]
+  assert_eq(method.value.type, "FunctionExpression")
+  assert_eq(method.value.strict, true)
+end)
+
+test("strict: object method shorthand inherits from program", function()
+  local ast = parser.parse('"use strict"; let obj = { m() {} };')
+  local obj = ast.body[2].declarations[1].init
+  local method = obj.properties[1]
+  assert_eq(method.value.strict, true)
+end)
+
+test("strict: object method shorthand use strict does not leak", function()
+  local ast = parser.parse('let obj = { m() { "use strict"; } }; function g() {}')
+  local obj = ast.body[1].declarations[1].init
+  local method = obj.properties[1]
+  assert_eq(method.value.strict, true)
+  local fn = ast.body[2]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, false)
+end)
+
+test("strict: propagation through strict arrow to nested function", function()
+  local ast = parser.parse('let f = () => { "use strict"; function g() {} };')
+  local arrow = ast.body[1].declarations[1].init
+  assert_eq(arrow.strict, true)
+  local fn = arrow.body.body[2]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: single quote use strict inside function body", function()
+  local ast = parser.parse("function f() { 'use strict'; }")
+  local fn = ast.body[1]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: single quote use strict in arrow block body", function()
+  local ast = parser.parse("let f = () => { 'use strict'; };")
+  local arrow = ast.body[1].declarations[1].init
+  assert_eq(arrow.type, "ArrowFunctionExpression")
+  assert_eq(arrow.strict, true)
+end)
+
+test("strict: single quote use strict in method shorthand body", function()
+  local ast = parser.parse("let obj = { m() { 'use strict'; } };")
+  local obj = ast.body[1].declarations[1].init
+  local method = obj.properties[1]
+  assert_eq(method.value.type, "FunctionExpression")
+  assert_eq(method.value.strict, true)
+end)
