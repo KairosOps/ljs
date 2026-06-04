@@ -139,6 +139,35 @@ local function body_references_arguments(node)
   return false
 end
 
+local function body_uses_this(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_THIS_EXPRESSION then
+    return true
+  end
+  if node.type == ast.TYPE_SUPER_EXPRESSION then
+    return true
+  end
+  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
+    return false
+  end
+  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
+    return body_uses_this(node.object)
+  end
+  if node.type == ast.TYPE_PROPERTY and not node.computed then
+    return body_uses_this(node.value)
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if body_uses_this(v) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 -- ============================================================================
 -- Scope tracking (lexical variable declarations).
 -- Scopes are a stack of sets; used only for tracking declared names,
@@ -570,8 +599,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
-    or "_ljs_bind_this(_ljs_this)"
+  local uses_this = body_uses_this(fn_node.body) or body_uses_this(fn_node.params)
   local stmts = fn_node.body.body
   local last = stmts[#stmts]
   local trailing = ""
@@ -579,13 +607,27 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     trailing = cg.return_stmt("_ljs_undefined", indent + 1)
   end
   local fn_indent = indent + 1
-  local arrow_decl = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
-  local parts = { arrow_decl }
+  local parts = {}
+  if uses_this then
+    local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
+      or "_ljs_bind_this(_ljs_this)"
+    parts[#parts + 1] = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
+  end
   if #preamble > 0 then
-    parts[#parts + 1] = maybe_insert_semi(parts[#parts], preamble, fn_indent)
+    local prev = parts[#parts]
+    if prev then
+      parts[#parts + 1] = maybe_insert_semi(prev, preamble, fn_indent)
+    else
+      parts[#parts + 1] = preamble
+    end
   end
   if #body > 0 then
-    parts[#parts + 1] = maybe_insert_semi(table.concat(parts), body, fn_indent)
+    local prev = table.concat(parts)
+    if #prev > 0 then
+      parts[#parts + 1] = maybe_insert_semi(prev, body, fn_indent)
+    else
+      parts[#parts + 1] = body
+    end
   end
   parts[#parts + 1] = trailing
   body = table.concat(parts)
