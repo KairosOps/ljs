@@ -323,3 +323,31 @@ end)
 test("switch: const use before decl errors", function()
   assert_tdz_error("switch(1) { case 1: f(w); const w = 1; }", "w")
 end)
+
+test("block-nested: ref inside block before outer let errors", function()
+  assert_tdz_error("{ f(x); } let x;", "x")
+end)
+
+test("block-nested: switch case block ref before let errors", function()
+  assert_tdz_error("switch(1) { case 1: { f(y); } case 2: let y; }", "y")
+end)
+
+test("block-nested: separate scopes inner shadows OK", function()
+  assert_tdz_ok("{ let y = 1; } let y = 2;")
+end)
+
+test("block-nested: deeply nested ref before outer let errors", function()
+  assert_tdz_error("{ { f(x); } } let x;", "x")
+end)
+
+test("block-nested: switch if-body block ref before let errors", function()
+  assert_tdz_error("switch(1) { case 1: if (true) { f(y); } case 2: let y; }", "y")
+end)
+
+test("block-nested: inner block own TDZ errors", function()
+  assert_tdz_error("{ console.log(x); let x = 2; } let x;", "x")
+end)
+
+test("block-nested: function decl shadows outer OK", function()
+  assert_tdz_ok("{ function x() {} console.log(x); } let x;")
+end)
