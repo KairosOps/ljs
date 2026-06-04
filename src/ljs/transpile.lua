@@ -26,18 +26,51 @@ local M = {}
 local cg = require("ljs.codegen")
 local ast = require("ljs.ast")
 local cf = require("ljs.control_flow")
+local scope_mod = require("ljs.scope")
 
 local has_continue = cf.has_continue
 local has_continue_for = cf.has_continue_for
 local body_ends_unconditionally = cf.body_ends_unconditionally
-local references_identifier = cf.references_identifier
-local extract_binding_names = cf.extract_binding_names
-local check_sequential_tdz = cf.check_sequential_tdz
-local scope_shadows_name = cf.scope_shadows_name
-local references_identifier_scope_aware = cf.references_identifier_scope_aware
+local extract_binding_names = scope_mod.extract_binding_names
 local detect_control_flow = cf.detect_control_flow
 local transform_control_flow = cf.transform_control_flow
 local sentinel_handler = cf.sentinel_handler
+
+local function references_identifier(node, name)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
+    return true
+  end
+  if
+    node.type == ast.TYPE_FUNCTION_DECLARATION
+    or node.type == ast.TYPE_FUNCTION_EXPRESSION
+    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
+  then
+    return false
+  end
+  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
+    return references_identifier(node.object, name)
+  end
+  if node.type == ast.TYPE_PROPERTY and not node.computed then
+    return references_identifier(node.value, name)
+  end
+  if node.type == ast.TYPE_CATCH_CLAUSE then
+    if node.param and node.param.name == name then
+      return false
+    end
+    return references_identifier(node.body, name)
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if references_identifier(v, name) then
+        return true
+      end
+    end
+  end
+  return false
+end
 
 local LUA_RESERVED = cg.LUA_RESERVED
 
@@ -243,20 +276,6 @@ local function emit_body(stmts, indent, ctx)
       func_decls[#func_decls + 1] = s
     end
   end
-  for i, s in ipairs(stmts) do
-    if s.type == ast.TYPE_VARIABLE_DECLARATION and s.kind ~= "var" and not ctx.skip_inline_tdz then
-      for _, decl in ipairs(s.declarations) do
-        local names = extract_binding_names(decl.name)
-        for _, n in ipairs(names) do
-          for j = 1, i - 1 do
-            if references_identifier_scope_aware(stmts[j], n) then
-              error("ReferenceError: Cannot access '" .. n .. "' before initialization", 0)
-            end
-          end
-        end
-      end
-    end
-  end
   if #func_decls == 0 then
     local parts = {}
     for _, s in ipairs(stmts) do
@@ -369,9 +388,6 @@ local function prepare_for_loop_lhs(node)
   if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
     if not pattern_lhs then
       var_name = decl_name.name
-      if references_identifier(node.right, var_name) then
-        error("ReferenceError: Cannot access '" .. var_name .. "' before initialization", 0)
-      end
     end
   elseif not pattern_lhs then
     var_name = node.left.name
@@ -1050,43 +1066,6 @@ local function compute_for_loop_prefix(
 end
 
 gen.VariableDeclaration = function(node, indent, ctx)
-  if node.kind ~= "var" and not ctx.skip_inline_tdz then
-    local names_by_index = {}
-    for i, decl in ipairs(node.declarations) do
-      local names = extract_binding_names(decl.name)
-      for _, n in ipairs(names) do
-        names_by_index[#names_by_index + 1] = { name = n, index = i }
-      end
-    end
-    for i, decl in ipairs(node.declarations) do
-      if decl.init then
-        for _, entry in ipairs(names_by_index) do
-          if entry.index >= i then
-            if references_identifier(decl.init, entry.name) then
-              error("ReferenceError: Cannot access '" .. entry.name .. "' before initialization", 0)
-            end
-          end
-        end
-      end
-    end
-  end
-  if node.kind ~= "var" then
-    local not_initialized = {}
-    for _, d in ipairs(node.declarations) do
-      for _, n in ipairs(extract_binding_names(d.name)) do
-        not_initialized[n] = true
-      end
-    end
-    for _, decl in ipairs(node.declarations) do
-      local nt = decl.name.type
-      if nt == ast.TYPE_OBJECT_PATTERN or nt == ast.TYPE_ARRAY_PATTERN then
-        check_sequential_tdz(decl.name, not_initialized)
-      end
-      for _, n in ipairs(extract_binding_names(decl.name)) do
-        not_initialized[n] = nil
-      end
-    end
-  end
   local out = {}
   for _, decl in ipairs(node.declarations) do
     if node.kind == "const" and not decl.init then
@@ -2585,7 +2564,6 @@ function M.emit(ast, opts)
     super_stack = {},
     scopes = {},
     _label_targets = {},
-    skip_inline_tdz = opts._skip_inline_tdz,
   }
   return emit(ast, 0, ctx)
 end
@@ -2598,18 +2576,9 @@ function M.run_semantic(ast, opts)
   opts = opts or {}
   local cfg = opts.semantic_config or {}
   local mode = cfg.mode or "off"
-  local skip_inline_tdz = false
-
-  if opts.semantic ~= true and mode == "off" then
-    return true
-  end
 
   if mode == "off" then
     mode = "error"
-  end
-
-  if mode == "warning" then
-    skip_inline_tdz = true
   end
 
   local scope = require("ljs.scope")
@@ -2627,23 +2596,21 @@ function M.run_semantic(ast, opts)
     end
   end
 
-  local globals = cfg.globals or scope.DEFAULT_GLOBALS
-  local undeclared = scope.check_undeclared(root, { globals = globals })
-  if #undeclared > 0 and mode == "error" then
-    local first = undeclared[1]
-    return false,
-      {
-        message = "ReferenceError: " .. first.name .. " is not defined",
-        line = first.node.line or 0,
-        col = first.node.col or 0,
-      }
-  end
-  for _, u in ipairs(undeclared) do
-    io.stderr:write("warning: " .. u.name .. " is not defined\n")
-  end
-
-  if skip_inline_tdz then
-    opts._skip_inline_tdz = true
+  if opts.semantic == true or (cfg.mode and cfg.mode ~= "off") then
+    local globals = cfg.globals or scope.DEFAULT_GLOBALS
+    local undeclared = scope.check_undeclared(root, { globals = globals })
+    if #undeclared > 0 and mode == "error" then
+      local first = undeclared[1]
+      return false,
+        {
+          message = "ReferenceError: " .. first.name .. " is not defined",
+          line = first.node.line or 0,
+          col = first.node.col or 0,
+        }
+    end
+    for _, u in ipairs(undeclared) do
+      io.stderr:write("warning: " .. u.name .. " is not defined\n")
+    end
   end
 
   return true
