@@ -249,3 +249,62 @@ test("let x = 1; { console.log(x); } OK (inner refs outer, no inner let)", funct
   local code = transpile_ok("let x = 1; { console.log(x); }")
   assert(code:find("x", 1, true), "expected x in output")
 end)
+
+-- ============================================================================
+-- #708: Default parameter self/forward-reference TDZ
+-- ============================================================================
+
+test("function(a = a) self-reference errors", function()
+  assert_transpile_error("function f(a = a) {}", "Cannot access 'a' before initialization")
+end)
+
+test("function expression(a = a) self-reference errors", function()
+  assert_transpile_error("var f = function(a = a) {};", "Cannot access 'a' before initialization")
+end)
+
+test("arrow(a = a) self-reference errors", function()
+  assert_transpile_error("var f = (a = a) => a;", "Cannot access 'a' before initialization")
+end)
+
+test("function(a = b, b = 2) forward-reference errors", function()
+  assert_transpile_error("function f(a = b, b = 2) {}", "Cannot access 'b' before initialization")
+end)
+
+test("function(a = b, b) forward-reference errors", function()
+  assert_transpile_error("function f(a = b, b) {}", "Cannot access 'b' before initialization")
+end)
+
+test("function(a = c, b, c) forward-reference errors", function()
+  assert_transpile_error("function f(a = c, b, c) {}", "Cannot access 'c' before initialization")
+end)
+
+test("function(a = a + 1) self-reference in expression errors", function()
+  assert_transpile_error("function f(a = a + 1) {}", "Cannot access 'a' before initialization")
+end)
+
+test("function(a, b = a) backward-reference is fine", function()
+  transpile_ok("function f(a, b = a) {}")
+end)
+
+test("function(a = 1, b = a) sequential forward-reference is fine", function()
+  transpile_ok("function f(a = 1, b = a) {}")
+end)
+
+test("function(a = 1, b = 2) independent defaults are fine", function()
+  transpile_ok("function f(a = 1, b = 2) {}")
+end)
+
+test("function(a = a) in function body self-reference errors", function()
+  assert_transpile_error(
+    "function outer() { function inner(a = a) {} }",
+    "Cannot access 'a' before initialization"
+  )
+end)
+
+test("function(a = x) referencing outer var is fine", function()
+  transpile_ok("var x = 1; function f(a = x) {}")
+end)
+
+test("arrow function expression in default refs later param errors", function()
+  assert_transpile_error("var f = (a = b, b = 2) => a;", "Cannot access 'b' before initialization")
+end)

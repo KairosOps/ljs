@@ -477,6 +477,50 @@ local function check_for_tdz(scope_node)
   end
 end
 
+local function check_param_defaults_tdz(scope_node)
+  local node = scope_node.node
+  if not node or not node.params then
+    return
+  end
+  local has_defaults = false
+  for _, p in ipairs(node.params) do
+    if p.type == "AssignmentPattern" then
+      has_defaults = true
+      break
+    end
+  end
+  if not has_defaults then
+    return
+  end
+
+  local tdz_set = {}
+  for _, p in ipairs(node.params) do
+    for _, name in ipairs(scope_mod.extract_binding_names(p)) do
+      tdz_set[name] = true
+    end
+  end
+
+  for _, p in ipairs(node.params) do
+    if p.type == "AssignmentPattern" then
+      local found = references_name_in(p.right, tdz_set, scope_node)
+      if found then
+        tdz_err(found)
+      end
+      local binding = p.left
+      if
+        binding.type == "ObjectPattern"
+        or binding.type == "ArrayPattern"
+        or binding.type == "AssignmentPattern"
+      then
+        check_destructuring_tdz(binding, tdz_set, scope_node)
+      end
+    end
+    for _, name in ipairs(scope_mod.extract_binding_names(p)) do
+      tdz_set[name] = nil
+    end
+  end
+end
+
 --- Enforce Temporal Dead Zone rules across an entire scope tree.
 --- Walks the tree checking block scopes, for-loop scopes, and switch statements.
 --- Throws an error with a ReferenceError message on violation.
@@ -485,6 +529,9 @@ end
 function M.check_tdz(root)
   local function visit(scope_node)
     check_scope_tdz(scope_node)
+    if scope_node.type == "function" then
+      check_param_defaults_tdz(scope_node)
+    end
     if scope_node.type == "for" then
       check_for_tdz(scope_node)
     end

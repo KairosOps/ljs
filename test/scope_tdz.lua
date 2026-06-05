@@ -360,3 +360,28 @@ end)
 test("catch: different param name does not shadow", function()
   assert_tdz_error("try {} catch(e) { console.log(x); } let x;", "x")
 end)
+
+-- #708: Default parameter self/forward-reference TDZ
+test("param: self-reference (a = a) errors", function()
+  assert_tdz_error("function f(a = a) {}", "a")
+end)
+
+test("param: forward-reference (a = b, b = 2) errors", function()
+  assert_tdz_error("function f(a = b, b = 2) {}", "b")
+end)
+
+test("param: forward-ref past plain param (a = c, b, c) errors", function()
+  assert_tdz_error("function f(a = c, b, c) {}", "c")
+end)
+
+test("param: backward-ref (a, b = a) is fine", function()
+  assert_tdz_ok("function f(a, b = a) {}")
+end)
+
+test("param: sequential forward (a = 1, b = a) is fine", function()
+  assert_tdz_ok("function f(a = 1, b = a) {}")
+end)
+
+test("param: default refs outer var is fine", function()
+  assert_tdz_ok("var x = 1; function f(a = x) {}")
+end)
