@@ -583,9 +583,7 @@ function P.do_while_statement(stream)
   stream.consume(TOKEN.LPAREN)
   local test = P.expression(stream)
   stream.consume(TOKEN.RPAREN)
-  if stream.is(TOKEN.SEMICOLON) then
-    stream.advance()
-  end
+  consume_asi_semicolon(stream)
   return ast.do_while_statement(body, test, kw)
 end
 
@@ -1090,9 +1088,7 @@ function P.break_statement(stream)
   if not label and loop_depth == 0 and switch_depth == 0 then
     parse_error("break not allowed outside of loop or switch", kw.line, kw.col)
   end
-  if stream.is(TOKEN.SEMICOLON) then
-    stream.advance()
-  end
+  consume_asi_semicolon(stream)
   return ast.break_statement(kw, label)
 end
 
@@ -1118,9 +1114,7 @@ function P.continue_statement(stream)
     end
     stream.advance()
   end
-  if stream.is(TOKEN.SEMICOLON) then
-    stream.advance()
-  end
+  consume_asi_semicolon(stream)
   return ast.continue_statement(kw, label)
 end
 
