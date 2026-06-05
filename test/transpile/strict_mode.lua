@@ -165,3 +165,60 @@ test("strict mode assignment to declared var in function is fine", function()
   local out = run_js('"use strict"; function f() { let y = 2; console.log(y); } f();')
   assert_eq(out, "2\n")
 end)
+
+-- #719: var redeclaration with function declaration in strict mode
+
+test("strict mode var then function with same name is SyntaxError", function()
+  local ok, err = pcall(run_js, '"use strict"; var x; function x() {}')
+  assert(not ok, "expected SyntaxError for var+function name collision")
+  assert(
+    tostring(err):find("already been declared"),
+    "expected redeclaration error, got: " .. tostring(err)
+  )
+end)
+
+test("strict mode function then var with same name is SyntaxError", function()
+  local ok, err = pcall(run_js, '"use strict"; function x() {} var x;')
+  assert(not ok, "expected SyntaxError for function+var name collision")
+  assert(
+    tostring(err):find("already been declared"),
+    "expected redeclaration error, got: " .. tostring(err)
+  )
+end)
+
+test("sloppy mode function then var with init with same name is OK", function()
+  local out = run_js("function x() {} var x = 1; console.log(typeof x);")
+  assert_eq(out, "number\n")
+end)
+
+test("strict mode let then function with same name is SyntaxError", function()
+  local ok, err = pcall(run_js, '"use strict"; let x; function x() {}')
+  assert(not ok, "expected SyntaxError for let+function name collision")
+  assert(
+    tostring(err):find("already been declared"),
+    "expected redeclaration error, got: " .. tostring(err)
+  )
+end)
+
+test("strict mode const then function with same name is SyntaxError", function()
+  local ok, err = pcall(run_js, '"use strict"; const x = 1; function x() {}')
+  assert(not ok, "expected SyntaxError for const+function name collision")
+  assert(
+    tostring(err):find("already been declared"),
+    "expected redeclaration error, got: " .. tostring(err)
+  )
+end)
+
+test("strict mode function inside function: var+fn collision is SyntaxError", function()
+  local ok, err = pcall(run_js, '"use strict"; function outer() { var y; function y() {} }')
+  assert(not ok, "expected SyntaxError for var+fn collision in nested function")
+  assert(
+    tostring(err):find("already been declared"),
+    "expected redeclaration error, got: " .. tostring(err)
+  )
+end)
+
+test("strict mode separate var and function names are OK", function()
+  local out = run_js('"use strict"; var a; function b() {} console.log(typeof a, typeof b);')
+  assert_eq(out, "undefined function\n")
+end)
