@@ -722,9 +722,7 @@ function P.for_statement(ctx, stream)
   local expr = P.expression(ctx, stream, true)
 
   if stream.is(TOKEN.OF) then
-    if expr.type == ast.TYPE_ARRAY_EXPRESSION or expr.type == ast.TYPE_OBJECT_EXPRESSION then
-      expr = coerce_to_pattern(expr)
-    end
+    expr = coerce_to_pattern(expr)
     stream.consume(TOKEN.OF)
     local right = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
@@ -735,9 +733,7 @@ function P.for_statement(ctx, stream)
   end
 
   if stream.is(TOKEN.IN) then
-    if expr.type == ast.TYPE_ARRAY_EXPRESSION or expr.type == ast.TYPE_OBJECT_EXPRESSION then
-      expr = coerce_to_pattern(expr)
-    end
+    expr = coerce_to_pattern(expr)
     stream.consume(TOKEN.IN)
     local right = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
@@ -1735,9 +1731,7 @@ local ASSIGN_OPS = {
 local function led_assign(ctx, stream, tok, left, no_in)
   local op = tok.type
   if op == TOKEN.ASSIGN then
-    if left.type == ast.TYPE_ARRAY_EXPRESSION or left.type == ast.TYPE_OBJECT_EXPRESSION then
-      left = coerce_to_pattern(left)
-    end
+    left = coerce_to_pattern(left)
   end
   local right = P.assignment_expression(ctx, stream, no_in)
   return ast.binary_expression(op, left, right, tok)
