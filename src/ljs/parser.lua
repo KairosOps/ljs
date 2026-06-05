@@ -1256,6 +1256,7 @@ local PRECEDENCE = {
   [TOKEN.DOT] = 10,
   [TOKEN.LBRACKET] = 10,
   [TOKEN.LPAREN] = 10,
+  [TOKEN.OPTIONAL_CHAIN] = 10,
   [TOKEN.NOT] = 6,
   [TOKEN.TILDE] = 6,
   [TOKEN.STARSTAR] = 5.5,
@@ -1743,6 +1744,78 @@ leds[TOKEN.QUESTION] = function(ctx, stream, tok, left, no_in)
   stream.consume(TOKEN.COLON)
   local alternate = P.assignment_expression(ctx, stream, no_in)
   return ast.conditional_expression(left, consequent, alternate, tok)
+end
+
+leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
+  local chain = {}
+
+  local next_tok = stream.peek()
+  if next_tok.type == TOKEN.LBRACKET then
+    stream.advance()
+    local prop = P.assignment_expression(ctx, stream)
+    stream.consume(TOKEN.RBRACKET)
+    chain[#chain + 1] = { kind = "optional-member", property = prop, computed = true }
+  elseif next_tok.type == TOKEN.LPAREN then
+    stream.advance()
+    local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+    stream.consume(TOKEN.RPAREN)
+    chain[#chain + 1] = { kind = "optional-call", arguments = args }
+  else
+    local prop_token = stream.consume_property_name()
+    chain[#chain + 1] = {
+      kind = "optional-member",
+      property = ast.identifier(property_name_value(prop_token), prop_token),
+      computed = false,
+    }
+  end
+
+  while true do
+    local peek = stream.peek()
+    if peek.type == TOKEN.OPTIONAL_CHAIN then
+      stream.advance()
+      local next = stream.peek()
+      if next.type == TOKEN.LBRACKET then
+        stream.advance()
+        local prop = P.assignment_expression(ctx, stream)
+        stream.consume(TOKEN.RBRACKET)
+        chain[#chain + 1] = { kind = "optional-member", property = prop, computed = true }
+      elseif next.type == TOKEN.LPAREN then
+        stream.advance()
+        local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+        stream.consume(TOKEN.RPAREN)
+        chain[#chain + 1] = { kind = "optional-call", arguments = args }
+      else
+        local prop_token = stream.consume_property_name()
+        chain[#chain + 1] = {
+          kind = "optional-member",
+          property = ast.identifier(property_name_value(prop_token), prop_token),
+          computed = false,
+        }
+      end
+    elseif peek.type == TOKEN.DOT then
+      stream.advance()
+      local prop_token = stream.consume_property_name()
+      chain[#chain + 1] = {
+        kind = "member",
+        property = ast.identifier(property_name_value(prop_token), prop_token),
+        computed = false,
+      }
+    elseif peek.type == TOKEN.LBRACKET then
+      stream.advance()
+      local prop = P.assignment_expression(ctx, stream)
+      stream.consume(TOKEN.RBRACKET)
+      chain[#chain + 1] = { kind = "member", property = prop, computed = true }
+    elseif peek.type == TOKEN.LPAREN then
+      stream.advance()
+      local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+      stream.consume(TOKEN.RPAREN)
+      chain[#chain + 1] = { kind = "call", arguments = args }
+    else
+      break
+    end
+  end
+
+  return ast.chain_expression(left, chain, tok)
 end
 
 leds[TOKEN.DOT] = function(ctx, stream, tok, left)
