@@ -624,6 +624,17 @@ end
 
 local coerce_to_pattern
 
+local function validate_rest_last(items, count, line, col)
+  local found_rest = false
+  for i = 1, count or #items do
+    if items[i] and items[i].type == ast.TYPE_REST_ELEMENT then
+      found_rest = true
+    elseif found_rest then
+      parse_error("Rest element must be last element", line or 0, col or 0)
+    end
+  end
+end
+
 local function make_pattern_element(node)
   if node == nil then
     return nil
@@ -649,14 +660,7 @@ coerce_to_pattern = function(node)
     end
     local result = ast.array_pattern(elements, node)
     result.count = count
-    local found_rest = false
-    for i = 1, count do
-      if elements[i] and elements[i].type == ast.TYPE_REST_ELEMENT then
-        found_rest = true
-      elseif found_rest then
-        parse_error("Rest element must be last element", node.line or 0, node.col or 0)
-      end
-    end
+    validate_rest_last(elements, count, node.line, node.col)
     return result
   elseif node.type == ast.TYPE_OBJECT_EXPRESSION then
     local properties = {}
@@ -673,14 +677,7 @@ coerce_to_pattern = function(node)
         )
       end
     end
-    local found_rest = false
-    for _, p in ipairs(properties) do
-      if p.type == ast.TYPE_REST_ELEMENT then
-        found_rest = true
-      elseif found_rest then
-        parse_error("Rest element must be last element", node.line or 0, node.col or 0)
-      end
-    end
+    validate_rest_last(properties, nil, node.line, node.col)
     return ast.object_pattern(properties, node)
   end
   return node
