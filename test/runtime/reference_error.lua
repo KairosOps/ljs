@@ -44,6 +44,13 @@ test("compound assignment with undeclared throws ReferenceError", function()
   assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
 end)
 
+test("chained compound assignment a = b += 5 with undeclared b throws ReferenceError", function()
+  local ok, err = pcall(exec_js, "var a; a = b += 5;")
+  assert(not ok, "expected error")
+  assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
+  assert(err.message:find("b"), "expected 'b' in message: " .. tostring(err.message))
+end)
+
 test("simple assignment to undeclared creates global (sloppy mode)", function()
   exec_js("globalTestVar = 42;")
   assert_js("globalTestVar", 42)

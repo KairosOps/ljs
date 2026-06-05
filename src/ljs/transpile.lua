@@ -2120,6 +2120,15 @@ gen.BinaryExpression = function(node, indent, ctx)
         refs[#refs + 1] = build_member_ref(lhs, indent, ctx)
       end
       local inner_val = ref_lhs(refs[#refs])
+      do
+        local inner_ref = refs[#refs]
+        if inner_ref.name then
+          local binding = scope_resolve(ctx, targets[#targets], inner_ref.name)
+          if not binding and not DEFAULT_GLOBALS[inner_ref.name] then
+            inner_val = cg.call("_ljs_ref", { cg.string(inner_ref.name), inner_val })
+          end
+        end
+      end
       local right_val = emit(node.right.right, indent, ctx)
       local value
       local helper = COMPOUND_OPS[right_op]
