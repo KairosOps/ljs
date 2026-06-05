@@ -62,6 +62,30 @@ local function check_update_target(expr, tok)
   end
 end
 
+local function check_strict_duplicate_params(params)
+  local seen = {}
+  for _, p in ipairs(params) do
+    local name
+    if p.type == "Identifier" then
+      name = p.name
+    elseif p.type == "AssignmentPattern" and p.left.type == "Identifier" then
+      name = p.left.name
+    elseif p.type == "RestElement" and p.argument.type == "Identifier" then
+      name = p.argument.name
+    end
+    if name then
+      if seen[name] then
+        parse_error(
+          "Duplicate parameter name '" .. name .. "' not allowed in strict mode",
+          p.line or 0,
+          p.col or 0
+        )
+      end
+      seen[name] = true
+    end
+  end
+end
+
 -- ============================================================================
 -- PARSER
 -- ============================================================================
@@ -877,6 +901,9 @@ function P.function_declaration(stream)
   local body, has_directive = parse_function_body(stream)
   label_pop_boundary()
   loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+  if saved_strict or has_directive then
+    check_strict_duplicate_params(params)
+  end
   local node = ast.function_declaration(name, params, body, kw)
   node.strict = saved_strict or has_directive
   return node
@@ -1848,6 +1875,9 @@ function P.object_literal(stream, tok)
       local body, has_directive = parse_function_body(s)
       label_pop_boundary()
       loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+      if saved_strict or has_directive then
+        check_strict_duplicate_params(params)
+      end
       local fn = ast.function_expression(params, body, key)
       fn.name = key.name
       fn.is_method = true
@@ -1890,6 +1920,10 @@ function P.function_expression(stream, tok)
   local body, has_directive = parse_function_body(stream)
   label_pop_boundary()
   loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+
+  if saved_strict or has_directive then
+    check_strict_duplicate_params(params)
+  end
 
   local fn = ast.function_expression(params, body, kw)
   if name then

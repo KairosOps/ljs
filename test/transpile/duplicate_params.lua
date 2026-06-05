@@ -1,3 +1,4 @@
+---@diagnostic disable: need-check-nil
 local T = require("test.ljs_test")
 local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
@@ -107,4 +108,85 @@ end)
 
 test("class constructor with duplicate params errors", function()
   assert_transpile_error("class C { constructor(a, a) {} }", "already been declared")
+end)
+
+-- ============================================================================
+-- Duplicate params in strict mode — rejected
+-- ============================================================================
+
+test("strict function declaration with duplicate params errors", function()
+  local ast, err = parser.parse('"use strict"; function f(a, a) {}')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
+end)
+
+test("strict function expression with duplicate params errors", function()
+  local ast, err = parser.parse('"use strict"; (function(a, a) {})')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
+end)
+
+test("strict named function expression with duplicate params errors", function()
+  local ast, err = parser.parse('"use strict"; (function foo(a, a) {})')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
+end)
+
+test("function with use strict directive and duplicate params errors", function()
+  local ast, err = parser.parse('function f(a, a) { "use strict"; }')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
+end)
+
+test("strict method shorthand with duplicate params errors", function()
+  local ast, err = parser.parse('"use strict"; ({ m(a, a) {} })')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
+end)
+
+test("method shorthand with use strict and duplicate params errors", function()
+  local ast, err = parser.parse('({ m(a, a) { "use strict"; } })')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
+end)
+
+test("strict function declaration with triple duplicate params errors", function()
+  local ast, err = parser.parse('"use strict"; function f(a, a, a) {}')
+  if ast then
+    error("expected parse error, but parse succeeded")
+  end
+  assert(
+    err.message:find("Duplicate parameter name", 1, true),
+    "expected 'Duplicate parameter name', got: " .. tostring(err.message)
+  )
 end)
