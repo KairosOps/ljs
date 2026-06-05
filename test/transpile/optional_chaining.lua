@@ -175,3 +175,98 @@ test("a?.b() with correct this binding", function()
   ]])
   assert_eq(out:gsub("%s+", ""), "42")
 end)
+
+-- ============================================================================
+-- DELETE WITH OPTIONAL CHAINING
+-- ============================================================================
+
+test("delete a?.b deletes property when base is non-nilish", function()
+  local out = run_js([[
+    let a = {b: 1};
+    let r = delete a?.b;
+    console.log(r, a.b === undefined);
+  ]])
+  assert_eq(out:gsub("%s+", ""), "truetrue")
+end)
+
+test("delete null?.b returns true without error", function()
+  local out = run_js([[
+    let r = delete null?.b;
+    console.log(r);
+  ]])
+  assert_eq(out:gsub("%s+", ""), "true")
+end)
+
+-- ============================================================================
+-- SIDE EFFECTS / EVALUATION ORDER
+-- ============================================================================
+
+test("f()?.x calls f() exactly once", function()
+  local out = run_js([[
+    let count = 0;
+    function f() { count++; return {x: 1}; }
+    let v = f()?.x;
+    console.log(count);
+  ]])
+  assert_eq(out:gsub("%s+", ""), "1")
+end)
+
+-- ============================================================================
+-- COMPLEX CHAINS
+-- ============================================================================
+
+test("a?.b?.() — optional member then optional call", function()
+  local out = run_js([[
+    let a = {b: function() { return 99; }};
+    console.log(a?.b?.());
+  ]])
+  assert_eq(out:gsub("%s+", ""), "99")
+end)
+
+test("a?.b?.() with a=null returns undefined", function()
+  local out = run_js([[
+    let a = null;
+    console.log(a?.b?.());
+  ]])
+  assert_eq(out:gsub("%s+", ""), "undefined")
+end)
+
+test("a?.(arg1, arg2) — optional call with arguments", function()
+  local out = run_js([[
+    let f = function(x, y) { return x + y; };
+    console.log(f?.(3, 4));
+  ]])
+  assert_eq(out:gsub("%s+", ""), "7")
+end)
+
+test("a?.(arg1, arg2) with a=null returns undefined", function()
+  local out = run_js([[
+    let f = null;
+    console.log(f?.(3, 4));
+  ]])
+  assert_eq(out:gsub("%s+", ""), "undefined")
+end)
+
+test("a?.[0]?.b — computed access then optional member chain", function()
+  local out = run_js([[
+    let a = [{b: 42}];
+    console.log(a?.[0]?.b);
+  ]])
+  assert_eq(out:gsub("%s+", ""), "42")
+end)
+
+test("a?.[0]?.b with a=null returns undefined", function()
+  local out = run_js([[
+    let a = null;
+    console.log(a?.[0]?.b);
+  ]])
+  assert_eq(out:gsub("%s+", ""), "undefined")
+end)
+
+test("a?.[0]?.b with a[0]=null returns undefined", function()
+  local out = run_js([[
+    let a = [null];
+    console.log(a?.[0]?.b);
+  ]])
+  assert_eq(out:gsub("%s+", ""), "undefined")
+end)
