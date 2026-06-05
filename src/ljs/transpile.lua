@@ -1364,6 +1364,12 @@ local function compute_for_loop_prefix(
         cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
         indent + 1
       )
+    elseif node.left.type ~= ast.TYPE_VARIABLE_DECLARATION then
+      check_assign(ctx, node.left, var_name)
+      prefix = cg.expr_stmt(
+        cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
+        indent + 1
+      )
     else
       prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
     end
