@@ -526,6 +526,7 @@ end
 
 --- Parse if/else: if (test) consequent [else alternate]
 -- The consequent and alternate are single statements (can be blocks).
+-- Per Annex B.3.3, bare FunctionDeclarations are wrapped in a synthetic BlockStatement.
 function P.if_statement(stream)
   local kw = stream.consume(TOKEN.IF)
   stream.consume(TOKEN.LPAREN)
@@ -538,6 +539,13 @@ function P.if_statement(stream)
   if stream.is(TOKEN.ELSE) then
     stream.advance()
     alternate = P.statement(stream)
+  end
+
+  if consequent.type == ast.TYPE_FUNCTION_DECLARATION then
+    consequent = ast.block_statement({ consequent }, kw)
+  end
+  if alternate and alternate.type == ast.TYPE_FUNCTION_DECLARATION then
+    alternate = ast.block_statement({ alternate }, kw)
   end
 
   return ast.if_statement(test, consequent, alternate, kw)
