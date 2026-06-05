@@ -142,6 +142,42 @@ local function fwd_is_hoisted_var(ctx, name)
   return false
 end
 
+local function resolve_var_fwd(ctx, name, kind)
+  local existing
+  local is_fwd
+  if kind == "var" then
+    local cur = fwd_check(ctx, name)
+    if cur then
+      if cur == "let" or cur == "const" or cur == "immutable_fn" then
+        error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
+      end
+      is_fwd = cur ~= "var"
+      existing = cur
+      fwd_set(ctx, name, kind)
+    else
+      existing = fwd_check_deep(ctx, name)
+      is_fwd = existing ~= nil
+      if is_fwd then
+        fwd_set(ctx, name, kind)
+      else
+        fwd_declare(ctx, name, kind)
+      end
+    end
+  else
+    existing = fwd_check(ctx, name)
+    is_fwd = existing == "__fwd_func" or existing == "__fwd_var" or existing == "__hoisted_var"
+    if is_fwd then
+      if existing == "__fwd_func" and (kind == "let" or kind == "const") then
+        error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
+      end
+      fwd_set(ctx, name, kind)
+    else
+      fwd_declare(ctx, name, kind)
+    end
+  end
+  return is_fwd, existing
+end
+
 local function scope_resolve(ctx, node, name)
   local scope = ctx.scope_map[node]
   if not scope then
@@ -988,38 +1024,7 @@ end
 
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
-    local existing
-    local is_fwd
-    if kind == "var" then
-      local cur = fwd_check(ctx, target.name)
-      if cur then
-        if cur == "let" or cur == "const" or cur == "immutable_fn" then
-          error("SyntaxError: Identifier '" .. target.name .. "' has already been declared", 0)
-        end
-        is_fwd = cur ~= "var"
-        existing = cur
-        fwd_set(ctx, target.name, kind)
-      else
-        existing = fwd_check_deep(ctx, target.name)
-        is_fwd = existing ~= nil
-        if is_fwd then
-          fwd_set(ctx, target.name, kind)
-        else
-          fwd_declare(ctx, target.name, kind)
-        end
-      end
-    else
-      existing = fwd_check(ctx, target.name)
-      is_fwd = existing == "__fwd_func" or existing == "__fwd_var" or existing == "__hoisted_var"
-      if is_fwd then
-        if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-          error("SyntaxError: Identifier '" .. target.name .. "' has already been declared", 0)
-        end
-        fwd_set(ctx, target.name, kind)
-      else
-        fwd_declare(ctx, target.name, kind)
-      end
-    end
+    local is_fwd = resolve_var_fwd(ctx, target.name, kind)
     if is_fwd then
       out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
     else
@@ -1031,49 +1036,16 @@ local function emit_binding(target, access, indent, ctx, out, kind)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
-      local existing
-      local is_fwd
-      if kind == "var" then
-        local cur = fwd_check(ctx, inner.name)
-        if cur then
-          if cur == "let" or cur == "const" or cur == "immutable_fn" then
-            error("SyntaxError: Identifier '" .. inner.name .. "' has already been declared", 0)
-          end
-          is_fwd = cur ~= "var"
-          existing = cur
-          fwd_set(ctx, inner.name, kind)
-        else
-          existing = fwd_check_deep(ctx, inner.name)
-          is_fwd = existing ~= nil
-          if is_fwd then
-            fwd_set(ctx, inner.name, kind)
-          else
-            fwd_declare(ctx, inner.name, kind)
-          end
-        end
-      else
-        existing = fwd_check(ctx, inner.name)
-        is_fwd = existing == "__fwd_func" or existing == "__fwd_var" or existing == "__hoisted_var"
-        if is_fwd then
-          if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-            error("SyntaxError: Identifier '" .. inner.name .. "' has already been declared", 0)
-          end
-          fwd_set(ctx, inner.name, kind)
-        else
-          fwd_declare(ctx, inner.name, kind)
-        end
-      end
+      local _ = resolve_var_fwd(ctx, inner.name, kind)
     else
       var_name = fresh_tmp()
     end
     if inner.type == ast.TYPE_IDENTIFIER then
-      local iexisting
       local iis_fwd
       if kind == "var" then
-        iexisting = fwd_check_deep(ctx, inner.name)
-        iis_fwd = iexisting ~= nil
+        iis_fwd = fwd_check_deep(ctx, inner.name) ~= nil
       else
-        iexisting = fwd_check(ctx, inner.name)
+        local iexisting = fwd_check(ctx, inner.name)
         iis_fwd = iexisting == "__fwd_func"
           or iexisting == "__fwd_var"
           or iexisting == "__hoisted_var"
@@ -1111,40 +1083,7 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
     for _, prop_node in ipairs(pattern.properties) do
       if prop_node.type == ast.TYPE_REST_ELEMENT then
         local rest_name = prop_node.argument.name
-        local existing
-        local is_fwd
-        if kind == "var" then
-          local cur = fwd_check(ctx, rest_name)
-          if cur then
-            if cur == "let" or cur == "const" or cur == "immutable_fn" then
-              error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
-            end
-            is_fwd = cur ~= "var"
-            existing = cur
-            fwd_set(ctx, rest_name, kind)
-          else
-            existing = fwd_check_deep(ctx, rest_name)
-            is_fwd = existing ~= nil
-            if is_fwd then
-              fwd_set(ctx, rest_name, kind)
-            else
-              fwd_declare(ctx, rest_name, kind)
-            end
-          end
-        else
-          existing = fwd_check(ctx, rest_name)
-          is_fwd = existing == "__fwd_func"
-            or existing == "__fwd_var"
-            or existing == "__hoisted_var"
-          if is_fwd then
-            if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-              error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
-            end
-            fwd_set(ctx, rest_name, kind)
-          else
-            fwd_declare(ctx, rest_name, kind)
-          end
-        end
+        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
         local collected = {}
         for _, p in ipairs(pattern.properties) do
           if p.type == ast.TYPE_PROPERTY then
@@ -1180,40 +1119,7 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
         local rest_name = elem.argument.name
-        local existing
-        local is_fwd
-        if kind == "var" then
-          local cur = fwd_check(ctx, rest_name)
-          if cur then
-            if cur == "let" or cur == "const" or cur == "immutable_fn" then
-              error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
-            end
-            is_fwd = cur ~= "var"
-            existing = cur
-            fwd_set(ctx, rest_name, kind)
-          else
-            existing = fwd_check_deep(ctx, rest_name)
-            is_fwd = existing ~= nil
-            if is_fwd then
-              fwd_set(ctx, rest_name, kind)
-            else
-              fwd_declare(ctx, rest_name, kind)
-            end
-          end
-        else
-          existing = fwd_check(ctx, rest_name)
-          is_fwd = existing == "__fwd_func"
-            or existing == "__fwd_var"
-            or existing == "__hoisted_var"
-          if is_fwd then
-            if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-              error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
-            end
-            fwd_set(ctx, rest_name, kind)
-          else
-            fwd_declare(ctx, rest_name, kind)
-          end
-        end
+        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
         local rest_val = cg.iife({
           cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
           "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
@@ -1433,38 +1339,7 @@ gen.VariableDeclaration = function(node, indent, ctx)
         emit_destructure(decl.name, tmp, indent, ctx, out, node.kind)
       end
     else
-      local existing
-      local is_fwd
-      if node.kind == "var" then
-        local cur = fwd_check(ctx, decl.name.name)
-        if cur then
-          if cur == "let" or cur == "const" or cur == "immutable_fn" then
-            error("SyntaxError: Identifier '" .. decl.name.name .. "' has already been declared", 0)
-          end
-          is_fwd = cur ~= "var"
-          existing = cur
-          fwd_set(ctx, decl.name.name, node.kind)
-        else
-          existing = fwd_check_deep(ctx, decl.name.name)
-          is_fwd = existing ~= nil
-          if is_fwd then
-            fwd_set(ctx, decl.name.name, node.kind)
-          else
-            fwd_declare(ctx, decl.name.name, node.kind)
-          end
-        end
-      else
-        existing = fwd_check(ctx, decl.name.name)
-        is_fwd = existing == "__fwd_func" or existing == "__fwd_var" or existing == "__hoisted_var"
-        if is_fwd then
-          if existing == "__fwd_func" and (node.kind == "let" or node.kind == "const") then
-            error("SyntaxError: Identifier '" .. decl.name.name .. "' has already been declared", 0)
-          end
-          fwd_set(ctx, decl.name.name, node.kind)
-        else
-          fwd_declare(ctx, decl.name.name, node.kind)
-        end
-      end
+      local is_fwd = resolve_var_fwd(ctx, decl.name.name, node.kind)
       local init = decl.init
       if not init then
         if is_fwd then
