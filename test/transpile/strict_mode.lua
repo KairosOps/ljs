@@ -288,3 +288,39 @@ test("strict mode: function in else block is block-scoped", function()
   ]])
   assert_eq(out, "undefined\n")
 end)
+
+-- #744: for-in/for-of with undeclared target in strict mode throws ReferenceError
+
+test("strict mode: for-in with undeclared target throws ReferenceError (#744)", function()
+  local ok, err = pcall(run_js, '"use strict"; for (x in {a: 1}) {}')
+  assert(not ok, "expected error")
+  assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+  assert(tostring(err):find("x"), "expected error to mention 'x', got: " .. tostring(err))
+end)
+
+test("strict mode: for-of with undeclared target throws ReferenceError (#744)", function()
+  local ok, err = pcall(run_js, '"use strict"; for (x of [1]) {}')
+  assert(not ok, "expected error")
+  assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+  assert(tostring(err):find("x"), "expected error to mention 'x', got: " .. tostring(err))
+end)
+
+test("strict mode: for-in with declared var is fine (#744)", function()
+  local out = run_js('"use strict"; var x; for (x in {a: 1}) {} console.log(typeof x);')
+  assert_eq(out, "string\n")
+end)
+
+test("strict mode: for-of with declared let is fine (#744)", function()
+  local out = run_js('"use strict"; var x; for (x of [42]) {} console.log(x);')
+  assert_eq(out, "42\n")
+end)
+
+test("sloppy mode: for-in with undeclared target creates global (#744)", function()
+  local out = run_js("for (sloppyForIn in {a: 1}) {} console.log(sloppyForIn);")
+  assert_eq(out, "a\n")
+end)
+
+test("sloppy mode: for-of with undeclared target creates global (#744)", function()
+  local out = run_js("for (sloppyForOf of [7]) {} console.log(sloppyForOf);")
+  assert_eq(out, "7\n")
+end)
