@@ -222,3 +222,69 @@ test("strict mode separate var and function names are OK", function()
   local out = run_js('"use strict"; var a; function b() {} console.log(typeof a, typeof b);')
   assert_eq(out, "undefined function\n")
 end)
+
+-- #720: function declarations in blocks are block-scoped in strict mode
+
+test("strict mode: function in if block is block-scoped", function()
+  local out = run_js([[
+    "use strict";
+    if (true) {
+      function f() { return 1; }
+    }
+    console.log(typeof f);
+  ]])
+  assert_eq(out, "undefined\n")
+end)
+
+test("strict mode: function in if without braces is block-scoped", function()
+  local out = run_js([[
+    "use strict";
+    if (true) function f() { return 1; }
+    console.log(typeof f);
+  ]])
+  assert_eq(out, "undefined\n")
+end)
+
+test("strict mode: function in for loop body is block-scoped", function()
+  local out = run_js([[
+    "use strict";
+    for (var i = 0; i < 1; i++) {
+      function f() { return 1; }
+    }
+    console.log(typeof f);
+  ]])
+  assert_eq(out, "undefined\n")
+end)
+
+test("strict mode: function accessible inside block where declared", function()
+  local out = run_js([[
+    "use strict";
+    if (true) {
+      function f() { return 42; }
+      console.log(f());
+    }
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("strict mode: function in while body is block-scoped", function()
+  local out = run_js([[
+    "use strict";
+    while (false) {
+      function f() {}
+    }
+    console.log(typeof f);
+  ]])
+  assert_eq(out, "undefined\n")
+end)
+
+test("strict mode: function in else block is block-scoped", function()
+  local out = run_js([[
+    "use strict";
+    if (false) {} else {
+      function f() { return 1; }
+    }
+    console.log(typeof f);
+  ]])
+  assert_eq(out, "undefined\n")
+end)
