@@ -152,7 +152,7 @@ test("strict mode nested function assignment to undeclared throws ReferenceError
 end)
 
 test("sloppy mode assignment to undeclared creates global", function()
-  local out = run_js("x = 42; console.log(x);")
+  local out = run_js("sloppyTestVar = 42; console.log(sloppyTestVar);")
   assert_eq(out, "42\n")
 end)
 
