@@ -439,6 +439,43 @@ new Foo().bar
 
 Member access chains are left-nested: `a.b.c` parses as `(a.b).c`.
 
+### ChainExpression
+
+Represents an optional chaining expression (`?.`). The entire chain from the first `?.` to the end is captured in a single node, including subsequent non-optional `.`, `[]`, and `()` operations.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"ChainExpression"` | |
+| `expression` | `node` | The base expression before the first `?.` |
+| `chain` | `elem[]` | Array of chain elements (see below) |
+
+Each chain element is one of:
+
+| `kind` | Fields | Description |
+|--------|--------|-------------|
+| `"optional-member"` | `property`, `computed` | `?.prop` or `?.[expr]` — nilish check before access |
+| `"optional-call"` | `arguments` | `?.(args)` — nilish check before call |
+| `"member"` | `property`, `computed` | `.prop` or `[expr]` — normal access (after first `?.`) |
+| `"call"` | `arguments` | `(args)` — normal call (after first `?.`) |
+
+**Source:** `a?.b`, `a?.[0]`, `a?.()`, `a?.b?.c`, `a?.b.c?.d()`
+
+**Example:**
+```js
+a?.b.c?.d
+```
+```lua
+{
+  type = "ChainExpression",
+  expression = { type = "Identifier", name = "a" },
+  chain = {
+    { kind = "optional-member", property = { type = "Identifier", name = "b" }, computed = false },
+    { kind = "member", property = { type = "Identifier", name = "c" }, computed = false },
+    { kind = "optional-member", property = { type = "Identifier", name = "d" }, computed = false },
+  }
+}
+```
+
 ### ExpressionStatement
 
 | Field | Type | Description |

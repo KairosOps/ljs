@@ -59,6 +59,7 @@ M.TYPE_ARRAY_PATTERN = "ArrayPattern"
 M.TYPE_TEMPLATE_LITERAL = "TemplateLiteral"
 M.TYPE_TEMPLATE_ELEMENT = "TemplateElement"
 M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
+M.TYPE_CHAIN_EXPRESSION = "ChainExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
 M.TYPE_LABELLED_STATEMENT = "LabelledStatement"
 
@@ -542,6 +543,16 @@ function M.sequence_expression(expressions, token)
   return {
     type = M.TYPE_SEQUENCE_EXPRESSION,
     expressions = expressions,
+    line = token.line,
+    col = token.col,
+  }
+end
+
+function M.chain_expression(expression, chain, token)
+  return {
+    type = M.TYPE_CHAIN_EXPRESSION,
+    expression = expression,
+    chain = chain,
     line = token.line,
     col = token.col,
   }

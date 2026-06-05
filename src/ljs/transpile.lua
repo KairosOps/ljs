@@ -2433,6 +2433,30 @@ gen.DeleteExpression = function(node, indent, ctx)
     return cg.call("_ljs_delete", { obj, key })
   end
   local arg = node.argument
+  if arg.type == ast.TYPE_CHAIN_EXPRESSION then
+    local stmts = {}
+    stmts[#stmts + 1] = cg.local_inline("_t", emit(arg.expression, indent, ctx))
+    local n = #arg.chain
+    for i = 1, n do
+      local elem = arg.chain[i]
+      local is_optional = elem.kind:sub(1, 9) == "optional-"
+      local actual_kind = is_optional and elem.kind:sub(10) or elem.kind
+      if is_optional then
+        stmts[#stmts + 1] = cg.if_return(cg.call("_ljs_is_nilish", { "_t" }), "true")
+      end
+      if i == n and actual_kind == "member" then
+        local obj = cg.call("_ljs_to_object", { "_t" })
+        stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_delete", { obj, member_key(elem, indent, ctx) }))
+      elseif actual_kind == "member" then
+        local obj = cg.call("_ljs_to_object", { "_t" })
+        local access = not elem.computed
+          and cg.member_dot(obj, elem.property.name)
+          or cg.member_index(obj, member_key(elem, indent, ctx))
+        stmts[#stmts + 1] = cg.local_inline("_t", access)
+      end
+    end
+    return cg.iife(stmts)
+  end
   if arg.type == ast.TYPE_UNDEFINED_LITERAL then
     return "false"
   end
@@ -2717,6 +2741,79 @@ gen.MemberExpression = function(node, indent, ctx)
     return cg.member_index(obj, member_key(node, indent, ctx))
   end
   return cg.member_dot(obj, node.property.name)
+end
+
+gen.ChainExpression = function(node, indent, ctx)
+  local stmts = {}
+  local base_expr = emit(node.expression, indent, ctx)
+  stmts[#stmts + 1] = cg.local_inline("_t", base_expr)
+
+  local function chain_key(elem)
+    if not elem.computed then
+      return cg.string(elem.property.name)
+    end
+    local prop = elem.property
+    if prop.type == ast.TYPE_STRING_LITERAL then
+      return emit(prop, indent, ctx)
+    end
+    if prop.type == ast.TYPE_NUMBER_LITERAL then
+      return cg.binop("+", cg.paren(emit(prop, indent, ctx)), "1")
+    end
+    return cg.call("_ljs_index", { emit(prop, indent, ctx) })
+  end
+
+  local function chain_access(elem)
+    local obj = cg.call("_ljs_to_object", { "_t" })
+    if not elem.computed then
+      return cg.member_dot(obj, elem.property.name)
+    end
+    return cg.member_index(obj, chain_key(elem))
+  end
+
+  local n = #node.chain
+  local i = 1
+  while i <= n do
+    local elem = node.chain[i]
+    local is_optional = elem.kind:sub(1, 9) == "optional-"
+    local actual_kind = is_optional and elem.kind:sub(10) or elem.kind
+
+    if is_optional then
+      stmts[#stmts + 1] = cg.if_return(cg.call("_ljs_is_nilish", { "_t" }), "_ljs_undefined")
+    end
+
+    if actual_kind == "member" then
+      local next_elem = node.chain[i + 1]
+      local next_is_call = next_elem
+        and (next_elem.kind == "call" or next_elem.kind == "optional-call")
+      if next_is_call then
+        local obj = cg.call("_ljs_to_object", { "_t" })
+        local key = chain_key(elem)
+        local call_args = { obj, key }
+        for _, a in ipairs(next_elem.arguments) do
+          call_args[#call_args + 1] = emit(a, indent, ctx)
+        end
+        stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_call_member", call_args))
+        i = i + 2
+      else
+        local access = chain_access(elem)
+        if i == n then
+          stmts[#stmts + 1] = cg.return_inline(access)
+        else
+          stmts[#stmts + 1] = cg.local_inline("_t", access)
+        end
+        i = i + 1
+      end
+    elseif actual_kind == "call" then
+      local call_args = { "_t" }
+      for _, a in ipairs(elem.arguments) do
+        call_args[#call_args + 1] = emit(a, indent, ctx)
+      end
+      stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_call", call_args))
+      i = i + 1
+    end
+  end
+
+  return cg.iife(stmts)
 end
 
 -- === Objects and arrays ===
