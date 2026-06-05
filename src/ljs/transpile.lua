@@ -746,8 +746,14 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   local fn_indent = indent + 1
   local parts = {}
   if uses_this then
-    local save_src = fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_this"
-      or "_ljs_bind_this(_ljs_this)"
+    local save_src
+    if fn_node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION then
+      save_src = "_ljs_arrow_this"
+    elseif fn_node.strict then
+      save_src = "_ljs_this"
+    else
+      save_src = "_ljs_bind_this(_ljs_this)"
+    end
     parts[#parts + 1] = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
   end
   if needs_arguments then

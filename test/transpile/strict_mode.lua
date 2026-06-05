@@ -1,0 +1,167 @@
+---@diagnostic disable: need-check-nil
+local T = require("test.ljs_test")
+local H = require("test.helpers.transpile")
+local test, assert_eq = T.test, T.assert_eq
+local transpile_ok, run_js = H.transpile_ok, H.run_js
+
+-- ============================================================================
+-- Strict mode this — unit tests
+-- ============================================================================
+
+test("strict function declaration uses raw _ljs_this", function()
+  local code = transpile_ok('"use strict"; function f() { return this; }')
+  assert(code:find("local _ljs_arrow_this = _ljs_this\n"), "expected raw _ljs_this in strict mode")
+  assert(
+    not code:find("_ljs_arrow_this = _ljs_bind_this"),
+    "expected no _ljs_bind_this call in strict mode"
+  )
+end)
+
+test("strict function expression uses raw _ljs_this", function()
+  local code = transpile_ok('"use strict"; let f = function() { return this; };')
+  assert(code:find("local _ljs_arrow_this = _ljs_this\n"), "expected raw _ljs_this in strict mode")
+  assert(
+    not code:find("_ljs_arrow_this = _ljs_bind_this"),
+    "expected no _ljs_bind_this call in strict mode"
+  )
+end)
+
+test("strict method shorthand uses raw _ljs_this", function()
+  local code = transpile_ok('"use strict"; let o = { m() { return this; } };')
+  assert(code:find("local _ljs_arrow_this = _ljs_this\n"), "expected raw _ljs_this in strict mode")
+  assert(
+    not code:find("_ljs_arrow_this = _ljs_bind_this"),
+    "expected no _ljs_bind_this call in strict mode"
+  )
+end)
+
+test("sloppy function uses _ljs_bind_this", function()
+  local code = transpile_ok("function f() { return this; }")
+  assert(
+    code:find("local _ljs_arrow_this = _ljs_bind_this%(_ljs_this%)"),
+    "expected _ljs_bind_this in sloppy mode"
+  )
+end)
+
+test("strict function with own use strict uses raw _ljs_this", function()
+  local code = transpile_ok('function f() { "use strict"; return this; }')
+  assert(code:find("local _ljs_arrow_this = _ljs_this\n"), "expected raw _ljs_this")
+  assert(not code:find("_ljs_arrow_this = _ljs_bind_this"), "expected no _ljs_bind_this call")
+end)
+
+test("arrow function unchanged in strict mode", function()
+  local code = transpile_ok('"use strict"; let f = () => this;')
+  assert(code:find("local _ljs_arrow_this = _ljs_arrow_this"), "arrow still captures via closure")
+end)
+
+-- ============================================================================
+-- Strict mode this — integration tests
+-- ============================================================================
+
+test("strict function called directly returns undefined this", function()
+  local out = run_js([[
+    "use strict";
+    function f() { return this; }
+    console.log(f() === undefined);
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+test("strict method called on null returns null this", function()
+  local out = run_js([[
+    "use strict";
+    function f() { return this; }
+    console.log(f.call(null) === null);
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+test("sloppy function called directly returns global this", function()
+  local out = run_js([[
+    function f() { return this; }
+    console.log(f() === undefined);
+  ]])
+  assert_eq(out, "false\n")
+end)
+
+test("strict nested function this is undefined", function()
+  local out = run_js([[
+    "use strict";
+    function outer() {
+      function inner() { return this; }
+      return inner();
+    }
+    console.log(outer() === undefined);
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+test("strict function with own directive this is undefined", function()
+  local out = run_js([[
+    function f() {
+      "use strict";
+      return this;
+    }
+    console.log(f() === undefined);
+  ]])
+  assert_eq(out, "true\n")
+end)
+
+-- ============================================================================
+-- Strict mode undeclared assignment — tests
+-- ============================================================================
+
+test("strict mode assignment to undeclared throws ReferenceError", function()
+  local ok, err = pcall(run_js, '"use strict"; x = 1;')
+  assert(not ok, "expected error")
+  assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+  assert(tostring(err):find("x"), "expected error to mention 'x', got: " .. tostring(err))
+end)
+
+test("strict function assignment to undeclared throws ReferenceError", function()
+  local ok, err = pcall(
+    run_js,
+    [[
+    function f() {
+      "use strict";
+      y = 1;
+    }
+    f();
+  ]]
+  )
+  assert(not ok, "expected error")
+  assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+end)
+
+test("strict mode nested function assignment to undeclared throws ReferenceError", function()
+  local ok, err = pcall(
+    run_js,
+    [[
+    "use strict";
+    function f() {
+      function g() {
+        z = 1;
+      }
+      g();
+    }
+    f();
+  ]]
+  )
+  assert(not ok, "expected error")
+  assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+end)
+
+test("sloppy mode assignment to undeclared creates global", function()
+  local out = run_js("x = 42; console.log(x);")
+  assert_eq(out, "42\n")
+end)
+
+test("strict mode assignment to declared var is fine", function()
+  local out = run_js('"use strict"; let x = 1; console.log(x);')
+  assert_eq(out, "1\n")
+end)
+
+test("strict mode assignment to declared var in function is fine", function()
+  local out = run_js('"use strict"; function f() { let y = 2; console.log(y); } f();')
+  assert_eq(out, "2\n")
+end)
