@@ -635,3 +635,62 @@ test("for with conditional break integration (#562)", function()
   ]])
   assert_eq(out, "0\n1\n2\n3\n4\n5\n")
 end)
+
+-- ============================================================================
+-- Bare function declarations in if consequent/alternate (#701)
+-- Per Annex B.3.3, bare fn decls are wrapped in a synthetic BlockStatement.
+-- ============================================================================
+
+test("bare fn decl in if consequent is block-scoped (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (true) function foo() { return 42; }
+      return foo();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("bare fn decl in if alternate is block-scoped (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (false) x(); else function bar() { return 7; }
+      return bar();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "7\n")
+end)
+
+test("bare fn decl in both consequent and alternate (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (true) function foo() { return 1; } else function bar() { return 2; }
+      return foo();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "1\n")
+end)
+
+test("bare fn decl in if consequent does not leak hoist to outer scope (#701)", function()
+  local code = transpile_ok([[
+    function outer() {
+      if (true) function inner() { return 1; }
+      return inner();
+    }
+  ]])
+  assert(code:find("local inner", 1, true), "expected local inner in function scope")
+end)
+
+test("bare fn decl in if(false) alternate is accessible (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (false) function foo() { return 1; } else function bar() { return 99; }
+      return bar();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "99\n")
+end)
