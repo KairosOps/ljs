@@ -437,6 +437,13 @@ local function emit_body(stmts, indent, ctx)
       collect_var_names(s, var_names)
     end
   end
+  if ctx.strict then
+    for _, name in ipairs(var_names) do
+      if func_names[name] then
+        error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
+      end
+    end
+  end
   local parts = {}
   local all_fwd = {}
   for name, _ in pairs(func_names) do
@@ -568,6 +575,10 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     params[#params + 1] = "..."
   end
   fwd_push(ctx)
+  local saved_ctx_strict = ctx.strict
+  if fn_node.strict then
+    ctx.strict = true
+  end
   if extra_scope_names then
     for _, name in ipairs(extra_scope_names) do
       fwd_declare(ctx, name, "let")
@@ -834,6 +845,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   parts[#parts + 1] = trailing
   body = table.concat(parts)
   fwd_pop(ctx)
+  ctx.strict = saved_ctx_strict
   return cg.fn_expr(cg.join(params), body, indent)
 end
 
@@ -2927,6 +2939,7 @@ function M.emit(ast, opts)
     scope_map = scope_tree.scope_map,
     _label_targets = {},
     runtime_ref_check = opts.runtime_ref_check or false,
+    strict = ast.strict or false,
   }
   return emit(ast, 0, ctx)
 end

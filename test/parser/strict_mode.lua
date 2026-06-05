@@ -203,3 +203,82 @@ test("strict: single quote use strict in method shorthand body", function()
   assert_eq(method.value.type, "FunctionExpression")
   assert_eq(method.value.strict, true)
 end)
+
+-- #718: "use strict" with non-simple parameters is SyntaxError
+
+test("strict: destructuring param + use strict in arrow is SyntaxError", function()
+  local ast, err = parser.parse("({ x }) => { 'use strict'; }")
+  assert(ast == nil, "expected parse failure for destructuring + use strict")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: default param + use strict in arrow is SyntaxError", function()
+  local ast, err = parser.parse("(a = 1) => { 'use strict'; }")
+  assert(ast == nil, "expected parse failure for default param + use strict")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: rest param + use strict in arrow is SyntaxError", function()
+  local ast, err = parser.parse("(...a) => { 'use strict'; }")
+  assert(ast == nil, "expected parse failure for rest param + use strict")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: simple params + use strict in arrow is OK", function()
+  local ast = parser.parse("let f = (a, b) => { 'use strict'; return a + b; };")
+  local arrow = ast.body[1].declarations[1].init
+  assert_eq(arrow.type, "ArrowFunctionExpression")
+  assert_eq(arrow.strict, true)
+end)
+
+test("strict: destructuring param + use strict in function expression is SyntaxError", function()
+  local ast, err = parser.parse("let f = function({ x }) { 'use strict'; };")
+  assert(ast == nil, "expected parse failure")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: default param + use strict in function declaration is SyntaxError", function()
+  local ast, err = parser.parse("function f(a = 1) { 'use strict'; }")
+  assert(ast == nil, "expected parse failure")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: rest param + use strict in function declaration is SyntaxError", function()
+  local ast, err = parser.parse("function f(...a) { 'use strict'; }")
+  assert(ast == nil, "expected parse failure")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: simple params + use strict in function declaration is OK", function()
+  local ast = parser.parse("function f(a, b) { 'use strict'; }")
+  local fn = ast.body[1]
+  assert_eq(fn.type, "FunctionDeclaration")
+  assert_eq(fn.strict, true)
+end)
+
+test("strict: array destructuring param + use strict in arrow is SyntaxError", function()
+  local ast, err = parser.parse("([a]) => { 'use strict'; }")
+  assert(ast == nil, "expected parse failure")
+  assert(
+    tostring(err):find("Illegal 'use strict'"),
+    "expected Illegal 'use strict' error, got: " .. tostring(err)
+  )
+end)
