@@ -211,3 +211,41 @@ end)
 test("ReferenceError instanceof Error", function()
   assert_js("new ReferenceError('x') instanceof Error", true)
 end)
+
+-- ============================================================================
+-- Error.prototype.stack
+-- ============================================================================
+
+test("new Error().stack is a string", function()
+  assert_eq(type(eval_js('new Error("boom").stack')), "string")
+end)
+
+test("new Error().stack starts with Error: message", function()
+  local stack = eval_js('new Error("boom").stack')
+  assert_eq(stack:sub(1, 10), "Error: boo")
+end)
+
+test("new Error().stack without message starts with Error", function()
+  local stack = eval_js("new Error().stack")
+  assert_eq(stack:sub(1, 5), "Error")
+end)
+
+test("new TypeError().stack starts with TypeError: message", function()
+  local stack = eval_js('new TypeError("bad").stack')
+  assert_eq(stack:sub(1, 14), "TypeError: bad")
+end)
+
+test("new RangeError().stack starts with RangeError: message", function()
+  local stack = eval_js('new RangeError("out").stack')
+  assert_eq(stack:sub(1, 15), "RangeError: out")
+end)
+
+test("stack contains at least one frame line", function()
+  local stack = eval_js('new Error("x").stack')
+  local _, count = stack:gsub("\n", "\n")
+  assert_eq(count >= 1, true, "expected at least 2 lines in stack, got: " .. stack)
+end)
+
+test("Error.prototype.stack is undefined", function()
+  assert_js("typeof Error.prototype.stack === 'undefined'", true)
+end)
