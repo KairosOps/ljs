@@ -1,3 +1,14 @@
+local function _ljs_bind_this(thisArg)
+  if thisArg == nil or thisArg == _ljs_null or thisArg == _ljs_undefined then
+    return _ljs_global
+  end
+  local t = type(thisArg)
+  if t == "number" or t == "string" or t == "boolean" then
+    return _ljs_to_object(thisArg)
+  end
+  return thisArg
+end
+
 local function _ljs_call(fn, ...)
   if not _ljs_is_function(fn) then
     _ljs_type_error(_ljs_value_repr(fn) .. " is not a function")

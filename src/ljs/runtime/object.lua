@@ -8,6 +8,7 @@ local _ljs_internal_keys = {
   _ljs_number_data = true,
   _ljs_string_data = true,
   _ljs_boolean_data = true,
+  _ljs_date_data = true,
   _ljs_param_map = true,
 }
 
@@ -107,6 +108,16 @@ function _ljs_install_descriptor_hooks(obj)
         return
       end
       d.value = v
+      return
+    end
+    local mt2 = getmetatable(t)
+    if mt2 and rawget(mt2, "_ljs_nonextensible") then
+      if rawget(t, k) == nil then
+        error(
+          _ljs_type_error("Cannot add property '" .. tostring(k) .. "' to non-extensible object")
+        )
+      end
+      rawset(t, k, v)
       return
     end
     if orig_newindex then
@@ -479,63 +490,172 @@ Object.getOwnPropertyNames = _ljs_fn(function(_ljs_this, obj)
 end)
 
 Object.freeze = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return obj
   end
-  if obj == _ljs_null then
-    return obj
-  end
-  local mt = getmetatable(obj)
-  local new_mt = {}
-  if mt then
-    for k, v in pairs(mt) do
-      new_mt[k] = v
+  local keys = {}
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      keys[#keys + 1] = k
     end
   end
-  new_mt.__newindex = function(_, k, v)
-    _ljs_type_error("Cannot assign to property '" .. tostring(k) .. "' of frozen object")
+  for _, k in ipairs(keys) do
+    local d = _ljs_get_desc(obj, k)
+    if d then
+      d.writable = false
+      d.configurable = false
+    else
+      local v = rawget(obj, k)
+      _ljs_set_desc(obj, k, {
+        value = v,
+        writable = false,
+        enumerable = true,
+        configurable = false,
+        has_value = true,
+      })
+      rawset(obj, k, nil)
+    end
   end
-  new_mt._ljs_integrity = "frozen"
-  setmetatable(obj, new_mt)
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        d.writable = false
+        d.configurable = false
+      end
+    end
+  end
+  _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  mt._ljs_nonextensible = true
+  mt._ljs_integrity = "frozen"
   return obj
 end)
 
 Object.isFrozen = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return true
   end
   local mt = getmetatable(obj)
-  return mt and mt._ljs_integrity == "frozen" or false
+  if not mt or not rawget(mt, "_ljs_nonextensible") then
+    return false
+  end
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      local d = _ljs_get_desc(obj, k)
+      if not d then
+        return false
+      end
+      if d.configurable then
+        return false
+      end
+      if not (d.get or d.set) and d.writable then
+        return false
+      end
+    end
+  end
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        if d.configurable then
+          return false
+        end
+        if not (d.get or d.set) and d.writable then
+          return false
+        end
+      end
+    end
+  end
+  return true
 end)
 
 Object.seal = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return obj
   end
-  if obj == _ljs_null then
-    return obj
-  end
-  local mt = getmetatable(obj)
-  local new_mt = {}
-  if mt then
-    for k, v in pairs(mt) do
-      new_mt[k] = v
+  local keys = {}
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      keys[#keys + 1] = k
     end
   end
-  new_mt.__newindex = function(_, k, v)
-    _ljs_type_error("Cannot add property '" .. tostring(k) .. "' to sealed object")
+  for _, k in ipairs(keys) do
+    local d = _ljs_get_desc(obj, k)
+    if d then
+      d.configurable = false
+    else
+      local v = rawget(obj, k)
+      _ljs_set_desc(obj, k, {
+        value = v,
+        writable = true,
+        enumerable = true,
+        configurable = false,
+        has_value = true,
+      })
+      rawset(obj, k, nil)
+    end
   end
-  new_mt._ljs_integrity = "sealed"
-  setmetatable(obj, new_mt)
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        d.configurable = false
+      end
+    end
+  end
+  _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  mt._ljs_nonextensible = true
+  mt._ljs_integrity = "sealed"
   return obj
 end)
 
 Object.isSealed = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return true
   end
   local mt = getmetatable(obj)
-  return mt and (mt._ljs_integrity == "sealed" or mt._ljs_integrity == "frozen") or false
+  if not mt or not rawget(mt, "_ljs_nonextensible") then
+    return false
+  end
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      local d = _ljs_get_desc(obj, k)
+      if not d or d.configurable then
+        return false
+      end
+    end
+  end
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        if d.configurable then
+          return false
+        end
+      end
+    end
+  end
+  return true
+end)
+
+Object.preventExtensions = _ljs_fn(function(_ljs_this, obj)
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
+    return obj
+  end
+  _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  mt._ljs_nonextensible = true
+  return obj
+end)
+
+Object.isExtensible = _ljs_fn(function(_ljs_this, obj)
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
+    return false
+  end
+  local mt = getmetatable(obj)
+  return not (mt and rawget(mt, "_ljs_nonextensible"))
 end)
 
 Object.getPrototypeOf = _ljs_fn(function(_ljs_this, obj)
@@ -588,7 +708,7 @@ Object.setPrototypeOf = _ljs_fn(function(_ljs_this, obj, proto)
   if current == proto then
     return obj
   end
-  if mt and type(mt.__newindex) == "function" then
+  if mt and rawget(mt, "_ljs_nonextensible") then
     _ljs_type_error("Cannot set prototype of non-extensible object")
   end
   if type(proto) == "table" then
@@ -657,6 +777,13 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   local mapped = pm and pm[lua_key]
 
   local old = _ljs_get_desc(obj, lua_key)
+  local mt = getmetatable(obj)
+  if not old and rawget(obj, lua_key) == nil and mt and rawget(mt, "_ljs_nonextensible") then
+    error(
+      _ljs_type_error("Cannot add property '" .. tostring(prop) .. "' to non-extensible object")
+    )
+  end
+
   local is_accessor
   if is_accessor_input then
     is_accessor = true

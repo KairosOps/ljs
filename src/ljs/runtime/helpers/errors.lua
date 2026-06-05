@@ -1,7 +1,11 @@
 local function _ljs_type_error(msg)
-  error(setmetatable({ message = msg }, { __index = TypeError.prototype }), 0)
+  local e = setmetatable({ message = msg }, { __index = TypeError.prototype })
+  e.stack = _ljs_capture_stack("TypeError", msg)
+  error(e, 0)
 end
 
 local function _ljs_range_error(msg)
-  error(setmetatable({ message = msg }, { __index = RangeError.prototype }), 0)
+  local e = setmetatable({ message = msg }, { __index = RangeError.prototype })
+  e.stack = _ljs_capture_stack("RangeError", msg)
+  error(e, 0)
 end

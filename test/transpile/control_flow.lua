@@ -13,25 +13,28 @@ test("function declaration", function()
     code:find("local foo\nfoo = _ljs_ctor(function(_ljs_this, a, b)", 1, true),
     "expected two-step _ljs_ctor wrapping foo"
   )
-  assert(code:find("local _ljs_arrow_this = _ljs_this", 1, true), "expected _ljs_arrow_this init")
+  assert(
+    not code:find("_ljs_arrow_this = _ljs_bind_this", 1, true),
+    "expected no _ljs_arrow_this when this is unused"
+  )
   assert(code:find("return a", 1, true), "expected return a")
 end)
 
 test("arrow function in variable", function()
   local code = transpile_ok("const f = (x) => { return x; };")
   assert(
-    code:find("local f\nf = _ljs_fn(function(_ljs_this, x)", 1, true),
-    "expected _ljs_fn wrapped arrow"
+    code:find("local f\nf = _ljs_arrow_fn(function(_ljs_this, x)", 1, true),
+    "expected _ljs_arrow_fn wrapped arrow"
   )
   assert(
-    code:find("local _ljs_arrow_this = _ljs_arrow_this", 1, true),
-    "expected _ljs_arrow_this init"
+    not code:find("local _ljs_arrow_this = _ljs_arrow_this", 1, true),
+    "expected no _ljs_arrow_this when this is unused"
   )
 end)
 
 test("arrow expression body", function()
   local code = transpile_ok("const f = (x) => x + 1;")
-  assert(code:find("local f\nf = _ljs_fn(", 1, true), "expected _ljs_fn wrapping")
+  assert(code:find("local f\nf = _ljs_arrow_fn(", 1, true), "expected _ljs_arrow_fn wrapping")
 end)
 
 -- ============================================================================
@@ -161,10 +164,10 @@ test("for...in nested with for...of transpiles correctly", function()
   assert(code:find("%.length"), "expected numeric for loop for for..of")
 end)
 
-test("for...in with console.log uses _ljs_call_member", function()
+test("for...in with console.log uses _ljs_console_log", function()
   local code = transpile_ok("for (let k in obj) { console.log(k); }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
-  assert(code:find("_ljs_call_member"), "expected _ljs_call_member for console.log")
+  assert(code:find("_ljs_console_log"), "expected _ljs_console_log for console.log")
 end)
 
 test("for-of still transpiles correctly after for-in (regression)", function()
@@ -452,6 +455,74 @@ test("parameter named arguments does not emit arguments binding (#358)", functio
 end)
 
 -- ============================================================================
+-- arguments in parameter defaults (#680)
+-- ============================================================================
+
+test("arguments in default param triggers arguments binding (#680)", function()
+  local out = run_js([[
+    function f(x = arguments[0]) { return x; }
+    console.log(f(42));
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("arguments in default param: declaration precedes defaults in output (#680)", function()
+  local code = transpile_ok("function f(x = arguments[0]) { return x; }")
+  local fn_pos = code:find("f = _ljs_ctor")
+  assert(fn_pos, "expected function definition")
+  local fn_body = code:sub(fn_pos)
+  local decl_pos = fn_body:find("local arguments = _ljs_arguments")
+  local default_pos = fn_body:find("_ljs_is_undef")
+  assert(decl_pos, "expected arguments declaration")
+  assert(default_pos, "expected default-value guard")
+  assert(decl_pos < default_pos, "arguments declaration must precede default-value guards")
+end)
+
+test("arguments in destructuring default triggers arguments binding (#680)", function()
+  local out = run_js([[
+    function f({ x = arguments[0] }) { return x; }
+    console.log(f({}));
+  ]])
+  assert_eq(out, "{}\n")
+end)
+
+-- ============================================================================
+-- arguments with destructuring params (#684)
+-- ============================================================================
+
+test("arguments[0] with destructuring param contains actual arg (#684)", function()
+  local out = run_js([[
+    function f({ x }) { return arguments[0]; }
+    console.log(typeof f({}));
+  ]])
+  assert_eq(out, "object\n")
+end)
+
+test("arguments.length with destructuring param (#684)", function()
+  local out = run_js([[
+    function f({ x }) { return arguments.length; }
+    console.log(f({}));
+  ]])
+  assert_eq(out, "1\n")
+end)
+
+test("arguments[1] with destructuring and extra args (#684)", function()
+  local out = run_js([[
+    function f({ x }, y) { return arguments[1]; }
+    console.log(f({}, 42));
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("arguments default value sees correct arg with destructuring (#684)", function()
+  local out = run_js([[
+    function f({ x = arguments[0] }) { return x; }
+    console.log(f(42));
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+-- ============================================================================
 -- for-of/for-in with bare destructuring left-hand side (#440)
 -- ============================================================================
 
@@ -599,4 +670,63 @@ test("for with conditional break integration (#562)", function()
     }
   ]])
   assert_eq(out, "0\n1\n2\n3\n4\n5\n")
+end)
+
+-- ============================================================================
+-- Bare function declarations in if consequent/alternate (#701)
+-- Per Annex B.3.3, bare fn decls are wrapped in a synthetic BlockStatement.
+-- ============================================================================
+
+test("bare fn decl in if consequent is block-scoped (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (true) function foo() { return 42; }
+      return foo();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("bare fn decl in if alternate is block-scoped (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (false) x(); else function bar() { return 7; }
+      return bar();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "7\n")
+end)
+
+test("bare fn decl in both consequent and alternate (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (true) function foo() { return 1; } else function bar() { return 2; }
+      return foo();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "1\n")
+end)
+
+test("bare fn decl in if consequent does not leak hoist to outer scope (#701)", function()
+  local code = transpile_ok([[
+    function outer() {
+      if (true) function inner() { return 1; }
+      return inner();
+    }
+  ]])
+  assert(code:find("local inner", 1, true), "expected local inner in function scope")
+end)
+
+test("bare fn decl in if(false) alternate is accessible (#701)", function()
+  local out = run_js([[
+    function outer() {
+      if (false) function foo() { return 1; } else function bar() { return 99; }
+      return bar();
+    }
+    console.log(outer());
+  ]])
+  assert_eq(out, "99\n")
 end)

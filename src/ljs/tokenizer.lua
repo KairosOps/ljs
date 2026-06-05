@@ -15,6 +15,28 @@ local M = {}
 local utf8 = require("ljs.utf8")
 
 local codepoint_to_utf8 = utf8.codepoint_to_utf8
+local utf8_decode = utf8.decode
+
+local UNICODE_WS = {
+  [0x00A0] = true,
+  [0x1680] = true,
+  [0x180E] = true,
+  [0x2000] = true,
+  [0x2001] = true,
+  [0x2002] = true,
+  [0x2003] = true,
+  [0x2004] = true,
+  [0x2005] = true,
+  [0x2006] = true,
+  [0x2007] = true,
+  [0x2008] = true,
+  [0x2009] = true,
+  [0x200A] = true,
+  [0x202F] = true,
+  [0x205F] = true,
+  [0x3000] = true,
+  [0xFEFF] = true,
+}
 
 -- ============================================================================
 -- TOKEN TYPES
@@ -368,7 +390,17 @@ local function tokenize(source)
       if c:match("%s") then
         advance()
       else
-        break
+        local b = source:byte(pos)
+        if b and b >= 0xC0 then
+          local cp, byte_len = utf8_decode(source, pos)
+          if cp and UNICODE_WS[cp] then
+            advance(byte_len)
+          else
+            break
+          end
+        else
+          break
+        end
       end
     end
   end
@@ -664,6 +696,7 @@ local function tokenize(source)
       local quote = c
       local start_pos = pos
       local start_col = col
+      local start_line = line
       advance()
       local chars = {}
       local escaped = false
@@ -671,13 +704,22 @@ local function tokenize(source)
       while current() do
         local ch = current()
         if escaped then
-          local decoded, err = decode_escape(ch, "string")
-          if not decoded then
-            return nil, err
-          end
-          table.insert(chars, decoded)
           escaped = false
-          advance()
+          if ch == "\n" then
+            advance()
+          elseif ch == "\r" then
+            advance()
+            if current() == "\n" then
+              advance()
+            end
+          else
+            local decoded, err = decode_escape(ch, "string")
+            if not decoded then
+              return nil, err
+            end
+            table.insert(chars, decoded)
+            advance()
+          end
         elseif ch == "\\" then
           escaped = true
           advance()
@@ -696,7 +738,7 @@ local function tokenize(source)
         return nil, make_parse_error("Unterminated string literal", line, start_col)
       end
       local str = table.concat(chars, "")
-      table.insert(tokens, make_token(TOKEN.STRING, str, line, start_col))
+      table.insert(tokens, make_token(TOKEN.STRING, str, start_line, start_col))
     elseif c == "`" then
       local start_col = col
       advance()

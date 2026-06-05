@@ -4,6 +4,7 @@
 
 local NaN = (0 / 0)
 local Infinity = math.huge
+local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
 local isNaN = _ljs_fn(function(_ljs_this, x)
@@ -151,6 +152,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_object_prototype = _ljs_object_prototype,
     _ljs_function_prototype = _ljs_function_prototype,
     _ljs_is_undef = _ljs_is_undef,
+    _ljs_ref = _ljs_ref,
     _ljs_is_nilish = _ljs_is_nilish,
     _ljs_type_error = _ljs_type_error,
     _ljs_range_error = _ljs_range_error,
@@ -162,6 +164,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_neg = _ljs_neg,
     _ljs_to_boolean = _ljs_to_boolean,
     _ljs_fn = _ljs_fn,
+    _ljs_arrow_fn = _ljs_arrow_fn,
     _ljs_to_object = _ljs_to_object,
     _ljs_iter_string = _ljs_iter_string,
     _ljs_tostring = _ljs_tostring,
@@ -184,6 +187,8 @@ _ljs_populate_dynamic_env = function()
     _ljs_value_repr = _ljs_value_repr,
     _ljs_call = _ljs_call,
     _ljs_call_member = _ljs_call_member,
+    _ljs_global = _ljs_global,
+    _ljs_bind_this = _ljs_bind_this,
     _ljs_get_proto = _ljs_get_proto,
     _ljs_set_proto = _ljs_set_proto,
     _ljs_object = _ljs_object,
@@ -224,6 +229,7 @@ _ljs_populate_dynamic_env = function()
     String = String,
     Boolean = Boolean,
     Error = Error,
+    Date = Date,
     parseFloat = parseFloat,
     parseInt = parseInt,
     isNaN = isNaN,
@@ -231,6 +237,7 @@ _ljs_populate_dynamic_env = function()
     NaN = NaN,
     Infinity = Infinity,
     undefined = _ljs_undefined,
+    globalThis = _ljs_global,
     null = _ljs_null,
   }, { __index = _G })
 end

@@ -168,6 +168,45 @@ test("tokenize escape \\u{X...} emoji", function()
   assert_tok('"\\u{1F600}"', 1, "String", "\xF0\x9F\x98\x80")
 end)
 
+test("line continuation \\ + LF in double-quoted string", function()
+  assert_tok('"use str\\\nict"', 1, "String", "use strict")
+end)
+
+test("line continuation \\ + LF in single-quoted string", function()
+  assert_tok("'use str\\\nict'", 1, "String", "use strict")
+end)
+
+test("line continuation \\ + CR in string", function()
+  assert_tok('"abc\\\rdef"', 1, "String", "abcdef")
+end)
+
+test("line continuation \\ + CRLF in string", function()
+  assert_tok('"abc\\\r\ndef"', 1, "String", "abcdef")
+end)
+
+test("line continuation at start of string", function()
+  assert_tok('"\\\nhello"', 1, "String", "hello")
+end)
+
+test("line continuation at end of string", function()
+  assert_tok('"hello\\\n"', 1, "String", "hello")
+end)
+
+test("multiple line continuations", function()
+  assert_tok('"a\\\nb\\\nc"', 1, "String", "abc")
+end)
+
+test("line continuation does not affect line tracking", function()
+  local tokens, err = parser.tokenize('"\\\nx" + y')
+  assert(tokens ~= nil, "expected tokenization to succeed: " .. tostring(err))
+  assert_eq(tokens[1].type, "String", "first token type")
+  assert_eq(tokens[1].value, "x", "first token value")
+  assert_eq(tokens[1].line, 1, "string token line")
+  assert_eq(tokens[2].type, "+", "plus token type")
+  assert_eq(tokens[3].type, "Identifier", "y token type")
+  assert_eq(tokens[3].line, 2, "y token line after line continuation")
+end)
+
 test("tokenize true", function()
   assert_tok("true", 1, "Boolean", true)
 end)
@@ -971,4 +1010,62 @@ end)
 
 test("tokenize: incomplete \\u escape in identifier", function()
   assert_tokenize_fail("var \\u00;", "unicode")
+end)
+
+-- ============================================================================
+-- UNICODE WHITESPACE (ECMA-262 §12 WhiteSpace)
+-- ECMA-262 defines WhiteSpace as: TAB, VT, FF, ZWNBSP (U+FEFF), and any
+-- code point in Unicode category Zs (Space_Separator). U+180E (Mongolian
+-- Vowel Separator) was reclassified from Cf to Zs in Unicode 6.3.
+-- ============================================================================
+
+test("tokenize: U+180E (Mongolian Vowel Separator) as whitespace in comment", function()
+  local tokens = parser.tokenize("//\xE1\xA0\x8E\n42")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Number")
+  assert_eq(tokens[1].value, 42)
+end)
+
+test("tokenize: U+180E as whitespace between tokens", function()
+  local tokens = parser.tokenize("var\xE1\xA0\x8Ex = 1")
+  assert(tokens)
+  assert_eq(tokens[1].type, "var")
+  assert_eq(tokens[2].type, "Identifier")
+  assert_eq(tokens[2].value, "x")
+end)
+
+test("tokenize: U+00A0 (NO-BREAK SPACE) as whitespace", function()
+  local tokens = parser.tokenize("a\xC2\xA0+ b")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Identifier")
+  assert_eq(tokens[1].value, "a")
+  assert_eq(tokens[2].type, "+")
+end)
+
+test("tokenize: U+FEFF (BOM/ZWNBSP) as whitespace", function()
+  local tokens = parser.tokenize("\xEF\xBB\xBFvar x = 1")
+  assert(tokens)
+  assert_eq(tokens[1].type, "var")
+end)
+
+test("tokenize: U+3000 (IDEOGRAPHIC SPACE) as whitespace", function()
+  local tokens = parser.tokenize("x\xE3\x80\x80= 1")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Identifier")
+  assert_eq(tokens[1].value, "x")
+  assert_eq(tokens[2].type, "=")
+end)
+
+test("tokenize: U+2009 (THIN SPACE) as whitespace", function()
+  local tokens = parser.tokenize("1\xE2\x80\x89+ 2")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Number")
+  assert_eq(tokens[2].type, "+")
+end)
+
+test("tokenize: multiple Unicode whitespace characters", function()
+  local tokens = parser.tokenize("\xEF\xBB\xBF\xC2\xA0\xE1\xA0\x8E42")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Number")
+  assert_eq(tokens[1].value, 42)
 end)

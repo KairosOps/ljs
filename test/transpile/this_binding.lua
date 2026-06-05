@@ -88,13 +88,13 @@ test("this in method with params", function()
   assert_eq(output:gsub("%s+", ""), "15")
 end)
 
-test("direct call this is undefined (nil)", function()
+test("direct call this is global object (sloppy mode)", function()
   local output = run_js([[
     function getThis() { return this; }
     let t = getThis();
     console.log(t === undefined);
   ]])
-  assert_eq(output:gsub("%s+", ""), "true")
+  assert_eq(output:gsub("%s+", ""), "false")
 end)
 
 test("arrow function captures lexical this", function()
@@ -152,4 +152,68 @@ test("this in nested object method binds to inner object", function()
     console.log(obj.inner.get());
   ]])
   assert_eq(output:gsub("%s+", ""), "99")
+end)
+
+-- ============================================================================
+-- Optimization: skip _ljs_arrow_this when this is unused
+-- ============================================================================
+
+test("function without this does not emit _ljs_arrow_this", function()
+  local code = transpile_ok("function f(x) { return x; }")
+  assert(not code:find("_ljs_arrow_this = _ljs_bind_this"), "expected no _ljs_arrow_this binding")
+end)
+
+test("function with this emits _ljs_arrow_this", function()
+  local code = transpile_ok("function f(x) { this.x = x; }")
+  assert(code:find("_ljs_arrow_this = _ljs_bind_this"), "expected _ljs_arrow_this binding")
+end)
+
+test("arrow function without this does not emit _ljs_arrow_this", function()
+  local code = transpile_ok("let f = (x) => x;")
+  assert(not code:find("local _ljs_arrow_this = _ljs_arrow_this"), "expected no _ljs_arrow_this")
+end)
+
+test("arrow function with this emits _ljs_arrow_this", function()
+  local code = transpile_ok("let f = () => this.x;")
+  assert(code:find("local _ljs_arrow_this = _ljs_arrow_this"), "expected _ljs_arrow_this")
+end)
+
+test("nested arrow inherits this: outer has binding, inner has closure", function()
+  local code = transpile_ok("function f() { return () => this.x; }")
+  assert(code:find("_ljs_arrow_this = _ljs_bind_this"), "outer should bind this")
+  assert(code:find("local _ljs_arrow_this = _ljs_arrow_this"), "inner should capture")
+end)
+
+test("nested regular function does not propagate this to outer", function()
+  local code = transpile_ok("function f() { function g() { this.y = 1; } return g; }")
+  local _, n_bind = code:gsub("_ljs_arrow_this = _ljs_bind_this", "")
+  assert_eq(n_bind, 1)
+end)
+
+test("super in constructor still emits _ljs_arrow_this", function()
+  local code = transpile_ok("class Foo extends Bar { constructor() { super() } }")
+  assert(code:find("_ljs_arrow_this = _ljs_this"), "constructor with super needs this")
+end)
+
+test("function with this in default param emits _ljs_arrow_this", function()
+  local code = transpile_ok("function f(x) { return x; }")
+  assert(not code:find("_ljs_arrow_this = _ljs_bind_this"), "expected no binding without this")
+  local code2 = transpile_ok("function f(x = this.y) { return x; }")
+  assert(code2:find("_ljs_arrow_this = _ljs_bind_this"), "expected binding with this in default")
+end)
+
+test("arrow with this in default param emits _ljs_arrow_this", function()
+  local code = transpile_ok("let f = (x = this.y) => x;")
+  assert(
+    code:find("local _ljs_arrow_this = _ljs_arrow_this"),
+    "expected binding with this in default"
+  )
+end)
+
+test("destructuring default with this emits _ljs_arrow_this", function()
+  local code = transpile_ok("function f({ x = this.y }) { return x; }")
+  assert(
+    code:find("_ljs_arrow_this = _ljs_bind_this"),
+    "expected binding with this in destructuring default"
+  )
 end)

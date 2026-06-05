@@ -583,3 +583,58 @@ test("continue label on same line still consumes label", function()
   assert_eq(block[1].label, "label1")
   ---@diagnostic enable: need-check-nil
 end)
+
+-- ============================================================================
+-- ASI: missing semicolons without LineTerminator
+-- ECMA-262 §12.10.1 rule 1: semicolon is NOT inserted when the offending
+-- token is on the same line as the previous token (and is not } or EOF).
+-- ============================================================================
+
+test("expression statement missing semicolons on same line is error: {1 2} 3", function()
+  check_parse_err("{1 2} 3", "Unexpected", 1, 4, "{1 2} 3")
+end)
+
+test("expression statement missing semicolon on same line is error: 1 2", function()
+  check_parse_err("1 2", "Unexpected", 1, 3, "1 2")
+end)
+
+test("return expression missing semicolon on same line is error", function()
+  check_parse_err("function f() { return 1 2 }", "Unexpected", 1, 25, "return 1 2")
+end)
+
+test("throw expression missing semicolon on same line is error", function()
+  check_parse_err("{ throw 1 2 }", "Unexpected", 1, 11, "throw 1 2")
+end)
+
+test("expression statement with newline between tokens is valid ASI", function()
+  local ast = parser.parse("{1\n2} 3")
+  assert(ast ~= nil, "{1\\n2} 3 should parse via ASI")
+end)
+
+test("expression statement before closing brace is valid ASI", function()
+  local ast = parser.parse("{1}")
+  assert(ast ~= nil, "{1} should parse via ASI (rule 1: offending token is })")
+end)
+
+test("expression statement at EOF is valid ASI", function()
+  local ast = parser.parse("1")
+  assert(ast ~= nil, "1 should parse via ASI (rule 2: end of input)")
+end)
+
+-- ============================================================================
+-- ASI: break/continue/do-while must use consume_asi_semicolon
+-- break/continue with a non-semicolon, non-}, non-EOF token on the same line
+-- must be a SyntaxError per ECMA-262 §12.10.1.
+-- ============================================================================
+
+test("break followed by token on same line is SyntaxError", function()
+  check_parse_err("while(1) { break 1 }", "Unexpected", 1, 18, "break 1")
+end)
+
+test("continue followed by token on same line is SyntaxError", function()
+  check_parse_err("while(1) { continue 1 }", "Unexpected", 1, 21, "continue 1")
+end)
+
+test("do-while followed by token on same line after closing paren is SyntaxError", function()
+  check_parse_err("do {} while(0) 1", "Unexpected", 1, 16, "do-while trailing token")
+end)

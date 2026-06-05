@@ -25,9 +25,11 @@ import runtimeHelpersPrototypeSource from "@ljs/src/ljs/runtime/helpers/prototyp
 import runtimeHelpersSuperSource from "@ljs/src/ljs/runtime/helpers/super.lua?raw";
 import runtimeHelpersToPrimitiveSource from "@ljs/src/ljs/runtime/helpers/to_primitive.lua?raw";
 import runtimeHelpersTypeCheckSource from "@ljs/src/ljs/runtime/helpers/type_check.lua?raw";
+import runtimeHelpersStackSource from "@ljs/src/ljs/runtime/helpers/stack.lua?raw";
 import runtimeBooleanSource from "@ljs/src/ljs/runtime/boolean.lua?raw";
 import runtimeConsoleSource from "@ljs/src/ljs/runtime/console.lua?raw";
 import runtimeErrorSource from "@ljs/src/ljs/runtime/error.lua?raw";
+import runtimeDateSource from "@ljs/src/ljs/runtime/date.lua?raw";
 import runtimeFunctionSource from "@ljs/src/ljs/runtime/function.lua?raw";
 import runtimeGlobalsSource from "@ljs/src/ljs/runtime/globals.lua?raw";
 import runtimeJsonSource from "@ljs/src/ljs/runtime/json.lua?raw";
@@ -109,9 +111,11 @@ export class WasmoonAdapter implements LuaVM {
       "ljs/runtime/helpers/type_check.lua",
       runtimeHelpersTypeCheckSource,
     );
+    await this.factory.mountFile("ljs/runtime/helpers/stack.lua", runtimeHelpersStackSource);
     await this.factory.mountFile("ljs/runtime/boolean.lua", runtimeBooleanSource);
     await this.factory.mountFile("ljs/runtime/console.lua", runtimeConsoleSource);
     await this.factory.mountFile("ljs/runtime/error.lua", runtimeErrorSource);
+    await this.factory.mountFile("ljs/runtime/date.lua", runtimeDateSource);
     await this.factory.mountFile("ljs/runtime/function.lua", runtimeFunctionSource);
     await this.factory.mountFile("ljs/runtime/globals.lua", runtimeGlobalsSource);
     await this.factory.mountFile("ljs/runtime/json.lua", runtimeJsonSource);

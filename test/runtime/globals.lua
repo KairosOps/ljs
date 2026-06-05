@@ -497,3 +497,19 @@ test("parseFloat('abc') is NaN", function()
   local r = eval_js("parseFloat('abc')")
   assert(r ~= r, "parseFloat('abc') should be NaN")
 end)
+
+-- ============================================================================
+-- globalThis
+-- ============================================================================
+
+test("typeof globalThis is 'object'", function()
+  assert_eq(eval_js("typeof globalThis"), "object")
+end)
+
+test("globalThis is the same object as sloppy-mode this", function()
+  assert_eq(eval_js("globalThis === (function() { return this; })()"), true)
+end)
+
+test("globalThis is the same object as .call(null) this", function()
+  assert_eq(eval_js("globalThis === (function() { return this; }).call(null)"), true)
+end)
