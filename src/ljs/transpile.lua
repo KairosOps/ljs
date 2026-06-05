@@ -129,6 +129,55 @@ local function fwd_set(ctx, name, kind)
   end
 end
 
+local function fwd_is_hoisted_var(ctx, name)
+  for i = #ctx.fwd - 1, 1, -1 do
+    local v = ctx.fwd[i][name]
+    if v == "__hoisted_var" then
+      return true
+    end
+    if v then
+      return false
+    end
+  end
+  return false
+end
+
+local function resolve_var_fwd(ctx, name, kind)
+  local existing
+  local is_fwd
+  if kind == "var" then
+    local cur = fwd_check(ctx, name)
+    if cur then
+      if cur == "let" or cur == "const" or cur == "immutable_fn" then
+        error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
+      end
+      is_fwd = cur ~= "var"
+      existing = cur
+      fwd_set(ctx, name, kind)
+    else
+      existing = fwd_check_deep(ctx, name)
+      is_fwd = existing ~= nil
+      if is_fwd then
+        fwd_set(ctx, name, kind)
+      else
+        fwd_declare(ctx, name, kind)
+      end
+    end
+  else
+    existing = fwd_check(ctx, name)
+    is_fwd = existing == "__fwd_func" or existing == "__fwd_var" or existing == "__hoisted_var"
+    if is_fwd then
+      if existing == "__fwd_func" and (kind == "let" or kind == "const") then
+        error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
+      end
+      fwd_set(ctx, name, kind)
+    else
+      fwd_declare(ctx, name, kind)
+    end
+  end
+  return is_fwd, existing
+end
+
 local function scope_resolve(ctx, node, name)
   local scope = ctx.scope_map[node]
   if not scope then
@@ -244,6 +293,75 @@ local function collect_hoisted_fn_names(body_node, out)
     end
   elseif body_node.type == "LabelledStatement" then
     collect_hoisted_fn_names(body_node.body, out)
+  end
+end
+
+local function collect_hoisted_var_names(body_node, out)
+  if not body_node or type(body_node) ~= "table" then
+    return
+  end
+  local function add_var_decl(stmt)
+    local names = {}
+    for _, decl in ipairs(stmt.declarations) do
+      extract_binding_names(decl.name, names)
+    end
+    for _, n in ipairs(names) do
+      out[n] = true
+    end
+  end
+  if body_node.type == "BlockStatement" then
+    for _, stmt in ipairs(body_node.body) do
+      if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind == "var" then
+        add_var_decl(stmt)
+      else
+        collect_hoisted_var_names(stmt, out)
+      end
+    end
+  elseif body_node.type == "IfStatement" then
+    collect_hoisted_var_names(body_node.consequent, out)
+    if body_node.alternate then
+      collect_hoisted_var_names(body_node.alternate, out)
+    end
+  elseif body_node.type == "WhileStatement" or body_node.type == "DoWhileStatement" then
+    collect_hoisted_var_names(body_node.body, out)
+  elseif body_node.type == "ForStatement" then
+    if
+      body_node.init
+      and body_node.init.type == ast.TYPE_VARIABLE_DECLARATION
+      and body_node.init.kind == "var"
+    then
+      add_var_decl(body_node.init)
+    end
+    collect_hoisted_var_names(body_node.body, out)
+  elseif body_node.type == "ForOfStatement" or body_node.type == "ForInStatement" then
+    if
+      body_node.left
+      and body_node.left.type == ast.TYPE_VARIABLE_DECLARATION
+      and body_node.left.kind == "var"
+    then
+      add_var_decl(body_node.left)
+    end
+    collect_hoisted_var_names(body_node.body, out)
+  elseif body_node.type == "SwitchStatement" then
+    for _, case in ipairs(body_node.cases) do
+      for _, stmt in ipairs(case.consequent) do
+        if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind == "var" then
+          add_var_decl(stmt)
+        else
+          collect_hoisted_var_names(stmt, out)
+        end
+      end
+    end
+  elseif body_node.type == "TryStatement" then
+    collect_hoisted_var_names(body_node.block, out)
+    if body_node.handler then
+      collect_hoisted_var_names(body_node.handler.body, out)
+    end
+    if body_node.finalizer then
+      collect_hoisted_var_names(body_node.finalizer, out)
+    end
+  elseif body_node.type == "LabelledStatement" then
+    collect_hoisted_var_names(body_node.body, out)
   end
 end
 
@@ -483,6 +601,39 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       fwd_declare(ctx, name, "__hoisted_func")
     end
   end
+  local hoisted_vars = {}
+  if fn_node.body and fn_node.body.body then
+    for _, stmt in ipairs(fn_node.body.body) do
+      if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind == "var" then
+        -- skip: already handled by emit_body
+      elseif stmt.type == ast.TYPE_FOR_STATEMENT then
+        collect_hoisted_var_names(stmt.body, hoisted_vars)
+      elseif stmt.type == ast.TYPE_FOR_OF_STATEMENT or stmt.type == ast.TYPE_FOR_IN_STATEMENT then
+        collect_hoisted_var_names(stmt, hoisted_vars)
+      elseif stmt.type == ast.TYPE_WHILE_STATEMENT or stmt.type == ast.TYPE_DO_WHILE_STATEMENT then
+        collect_hoisted_var_names(stmt.body, hoisted_vars)
+      else
+        collect_hoisted_var_names(stmt, hoisted_vars)
+      end
+    end
+  end
+  for _, p in ipairs(fn_node.params) do
+    local pn = param_name(p)
+    if pn then
+      hoisted_vars[pn] = nil
+    end
+  end
+  if fn_node.name then
+    hoisted_vars[fn_node.name] = nil
+  end
+  if hoisted_fns then
+    for name in pairs(hoisted_fns) do
+      hoisted_vars[name] = nil
+    end
+  end
+  for name in pairs(hoisted_vars) do
+    fwd_declare(ctx, name, "__hoisted_var")
+  end
   local body = emit_block_body(fn_node.body, indent, ctx)
   local preamble = ""
   if fn_node.name and callee_ref then
@@ -629,6 +780,22 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
+  do
+    local hvnames = {}
+    for name in pairs(hoisted_vars) do
+      hvnames[#hvnames + 1] = cg.mangle_ident(name)
+    end
+    if #hvnames > 0 then
+      table.sort(hvnames)
+      local hvdecl = cg.local_decl(table.concat(hvnames, ", "), nil, fn_indent)
+      local prev = parts[#parts]
+      if prev then
+        parts[#parts + 1] = maybe_insert_semi(prev, hvdecl, fn_indent)
+      else
+        parts[#parts + 1] = hvdecl
+      end
+    end
+  end
   if #body > 0 then
     local prev = table.concat(parts)
     if #prev > 0 then
@@ -690,6 +857,23 @@ end
 
 gen.Program = function(node, indent, ctx)
   fwd_push(ctx)
+  local hoisted_vars = {}
+  for _, stmt in ipairs(node.body) do
+    if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind == "var" then
+      -- skip: already handled by emit_body
+    elseif stmt.type == ast.TYPE_FOR_STATEMENT then
+      collect_hoisted_var_names(stmt.body, hoisted_vars)
+    elseif stmt.type == ast.TYPE_FOR_OF_STATEMENT or stmt.type == ast.TYPE_FOR_IN_STATEMENT then
+      collect_hoisted_var_names(stmt, hoisted_vars)
+    elseif stmt.type == ast.TYPE_WHILE_STATEMENT or stmt.type == ast.TYPE_DO_WHILE_STATEMENT then
+      collect_hoisted_var_names(stmt.body, hoisted_vars)
+    else
+      collect_hoisted_var_names(stmt, hoisted_vars)
+    end
+  end
+  for name in pairs(hoisted_vars) do
+    fwd_declare(ctx, name, "__hoisted_var")
+  end
   local body = node.body
 
   -- In eval mode the last expression is returned as the program's value.
@@ -706,6 +890,16 @@ gen.Program = function(node, indent, ctx)
   end
 
   local code = emit_body(body, indent, ctx)
+  do
+    local hvnames = {}
+    for name in pairs(hoisted_vars) do
+      hvnames[#hvnames + 1] = cg.mangle_ident(name)
+    end
+    if #hvnames > 0 then
+      table.sort(hvnames)
+      code = cg.local_decl(table.concat(hvnames, ", "), nil, indent) .. code
+    end
+  end
   fwd_pop(ctx)
   return code
 end
@@ -830,37 +1024,40 @@ end
 
 local function emit_binding(target, access, indent, ctx, out, kind)
   if target.type == ast.TYPE_IDENTIFIER then
-    local existing = fwd_check(ctx, target.name)
-    local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
+    local is_fwd = resolve_var_fwd(ctx, target.name, kind)
     if is_fwd then
-      if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-        error("SyntaxError: Identifier '" .. target.name .. "' has already been declared", 0)
-      end
-      fwd_set(ctx, target.name, kind)
+      out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
     else
-      fwd_declare(ctx, target.name, kind)
+      out[#out + 1] = cg.local_decl(target.name, access, indent)
     end
-    out[#out + 1] = cg.local_decl(target.name, access, indent)
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
     local default_expr = emit(target.right, indent, ctx)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
-      local existing = fwd_check(ctx, inner.name)
-      local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
-      if is_fwd then
-        if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-          error("SyntaxError: Identifier '" .. inner.name .. "' has already been declared", 0)
-        end
-        fwd_set(ctx, inner.name, kind)
-      else
-        fwd_declare(ctx, inner.name, kind)
-      end
+      local _ = resolve_var_fwd(ctx, inner.name, kind)
     else
       var_name = fresh_tmp()
     end
-    out[#out + 1] = cg.local_decl(var_name, access, indent)
+    if inner.type == ast.TYPE_IDENTIFIER then
+      local iis_fwd
+      if kind == "var" then
+        iis_fwd = fwd_check_deep(ctx, inner.name) ~= nil
+      else
+        local iexisting = fwd_check(ctx, inner.name)
+        iis_fwd = iexisting == "__fwd_func"
+          or iexisting == "__fwd_var"
+          or iexisting == "__hoisted_var"
+      end
+      if iis_fwd then
+        out[#out + 1] = cg.expr_stmt(cg.binop("=", var_name, access), indent)
+      else
+        out[#out + 1] = cg.local_decl(var_name, access, indent)
+      end
+    else
+      out[#out + 1] = cg.local_decl(var_name, access, indent)
+    end
     out[#out + 1] = cg.if_stmt(
       "_ljs_is_undef(" .. var_name .. ")",
       cg.expr_stmt(cg.binop("=", var_name, default_expr), indent + 1),
@@ -886,16 +1083,7 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
     for _, prop_node in ipairs(pattern.properties) do
       if prop_node.type == ast.TYPE_REST_ELEMENT then
         local rest_name = prop_node.argument.name
-        local existing = fwd_check(ctx, rest_name)
-        local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
-        if is_fwd then
-          if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-            error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
-          end
-          fwd_set(ctx, rest_name, kind)
-        else
-          fwd_declare(ctx, rest_name, kind)
-        end
+        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
         local collected = {}
         for _, p in ipairs(pattern.properties) do
           if p.type == ast.TYPE_PROPERTY then
@@ -905,7 +1093,12 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
           end
         end
         local keys_expr = cg.array(collected)
-        out[#out + 1] = cg.local_decl(rest_name, cg.call("_ljs_rest", { boxed, keys_expr }), indent)
+        local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
+        if is_fwd then
+          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+        else
+          out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+        end
       else
         local key_str
         if prop_node.key.type == ast.TYPE_IDENTIFIER then
@@ -926,25 +1119,17 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
         local rest_name = elem.argument.name
-        local existing = fwd_check(ctx, rest_name)
-        local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
+        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+        local rest_val = cg.iife({
+          cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
+          "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
+          cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
+        })
         if is_fwd then
-          if existing == "__fwd_func" and (kind == "let" or kind == "const") then
-            error("SyntaxError: Identifier '" .. rest_name .. "' has already been declared", 0)
-          end
-          fwd_set(ctx, rest_name, kind)
+          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
         else
-          fwd_declare(ctx, rest_name, kind)
+          out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
         end
-        out[#out + 1] = cg.local_decl(
-          rest_name,
-          cg.iife({
-            cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
-            "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
-            cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
-          }),
-          indent
-        )
       else
         local access = cg.member_index(rhs, tostring(i))
         emit_binding(elem, access, indent, ctx, out, kind)
@@ -1093,6 +1278,7 @@ local function compute_for_loop_prefix(
   indent,
   ctx
 )
+  local is_var = node.left.type == ast.TYPE_VARIABLE_DECLARATION and node.left.kind == "var"
   local prefix
   if pattern_lhs then
     local val_tmp = fresh_tmp()
@@ -1101,13 +1287,39 @@ local function compute_for_loop_prefix(
     if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
       local names = extract_binding_names(decl_name)
       if #names > 0 then
-        out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+        if is_var then
+          local hoisted = {}
+          local fresh = {}
+          for _, n in ipairs(names) do
+            if fwd_is_hoisted_var(ctx, n) then
+              hoisted[#hoisted + 1] = n
+            else
+              fresh[#fresh + 1] = n
+            end
+          end
+          if #fresh > 0 then
+            out[#out + 1] = cg.local_decl(cg.join(fresh), nil, indent + 1)
+          end
+          for _, n in ipairs(hoisted) do
+            out[#out + 1] =
+              cg.expr_stmt(cg.binop("=", cg.mangle_ident(n), "_ljs_undefined"), indent + 1)
+          end
+        else
+          out[#out + 1] = cg.local_decl(cg.join(names), nil, indent + 1)
+        end
       end
     end
     emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
     prefix = table.concat(out)
   else
-    prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    if is_var and fwd_is_hoisted_var(ctx, var_name) then
+      prefix = cg.expr_stmt(
+        cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
+        indent + 1
+      )
+    else
+      prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
+    end
   end
   return prefix
 end
@@ -1127,16 +1339,7 @@ gen.VariableDeclaration = function(node, indent, ctx)
         emit_destructure(decl.name, tmp, indent, ctx, out, node.kind)
       end
     else
-      local existing = fwd_check(ctx, decl.name.name)
-      local is_fwd = existing == "__fwd_func" or existing == "__fwd_var"
-      if is_fwd then
-        if existing == "__fwd_func" and (node.kind == "let" or node.kind == "const") then
-          error("SyntaxError: Identifier '" .. decl.name.name .. "' has already been declared", 0)
-        end
-        fwd_set(ctx, decl.name.name, node.kind)
-      else
-        fwd_declare(ctx, decl.name.name, node.kind)
-      end
+      local is_fwd = resolve_var_fwd(ctx, decl.name.name, node.kind)
       local init = decl.init
       if not init then
         if is_fwd then
