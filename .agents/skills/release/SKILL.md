@@ -26,12 +26,7 @@ Run these **before** starting any release work. **If any check fails, immediatel
 
 ## Draft release notes
 
-1. Run `git log v<PREV>..HEAD --oneline` to collect changes
-2. Categorize commits into: **features**, **spec compliance fixes**, **performance**, **infrastructure**
-3. Group features by subsystem (e.g. Runtime, Scoping, Object, Array, Number, Console)
-4. Get commit/PR counts: `git log v<PREV>..HEAD --oneline | wc -l`
-5. Get test count from `make test` output
-6. **Present draft to user for approval before proceeding**
+**Load the `release-notes` skill** and follow its instructions. It defines the audience, voice, format, and rules for writing user-facing notes. Present draft to user for approval before proceeding.
 
 ## Release procedure
 
@@ -99,4 +94,4 @@ Then reset main: `git checkout main && git reset --hard origin/main`
 - Do NOT upload to LuaRocks (not configured)
 - Do NOT attach rockspec to the GitHub release
 - If wasmoon adapter or rockspec is missing modules, fix on develop first and commit before the merge
-- Follow the release notes format from v0.2.0 and v0.3.0 for consistency
+- Follow the release notes skill for note formatting
