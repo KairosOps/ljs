@@ -9,7 +9,9 @@ local function transpile_js(js)
   if not ast then
     error("parse failed: " .. tostring(err))
   end
-  local code, err2 = transpile.transpile(ast)
+  local code, err2 = transpile.transpile(ast, {
+    semantic_config = { mode = "runtime" },
+  })
   if not code then
     error("transpile failed: " .. tostring(err2))
   end

@@ -31,6 +31,7 @@ local analysis = require("ljs.analysis")
 
 local has_continue = analysis.has_continue
 local has_continue_for = analysis.has_continue_for
+local DEFAULT_GLOBALS = analysis.DEFAULT_GLOBALS
 local body_ends_unconditionally = analysis.body_ends_unconditionally
 local extract_binding_names = scope_mod.extract_binding_names
 local detect_control_flow = analysis.detect_control_flow
@@ -931,8 +932,16 @@ gen.UndefinedLiteral = function()
   return "_ljs_undefined"
 end
 
-gen.Identifier = function(node)
-  return cg.ident(node.name)
+gen.Identifier = function(node, indent, ctx)
+  if ctx.no_ref_check or not ctx.runtime_ref_check then
+    return cg.ident(node.name)
+  end
+  local name = node.name
+  local binding = scope_resolve(ctx, node, name)
+  if binding or DEFAULT_GLOBALS[name] then
+    return cg.ident(name)
+  end
+  return cg.call("_ljs_ref", { cg.string(name), cg.ident(name) })
 end
 
 gen.TemplateLiteral = function(node, indent, ctx)
@@ -1991,6 +2000,12 @@ local function emit_compound_expr(node, indent, ctx)
   local refs = { build_member_ref(lhs, indent, ctx) }
   local inner_ref = refs[#refs]
   local inner_val = ref_lhs(inner_ref)
+  if inner_ref.name then
+    local binding = scope_resolve(ctx, lhs, inner_ref.name)
+    if not binding and not DEFAULT_GLOBALS[inner_ref.name] then
+      inner_val = cg.call("_ljs_ref", { cg.string(inner_ref.name), inner_val })
+    end
+  end
   local right_val
   if
     node.right.type == ast.TYPE_BINARY_EXPRESSION
@@ -2130,7 +2145,8 @@ gen.BinaryExpression = function(node, indent, ctx)
     end
   end
   local ident_can_assign = true
-  if node.left.type == ast.TYPE_IDENTIFIER then
+  local ident_lhs = node.left.type == ast.TYPE_IDENTIFIER
+  if ident_lhs then
     if op == "=" or COMPOUND_OPS[op] or op == "%=" then
       ident_can_assign = check_assign(ctx, node.left, node.left.name)
     end
@@ -2149,7 +2165,16 @@ gen.BinaryExpression = function(node, indent, ctx)
     expr_ctx[k] = v
   end
   expr_ctx.force_expr = true
-  local left = emit(node.left, indent, expr_ctx)
+  local left
+  local left_read
+  local is_assign_op = op == "=" or COMPOUND_OPS[op] or op == "%="
+  if ident_lhs and is_assign_op then
+    left = cg.ident(node.left.name)
+    left_read = emit(node.left, indent, expr_ctx)
+  else
+    left = emit(node.left, indent, expr_ctx)
+    left_read = left
+  end
   local right = emit(node.right, indent, expr_ctx)
   local helper = SIMPLE_OPS[op]
   if helper then
@@ -2163,7 +2188,7 @@ gen.BinaryExpression = function(node, indent, ctx)
     if ctx.force_expr or node.left.type == ast.TYPE_MEMBER_EXPRESSION then
       return emit_compound_expr(node, indent, ctx)
     else
-      return cg.binop("=", left, cg.call(compound_helper, { left, right }))
+      return cg.binop("=", left, cg.call(compound_helper, { left_read, right }))
     end
   end
   if op == "%=" then
@@ -2178,7 +2203,7 @@ gen.BinaryExpression = function(node, indent, ctx)
         left,
         cg.call(
           "_ljs_mod",
-          { cg.call("_ljs_to_number", { left }), cg.call("_ljs_to_number", { right }) }
+          { cg.call("_ljs_to_number", { left_read }), cg.call("_ljs_to_number", { right }) }
         )
       )
     end
@@ -2374,7 +2399,11 @@ gen.DeleteExpression = function(node, indent, ctx)
 end
 
 gen.TypeofExpression = function(node, indent, ctx)
-  return cg.call("_ljs_typeof", { emit(node.argument, indent, ctx) })
+  local saved = ctx.no_ref_check
+  ctx.no_ref_check = true
+  local arg = emit(node.argument, indent, ctx)
+  ctx.no_ref_check = saved
+  return cg.call("_ljs_typeof", { arg })
 end
 
 gen.VoidExpression = function(node, indent, ctx)
@@ -2386,10 +2415,15 @@ end
 -- Prefix returns the new value; postfix saves old value, increments, returns old.
 gen.UpdateExpression = function(node, indent, ctx)
   local can_assign = true
-  if node.argument.type == ast.TYPE_IDENTIFIER then
+  local is_ident = node.argument.type == ast.TYPE_IDENTIFIER
+  if is_ident then
     can_assign = check_assign(ctx, node.argument, node.argument.name)
   end
   local arg = emit(node.argument, indent, ctx)
+  local arg_target = arg
+  if is_ident then
+    arg_target = cg.ident(node.argument.name)
+  end
   local val
   if node.operator == "++" then
     val = cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")
@@ -2403,11 +2437,11 @@ gen.UpdateExpression = function(node, indent, ctx)
     return cg.call("_ljs_to_number", { arg })
   end
   if node.prefix then
-    return cg.iife({ cg.binop("=", arg, val), cg.return_inline(arg) })
+    return cg.iife({ cg.binop("=", arg_target, val), cg.return_inline(arg_target) })
   end
   return cg.iife({
     cg.local_inline("_t", cg.call("_ljs_to_number", { arg })),
-    cg.binop("=", arg, val),
+    cg.binop("=", arg_target, val),
     cg.return_inline("_t"),
   })
 end
@@ -2721,13 +2755,17 @@ gen_stmt.UpdateExpression = function(node, indent, ctx)
     end
   end
   local arg = emit(node.argument, indent, ctx)
+  local arg_target = arg
+  if node.argument.type == ast.TYPE_IDENTIFIER then
+    arg_target = cg.ident(node.argument.name)
+  end
   if node.operator == "++" then
     return cg.expr_stmt(
-      cg.binop("=", arg, cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")),
+      cg.binop("=", arg_target, cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")),
       indent
     )
   end
-  return cg.expr_stmt(cg.binop("=", arg, cg.call("_ljs_sub", { arg, "1" })), indent)
+  return cg.expr_stmt(cg.binop("=", arg_target, cg.call("_ljs_sub", { arg, "1" })), indent)
 end
 
 gen_stmt.ConditionalExpression = function(node, indent, ctx)
@@ -2858,6 +2896,7 @@ function M.emit(ast, opts)
     scope_tree = scope_tree,
     scope_map = scope_tree.scope_map,
     _label_targets = {},
+    runtime_ref_check = opts.runtime_ref_check or false,
   }
   return emit(ast, 0, ctx)
 end
@@ -2882,6 +2921,7 @@ function M.run_semantic(ast, opts)
   opts._scope_tree = root
 
   if mode == "runtime" then
+    opts.runtime_ref_check = true
     return true
   end
 
