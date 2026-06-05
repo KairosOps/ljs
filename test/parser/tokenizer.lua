@@ -1011,3 +1011,61 @@ end)
 test("tokenize: incomplete \\u escape in identifier", function()
   assert_tokenize_fail("var \\u00;", "unicode")
 end)
+
+-- ============================================================================
+-- UNICODE WHITESPACE (ECMA-262 §12 WhiteSpace)
+-- ECMA-262 defines WhiteSpace as: TAB, VT, FF, ZWNBSP (U+FEFF), and any
+-- code point in Unicode category Zs (Space_Separator). U+180E (Mongolian
+-- Vowel Separator) was reclassified from Cf to Zs in Unicode 6.3.
+-- ============================================================================
+
+test("tokenize: U+180E (Mongolian Vowel Separator) as whitespace in comment", function()
+  local tokens = parser.tokenize("//\xE1\xA0\x8E\n42")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Number")
+  assert_eq(tokens[1].value, 42)
+end)
+
+test("tokenize: U+180E as whitespace between tokens", function()
+  local tokens = parser.tokenize("var\xE1\xA0\x8Ex = 1")
+  assert(tokens)
+  assert_eq(tokens[1].type, "var")
+  assert_eq(tokens[2].type, "Identifier")
+  assert_eq(tokens[2].value, "x")
+end)
+
+test("tokenize: U+00A0 (NO-BREAK SPACE) as whitespace", function()
+  local tokens = parser.tokenize("a\xC2\xA0+ b")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Identifier")
+  assert_eq(tokens[1].value, "a")
+  assert_eq(tokens[2].type, "+")
+end)
+
+test("tokenize: U+FEFF (BOM/ZWNBSP) as whitespace", function()
+  local tokens = parser.tokenize("\xEF\xBB\xBFvar x = 1")
+  assert(tokens)
+  assert_eq(tokens[1].type, "var")
+end)
+
+test("tokenize: U+3000 (IDEOGRAPHIC SPACE) as whitespace", function()
+  local tokens = parser.tokenize("x\xE3\x80\x80= 1")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Identifier")
+  assert_eq(tokens[1].value, "x")
+  assert_eq(tokens[2].type, "=")
+end)
+
+test("tokenize: U+2009 (THIN SPACE) as whitespace", function()
+  local tokens = parser.tokenize("1\xE2\x80\x89+ 2")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Number")
+  assert_eq(tokens[2].type, "+")
+end)
+
+test("tokenize: multiple Unicode whitespace characters", function()
+  local tokens = parser.tokenize("\xEF\xBB\xBF\xC2\xA0\xE1\xA0\x8E42")
+  assert(tokens)
+  assert_eq(tokens[1].type, "Number")
+  assert_eq(tokens[1].value, 42)
+end)
