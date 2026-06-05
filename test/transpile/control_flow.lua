@@ -483,7 +483,43 @@ test("arguments in destructuring default triggers arguments binding (#680)", fun
     function f({ x = arguments[0] }) { return x; }
     console.log(f({}));
   ]])
-  assert_eq(out, "undefined\n")
+  assert_eq(out, "{}\n")
+end)
+
+-- ============================================================================
+-- arguments with destructuring params (#684)
+-- ============================================================================
+
+test("arguments[0] with destructuring param contains actual arg (#684)", function()
+  local out = run_js([[
+    function f({ x }) { return arguments[0]; }
+    console.log(typeof f({}));
+  ]])
+  assert_eq(out, "object\n")
+end)
+
+test("arguments.length with destructuring param (#684)", function()
+  local out = run_js([[
+    function f({ x }) { return arguments.length; }
+    console.log(f({}));
+  ]])
+  assert_eq(out, "1\n")
+end)
+
+test("arguments[1] with destructuring and extra args (#684)", function()
+  local out = run_js([[
+    function f({ x }, y) { return arguments[1]; }
+    console.log(f({}, 42));
+  ]])
+  assert_eq(out, "42\n")
+end)
+
+test("arguments default value sees correct arg with destructuring (#684)", function()
+  local out = run_js([[
+    function f({ x = arguments[0] }) { return x; }
+    console.log(f(42));
+  ]])
+  assert_eq(out, "42\n")
 end)
 
 -- ============================================================================
