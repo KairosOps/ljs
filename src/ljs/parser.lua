@@ -447,6 +447,9 @@ function P.object_pattern(stream)
         local value = P.binding_element(stream)
         properties[#properties + 1] = ast.property(key, value, false, key_token, false)
       elseif stream.is(TOKEN.ASSIGN) then
+        if key_token.escaped and KEYWORDS[key_token.value] then
+          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
+        end
         stream.advance()
         local default_expr = P.assignment_expression(stream)
         properties[#properties + 1] = ast.property(
@@ -457,6 +460,9 @@ function P.object_pattern(stream)
           true
         )
       else
+        if key_token.escaped and KEYWORDS[key_token.value] then
+          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
+        end
         properties[#properties + 1] =
           ast.property(key, ast.identifier(key.name, key_token), false, key_token, true)
       end

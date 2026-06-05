@@ -277,3 +277,43 @@ end)
 test("rest property not last in object pattern: var { a, ...x, y } (#716)", function()
   assert_parse_fail("var { a, ...x, y } = {};", "Rest")
 end)
+
+-- ============================================================================
+-- ESCAPED RESERVED WORDS AS BINDING IDENTIFIERS (#717)
+-- ECMA-262 13.1: Identifier : IdentifierName but not ReservedWord
+-- The StringValue of IdentifierName normalizes Unicode escape sequences,
+-- so escaped reserved words cannot be used as binding identifiers.
+-- ============================================================================
+
+test("escaped \\u0069f as shorthand binding identifier is SyntaxError (#717)", function()
+  assert_parse_fail("var {\\u0069f} = {};", "escaped")
+end)
+
+test(
+  "fully escaped \\u0069\\u0066 as shorthand binding identifier is SyntaxError (#717)",
+  function()
+    assert_parse_fail("var {\\u0069\\u0066} = {};", "escaped")
+  end
+)
+
+test(
+  "escaped \\u0069f with default as shorthand binding identifier is SyntaxError (#717)",
+  function()
+    assert_parse_fail("var {\\u0069f = 1} = {};", "escaped")
+  end
+)
+
+test("escaped reserved word as property name with colon is ok (#717)", function()
+  assert_parse_ok("var {\\u0069f: x} = {if: 1};", {
+    A.var_decl("var", {
+      A.declarator(
+        obj_pattern({ prop(A.id("if"), A.id("x"), false) }),
+        A.obj({ A.prop(A.id("if"), A.num(1)) })
+      ),
+    }),
+  })
+end)
+
+test("escaped reserved word in nested shorthand destructuring is SyntaxError (#717)", function()
+  assert_parse_fail("var {a: {\\u0069f}} = {};", "escaped")
+end)
