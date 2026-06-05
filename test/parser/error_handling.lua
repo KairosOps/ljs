@@ -620,3 +620,21 @@ test("expression statement at EOF is valid ASI", function()
   local ast = parser.parse("1")
   assert(ast ~= nil, "1 should parse via ASI (rule 2: end of input)")
 end)
+
+-- ============================================================================
+-- ASI: break/continue/do-while must use consume_asi_semicolon
+-- break/continue with a non-semicolon, non-}, non-EOF token on the same line
+-- must be a SyntaxError per ECMA-262 §12.10.1.
+-- ============================================================================
+
+test("break followed by token on same line is SyntaxError", function()
+  check_parse_err("while(1) { break 1 }", "Unexpected", 1, 18, "break 1")
+end)
+
+test("continue followed by token on same line is SyntaxError", function()
+  check_parse_err("while(1) { continue 1 }", "Unexpected", 1, 21, "continue 1")
+end)
+
+test("do-while followed by token on same line after closing paren is SyntaxError", function()
+  check_parse_err("do {} while(0) 1", "Unexpected", 1, 16, "do-while trailing token")
+end)
