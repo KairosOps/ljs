@@ -8,6 +8,7 @@ local _ljs_internal_keys = {
   _ljs_number_data = true,
   _ljs_string_data = true,
   _ljs_boolean_data = true,
+  _ljs_date_data = true,
   _ljs_param_map = true,
 }
 

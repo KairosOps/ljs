@@ -228,6 +228,7 @@ _ljs_populate_dynamic_env = function()
     String = String,
     Boolean = Boolean,
     Error = Error,
+    Date = Date,
     parseFloat = parseFloat,
     parseInt = parseInt,
     isNaN = isNaN,
