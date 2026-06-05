@@ -15,6 +15,28 @@ local M = {}
 local utf8 = require("ljs.utf8")
 
 local codepoint_to_utf8 = utf8.codepoint_to_utf8
+local utf8_decode = utf8.decode
+
+local UNICODE_WS = {
+  [0x00A0] = true,
+  [0x1680] = true,
+  [0x180E] = true,
+  [0x2000] = true,
+  [0x2001] = true,
+  [0x2002] = true,
+  [0x2003] = true,
+  [0x2004] = true,
+  [0x2005] = true,
+  [0x2006] = true,
+  [0x2007] = true,
+  [0x2008] = true,
+  [0x2009] = true,
+  [0x200A] = true,
+  [0x202F] = true,
+  [0x205F] = true,
+  [0x3000] = true,
+  [0xFEFF] = true,
+}
 
 -- ============================================================================
 -- TOKEN TYPES
@@ -368,7 +390,17 @@ local function tokenize(source)
       if c:match("%s") then
         advance()
       else
-        break
+        local b = source:byte(pos)
+        if b and b >= 0xC0 then
+          local cp, byte_len = utf8_decode(source, pos)
+          if cp and UNICODE_WS[cp] then
+            advance(byte_len)
+          else
+            break
+          end
+        else
+          break
+        end
       end
     end
   end
