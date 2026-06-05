@@ -2433,6 +2433,30 @@ gen.DeleteExpression = function(node, indent, ctx)
     return cg.call("_ljs_delete", { obj, key })
   end
   local arg = node.argument
+  if arg.type == ast.TYPE_CHAIN_EXPRESSION then
+    local stmts = {}
+    stmts[#stmts + 1] = cg.local_inline("_t", emit(arg.expression, indent, ctx))
+    local n = #arg.chain
+    for i = 1, n do
+      local elem = arg.chain[i]
+      local is_optional = elem.kind:sub(1, 9) == "optional-"
+      local actual_kind = is_optional and elem.kind:sub(10) or elem.kind
+      if is_optional then
+        stmts[#stmts + 1] = cg.if_return(cg.call("_ljs_is_nilish", { "_t" }), "true")
+      end
+      if i == n and actual_kind == "member" then
+        local obj = cg.call("_ljs_to_object", { "_t" })
+        stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_delete", { obj, member_key(elem, indent, ctx) }))
+      elseif actual_kind == "member" then
+        local obj = cg.call("_ljs_to_object", { "_t" })
+        local access = not elem.computed
+          and cg.member_dot(obj, elem.property.name)
+          or cg.member_index(obj, member_key(elem, indent, ctx))
+        stmts[#stmts + 1] = cg.local_inline("_t", access)
+      end
+    end
+    return cg.iife(stmts)
+  end
   if arg.type == ast.TYPE_UNDEFINED_LITERAL then
     return "false"
   end
