@@ -163,6 +163,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_neg = _ljs_neg,
     _ljs_to_boolean = _ljs_to_boolean,
     _ljs_fn = _ljs_fn,
+    _ljs_arrow_fn = _ljs_arrow_fn,
     _ljs_to_object = _ljs_to_object,
     _ljs_iter_string = _ljs_iter_string,
     _ljs_tostring = _ljs_tostring,

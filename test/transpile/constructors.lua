@@ -77,9 +77,12 @@ test("method shorthand wrapped in _ljs_fn not _ljs_ctor", function()
   assert(not ecode:find("m = _ljs_ctor("), "should NOT be _ljs_ctor wrapped")
 end)
 
-test("arrow function wrapped in _ljs_fn not _ljs_ctor", function()
+test("arrow function wrapped in _ljs_arrow_fn not _ljs_ctor", function()
   local code = H.transpile_ok("let f = (x) => x + 1;")
-  assert(code:find("local f\nf = _ljs_fn(", nil, true), "expected arrow wrapped in _ljs_fn")
+  assert(
+    code:find("local f\nf = _ljs_arrow_fn(", nil, true),
+    "expected arrow wrapped in _ljs_arrow_fn"
+  )
 end)
 
 -- ============================================================================
