@@ -2,10 +2,13 @@ import { LuaFactory, type LuaEngine } from "wasmoon";
 
 import ljsSource from "@ljs/src/ljs.lua?raw";
 import ljsAstSource from "@ljs/src/ljs/ast.lua?raw";
+import ljsTokenizerSource from "@ljs/src/ljs/tokenizer.lua?raw";
 import ljsParserSource from "@ljs/src/ljs/parser.lua?raw";
 import ljsTranspileSource from "@ljs/src/ljs/transpile.lua?raw";
 import ljsCodegenSource from "@ljs/src/ljs/codegen.lua?raw";
 import ljsControlFlowSource from "@ljs/src/ljs/control_flow.lua?raw";
+import ljsScopeSource from "@ljs/src/ljs/scope.lua?raw";
+import ljsAnalysisSource from "@ljs/src/ljs/analysis.lua?raw";
 import ljsUtf8Source from "@ljs/src/ljs/utf8.lua?raw";
 import runtimeArraySource from "@ljs/src/ljs/runtime/array.lua?raw";
 import runtimeHelpersArgumentsSource from "@ljs/src/ljs/runtime/helpers/arguments.lua?raw";
@@ -55,10 +58,13 @@ export class WasmoonAdapter implements LuaVM {
 
     await this.factory.mountFile("ljs.lua", ljsSource);
     await this.factory.mountFile("ljs/ast.lua", ljsAstSource);
+    await this.factory.mountFile("ljs/tokenizer.lua", ljsTokenizerSource);
     await this.factory.mountFile("ljs/parser.lua", ljsParserSource);
     await this.factory.mountFile("ljs/transpile.lua", ljsTranspileSource);
     await this.factory.mountFile("ljs/codegen.lua", ljsCodegenSource);
     await this.factory.mountFile("ljs/control_flow.lua", ljsControlFlowSource);
+    await this.factory.mountFile("ljs/scope.lua", ljsScopeSource);
+    await this.factory.mountFile("ljs/analysis.lua", ljsAnalysisSource);
     await this.factory.mountFile("ljs/utf8.lua", ljsUtf8Source);
     await this.factory.mountFile("ljs/runtime/array.lua", runtimeArraySource);
     await this.factory.mountFile(
