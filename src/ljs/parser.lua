@@ -286,6 +286,8 @@ end
 -- STATEMENT PARSERS
 -- ============================================================================
 
+local consume_asi_semicolon
+
 --- Dispatch to the correct statement parser based on the current token.
 -- Falls through to expression statement for anything unrecognized.
 -- Semicolons are optional — consumed if present, no error if absent.
@@ -333,9 +335,7 @@ function P.statement(stream)
     end
     local expr_token = stream.peek()
     local expr = P.expression(stream)
-    if stream.is(TOKEN.SEMICOLON) then
-      stream.advance()
-    end
+    consume_asi_semicolon(stream)
     return ast.expression_statement(expr, expr_token)
   end
 end
@@ -805,6 +805,22 @@ local function line_terminator_before(stream, prev_token)
   return next_token.line > prev_token.line
 end
 
+consume_asi_semicolon = function(stream)
+  if stream.is(TOKEN.SEMICOLON) then
+    stream.advance()
+    return
+  end
+  if stream.is(TOKEN.RBRACE) or stream.eof() then
+    return
+  end
+  local prev = stream.prev()
+  local next_tok = stream.peek()
+  if next_tok.line > prev.line then
+    return
+  end
+  parse_error(string.format("Unexpected token '%s'", next_tok.type), next_tok.line, next_tok.col)
+end
+
 --- Parse throw: throw expression;
 function P.throw_statement(stream)
   local kw = stream.consume(TOKEN.THROW)
@@ -812,9 +828,7 @@ function P.throw_statement(stream)
     parse_error("Illegal newline after throw", kw.line, kw.col)
   end
   local argument = P.expression(stream)
-  if stream.is(TOKEN.SEMICOLON) then
-    stream.advance()
-  end
+  consume_asi_semicolon(stream)
   return ast.throw_statement(argument, kw)
 end
 
@@ -990,9 +1004,7 @@ function P.return_statement(stream)
   then
     argument = P.expression(stream)
   end
-  if stream.is(TOKEN.SEMICOLON) then
-    stream.advance()
-  end
+  consume_asi_semicolon(stream)
   return ast.return_statement(argument, kw)
 end
 
