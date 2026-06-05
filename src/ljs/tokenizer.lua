@@ -89,6 +89,7 @@ local TOKEN = {
   DOT = ".",
   ELLIPSIS = "...",
   QUESTION = "?",
+  OPTIONAL_CHAIN = "?.",
 
   -- Arithmetic
   PLUS = "+",
@@ -858,6 +859,17 @@ local function tokenize(source)
           start_col
         )
       )
+
+    -- Optional chaining: ?. (must disambiguate from ? followed by .5 number)
+    elseif c == "?" and lookahead(2) == "?." then
+      local third = pos + 2 <= len and source:sub(pos + 2, pos + 2) or nil
+      if not (third and is_digit(third)) then
+        table.insert(tokens, make_token(TOKEN.OPTIONAL_CHAIN))
+        advance(2)
+      else
+        table.insert(tokens, make_token(TOKEN.QUESTION))
+        advance(1)
+      end
 
     -- Punctuation and operators (table-driven dispatch).
     else
