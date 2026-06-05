@@ -192,7 +192,7 @@ end)
 
 test("super in constructor still emits _ljs_arrow_this", function()
   local code = transpile_ok("class Foo extends Bar { constructor() { super() } }")
-  assert(code:find("_ljs_arrow_this = _ljs_bind_this"), "constructor with super needs this")
+  assert(code:find("_ljs_arrow_this = _ljs_this"), "constructor with super needs this")
 end)
 
 test("function with this in default param emits _ljs_arrow_this", function()
@@ -204,10 +204,16 @@ end)
 
 test("arrow with this in default param emits _ljs_arrow_this", function()
   local code = transpile_ok("let f = (x = this.y) => x;")
-  assert(code:find("local _ljs_arrow_this = _ljs_arrow_this"), "expected binding with this in default")
+  assert(
+    code:find("local _ljs_arrow_this = _ljs_arrow_this"),
+    "expected binding with this in default"
+  )
 end)
 
 test("destructuring default with this emits _ljs_arrow_this", function()
   local code = transpile_ok("function f({ x = this.y }) { return x; }")
-  assert(code:find("_ljs_arrow_this = _ljs_bind_this"), "expected binding with this in destructuring default")
+  assert(
+    code:find("_ljs_arrow_this = _ljs_bind_this"),
+    "expected binding with this in destructuring default"
+  )
 end)
