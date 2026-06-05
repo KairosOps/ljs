@@ -123,3 +123,24 @@ end)
 test("new Date(ms) negative values", function()
   assert_eq(exec_js("return new Date(-1000).getTime();"), -1000)
 end)
+
+test("new Date(50, 0) year 0-99 maps to 1900+y", function()
+  local ms = exec_js("return new Date(50, 0).getTime();")
+  local expected = os.time({ year = 1950, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
+  assert_eq(ms, expected)
+end)
+
+test("new Date(NaN).toISOString() throws RangeError", function()
+  local ok, err = pcall(exec_js, "return new Date(NaN).toISOString();")
+  assert(not ok, "expected RangeError")
+  assert(err.name == "RangeError", "expected RangeError, got: " .. tostring(err.name))
+end)
+
+test("Date.parse('invalid') returns NaN", function()
+  local val = eval_js("Date.parse('invalid')")
+  assert(val ~= val, "Date.parse('invalid') should be NaN")
+end)
+
+test("new Date(anotherDate) copies time value", function()
+  assert_eq(exec_js("var d = new Date(123456); return new Date(d).getTime();"), 123456)
+end)
