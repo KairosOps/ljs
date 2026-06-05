@@ -190,6 +190,21 @@ end
 local function check_assign(ctx, node, name)
   local binding = scope_resolve(ctx, node, name)
   if not binding then
+    if not DEFAULT_GLOBALS[name] then
+      local scope = ctx.scope_map[node]
+      if scope then
+        local s = scope
+        while s do
+          if s.type == "function" or s.type == "global" then
+            if s.strict then
+              error("ReferenceError: " .. name .. " is not defined", 0)
+            end
+            break
+          end
+          s = s.parent
+        end
+      end
+    end
     return true
   end
   if binding.kind == "const" then
