@@ -86,6 +86,21 @@ local function check_strict_duplicate_params(params)
   end
 end
 
+local function is_simple_parameter_list(params)
+  for _, p in ipairs(params) do
+    if p.type ~= "Identifier" then
+      return false
+    end
+  end
+  return true
+end
+
+local function check_non_simple_params_strict(params, has_directive, saved_strict)
+  if (saved_strict or has_directive) and not is_simple_parameter_list(params) then
+    parse_error("Illegal 'use strict' directive in function with non-simple parameter list", 0, 0)
+  end
+end
+
 -- ============================================================================
 -- PARSER
 -- ============================================================================
@@ -904,6 +919,7 @@ function P.function_declaration(stream)
   if saved_strict or has_directive then
     check_strict_duplicate_params(params)
   end
+  check_non_simple_params_strict(params, has_directive, saved_strict)
   local node = ast.function_declaration(name, params, body, kw)
   node.strict = saved_strict or has_directive
   return node
@@ -1427,6 +1443,7 @@ nuds[TOKEN.IDENTIFIER] = function(stream, tok)
     stream.advance()
     local saved_strict = in_strict
     local body, has_directive = P.arrow_function_body(stream)
+    check_non_simple_params_strict({ expr }, has_directive, saved_strict)
     local node = ast.arrow_function_expression({ expr }, body, tok)
     node.strict = saved_strict or has_directive
     return node
@@ -1466,6 +1483,7 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
     stream.consume(TOKEN.ARROW)
     local saved_strict = in_strict
     local body, has_directive = P.arrow_function_body(stream)
+    check_non_simple_params_strict(params, has_directive, saved_strict)
     local node = ast.arrow_function_expression(params, body, arrow_token)
     node.strict = saved_strict or has_directive
     return node
@@ -1878,6 +1896,7 @@ function P.object_literal(stream, tok)
       if saved_strict or has_directive then
         check_strict_duplicate_params(params)
       end
+      check_non_simple_params_strict(params, has_directive, saved_strict)
       local fn = ast.function_expression(params, body, key)
       fn.name = key.name
       fn.is_method = true
@@ -1924,6 +1943,7 @@ function P.function_expression(stream, tok)
   if saved_strict or has_directive then
     check_strict_duplicate_params(params)
   end
+  check_non_simple_params_strict(params, has_directive, saved_strict)
 
   local fn = ast.function_expression(params, body, kw)
   if name then
