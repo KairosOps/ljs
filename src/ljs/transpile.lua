@@ -61,6 +61,7 @@ end
 
 local HELPER_GROUPS = {
   "type_check",
+  "stack",
   "errors",
   "introspect",
   "to_primitive",
