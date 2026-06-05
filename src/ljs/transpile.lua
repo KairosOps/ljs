@@ -2754,7 +2754,7 @@ gen.ChainExpression = function(node, indent, ctx)
     local actual_kind = is_optional and elem.kind:sub(10) or elem.kind
 
     if is_optional then
-      stmts[#stmts + 1] = "if _ljs_is_nilish(_t) then return _ljs_undefined end"
+      stmts[#stmts + 1] = cg.if_return(cg.call("_ljs_is_nilish", { "_t" }), "_ljs_undefined")
     end
 
     if actual_kind == "member" then

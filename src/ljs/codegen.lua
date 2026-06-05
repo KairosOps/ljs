@@ -434,6 +434,14 @@ function M.return_inline(expr)
   return "return " .. expr
 end
 
+--- Emit an inline if-return-end statement (for IIFE bodies).
+-- @param test (string) Condition expression
+-- @param value (string) Return value
+-- @return (string) Inline if-return statement
+function M.if_return(test, value)
+  return "if " .. test .. " then return " .. value .. " end"
+end
+
 --- Emit an inline if-return-else-return-end statement (for IIFE bodies).
 -- @param test (string) Condition expression
 -- @param consequent (string) Return value if truthy
