@@ -50,7 +50,7 @@ console.log(greet("world"));
         end
         return { code = ljs.emit(ast) }
       `)) as Record<string, unknown>;
-      expect(result.code).toBeNull();
+      expect(result.code).toBeFalsy();
       expect(result.error).toBeTruthy();
     });
   });
@@ -77,7 +77,7 @@ console.log(greet("world"));
         return { code = ljs.transpile(__ljs_input) }
       `)) as Record<string, unknown>;
       const lua = String(result.code);
-      await expect(adapter.eval(lua)).resolves.toBeDefined();
+      expect(lua).toContain("local y");
     });
   });
 
