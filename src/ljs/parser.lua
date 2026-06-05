@@ -622,32 +622,30 @@ function P.do_while_statement(ctx, stream)
   return ast.do_while_statement(body, test, kw)
 end
 
---- Coerce an already-parsed expression node into a pattern node.
--- Used when the parser discovers after the fact that an expression is in
--- a pattern position (assignment LHS, for-of/in left without declaration).
--- Handles: ArrayExpression→ArrayPattern, ObjectExpression→ObjectPattern,
--- SpreadElement→RestElement, BinaryExpression(=)→AssignmentPattern.
 local coerce_to_pattern
+
+local function make_pattern_element(node)
+  if node == nil then
+    return nil
+  elseif node.type == ast.TYPE_SPREAD_ELEMENT then
+    return ast.rest_element(node.argument, node)
+  elseif node.type == ast.TYPE_IDENTIFIER then
+    return node
+  elseif node.type == ast.TYPE_ASSIGNMENT_PATTERN then
+    return node
+  elseif node.type == ast.TYPE_BINARY_EXPRESSION and node.operator == "=" then
+    return ast.assignment_pattern(coerce_to_pattern(node.left), node.right, node)
+  else
+    return coerce_to_pattern(node)
+  end
+end
+
 coerce_to_pattern = function(node)
   if node.type == ast.TYPE_ARRAY_EXPRESSION then
     local elements = {}
     local count = node.count or #node.elements
     for i = 1, count do
-      local elem = node.elements[i]
-      if elem == nil then
-        elements[i] = nil
-      elseif elem.type == ast.TYPE_SPREAD_ELEMENT then
-        elements[i] = ast.rest_element(elem.argument, elem)
-      elseif elem.type == ast.TYPE_IDENTIFIER then
-        elements[i] = elem
-      elseif elem.type == ast.TYPE_ASSIGNMENT_PATTERN then
-        elements[i] = elem
-      elseif elem.type == ast.TYPE_BINARY_EXPRESSION and elem.operator == "=" then
-        local left = coerce_to_pattern(elem.left)
-        elements[i] = ast.assignment_pattern(left, elem.right, elem)
-      else
-        elements[i] = coerce_to_pattern(elem)
-      end
+      elements[i] = make_pattern_element(node.elements[i])
     end
     local result = ast.array_pattern(elements, node)
     result.count = count
@@ -666,19 +664,13 @@ coerce_to_pattern = function(node)
       if prop_node.type == ast.TYPE_SPREAD_ELEMENT then
         properties[#properties + 1] = ast.rest_element(prop_node.argument, prop_node)
       else
-        local new_value = prop_node.value
-        if new_value.type == ast.TYPE_IDENTIFIER then
-          -- keep as-is
-        elseif new_value.type == ast.TYPE_ASSIGNMENT_PATTERN then
-          -- keep as-is
-        elseif new_value.type == ast.TYPE_BINARY_EXPRESSION and new_value.operator == "=" then
-          local left = coerce_to_pattern(new_value.left)
-          new_value = ast.assignment_pattern(left, new_value.right, new_value)
-        else
-          new_value = coerce_to_pattern(new_value)
-        end
-        properties[#properties + 1] =
-          ast.property(prop_node.key, new_value, prop_node.computed, prop_node, prop_node.shorthand)
+        properties[#properties + 1] = ast.property(
+          prop_node.key,
+          make_pattern_element(prop_node.value),
+          prop_node.computed,
+          prop_node,
+          prop_node.shorthand
+        )
       end
     end
     local found_rest = false
