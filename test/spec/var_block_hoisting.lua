@@ -128,3 +128,43 @@ test("var in catch block is function-scoped (#705)", function()
   ]])
   assert_eq(out, "caught\n")
 end)
+
+test("for-of var at function top level is function-scoped (#730)", function()
+  local out = run_js([[
+    function f() { for (var x of [10, 20]) {} return x; }
+    console.log(f());
+  ]])
+  assert_eq(out, "20\n")
+end)
+
+test("for-in var at function top level is function-scoped (#730)", function()
+  local out = run_js([[
+    function f() { for (var x in {a:1}) {} return x; }
+    console.log(f());
+  ]])
+  assert_eq(out, "a\n")
+end)
+
+test("for-of var inside block is function-scoped (#730)", function()
+  local out = run_js([[
+    function f() { { for (var x of [5]) {} } return x; }
+    console.log(f());
+  ]])
+  assert_eq(out, "5\n")
+end)
+
+test("for-in var inside block is function-scoped (#730)", function()
+  local out = run_js([[
+    function f() { { for (var x in {a:0}) {} } return x; }
+    console.log(f());
+  ]])
+  assert_eq(out, "a\n")
+end)
+
+test("for-of destructuring var inside block is function-scoped (#730)", function()
+  local out = run_js([=[
+    function f() { { for (var [a, b] of [[1,2],[3,4]]) {} } return a; }
+    console.log(f());
+  ]=])
+  assert_eq(out, "3\n")
+end)
