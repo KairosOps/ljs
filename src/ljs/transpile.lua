@@ -1357,6 +1357,7 @@ gen.VariableDeclaration = function(node, indent, ctx)
         local fn = emit_fn(init, indent, ctx, nil, is_unique, cg.mangle_ident(decl.name.name))
         local wrapper = (init.type == ast.TYPE_FUNCTION_EXPRESSION and not init.is_method)
             and "_ljs_ctor"
+          or init.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION and "_ljs_arrow_fn"
           or "_ljs_fn"
         local inferred_name
         if init.type == ast.TYPE_FUNCTION_EXPRESSION and init.name then
@@ -1593,7 +1594,7 @@ end
 gen.ArrowFunctionExpression = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx, nil, true)
   local len = tostring(expected_arg_count(node.params))
-  return cg.call("_ljs_fn", { fn, "nil", len })
+  return cg.call("_ljs_arrow_fn", { fn, "nil", len })
 end
 
 -- === Control flow ===

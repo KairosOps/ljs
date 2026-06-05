@@ -23,8 +23,8 @@ end)
 test("arrow function in variable", function()
   local code = transpile_ok("const f = (x) => { return x; };")
   assert(
-    code:find("local f\nf = _ljs_fn(function(_ljs_this, x)", 1, true),
-    "expected _ljs_fn wrapped arrow"
+    code:find("local f\nf = _ljs_arrow_fn(function(_ljs_this, x)", 1, true),
+    "expected _ljs_arrow_fn wrapped arrow"
   )
   assert(
     not code:find("local _ljs_arrow_this = _ljs_arrow_this", 1, true),
@@ -34,7 +34,7 @@ end)
 
 test("arrow expression body", function()
   local code = transpile_ok("const f = (x) => x + 1;")
-  assert(code:find("local f\nf = _ljs_fn(", 1, true), "expected _ljs_fn wrapping")
+  assert(code:find("local f\nf = _ljs_arrow_fn(", 1, true), "expected _ljs_arrow_fn wrapping")
 end)
 
 -- ============================================================================
@@ -468,7 +468,7 @@ end)
 
 test("arguments in default param: declaration precedes defaults in output (#680)", function()
   local code = transpile_ok("function f(x = arguments[0]) { return x; }")
-  local fn_pos = code:find('f = _ljs_ctor')
+  local fn_pos = code:find("f = _ljs_ctor")
   assert(fn_pos, "expected function definition")
   local fn_body = code:sub(fn_pos)
   local decl_pos = fn_body:find("local arguments = _ljs_arguments")
