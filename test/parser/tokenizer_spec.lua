@@ -1165,3 +1165,52 @@ describe(
     end)
   end
 )
+
+describe(
+  "NUMERIC LITERAL REGRESSION — existing decimal/hex/scientific still work after octal/binary/legacy changes",
+  function()
+    it("regression: 42 still decimal", function()
+      assert_tok("42", 1, "Number", 42)
+    end)
+
+    it("regression: 3.14 still float", function()
+      assert_tok("3.14", 1, "Number", 3.14)
+    end)
+
+    it("regression: 0 still zero", function()
+      assert_tok("0", 1, "Number", 0)
+    end)
+
+    it("regression: 0x10 still hex 16", function()
+      assert_tok("0x10", 1, "Number", 16)
+    end)
+
+    it("regression: 0XFF still hex 255", function()
+      assert_tok("0XFF", 1, "Number", 255)
+    end)
+
+    it("regression: 1e10 still scientific", function()
+      assert_tok("1e10", 1, "Number", 1e10)
+    end)
+
+    it("regression: 0.5 still decimal", function()
+      assert_tok("0.5", 1, "Number", 0.5)
+    end)
+
+    it("regression: 0e5 still zero", function()
+      assert_tok("0e5", 1, "Number", 0)
+    end)
+
+    it("legacy octal with fraction: 010.5 is decimal 10.5 (fraction prevents octal)", function()
+      assert_tok("010.5", 1, "Number", 10.5)
+    end)
+
+    it("non-octal decimal with fraction: 08.5 is decimal 8.5", function()
+      assert_tok("08.5", 1, "Number", 8.5)
+    end)
+
+    it("zero with fraction: 0.5 is decimal", function()
+      assert_tok("0.5", 1, "Number", 0.5)
+    end)
+  end
+)
