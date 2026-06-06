@@ -706,6 +706,7 @@ local function tokenize(source)
     elseif is_digit(c) then
       local start_pos = pos
       local start_col = col
+      local num_value
       if c == "0" and (lookahead(2) == "0x" or lookahead(2) == "0X") then
         advance()
         advance()
@@ -715,6 +716,28 @@ local function tokenize(source)
         while current() and current():match("%x") do
           advance()
         end
+      elseif c == "0" and (lookahead(2) == "0o" or lookahead(2) == "0O") then
+        advance()
+        advance()
+        if not current() or not current():match("[0-7]") then
+          return nil, make_parse_error("Invalid octal literal", line, start_col)
+        end
+        while current() and current():match("[0-7]") do
+          advance()
+        end
+        local digits = source:sub(start_pos + 2, pos - 1)
+        num_value = tonumber(digits, 8)
+      elseif c == "0" and (lookahead(2) == "0b" or lookahead(2) == "0B") then
+        advance()
+        advance()
+        if not current() or not current():match("[01]") then
+          return nil, make_parse_error("Invalid binary literal", line, start_col)
+        end
+        while current() and current():match("[01]") do
+          advance()
+        end
+        local digits = source:sub(start_pos + 2, pos - 1)
+        num_value = tonumber(digits, 2)
       else
         while current() and is_digit(current()) do
           advance()
@@ -738,12 +761,14 @@ local function tokenize(source)
           end
         end
       end
-      local text = source:sub(start_pos, pos - 1)
-      local num = tonumber(text)
-      if not num then
+      if not num_value then
+        local text = source:sub(start_pos, pos - 1)
+        num_value = tonumber(text)
+      end
+      if not num_value then
         return nil, make_parse_error("Invalid number literal", line, start_col)
       end
-      table.insert(tokens, make_token(TOKEN.NUMBER, num, line, start_col))
+      table.insert(tokens, make_token(TOKEN.NUMBER, num_value, line, start_col))
 
     -- Strings: double or single quoted with escape sequences.
     -- Newlines inside strings are errors (no template literals).

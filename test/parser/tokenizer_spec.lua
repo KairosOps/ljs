@@ -1041,3 +1041,12 @@ describe(
     end)
   end
 )
+
+describe(
+  "OCTAL INTEGER LITERALS (0o/0O) ECMA-262 §12.9 OctalIntegerLiteral :: 0o OctalDigits | 0O OctalDigits",
+  function()
+    it("tokenize octal: 0o10 -> 8", function()
+      assert_tok("0o10", 1, "Number", 8)
+    end)
+  end
+)
