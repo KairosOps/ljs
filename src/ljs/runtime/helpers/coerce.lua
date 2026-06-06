@@ -114,6 +114,9 @@ local function _ljs_to_object(obj)
   if t == "boolean" then
     return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
   end
+  if _ljs_is_symbol(obj) then
+    return setmetatable({ _ljs_symbol_data = obj }, { __index = _ljs_symbol_prototype })
+  end
   return obj
 end
 
@@ -140,6 +143,8 @@ local function _ljs_tostring(x)
     return "undefined"
   elseif type(x) == "number" then
     return _ljs_number_to_string(x)
+  elseif _ljs_is_symbol(x) then
+    _ljs_type_error("Cannot convert a Symbol value to a string")
   elseif type(x) == "table" then
     return _ljs_tostring(_ljs_to_primitive(x))
   else

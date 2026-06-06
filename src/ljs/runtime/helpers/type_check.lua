@@ -16,11 +16,20 @@ local function _ljs_ref(name, value)
   return value
 end
 
+function _ljs_is_symbol(x)
+  if type(x) ~= "table" then
+    return false
+  end
+  return rawget(x, "_ljs_symbol_id") ~= nil
+end
+
 local function _ljs_typeof(x)
   if _ljs_is_undef(x) then
     return "undefined"
   elseif x == _ljs_null then
     return "object"
+  elseif _ljs_is_symbol(x) then
+    return "symbol"
   elseif type(x) == "table" then
     local mt = getmetatable(x)
     if mt and mt.__call then
