@@ -17,25 +17,26 @@ jobs:
       - name: Install luafilesystem
         run: luarocks install luafilesystem
 
+      - name: Install busted
+        run: luarocks install busted
+
       - name: Run tests
-        run: set -o pipefail && make test 2>&1 | tee test-output.txt
+        run: set -o pipefail && LUA_PATH="src/?.lua;;" busted test/ 2>&1 | tee test-output.txt
 
       - name: Extract test results
         if: always()
         run: |
           sed 's/\x1b\[[0-9;]*m//g' test-output.txt > test-output-clean.txt
-          if grep -qP 'All \d+ tests passed' test-output-clean.txt; then
-            PASSED=$(grep -oP 'All \K\d+' test-output-clean.txt | tail -1)
-            FAILED=0
-          else
-            PASSED=$(grep -oP '\d+(?= passed)' test-output-clean.txt | tail -1)
-            FAILED=$(grep -oP '\d+(?= failed)' test-output-clean.txt | tail -1)
-          fi
+          PASSED=$(grep -oP '\d+(?= success)' test-output-clean.txt | head -1)
+          FAILED=$(grep -oP '\d+(?= failure)' test-output-clean.txt | head -1)
+          ERRORS=$(grep -oP '\d+(?= error)' test-output-clean.txt | head -1)
           PASSED=${PASSED:-0}
           FAILED=${FAILED:-0}
+          ERRORS=${ERRORS:-0}
+          TOTAL_FAILED=$((FAILED + ERRORS))
           echo "TEST_PASSED=$PASSED" >> $GITHUB_ENV
-          echo "TEST_FAILED=$FAILED" >> $GITHUB_ENV
-          if [ "$FAILED" -gt 0 ]; then
+          echo "TEST_FAILED=$TOTAL_FAILED" >> $GITHUB_ENV
+          if [ "$TOTAL_FAILED" -gt 0 ]; then
             echo "TEST_COLOR=red" >> $GITHUB_ENV
           else
             echo "TEST_COLOR=brightgreen" >> $GITHUB_ENV
