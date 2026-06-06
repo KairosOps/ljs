@@ -170,7 +170,7 @@ Internal operator/expression helpers (e.g. `_ljs_add`, `_ljs_ctor`, `_ljs_bnot`)
 
 **Preamble structure** (emitted before user code):
 1. Proto declarations (`_ljs_object_prototype`, `_ljs_function_prototype`) from `ljs.runtime.proto`
-2. `local _ljs_arrow_this = nil` — top-level `this` binding
+2. `local _ljs_arrow_this = _ljs_global` — top-level `this` binding
 3. `local _ljs_undefined = {}` — undefined sentinel (distinct from Lua nil and `_ljs_null`)
 4. `local _ljs_null = {}` — null sentinel
 5. `setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })` — missing properties return `undefined`
