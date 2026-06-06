@@ -16,7 +16,7 @@ it("super.prop in object method returns Object.prototype property", function()
     var obj = { method() { return super.toString; } };
     console.log(typeof obj.method());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("super.method() call in object literal method", function()
@@ -24,7 +24,7 @@ it("super.method() call in object literal method", function()
     var obj = { toString() { return "custom"; }, method() { return super.toString(); } };
     console.log(obj.method());
   ]])
-  assert_eq(out, "[object Object]\n")
+  assert.are.equal("[object Object]\n", out)
 end)
 
 it("super[expr] computed access in object literal method", function()
@@ -44,5 +44,5 @@ it("nested object methods with super", function()
     console.log(typeof obj.a());
     console.log(obj.b());
   ]])
-  assert_eq(out, "string\ntrue\n")
+  assert.are.equal("string\ntrue\n", out)
 end)

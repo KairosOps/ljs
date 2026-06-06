@@ -49,12 +49,12 @@ end)
 
 it("duplicate simple params — last binding wins at runtime", function()
   local out = run_js("(function(a, a) { console.log(a); })(1, 2);")
-  assert_eq(out, "2\n")
+  assert.are.equal("2\n", out)
 end)
 
 it("duplicate simple params — return value uses last binding", function()
   local out = run_js("console.log((function(a, a) { return a; })(10, 20));")
-  assert_eq(out, "20\n")
+  assert.are.equal("20\n", out)
 end)
 
 -- ============================================================================
@@ -79,7 +79,7 @@ end)
 
 it("triple duplicate simple param — last binding wins", function()
   local out = run_js("console.log((function(a, a, a) { return a; })(1, 2, 3));")
-  assert_eq(out, "3\n")
+  assert.are.equal("3\n", out)
 end)
 
 -- ============================================================================

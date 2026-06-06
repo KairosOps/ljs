@@ -24,12 +24,12 @@ end)
 
 it("array literal emits _ljs_arr_lit(...)", function()
   local code = expr_code("[1, 2, 3]")
-  assert_eq(code, "_ljs_arr_lit(1, 2, 3)")
+  assert.are.equal("_ljs_arr_lit(1, 2, 3)", code)
 end)
 
 it("empty array literal emits _ljs_arr_lit()", function()
   local code = expr_code("[]")
-  assert_eq(code, "_ljs_arr_lit()")
+  assert.are.equal("_ljs_arr_lit()", code)
 end)
 
 -- ============================================================================
@@ -43,7 +43,7 @@ it("array literal stores elements", function()
     console.log(arr[1]);
     console.log(arr[2]);
   ]])
-  assert_eq(out, "10\n20\n30\n")
+  assert.are.equal("10\n20\n30\n", out)
 end)
 
 it("array has length property", function()
@@ -51,7 +51,7 @@ it("array has length property", function()
     let arr = [1, 2, 3];
     console.log(arr.length);
   ]])
-  assert_eq(out, "3\n")
+  assert.are.equal("3\n", out)
 end)
 
 it("array push adds elements and returns length", function()
@@ -63,7 +63,7 @@ it("array push adds elements and returns length", function()
     console.log(arr[2]);
     console.log(arr[3]);
   ]])
-  assert_eq(out, "4\n4\n3\n4\n")
+  assert.are.equal("4\n4\n3\n4\n", out)
 end)
 
 it("array pop removes last element and returns it", function()
@@ -75,7 +75,7 @@ it("array pop removes last element and returns it", function()
     console.log(arr[0]);
     console.log(arr[1]);
   ]])
-  assert_eq(out, "3\n2\n1\n2\n")
+  assert.are.equal("3\n2\n1\n2\n", out)
 end)
 
 it("array pop on empty returns undefined", function()
@@ -84,7 +84,7 @@ it("array pop on empty returns undefined", function()
     let val = arr.pop();
     console.log(val === undefined);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("for...of iterates array elements", function()
@@ -94,7 +94,7 @@ it("for...of iterates array elements", function()
       console.log(x);
     }
   ]])
-  assert_eq(out, "10\n20\n30\n")
+  assert.are.equal("10\n20\n30\n", out)
 end)
 
 it("array inherits Object.prototype methods", function()
@@ -102,12 +102,12 @@ it("array inherits Object.prototype methods", function()
     let arr = [1, 2];
     console.log(arr.hasOwnProperty("length"));
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("array toString calls join", function()
   local out = run_js([[
     console.log([1, 2, 3].toString());
   ]])
-  assert_eq(out, "1,2,3\n")
+  assert.are.equal("1,2,3\n", out)
 end)

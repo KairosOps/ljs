@@ -31,7 +31,7 @@ it("multiply: 0 * 0 produces +0", function()
 end)
 
 it("multiply: 2 * 3 = 6 (regression)", function()
-  assert_eq(eval_js("2 * 3"), 6)
+  assert.are.equal(6, eval_js("2 * 3"))
 end)
 
 it("subtract: -0 - 0 produces -0", function()
@@ -43,7 +43,7 @@ it("subtract: 0 - 0 produces +0", function()
 end)
 
 it("subtract: 5 - 3 = 2 (regression)", function()
-  assert_eq(eval_js("5 - 3"), 2)
+  assert.are.equal(2, eval_js("5 - 3"))
 end)
 
 it("add: -0 + -0 produces -0", function()
@@ -55,7 +55,7 @@ it("add: 0 + 0 produces +0", function()
 end)
 
 it("add: 2 + 3 = 5 (regression)", function()
-  assert_eq(eval_js("2 + 3"), 5)
+  assert.are.equal(5, eval_js("2 + 3"))
 end)
 
 it("unary minus: -0 produces -0", function()
@@ -71,7 +71,7 @@ it("unary minus: -(-0) produces +0", function()
 end)
 
 it("unary minus: -5 produces -5 (regression)", function()
-  assert_eq(eval_js("-5"), -5)
+  assert.are.equal(-5, eval_js("-5"))
 end)
 
 it("pow: (-0) ** 3 produces -0", function()
@@ -87,7 +87,7 @@ it("pow: 0 ** 3 produces +0", function()
 end)
 
 it("pow: 2 ** 3 = 8 (regression)", function()
-  assert_eq(eval_js("2 ** 3"), 8)
+  assert.are.equal(8, eval_js("2 ** 3"))
 end)
 
 -- ============================================================================
@@ -110,14 +110,14 @@ it("console.log(-0) displays '-0'", function()
   local out = capture_stdout(function()
     exec_js("console.log(-0);")
   end)
-  assert_eq(out, "-0\n")
+  assert.are.equal("-0\n", out)
 end)
 
 it("console.log(0 * -1) displays '-0'", function()
   local out = capture_stdout(function()
     exec_js("console.log(0 * -1);")
   end)
-  assert_eq(out, "-0\n")
+  assert.are.equal("-0\n", out)
 end)
 
 -- ============================================================================
@@ -125,15 +125,15 @@ end)
 -- ============================================================================
 
 it("String(-0) returns '0' (regression)", function()
-  assert_eq(eval_js("String(-0)"), "0")
+  assert.are.equal("0", eval_js("String(-0)"))
 end)
 
 it("(-0).toString() returns '0' (regression)", function()
-  assert_eq(eval_js("(-0).toString()"), "0")
+  assert.are.equal("0", eval_js("(-0).toString()"))
 end)
 
 it("String(0 * -1) returns '0'", function()
-  assert_eq(eval_js("String(0 * -1)"), "0")
+  assert.are.equal("0", eval_js("String(0 * -1)"))
 end)
 
 -- ============================================================================
@@ -141,11 +141,11 @@ end)
 -- ============================================================================
 
 it("Object.is(0, 0 * -1) returns false", function()
-  assert_eq(eval_js("Object.is(0, 0 * -1)"), false)
+  assert.are.equal(false, eval_js("Object.is(0, 0 * -1)"))
 end)
 
 it("Object.is(-0, 0 * -1) returns true", function()
-  assert_eq(eval_js("Object.is(-0, 0 * -1)"), true)
+  assert.are.equal(true, eval_js("Object.is(-0, 0 * -1)"))
 end)
 
 -- ============================================================================

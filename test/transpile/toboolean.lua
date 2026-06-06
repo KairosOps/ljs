@@ -70,47 +70,47 @@ end)
 
 it("if(0) skips block", function()
   local out = run_js('if (0) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it('if("") skips block', function()
   local out = run_js('if ("") { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it("if(null) skips block", function()
   local out = run_js('if (null) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it("if(NaN) skips block", function()
   local out = run_js('if (NaN) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it("if(false) skips block", function()
   local out = run_js('if (false) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it("if(undefined) skips block", function()
   local out = run_js('if (undefined) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it("if(1) enters block", function()
   local out = run_js('if (1) { console.log("OK"); }')
-  assert_eq(out:gsub("%s+", ""), "OK")
+  assert.are.equal("OK", out:gsub("%s+", ""))
 end)
 
 it('if("hello") enters block', function()
   local out = run_js('if ("hello") { console.log("OK"); }')
-  assert_eq(out:gsub("%s+", ""), "OK")
+  assert.are.equal("OK", out:gsub("%s+", ""))
 end)
 
 it("if({}) enters block", function()
   local out = run_js('if ({}) { console.log("OK"); }')
-  assert_eq(out:gsub("%s+", ""), "OK")
+  assert.are.equal("OK", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -119,37 +119,37 @@ end)
 
 it("!0 is true", function()
   local out = run_js("console.log(!0);")
-  assert_eq(out:gsub("%s+", ""), "true")
+  assert.are.equal("true", out:gsub("%s+", ""))
 end)
 
 it("!null is true", function()
   local out = run_js("console.log(!null);")
-  assert_eq(out:gsub("%s+", ""), "true")
+  assert.are.equal("true", out:gsub("%s+", ""))
 end)
 
 it('!"" is true', function()
   local out = run_js('console.log(!"");')
-  assert_eq(out:gsub("%s+", ""), "true")
+  assert.are.equal("true", out:gsub("%s+", ""))
 end)
 
 it("!NaN is true", function()
   local out = run_js("console.log(!NaN);")
-  assert_eq(out:gsub("%s+", ""), "true")
+  assert.are.equal("true", out:gsub("%s+", ""))
 end)
 
 it("!false is true", function()
   local out = run_js("console.log(!false);")
-  assert_eq(out:gsub("%s+", ""), "true")
+  assert.are.equal("true", out:gsub("%s+", ""))
 end)
 
 it("!1 is false", function()
   local out = run_js("console.log(!1);")
-  assert_eq(out:gsub("%s+", ""), "false")
+  assert.are.equal("false", out:gsub("%s+", ""))
 end)
 
 it('!"hello" is false', function()
   local out = run_js('console.log(!"hello");')
-  assert_eq(out:gsub("%s+", ""), "false")
+  assert.are.equal("false", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -158,17 +158,17 @@ end)
 
 it("while(0) never enters loop", function()
   local out = run_js('while (0) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 it("do-while(0) exits after one iteration", function()
   local out = run_js("let x = 1; do { x = 0; } while (0); console.log(x);")
-  assert_eq(out:gsub("%s+", ""), "0")
+  assert.are.equal("0", out:gsub("%s+", ""))
 end)
 
 it("for with falsy init test never enters loop", function()
   local out = run_js('for (let i = 0; 0; i = i + 1) { console.log("BUG"); }')
-  assert_eq(out:gsub("%s+", ""), "")
+  assert.are.equal("", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -177,15 +177,15 @@ end)
 
 it("0 ? 1 : 2 returns 2", function()
   local out = run_js("console.log(0 ? 1 : 2);")
-  assert_eq(out:gsub("%s+", ""), "2")
+  assert.are.equal("2", out:gsub("%s+", ""))
 end)
 
 it("null ? 1 : 2 returns 2", function()
   local out = run_js("console.log(null ? 1 : 2);")
-  assert_eq(out:gsub("%s+", ""), "2")
+  assert.are.equal("2", out:gsub("%s+", ""))
 end)
 
 it('"" ? 1 : 2 returns 2', function()
   local out = run_js('console.log("" ? 1 : 2);')
-  assert_eq(out:gsub("%s+", ""), "2")
+  assert.are.equal("2", out:gsub("%s+", ""))
 end)

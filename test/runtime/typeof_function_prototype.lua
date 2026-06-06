@@ -4,17 +4,17 @@ local test, assert_eq = T.test, T.assert_eq
 local eval_js, exec_js = R.eval_js, R.exec_js
 
 it("typeof Function.prototype returns 'function'", function()
-  assert_eq(eval_js([[typeof Function.prototype]]), "function")
+  assert.are.equal("function", eval_js([[typeof Function.prototype]]))
 end)
 
 it("typeof function expression returns 'function'", function()
-  assert_eq(eval_js([[typeof (function(){})]]), "function")
+  assert.are.equal("function", eval_js([[typeof (function(){})]]))
 end)
 
 it("typeof Object.prototype returns 'object'", function()
-  assert_eq(eval_js([[typeof Object.prototype]]), "object")
+  assert.are.equal("object", eval_js([[typeof Object.prototype]]))
 end)
 
 it("Function.prototype() returns undefined", function()
-  assert_eq(exec_js([[return Function.prototype() === undefined;]]), true)
+  assert.are.equal(true, exec_js([[return Function.prototype() === undefined;]]))
 end)

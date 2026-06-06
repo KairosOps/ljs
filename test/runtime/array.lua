@@ -8,17 +8,17 @@ local eval_js, exec_js, transpile_js = R.eval_js, R.exec_js, R.transpile_js
 -- ============================================================================
 
 it("push returns new length", function()
-  assert_eq(exec_js("return [1, 2, 3].push(4);"), 4)
+  assert.are.equal(4, exec_js("return [1, 2, 3].push(4);"))
 end)
 
 it("push appends element", function()
   local arr = exec_js("let a = [1, 2]; a.push(99); return a;")
-  assert_eq(arr[3], 99)
-  assert_eq(arr.length, 3)
+  assert.are.equal(99, arr[3])
+  assert.are.equal(3, arr.length)
 end)
 
 it("push with multiple args", function()
-  assert_eq(exec_js("return [1].push(2, 3);"), 3)
+  assert.are.equal(3, exec_js("return [1].push(2, 3);"))
 end)
 
 -- ============================================================================
@@ -26,17 +26,17 @@ end)
 -- ============================================================================
 
 it("pop returns last element", function()
-  assert_eq(exec_js("return [10, 20, 30].pop();"), 30)
+  assert.are.equal(30, exec_js("return [10, 20, 30].pop();"))
 end)
 
 it("pop reduces length", function()
   local arr = exec_js("let a = [1, 2, 3]; a.pop(); return a;")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[2], 2)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[2])
 end)
 
 it("pop on empty returns undefined", function()
-  assert_eq(exec_js("return [].pop() === undefined;"), true)
+  assert.are.equal(true, exec_js("return [].pop() === undefined;"))
 end)
 
 -- ============================================================================
@@ -45,65 +45,62 @@ end)
 
 it("array literal length and indexing", function()
   local arr = eval_js("[1, 2, 3]")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(3, arr[3])
 end)
 
 it("new Array with elements", function()
   local arr = eval_js("new Array(7, 8, 9)")
-  assert_eq(arr[1], 7)
-  assert_eq(arr[2], 8)
-  assert_eq(arr[3], 9)
-  assert_eq(arr.length, 3)
+  assert.are.equal(7, arr[1])
+  assert.are.equal(8, arr[2])
+  assert.are.equal(9, arr[3])
+  assert.are.equal(3, arr.length)
 end)
 
 it("new Array(n) creates sparse array with length n (#290)", function()
   local arr = eval_js("new Array(3)")
-  assert_eq(arr.length, 3)
-  assert_eq(rawget(arr, 1), nil)
-  assert_eq(rawget(arr, 2), nil)
-  assert_eq(rawget(arr, 3), nil)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(nil, rawget(arr, 1))
+  assert.are.equal(nil, rawget(arr, 2))
+  assert.are.equal(nil, rawget(arr, 3))
 end)
 
 it("new Array(0) creates empty array (#290)", function()
   local arr = eval_js("new Array(0)")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("new Array(string) creates array with that value (#290)", function()
   local arr = eval_js("new Array('hello')")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "hello")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("hello", arr[1])
 end)
 
 it("new Array('3') creates ['3'] not length-3 array (#516)", function()
   local arr = eval_js("new Array('3')")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "3")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("3", arr[1])
 end)
 
 it("new Array(true) creates [true] (#516)", function()
   local arr = eval_js("new Array(true)")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], true)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(true, arr[1])
 end)
 
 it("new Array(false) creates [false] (#516)", function()
   local arr = eval_js("new Array(false)")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], false)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(false, arr[1])
 end)
 
 it("new Array(null) creates [null] (#516)", function()
-  assert_eq(exec_js("var a = new Array(null); return a.length === 1 && a[0] === null;"), true)
+  assert.are.equal(true, exec_js("var a = new Array(null); return a.length === 1 && a[0] === null;"))
 end)
 
 it("new Array(undefined) creates [undefined] (#516)", function()
-  assert_eq(
-    exec_js("var a = new Array(undefined); return a.length === 1 && a[0] === undefined;"),
-    true
-  )
+  assert.are.equal(true, exec_js("var a = new Array(undefined); return a.length === 1 && a[0] === undefined;"))
 end)
 
 it("new Array(3.5) throws RangeError (#290)", function()
@@ -120,7 +117,7 @@ end)
 
 it("new Array() creates empty array (#290)", function()
   local arr = eval_js("new Array()")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 -- ============================================================================
@@ -128,11 +125,11 @@ end)
 -- ============================================================================
 
 it("toString on empty object", function()
-  assert_eq(exec_js("return ({}).toString();"), "[object Object]")
+  assert.are.equal("[object Object]", exec_js("return ({}).toString();"))
 end)
 
 it("toString on object with properties", function()
-  assert_eq(exec_js("return ({a: 1}).toString();"), "[object Object]")
+  assert.are.equal("[object Object]", exec_js("return ({a: 1}).toString();"))
 end)
 
 -- ============================================================================
@@ -140,11 +137,11 @@ end)
 -- ============================================================================
 
 it("hasOwnProperty true for own key", function()
-  assert_eq(exec_js("return ({a: 1}).hasOwnProperty('a');"), true)
+  assert.are.equal(true, exec_js("return ({a: 1}).hasOwnProperty('a');"))
 end)
 
 it("hasOwnProperty false for missing key", function()
-  assert_eq(exec_js("return ({a: 1}).hasOwnProperty('b');"), false)
+  assert.are.equal(false, exec_js("return ({a: 1}).hasOwnProperty('b');"))
 end)
 
 -- ============================================================================
@@ -152,13 +149,10 @@ end)
 -- ============================================================================
 
 it("Object.create inherits properties", function()
-  assert_eq(
-    exec_js([[
-    let proto = { greet: function() { return "hi"; } };
-    return Object.create(proto).greet();
-  ]]),
-    "hi"
-  )
+  assert.are.equal("hi", exec_js([[
+  let proto = { greet: function() { return "hi"; } };
+  return Object.create(proto).greet();
+    ]]))
 end)
 
 -- ============================================================================
@@ -166,11 +160,11 @@ end)
 -- ============================================================================
 
 it("Function.prototype.call", function()
-  assert_eq(exec_js("return (function() { return this.x; }).call({x: 42});"), 42)
+  assert.are.equal(42, exec_js("return (function() { return this.x; }).call({x: 42});"))
 end)
 
 it("Function.prototype.apply", function()
-  assert_eq(exec_js("return (function(a, b) { return a + b; }).apply(null, [3, 4]);"), 7)
+  assert.are.equal(7, exec_js("return (function(a, b) { return a + b; }).apply(null, [3, 4]);"))
 end)
 
 -- ============================================================================
@@ -178,27 +172,27 @@ end)
 -- ============================================================================
 
 it("Array.isArray on array literal", function()
-  assert_eq(exec_js("return Array.isArray([1, 2, 3]);"), true)
+  assert.are.equal(true, exec_js("return Array.isArray([1, 2, 3]);"))
 end)
 
 it("Array.isArray on non-array object", function()
-  assert_eq(exec_js("return Array.isArray({});"), false)
+  assert.are.equal(false, exec_js("return Array.isArray({});"))
 end)
 
 it("Array.isArray on string", function()
-  assert_eq(exec_js("return Array.isArray('hello');"), false)
+  assert.are.equal(false, exec_js("return Array.isArray('hello');"))
 end)
 
 it("Array.isArray on number", function()
-  assert_eq(exec_js("return Array.isArray(42);"), false)
+  assert.are.equal(false, exec_js("return Array.isArray(42);"))
 end)
 
 it("Array.isArray on null", function()
-  assert_eq(exec_js("return Array.isArray(null);"), false)
+  assert.are.equal(false, exec_js("return Array.isArray(null);"))
 end)
 
 it("Array.isArray on new Array", function()
-  assert_eq(exec_js("return Array.isArray(new Array(1, 2));"), true)
+  assert.are.equal(true, exec_js("return Array.isArray(new Array(1, 2));"))
 end)
 
 -- ============================================================================
@@ -207,46 +201,46 @@ end)
 
 it("Array.from on array", function()
   local arr = exec_js("return Array.from([1, 2, 3]);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("Array.from on string", function()
   local arr = exec_js("return Array.from('abc');")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], "a")
-  assert_eq(arr[2], "b")
-  assert_eq(arr[3], "c")
+  assert.are.equal(3, arr.length)
+  assert.are.equal("a", arr[1])
+  assert.are.equal("b", arr[2])
+  assert.are.equal("c", arr[3])
 end)
 
 it("Array.from on string iterates UTF-8 code points", function()
   local arr = exec_js("return Array.from('caf\\xc3\\xa9');")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], "c")
-  assert_eq(arr[2], "a")
-  assert_eq(arr[3], "f")
-  assert_eq(arr[4], "\xc3\xa9")
+  assert.are.equal(4, arr.length)
+  assert.are.equal("c", arr[1])
+  assert.are.equal("a", arr[2])
+  assert.are.equal("f", arr[3])
+  assert.are.equal("\xc3\xa9", arr[4])
 end)
 
 it("Array.from on string with 4-byte code point", function()
   local arr = exec_js("return Array.from('\\xf0\\x9f\\x98\\x80');")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "\xf0\x9f\x98\x80")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("\xf0\x9f\x98\x80", arr[1])
 end)
 
 it("Array.from on empty", function()
   local arr = exec_js("return Array.from([]);")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("Array.from with mapFn", function()
   local arr = exec_js("return Array.from([1, 2, 3], function(x) { return x * 2; });")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 4)
-  assert_eq(arr[3], 6)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(4, arr[2])
+  assert.are.equal(6, arr[3])
 end)
 
 it("Array.from with mapFn and thisArg", function()
@@ -254,9 +248,9 @@ it("Array.from with mapFn and thisArg", function()
     var ctx = { mult: 10 };
     return Array.from([1, 2], function(x) { return x * this.mult; }, ctx);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[2], 20)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(20, arr[2])
 end)
 
 it("Array.from(null) throws TypeError (#513)", function()
@@ -273,9 +267,9 @@ end)
 
 it("Array.from([1, 2], undefined) -> [1, 2]", function()
   local arr = exec_js("return Array.from([1, 2], undefined);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
 end)
 
 it("Array.from([1, 2], null) -> TypeError", function()
@@ -292,9 +286,9 @@ end)
 
 it("Array.from([1, 2], x => x * 2) -> [2, 4]", function()
   local arr = exec_js("return Array.from([1, 2], x => x * 2);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 -- ============================================================================
@@ -303,29 +297,29 @@ end)
 
 it("Array.of with args", function()
   local arr = exec_js("return Array.of(1, 2, 3);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("Array.of single arg", function()
   local arr = exec_js("return Array.of(42);")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 42)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(42, arr[1])
 end)
 
 it("Array.of no args", function()
   local arr = exec_js("return Array.of();")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("Array.of with mixed types", function()
   local arr = exec_js("return Array.of(1, 'hello', true);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], "hello")
-  assert_eq(arr[3], true)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("hello", arr[2])
+  assert.are.equal(true, arr[3])
 end)
 
 -- ============================================================================
@@ -333,75 +327,75 @@ end)
 -- ============================================================================
 
 it("join default separator is comma", function()
-  assert_eq(exec_js("return [1, 2, 3].join();"), "1,2,3")
+  assert.are.equal("1,2,3", exec_js("return [1, 2, 3].join();"))
 end)
 
 it("join with custom separator", function()
-  assert_eq(exec_js("return [1, 2, 3].join('-');"), "1-2-3")
+  assert.are.equal("1-2-3", exec_js("return [1, 2, 3].join('-');"))
 end)
 
 it("join empty array returns empty string", function()
-  assert_eq(exec_js("return [].join();"), "")
+  assert.are.equal("", exec_js("return [].join();"))
 end)
 
 it("join single element", function()
-  assert_eq(exec_js("return [42].join();"), "42")
+  assert.are.equal("42", exec_js("return [42].join();"))
 end)
 
 it("join with strings", function()
-  assert_eq(exec_js("return ['a', 'b', 'c'].join(',');"), "a,b,c")
+  assert.are.equal("a,b,c", exec_js("return ['a', 'b', 'c'].join(',');"))
 end)
 
 it("join with mixed types", function()
-  assert_eq(exec_js("return [1, 'two', true].join(',');"), "1,two,true")
+  assert.are.equal("1,two,true", exec_js("return [1, 'two', true].join(',');"))
 end)
 
 it("join with empty separator", function()
-  assert_eq(exec_js("return [1, 2, 3].join('');"), "123")
+  assert.are.equal("123", exec_js("return [1, 2, 3].join('');"))
 end)
 
 it("join with nested arrays", function()
-  assert_eq(exec_js("return [1, [2, 3]].join();"), "1,2,3")
+  assert.are.equal("1,2,3", exec_js("return [1, [2, 3]].join();"))
 end)
 
 it("join converts null to empty string", function()
-  assert_eq(exec_js("return [1, null, 2].join();"), "1,,2")
+  assert.are.equal("1,,2", exec_js("return [1, null, 2].join();"))
 end)
 
 it("join with null and custom separator", function()
-  assert_eq(exec_js("return [null, null].join('-');"), "-")
+  assert.are.equal("-", exec_js("return [null, null].join('-');"))
 end)
 
 it("join converts undefined to empty string", function()
-  assert_eq(exec_js("return [1, undefined, 2].join();"), "1,,2")
+  assert.are.equal("1,,2", exec_js("return [1, undefined, 2].join();"))
 end)
 
 it("join with null and undefined mixed", function()
-  assert_eq(exec_js("return [null, undefined, 1].join();"), ",,1")
+  assert.are.equal(",,1", exec_js("return [null, undefined, 1].join();"))
 end)
 
 it("join with single null element", function()
-  assert_eq(exec_js("return [null].join();"), "")
+  assert.are.equal("", exec_js("return [null].join();"))
 end)
 
 it("join with number separator", function()
-  assert_eq(exec_js("return [1, 2, 3].join(1);"), "11213")
+  assert.are.equal("11213", exec_js("return [1, 2, 3].join(1);"))
 end)
 
 it("join with boolean separator", function()
-  assert_eq(exec_js("return [1, 2, 3].join(true);"), "1true2true3")
+  assert.are.equal("1true2true3", exec_js("return [1, 2, 3].join(true);"))
 end)
 
 it("join with null separator", function()
-  assert_eq(exec_js("return [1, 2, 3].join(null);"), "1null2null3")
+  assert.are.equal("1null2null3", exec_js("return [1, 2, 3].join(null);"))
 end)
 
 it("join with undefined separator uses default comma", function()
-  assert_eq(exec_js("return [1, 2, 3].join(undefined);"), "1,2,3")
+  assert.are.equal("1,2,3", exec_js("return [1, 2, 3].join(undefined);"))
 end)
 
 it("toString with null element", function()
-  assert_eq(exec_js("return [null, 1].toString();"), ",1")
+  assert.are.equal(",1", exec_js("return [null, 1].toString();"))
 end)
 
 -- ============================================================================
@@ -409,50 +403,41 @@ end)
 -- ============================================================================
 
 it("toString calls join with comma", function()
-  assert_eq(exec_js("return [1, 2, 3].toString();"), "1,2,3")
+  assert.are.equal("1,2,3", exec_js("return [1, 2, 3].toString();"))
 end)
 
 it("toString on empty array", function()
-  assert_eq(exec_js("return [].toString();"), "")
+  assert.are.equal("", exec_js("return [].toString();"))
 end)
 
 it("toString on single element", function()
-  assert_eq(exec_js("return [42].toString();"), "42")
+  assert.are.equal("42", exec_js("return [42].toString();"))
 end)
 
 it("toString with strings", function()
-  assert_eq(exec_js("return ['a', 'b'].toString();"), "a,b")
+  assert.are.equal("a,b", exec_js("return ['a', 'b'].toString();"))
 end)
 
 it("toString with mixed types", function()
-  assert_eq(exec_js("return [1, 'two', true].toString();"), "1,two,true")
+  assert.are.equal("1,two,true", exec_js("return [1, 'two', true].toString();"))
 end)
 
 it("toString falls back to Object.prototype.toString when join is null", function()
-  assert_eq(
-    exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"),
-    "[object Array]"
-  )
+  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"))
 end)
 
 it("toString falls back to Object.prototype.toString when join is a number", function()
-  assert_eq(exec_js("let arr = [1, 2, 3]; arr.join = 42; return arr.toString();"), "[object Array]")
+  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = 42; return arr.toString();"))
 end)
 
 it("toString falls back to Object.prototype.toString when join is a string", function()
-  assert_eq(
-    exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"),
-    "[object Array]"
-  )
+  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"))
 end)
 
 it("toString uses custom join when join is callable", function()
-  assert_eq(
-    exec_js(
-      "let arr = [1, 2, 3]; arr.join = function() { return 'custom'; }; return arr.toString();"
-    ),
-    "custom"
-  )
+  assert.are.equal("custom", exec_js(
+    "let arr = [1, 2, 3]; arr.join = function() { return 'custom'; }; return arr.toString();"
+  ))
 end)
 
 -- ============================================================================
@@ -460,36 +445,36 @@ end)
 -- ============================================================================
 
 it("index assignment beyond bounds updates length", function()
-  assert_eq(exec_js("var a = []; a[5] = 1; return a.length;"), 6)
+  assert.are.equal(6, exec_js("var a = []; a[5] = 1; return a.length;"))
 end)
 
 it("index 0 assignment updates length", function()
-  assert_eq(exec_js("var a = []; a[0] = 'x'; return a.length;"), 1)
+  assert.are.equal(1, exec_js("var a = []; a[0] = 'x'; return a.length;"))
 end)
 
 it("within-bounds assignment preserves length", function()
-  assert_eq(exec_js("var a = [1, 2, 3]; a[1] = 99; return a.length;"), 3)
+  assert.are.equal(3, exec_js("var a = [1, 2, 3]; a[1] = 99; return a.length;"))
 end)
 
 it("multiple gap assignments", function()
-  assert_eq(exec_js("var a = []; a[2] = 'a'; a[5] = 'b'; return a.length;"), 6)
+  assert.are.equal(6, exec_js("var a = []; a[2] = 'a'; a[5] = 'b'; return a.length;"))
 end)
 
 it("sparse array length (#191)", function()
   local arr = eval_js("[1,,3]")
-  assert_eq(arr.length, 3)
+  assert.are.equal(3, arr.length)
 end)
 
 it("sparse array element after hole (#191)", function()
-  assert_eq(exec_js("return [1,,3][2];"), 3)
+  assert.are.equal(3, exec_js("return [1,,3][2];"))
 end)
 
 it("sparse array hole is undefined (#191)", function()
-  assert_eq(exec_js("return [1,,3][1] === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1,,3][1] === undefined;"))
 end)
 
 it("index assignment on new Array", function()
-  assert_eq(exec_js("var a = new Array(); a[3] = 1; return a.length;"), 4)
+  assert.are.equal(4, exec_js("var a = new Array(); a[3] = 1; return a.length;"))
 end)
 
 -- ============================================================================
@@ -498,25 +483,25 @@ end)
 
 it("map basic doubling", function()
   local arr = exec_js("return [1, 2, 3].map(function(x) { return x * 2; });")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 4)
-  assert_eq(arr[3], 6)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(4, arr[2])
+  assert.are.equal(6, arr[3])
 end)
 
 it("map with index argument", function()
   local arr = exec_js("return [10, 20, 30].map(function(x, i) { return x + i; });")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[2], 21)
-  assert_eq(arr[3], 32)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(21, arr[2])
+  assert.are.equal(32, arr[3])
 end)
 
 it("map with array argument", function()
   local arr = exec_js("return [1, 2].map(function(x, i, a) { return x + a.length; });")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 it("map with thisArg", function()
@@ -524,10 +509,10 @@ it("map with thisArg", function()
     var ctx = { m: 10 };
     return [1, 2, 3].map(function(x) { return x * this.m; }, ctx);
   ]])
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[2], 20)
-  assert_eq(arr[3], 30)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(20, arr[2])
+  assert.are.equal(30, arr[3])
 end)
 
 it("map returns new array", function()
@@ -536,22 +521,22 @@ it("map returns new array", function()
     orig.map(function(x) { return x * 2; });
     return [orig[0], orig[1], orig[2]];
   ]=])
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("map on empty array", function()
   local arr = exec_js("return [].map(function(x) { return x; });")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("map sparse array preserves length", function()
   local arr = exec_js("return [1,,3].map(function(x) { return x * 2; });")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 2)
-  assert_eq(exec_js("return [1,,3].map(function(x){return x*2;})[1] === undefined;"), true)
-  assert_eq(arr[3], 6)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(true, exec_js("return [1,,3].map(function(x){return x*2;})[1] === undefined;"))
+  assert.are.equal(6, arr[3])
 end)
 
 it("map sparse array skips holes in callback", function()
@@ -560,7 +545,7 @@ it("map sparse array skips holes in callback", function()
     [1,,3].map(function(x) { count++; return x; });
     return count;
   ]])
-  assert_eq(arr, 2)
+  assert.are.equal(2, arr)
 end)
 
 it("map throws TypeError on non-function", function()
@@ -577,10 +562,10 @@ end)
 
 it("map with arrow function callback", function()
   local arr = exec_js("return [1, 2, 3].map(x => x * 2);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 4)
-  assert_eq(arr[3], 6)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(4, arr[2])
+  assert.are.equal(6, arr[3])
 end)
 
 -- ============================================================================
@@ -589,76 +574,76 @@ end)
 
 it("slice with start and end", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].slice(1, 3);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 it("slice with no args returns full copy", function()
   local arr = exec_js("return [1, 2, 3].slice();")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("slice with only start", function()
   local arr = exec_js("return [1, 2, 3, 4].slice(2);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 it("slice with negative start", function()
   local arr = exec_js("return [1, 2, 3].slice(-2);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 it("slice with negative end", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].slice(1, -1);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 3)
-  assert_eq(arr[3], 4)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(3, arr[2])
+  assert.are.equal(4, arr[3])
 end)
 
 it("slice with both negative", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].slice(-3, -1);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 it("slice start beyond length returns empty", function()
   local arr = exec_js("return [1, 2, 3].slice(10);")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("slice large negative start clamped to 0", function()
   local arr = exec_js("return [1, 2, 3].slice(-100);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(3, arr[3])
 end)
 
 it("slice empty range start equals end", function()
   local arr = exec_js("return [1, 2, 3].slice(1, 1);")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("slice empty array", function()
   local arr = exec_js("return [].slice(0, 2);")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("slice sparse array preserves holes", function()
   local arr = exec_js("return [1,,3].slice(0, 3);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(exec_js("return [1,,3].slice(0, 3)[1] === undefined;"), true)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(true, exec_js("return [1,,3].slice(0, 3)[1] === undefined;"))
+  assert.are.equal(3, arr[3])
 end)
 
 it("slice result is independent of original", function()
@@ -668,8 +653,8 @@ it("slice result is independent of original", function()
     orig[1] = 99;
     return [copy[1], orig[1]];
   ]=])
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 99)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(99, arr[2])
 end)
 
 -- ============================================================================
@@ -678,63 +663,63 @@ end)
 
 it("concat two arrays", function()
   local arr = exec_js("return [1, 2].concat([3, 4]);")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
 end)
 
 it("concat array with non-array args", function()
   local arr = exec_js("return [1, 2].concat(3, 4);")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
 end)
 
 it("concat multiple arrays", function()
   local arr = exec_js("return [].concat([1], [2], [3]);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("concat no args returns copy", function()
   local arr = exec_js("return [1, 2].concat();")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
 end)
 
 it("concat nested arrays not deeply flattened", function()
   local arr = exec_js("return [1, [2, [3]]].concat([4, [5]]);")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(type(arr[2]), "table")
-  assert_eq(arr[3], 4)
-  assert_eq(type(arr[4]), "table")
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("table", type(arr[2]))
+  assert.are.equal(4, arr[3])
+  assert.are.equal("table", type(arr[4]))
 end)
 
 it("concat with primitives", function()
   local arr = exec_js("return [].concat(1, 'hello', true);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], "hello")
-  assert_eq(arr[3], true)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("hello", arr[2])
+  assert.are.equal(true, arr[3])
 end)
 
 it("concat sparse arrays preserves holes", function()
   local arr = exec_js("return [1,,3].concat([4,,6]);")
-  assert_eq(arr.length, 6)
-  assert_eq(arr[1], 1)
-  assert_eq(exec_js("return [1,,3].concat([4,,6])[1] === undefined;"), true)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
-  assert_eq(exec_js("return [1,,3].concat([4,,6])[4] === undefined;"), true)
-  assert_eq(arr[6], 6)
+  assert.are.equal(6, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(true, exec_js("return [1,,3].concat([4,,6])[1] === undefined;"))
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(true, exec_js("return [1,,3].concat([4,,6])[4] === undefined;"))
+  assert.are.equal(6, arr[6])
 end)
 
 it("concat result is independent of originals", function()
@@ -746,10 +731,10 @@ it("concat result is independent of originals", function()
     b[0] = 88;
     return [c[0], c[1], c[2], c[3]];
   ]=])
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
 end)
 
 -- ============================================================================
@@ -757,59 +742,59 @@ end)
 -- ============================================================================
 
 it("at positive index", function()
-  assert_eq(exec_js("return [1, 2, 3].at(0);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].at(0);"))
 end)
 
 it("at positive index middle", function()
-  assert_eq(exec_js("return [1, 2, 3].at(1);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].at(1);"))
 end)
 
 it("at negative index returns last element", function()
-  assert_eq(exec_js("return [1, 2, 3].at(-1);"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3].at(-1);"))
 end)
 
 it("at negative index second to last", function()
-  assert_eq(exec_js("return [1, 2, 3].at(-2);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].at(-2);"))
 end)
 
 it("at out of bounds positive returns undefined", function()
-  assert_eq(exec_js("return [1, 2, 3].at(3) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].at(3) === undefined;"))
 end)
 
 it("at out of bounds negative returns undefined", function()
-  assert_eq(exec_js("return [1, 2, 3].at(-4) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].at(-4) === undefined;"))
 end)
 
 it("at with no args returns first element", function()
-  assert_eq(exec_js("return [1, 2, 3].at();"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].at();"))
 end)
 
 it("at truncates fractional index", function()
-  assert_eq(exec_js("return [1, 2, 3].at(1.5);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].at(1.5);"))
 end)
 
 it("at truncates negative fractional index", function()
-  assert_eq(exec_js("return [1, 2, 3].at(-1.5);"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3].at(-1.5);"))
 end)
 
 it("at on empty array returns undefined", function()
-  assert_eq(exec_js("return [].at(0) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [].at(0) === undefined;"))
 end)
 
 it("at with NaN returns first element", function()
-  assert_eq(exec_js("return [1, 2, 3].at(NaN);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].at(NaN);"))
 end)
 
 it("at with Infinity returns undefined", function()
-  assert_eq(exec_js("return [1, 2, 3].at(Infinity) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].at(Infinity) === undefined;"))
 end)
 
 it("at with -Infinity returns undefined", function()
-  assert_eq(exec_js("return [1, 2, 3].at(-Infinity) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].at(-Infinity) === undefined;"))
 end)
 
 it("at on sparse array hole returns undefined", function()
-  assert_eq(exec_js("return [1,,3].at(1) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1,,3].at(1) === undefined;"))
 end)
 
 -- ============================================================================
@@ -817,15 +802,15 @@ end)
 -- ============================================================================
 
 it("some returns true when any element matches", function()
-  assert_eq(exec_js("return [1, 2, 3].some(function(x) { return x > 2; });"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].some(function(x) { return x > 2; });"))
 end)
 
 it("some returns false when no element matches", function()
-  assert_eq(exec_js("return [1, 2, 3].some(function(x) { return x > 10; });"), false)
+  assert.are.equal(false, exec_js("return [1, 2, 3].some(function(x) { return x > 10; });"))
 end)
 
 it("some returns false for empty array", function()
-  assert_eq(exec_js("return [].some(function(x) { return true; });"), false)
+  assert.are.equal(false, exec_js("return [].some(function(x) { return true; });"))
 end)
 
 it("some short-circuits on first match", function()
@@ -834,17 +819,14 @@ it("some short-circuits on first match", function()
     [1, 2, 3].some(function(x) { count++; return x === 2; });
     return count;
   ]])
-  assert_eq(count, 2)
+  assert.are.equal(2, count)
 end)
 
 it("some with thisArg", function()
-  assert_eq(
-    exec_js([[
-    var ctx = { threshold: 3 };
-    return [1, 2, 4].some(function(x) { return x > this.threshold; }, ctx);
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var ctx = { threshold: 3 };
+  return [1, 2, 4].some(function(x) { return x > this.threshold; }, ctx);
+    ]]))
 end)
 
 it("some skips holes in sparse array", function()
@@ -853,7 +835,7 @@ it("some skips holes in sparse array", function()
     [1,,3].some(function(x) { count++; return false; });
     return count;
   ]])
-  assert_eq(count, 2)
+  assert.are.equal(2, count)
 end)
 
 it("some with index and array arguments", function()
@@ -863,10 +845,10 @@ it("some with index and array arguments", function()
     [10, 20].some(function(v, i, a) { indices.push(i); lens.push(a.length); return false; });
     return [indices[0], indices[1], lens[0], lens[1]];
   ]=])
-  assert_eq(result[1], 0)
-  assert_eq(result[2], 1)
-  assert_eq(result[3], 2)
-  assert_eq(result[4], 2)
+  assert.are.equal(0, result[1])
+  assert.are.equal(1, result[2])
+  assert.are.equal(2, result[3])
+  assert.are.equal(2, result[4])
 end)
 
 it("some throws TypeError on non-function", function()
@@ -882,19 +864,19 @@ it("some throws TypeError on missing callback", function()
 end)
 
 it("some with arrow function callback", function()
-  assert_eq(exec_js("return [1, 2, 3].some(x => x > 2);"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].some(x => x > 2);"))
 end)
 
 it("some with callback returning 0 is falsy (#243)", function()
-  assert_eq(exec_js("return [0].some(x => x);"), false)
+  assert.are.equal(false, exec_js("return [0].some(x => x);"))
 end)
 
 it("some with callback returning empty string is falsy (#243)", function()
-  assert_eq(exec_js("return [''].some(x => x);"), false)
+  assert.are.equal(false, exec_js("return [''].some(x => x);"))
 end)
 
 it("some with callback returning 1 is truthy (#243)", function()
-  assert_eq(exec_js("return [1].some(x => x);"), true)
+  assert.are.equal(true, exec_js("return [1].some(x => x);"))
 end)
 
 -- ============================================================================
@@ -902,15 +884,15 @@ end)
 -- ============================================================================
 
 it("every returns true when all elements match", function()
-  assert_eq(exec_js("return [2, 4, 6].every(function(x) { return x % 2 === 0; });"), true)
+  assert.are.equal(true, exec_js("return [2, 4, 6].every(function(x) { return x % 2 === 0; });"))
 end)
 
 it("every returns false when any element fails", function()
-  assert_eq(exec_js("return [2, 3, 6].every(function(x) { return x % 2 === 0; });"), false)
+  assert.are.equal(false, exec_js("return [2, 3, 6].every(function(x) { return x % 2 === 0; });"))
 end)
 
 it("every returns true for empty array", function()
-  assert_eq(exec_js("return [].every(function(x) { return false; });"), true)
+  assert.are.equal(true, exec_js("return [].every(function(x) { return false; });"))
 end)
 
 it("every short-circuits on first mismatch", function()
@@ -919,17 +901,14 @@ it("every short-circuits on first mismatch", function()
     [1, 2, 3].every(function(x) { count++; return x !== 2; });
     return count;
   ]])
-  assert_eq(count, 2)
+  assert.are.equal(2, count)
 end)
 
 it("every with thisArg", function()
-  assert_eq(
-    exec_js([[
-    var ctx = { max: 5 };
-    return [1, 2, 3].every(function(x) { return x < this.max; }, ctx);
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var ctx = { max: 5 };
+  return [1, 2, 3].every(function(x) { return x < this.max; }, ctx);
+    ]]))
 end)
 
 it("every skips holes in sparse array", function()
@@ -938,7 +917,7 @@ it("every skips holes in sparse array", function()
     [1,,3].every(function(x) { count++; return true; });
     return count;
   ]])
-  assert_eq(count, 2)
+  assert.are.equal(2, count)
 end)
 
 it("every with index and array arguments", function()
@@ -948,10 +927,10 @@ it("every with index and array arguments", function()
     [10, 20].every(function(v, i, a) { indices.push(i); lens.push(a.length); return true; });
     return [indices[0], indices[1], lens[0], lens[1]];
   ]=])
-  assert_eq(result[1], 0)
-  assert_eq(result[2], 1)
-  assert_eq(result[3], 2)
-  assert_eq(result[4], 2)
+  assert.are.equal(0, result[1])
+  assert.are.equal(1, result[2])
+  assert.are.equal(2, result[3])
+  assert.are.equal(2, result[4])
 end)
 
 it("every throws TypeError on non-function", function()
@@ -967,19 +946,19 @@ it("every throws TypeError on missing callback", function()
 end)
 
 it("every with arrow function callback", function()
-  assert_eq(exec_js("return [2, 4, 6].every(x => x % 2 === 0);"), true)
+  assert.are.equal(true, exec_js("return [2, 4, 6].every(x => x % 2 === 0);"))
 end)
 
 it("every with callback returning 0 is falsy (#243)", function()
-  assert_eq(exec_js("return [0].every(x => x);"), false)
+  assert.are.equal(false, exec_js("return [0].every(x => x);"))
 end)
 
 it("every with callback returning empty string is falsy (#243)", function()
-  assert_eq(exec_js("return [''].every(x => x);"), false)
+  assert.are.equal(false, exec_js("return [''].every(x => x);"))
 end)
 
 it("every with callback returning 1 is truthy (#243)", function()
-  assert_eq(exec_js("return [1].every(x => x);"), true)
+  assert.are.equal(true, exec_js("return [1].every(x => x);"))
 end)
 
 -- ============================================================================
@@ -987,51 +966,51 @@ end)
 -- ============================================================================
 
 it("indexOf finds element", function()
-  assert_eq(exec_js("return [1, 2, 3].indexOf(2);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].indexOf(2);"))
 end)
 
 it("indexOf returns -1 when not found", function()
-  assert_eq(exec_js("return [1, 2, 3].indexOf(99);"), -1)
+  assert.are.equal(-1, exec_js("return [1, 2, 3].indexOf(99);"))
 end)
 
 it("indexOf finds first occurrence", function()
-  assert_eq(exec_js("return [1, 2, 2, 3].indexOf(2);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 2, 3].indexOf(2);"))
 end)
 
 it("indexOf with fromIndex", function()
-  assert_eq(exec_js("return [1, 2, 3, 2].indexOf(2, 2);"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3, 2].indexOf(2, 2);"))
 end)
 
 it("indexOf negative fromIndex", function()
-  assert_eq(exec_js("return [1, 2, 3, 4].indexOf(3, -2);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3, 4].indexOf(3, -2);"))
 end)
 
 it("indexOf NaN not found", function()
-  assert_eq(exec_js("return [1, NaN, 3].indexOf(NaN);"), -1)
+  assert.are.equal(-1, exec_js("return [1, NaN, 3].indexOf(NaN);"))
 end)
 
 it("indexOf skips holes and finds later element", function()
-  assert_eq(exec_js("return [1,,3].indexOf(3);"), 2)
+  assert.are.equal(2, exec_js("return [1,,3].indexOf(3);"))
 end)
 
 it("indexOf empty array returns -1", function()
-  assert_eq(exec_js("return [].indexOf(1);"), -1)
+  assert.are.equal(-1, exec_js("return [].indexOf(1);"))
 end)
 
 it("indexOf fromIndex beyond length returns -1", function()
-  assert_eq(exec_js("return [1, 2, 3].indexOf(1, 10);"), -1)
+  assert.are.equal(-1, exec_js("return [1, 2, 3].indexOf(1, 10);"))
 end)
 
 it("indexOf NaN fromIndex treated as 0", function()
-  assert_eq(exec_js("return [1, 2, 3].indexOf(1, NaN);"), 0)
+  assert.are.equal(0, exec_js("return [1, 2, 3].indexOf(1, NaN);"))
 end)
 
 it("indexOf Infinity fromIndex returns -1", function()
-  assert_eq(exec_js("return [1, 2, 3].indexOf(1, Infinity);"), -1)
+  assert.are.equal(-1, exec_js("return [1, 2, 3].indexOf(1, Infinity);"))
 end)
 
 it("indexOf -Infinity fromIndex treated as 0", function()
-  assert_eq(exec_js("return [1, 2, 3].indexOf(1, -Infinity);"), 0)
+  assert.are.equal(0, exec_js("return [1, 2, 3].indexOf(1, -Infinity);"))
 end)
 
 -- ============================================================================
@@ -1039,47 +1018,47 @@ end)
 -- ============================================================================
 
 it("lastIndexOf finds element", function()
-  assert_eq(exec_js("return [1, 2, 3].lastIndexOf(2);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].lastIndexOf(2);"))
 end)
 
 it("lastIndexOf returns -1 when not found", function()
-  assert_eq(exec_js("return [1, 2, 3].lastIndexOf(99);"), -1)
+  assert.are.equal(-1, exec_js("return [1, 2, 3].lastIndexOf(99);"))
 end)
 
 it("lastIndexOf finds last occurrence", function()
-  assert_eq(exec_js("return [1, 2, 2, 3].lastIndexOf(2);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 2, 3].lastIndexOf(2);"))
 end)
 
 it("lastIndexOf with fromIndex", function()
-  assert_eq(exec_js("return [1, 2, 3, 2].lastIndexOf(2, 2);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3, 2].lastIndexOf(2, 2);"))
 end)
 
 it("lastIndexOf negative fromIndex", function()
-  assert_eq(exec_js("return [1, 2, 3, 4].lastIndexOf(4, -1);"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3, 4].lastIndexOf(4, -1);"))
 end)
 
 it("lastIndexOf NaN not found", function()
-  assert_eq(exec_js("return [1, NaN, 3].lastIndexOf(NaN);"), -1)
+  assert.are.equal(-1, exec_js("return [1, NaN, 3].lastIndexOf(NaN);"))
 end)
 
 it("lastIndexOf skips holes", function()
-  assert_eq(exec_js("return [1,,3].lastIndexOf(3);"), 2)
+  assert.are.equal(2, exec_js("return [1,,3].lastIndexOf(3);"))
 end)
 
 it("lastIndexOf empty array returns -1", function()
-  assert_eq(exec_js("return [].lastIndexOf(1);"), -1)
+  assert.are.equal(-1, exec_js("return [].lastIndexOf(1);"))
 end)
 
 it("lastIndexOf -Infinity fromIndex returns -1", function()
-  assert_eq(exec_js("return [1, 2, 3].lastIndexOf(1, -Infinity);"), -1)
+  assert.are.equal(-1, exec_js("return [1, 2, 3].lastIndexOf(1, -Infinity);"))
 end)
 
 it("lastIndexOf Infinity fromIndex searches from end", function()
-  assert_eq(exec_js("return [1, 2, 3].lastIndexOf(3, Infinity);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].lastIndexOf(3, Infinity);"))
 end)
 
 it("lastIndexOf NaN fromIndex starts at 0", function()
-  assert_eq(exec_js("return [2, 1, 1].lastIndexOf(1, NaN);"), -1)
+  assert.are.equal(-1, exec_js("return [2, 1, 1].lastIndexOf(1, NaN);"))
 end)
 
 -- ============================================================================
@@ -1087,51 +1066,51 @@ end)
 -- ============================================================================
 
 it("includes finds element", function()
-  assert_eq(exec_js("return [1, 2, 3].includes(2);"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].includes(2);"))
 end)
 
 it("includes returns false when not found", function()
-  assert_eq(exec_js("return [1, 2, 3].includes(99);"), false)
+  assert.are.equal(false, exec_js("return [1, 2, 3].includes(99);"))
 end)
 
 it("includes finds NaN via SameValueZero", function()
-  assert_eq(exec_js("return [1, NaN, 3].includes(NaN);"), true)
+  assert.are.equal(true, exec_js("return [1, NaN, 3].includes(NaN);"))
 end)
 
 it("includes with fromIndex", function()
-  assert_eq(exec_js("return [1, 2, 3].includes(1, 1);"), false)
+  assert.are.equal(false, exec_js("return [1, 2, 3].includes(1, 1);"))
 end)
 
 it("includes negative fromIndex", function()
-  assert_eq(exec_js("return [1, 2, 3, 4].includes(3, -2);"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3, 4].includes(3, -2);"))
 end)
 
 it("includes treats holes as undefined", function()
-  assert_eq(exec_js("return [1,,3].includes(undefined);"), true)
+  assert.are.equal(true, exec_js("return [1,,3].includes(undefined);"))
 end)
 
 it("includes empty array returns false", function()
-  assert_eq(exec_js("return [].includes(1);"), false)
+  assert.are.equal(false, exec_js("return [].includes(1);"))
 end)
 
 it("includes Infinity fromIndex returns false", function()
-  assert_eq(exec_js("return [1, 2, 3].includes(1, Infinity);"), false)
+  assert.are.equal(false, exec_js("return [1, 2, 3].includes(1, Infinity);"))
 end)
 
 it("includes -Infinity fromIndex treated as 0", function()
-  assert_eq(exec_js("return [1, 2, 3].includes(1, -Infinity);"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].includes(1, -Infinity);"))
 end)
 
 it("includes NaN fromIndex treated as 0", function()
-  assert_eq(exec_js("return [1, 2, 3].includes(1, NaN);"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].includes(1, NaN);"))
 end)
 
 it("includes with string element", function()
-  assert_eq(exec_js("return ['a', 'b', 'c'].includes('b');"), true)
+  assert.are.equal(true, exec_js("return ['a', 'b', 'c'].includes('b');"))
 end)
 
 it("includes does not use strict equality for NaN", function()
-  assert_eq(exec_js("return [NaN].includes(NaN);"), true)
+  assert.are.equal(true, exec_js("return [NaN].includes(NaN);"))
 end)
 
 -- ============================================================================
@@ -1139,29 +1118,26 @@ end)
 -- ============================================================================
 
 it("find returns first matching element", function()
-  assert_eq(exec_js("return [1, 2, 3].find(function(x) { return x > 1; });"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].find(function(x) { return x > 1; });"))
 end)
 
 it("find returns undefined when nothing matches", function()
-  assert_eq(exec_js("return [1, 2, 3].find(function(x) { return x > 10; }) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].find(function(x) { return x > 10; }) === undefined;"))
 end)
 
 it("find with index argument", function()
-  assert_eq(exec_js("return [10, 20, 30].find(function(x, i) { return i === 1; });"), 20)
+  assert.are.equal(20, exec_js("return [10, 20, 30].find(function(x, i) { return i === 1; });"))
 end)
 
 it("find with array argument", function()
-  assert_eq(exec_js("return [1, 2, 3].find(function(x, i, a) { return x === a[2]; });"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3].find(function(x, i, a) { return x === a[2]; });"))
 end)
 
 it("find with thisArg", function()
-  assert_eq(
-    exec_js([[
-    var ctx = { threshold: 2 };
-    return [1, 2, 3].find(function(x) { return x > this.threshold; }, ctx);
-  ]]),
-    3
-  )
+  assert.are.equal(3, exec_js([[
+  var ctx = { threshold: 2 };
+  return [1, 2, 3].find(function(x) { return x > this.threshold; }, ctx);
+    ]]))
 end)
 
 it("find throws TypeError on non-function", function()
@@ -1177,34 +1153,31 @@ it("find throws TypeError on missing callback", function()
 end)
 
 it("find with arrow function callback", function()
-  assert_eq(exec_js("return [1, 2, 3].find(x => x > 1);"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].find(x => x > 1);"))
 end)
 
 it("find with callback returning 0 is falsy (#243)", function()
-  assert_eq(exec_js("return [0, 1].find(x => x);"), 1)
+  assert.are.equal(1, exec_js("return [0, 1].find(x => x);"))
 end)
 
 it("find with callback returning empty string is falsy (#243)", function()
-  assert_eq(exec_js("return ['', 'a'].find(x => x);"), "a")
+  assert.are.equal("a", exec_js("return ['', 'a'].find(x => x);"))
 end)
 
 it("find with all falsy elements returns undefined (#243)", function()
-  assert_eq(exec_js("return [0].find(x => x) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [0].find(x => x) === undefined;"))
 end)
 
 it("find does not skip holes", function()
-  assert_eq(
-    exec_js([=[
-    var found = false;
-    [1,,3].find(function(x) { if (x === undefined) found = true; return false; });
-    return found;
-  ]=]),
-    true
-  )
+  assert.are.equal(true, exec_js([=[
+  var found = false;
+  [1,,3].find(function(x) { if (x === undefined) found = true; return false; });
+  return found;
+    ]=]))
 end)
 
 it("find on empty array returns undefined", function()
-  assert_eq(exec_js("return [].find(function() { return true; }) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [].find(function() { return true; }) === undefined;"))
 end)
 
 -- ============================================================================
@@ -1212,29 +1185,26 @@ end)
 -- ============================================================================
 
 it("findIndex returns index of first match", function()
-  assert_eq(exec_js("return [1, 2, 3].findIndex(function(x) { return x > 1; });"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].findIndex(function(x) { return x > 1; });"))
 end)
 
 it("findIndex returns -1 when nothing matches", function()
-  assert_eq(exec_js("return [1, 2, 3].findIndex(function(x) { return x > 10; });"), -1)
+  assert.are.equal(-1, exec_js("return [1, 2, 3].findIndex(function(x) { return x > 10; });"))
 end)
 
 it("findIndex with index argument", function()
-  assert_eq(exec_js("return [10, 20, 30].findIndex(function(x, i) { return i === 1; });"), 1)
+  assert.are.equal(1, exec_js("return [10, 20, 30].findIndex(function(x, i) { return i === 1; });"))
 end)
 
 it("findIndex with array argument", function()
-  assert_eq(exec_js("return [1, 2, 3].findIndex(function(x, i, a) { return x === a[2]; });"), 2)
+  assert.are.equal(2, exec_js("return [1, 2, 3].findIndex(function(x, i, a) { return x === a[2]; });"))
 end)
 
 it("findIndex with thisArg", function()
-  assert_eq(
-    exec_js([[
-    var ctx = { threshold: 2 };
-    return [1, 2, 3].findIndex(function(x) { return x > this.threshold; }, ctx);
-  ]]),
-    2
-  )
+  assert.are.equal(2, exec_js([[
+  var ctx = { threshold: 2 };
+  return [1, 2, 3].findIndex(function(x) { return x > this.threshold; }, ctx);
+    ]]))
 end)
 
 it("findIndex throws TypeError on non-function", function()
@@ -1250,34 +1220,31 @@ it("findIndex throws TypeError on missing callback", function()
 end)
 
 it("findIndex with arrow function callback", function()
-  assert_eq(exec_js("return [1, 2, 3].findIndex(x => x > 1);"), 1)
+  assert.are.equal(1, exec_js("return [1, 2, 3].findIndex(x => x > 1);"))
 end)
 
 it("findIndex with callback returning 0 is falsy (#243)", function()
-  assert_eq(exec_js("return [0, 1].findIndex(x => x);"), 1)
+  assert.are.equal(1, exec_js("return [0, 1].findIndex(x => x);"))
 end)
 
 it("findIndex with callback returning empty string is falsy (#243)", function()
-  assert_eq(exec_js("return ['', 'a'].findIndex(x => x);"), 1)
+  assert.are.equal(1, exec_js("return ['', 'a'].findIndex(x => x);"))
 end)
 
 it("findIndex with all falsy elements returns -1 (#243)", function()
-  assert_eq(exec_js("return [0].findIndex(x => x);"), -1)
+  assert.are.equal(-1, exec_js("return [0].findIndex(x => x);"))
 end)
 
 it("findIndex does not skip holes", function()
-  assert_eq(
-    exec_js([=[
-    var found = false;
-    [1,,3].findIndex(function(x) { if (x === undefined) found = true; return false; });
-    return found;
-  ]=]),
-    true
-  )
+  assert.are.equal(true, exec_js([=[
+  var found = false;
+  [1,,3].findIndex(function(x) { if (x === undefined) found = true; return false; });
+  return found;
+    ]=]))
 end)
 
 it("findIndex on empty array returns -1", function()
-  assert_eq(exec_js("return [].findIndex(function() { return true; });"), -1)
+  assert.are.equal(-1, exec_js("return [].findIndex(function() { return true; });"))
 end)
 
 -- ============================================================================
@@ -1290,10 +1257,10 @@ it("forEach basic iteration", function()
     [1, 2, 3].forEach(function(x) { result.push(x * 2); });
     return result;
   ]=])
-  assert_eq(result.length, 3)
-  assert_eq(result[1], 2)
-  assert_eq(result[2], 4)
-  assert_eq(result[3], 6)
+  assert.are.equal(3, result.length)
+  assert.are.equal(2, result[1])
+  assert.are.equal(4, result[2])
+  assert.are.equal(6, result[3])
 end)
 
 it("forEach with index argument", function()
@@ -1302,10 +1269,10 @@ it("forEach with index argument", function()
     [10, 20, 30].forEach(function(x, i) { result.push(i); });
     return result;
   ]=])
-  assert_eq(result.length, 3)
-  assert_eq(result[1], 0)
-  assert_eq(result[2], 1)
-  assert_eq(result[3], 2)
+  assert.are.equal(3, result.length)
+  assert.are.equal(0, result[1])
+  assert.are.equal(1, result[2])
+  assert.are.equal(2, result[3])
 end)
 
 it("forEach with array argument", function()
@@ -1314,9 +1281,9 @@ it("forEach with array argument", function()
     [1, 2].forEach(function(x, i, a) { result.push(a.length); });
     return result;
   ]=])
-  assert_eq(result.length, 2)
-  assert_eq(result[1], 2)
-  assert_eq(result[2], 2)
+  assert.are.equal(2, result.length)
+  assert.are.equal(2, result[1])
+  assert.are.equal(2, result[2])
 end)
 
 it("forEach with thisArg", function()
@@ -1326,14 +1293,14 @@ it("forEach with thisArg", function()
     [1, 2, 3].forEach(function(x) { result.push(x * this.mult); }, ctx);
     return result;
   ]])
-  assert_eq(result.length, 3)
-  assert_eq(result[1], 10)
-  assert_eq(result[2], 20)
-  assert_eq(result[3], 30)
+  assert.are.equal(3, result.length)
+  assert.are.equal(10, result[1])
+  assert.are.equal(20, result[2])
+  assert.are.equal(30, result[3])
 end)
 
 it("forEach returns undefined", function()
-  assert_eq(exec_js("return [1, 2, 3].forEach(function() {}) === undefined;"), true)
+  assert.are.equal(true, exec_js("return [1, 2, 3].forEach(function() {}) === undefined;"))
 end)
 
 it("forEach on empty array does nothing", function()
@@ -1342,7 +1309,7 @@ it("forEach on empty array does nothing", function()
     [].forEach(function() { count++; });
     return count;
   ]=])
-  assert_eq(result, 0)
+  assert.are.equal(0, result)
 end)
 
 it("forEach skips holes in sparse array", function()
@@ -1351,9 +1318,9 @@ it("forEach skips holes in sparse array", function()
     [1,,3].forEach(function(x) { result.push(x); });
     return result;
   ]=])
-  assert_eq(result.length, 2)
-  assert_eq(result[1], 1)
-  assert_eq(result[2], 3)
+  assert.are.equal(2, result.length)
+  assert.are.equal(1, result[1])
+  assert.are.equal(3, result[2])
 end)
 
 it("forEach throws TypeError on non-function", function()
@@ -1374,10 +1341,10 @@ it("forEach with arrow function callback", function()
     [1, 2, 3].forEach(x => result.push(x * 2));
     return result;
   ]=])
-  assert_eq(result.length, 3)
-  assert_eq(result[1], 2)
-  assert_eq(result[2], 4)
-  assert_eq(result[3], 6)
+  assert.are.equal(3, result.length)
+  assert.are.equal(2, result[1])
+  assert.are.equal(4, result[2])
+  assert.are.equal(6, result[3])
 end)
 
 -- ============================================================================
@@ -1386,22 +1353,22 @@ end)
 
 it("filter basic filtering", function()
   local arr = exec_js("return [1, 2, 3, 4].filter(function(x) { return x > 2; });")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 it("filter with index argument", function()
   local arr = exec_js("return [10, 20, 30].filter(function(x, i) { return i > 0; });")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 20)
-  assert_eq(arr[2], 30)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(20, arr[1])
+  assert.are.equal(30, arr[2])
 end)
 
 it("filter with array argument", function()
   local arr = exec_js("return [1, 2, 3].filter(function(x, i, a) { return x >= a.length; });")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 3)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(3, arr[1])
 end)
 
 it("filter with thisArg", function()
@@ -1409,9 +1376,9 @@ it("filter with thisArg", function()
     var ctx = { threshold: 2 };
     return [1, 2, 3, 4].filter(function(x) { return x > this.threshold; }, ctx);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 it("filter returns new array", function()
@@ -1420,13 +1387,13 @@ it("filter returns new array", function()
     var filtered = orig.filter(function(x) { return x > 1; });
     return [orig.length, filtered.length];
   ]=])
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 2)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(2, arr[2])
 end)
 
 it("filter on empty array", function()
   local arr = exec_js("return [].filter(function(x) { return true; });")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("filter skips holes in sparse array", function()
@@ -1435,9 +1402,9 @@ it("filter skips holes in sparse array", function()
     [1,,3].filter(function(x) { result.push(x); return true; });
     return result;
   ]=])
-  assert_eq(result.length, 2)
-  assert_eq(result[1], 1)
-  assert_eq(result[2], 3)
+  assert.are.equal(2, result.length)
+  assert.are.equal(1, result[1])
+  assert.are.equal(3, result[2])
 end)
 
 it("filter throws TypeError on non-function", function()
@@ -1454,17 +1421,17 @@ end)
 
 it("filter with arrow function callback", function()
   local arr = exec_js("return [1, 2, 3, 4].filter(x => x % 2 === 0);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 4)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(4, arr[2])
 end)
 
 it("filter uses _ljs_to_boolean for callback result (#243)", function()
   local arr = exec_js("return [0, 1, '', 'a', null, 2].filter(x => x);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], "a")
-  assert_eq(arr[3], 2)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("a", arr[2])
+  assert.are.equal(2, arr[3])
 end)
 
 -- ============================================================================
@@ -1472,27 +1439,27 @@ end)
 -- ============================================================================
 
 it("reduce basic sum", function()
-  assert_eq(exec_js("return [1, 2, 3].reduce(function(acc, x) { return acc + x; });"), 6)
+  assert.are.equal(6, exec_js("return [1, 2, 3].reduce(function(acc, x) { return acc + x; });"))
 end)
 
 it("reduce with initialValue", function()
-  assert_eq(exec_js("return [1, 2, 3].reduce(function(acc, x) { return acc + x; }, 10);"), 16)
+  assert.are.equal(16, exec_js("return [1, 2, 3].reduce(function(acc, x) { return acc + x; }, 10);"))
 end)
 
 it("reduce with index argument", function()
-  assert_eq(exec_js("return [10, 20, 30].reduce(function(acc, x, i) { return acc + i; }, 0);"), 3)
+  assert.are.equal(3, exec_js("return [10, 20, 30].reduce(function(acc, x, i) { return acc + i; }, 0);"))
 end)
 
 it("reduce with array argument", function()
-  assert_eq(exec_js("return [1, 2, 3].reduce(function(acc, x, i, a) { return a.length; }, 0);"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3].reduce(function(acc, x, i, a) { return a.length; }, 0);"))
 end)
 
 it("reduce on empty array with initialValue returns initialValue", function()
-  assert_eq(exec_js("return [].reduce(function() {}, 42);"), 42)
+  assert.are.equal(42, exec_js("return [].reduce(function() {}, 42);"))
 end)
 
 it("reduce on single element without initialValue returns element", function()
-  assert_eq(exec_js("return [7].reduce(function() {});"), 7)
+  assert.are.equal(7, exec_js("return [7].reduce(function() {});"))
 end)
 
 it("reduce throws TypeError on empty array without initialValue", function()
@@ -1502,7 +1469,7 @@ it("reduce throws TypeError on empty array without initialValue", function()
 end)
 
 it("reduce skips holes in sparse array", function()
-  assert_eq(exec_js("return [1,,3].reduce(function(acc, x) { return acc + x; });"), 4)
+  assert.are.equal(4, exec_js("return [1,,3].reduce(function(acc, x) { return acc + x; });"))
 end)
 
 it("reduce throws TypeError on non-function", function()
@@ -1518,11 +1485,11 @@ it("reduce throws TypeError on missing callback", function()
 end)
 
 it("reduce with arrow function callback", function()
-  assert_eq(exec_js("return [1, 2, 3].reduce((acc, x) => acc + x);"), 6)
+  assert.are.equal(6, exec_js("return [1, 2, 3].reduce((acc, x) => acc + x);"))
 end)
 
 it("reduce sparse array finds first present element as initial accumulator", function()
-  assert_eq(exec_js("return [,2,3].reduce(function(acc, x) { return acc + x; });"), 5)
+  assert.are.equal(5, exec_js("return [,2,3].reduce(function(acc, x) { return acc + x; });"))
 end)
 
 -- ============================================================================
@@ -1530,56 +1497,50 @@ end)
 -- ============================================================================
 
 it("reduceRight basic sum right-to-left", function()
-  assert_eq(exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; });"), 6)
+  assert.are.equal(6, exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; });"))
 end)
 
 it("reduceRight with initialValue", function()
-  assert_eq(exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; }, 10);"), 16)
+  assert.are.equal(16, exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; }, 10);"))
 end)
 
 it("reduceRight iterates indices in descending order", function()
-  assert_eq(
-    exec_js("return [10, 20, 30].reduceRight(function(acc, x, i) { return acc + i; }, 0);"),
-    3
-  )
+  assert.are.equal(3, exec_js("return [10, 20, 30].reduceRight(function(acc, x, i) { return acc + i; }, 0);"))
 end)
 
 it("reduceRight passes array as fourth argument", function()
-  assert_eq(
-    exec_js("return [1, 2, 3].reduceRight(function(acc, x, i, a) { return a.length; }, 0);"),
-    3
-  )
+  assert.are.equal(3, exec_js("return [1, 2, 3].reduceRight(function(acc, x, i, a) { return a.length; }, 0);"))
 end)
 
 it("reduceRight empty array with initialValue returns initialValue", function()
-  assert_eq(exec_js("return [].reduceRight(function() {}, 42);"), 42)
+  assert.are.equal(42, exec_js("return [].reduceRight(function() {}, 42);"))
 end)
 
 it("reduceRight single element without initialValue returns element", function()
-  assert_eq(exec_js("return [7].reduceRight(function() {});"), 7)
+  assert.are.equal(7, exec_js("return [7].reduceRight(function() {});"))
 end)
 
 it("reduceRight throws TypeError on empty array without initialValue", function()
   local ok, err = pcall(exec_js, "return [].reduceRight(function() {});")
-  assert_eq(ok, false)
+  assert.are.equal(false, ok)
 end)
 
 it("reduceRight skips holes in sparse array", function()
-  assert_eq(exec_js("return [1,,3].reduceRight(function(acc, x) { return acc + x; });"), 4)
+  assert.are.equal(4, exec_js("return [1,,3].reduceRight(function(acc, x) { return acc + x; });"))
 end)
 
 it("reduceRight throws TypeError on non-function", function()
   local ok, err = pcall(exec_js, "return [].reduceRight(42);")
-  assert_eq(ok, false)
+  assert.are.equal(false, ok)
 end)
 
 it("reduceRight throws TypeError on missing callback", function()
   local ok, err = pcall(exec_js, "return [].reduceRight();")
-  assert_eq(ok, false)
+  assert.are.equal(false, ok)
 end)
 
 it("reduceRight sparse array finds last present element as initial accumulator", function()
-  assert_eq(exec_js("return [1,2,].reduceRight(function(acc, x) { return acc + x; });"), 3)
+  assert.are.equal(3, exec_js("return [1,2,].reduceRight(function(acc, x) { return acc + x; });"))
 end)
 
 -- ============================================================================
@@ -1588,28 +1549,28 @@ end)
 
 it("keys returns iterator with next method", function()
   local it = exec_js("return [10, 20, 30].keys();")
-  assert_eq(type(it.next) == "table" or type(it.next) == "function", true)
+  assert.are.equal(true, type(it.next) == "table" or type(it.next) == "function")
 end)
 
 it("keys iterator yields indices", function()
   local it = exec_js("return [10, 20, 30].keys();")
   local r1 = it.next()
-  assert_eq(r1.value, 0)
-  assert_eq(r1.done, false)
+  assert.are.equal(0, r1.value)
+  assert.are.equal(false, r1.done)
   local r2 = it.next()
-  assert_eq(r2.value, 1)
-  assert_eq(r2.done, false)
+  assert.are.equal(1, r2.value)
+  assert.are.equal(false, r2.done)
   local r3 = it.next()
-  assert_eq(r3.value, 2)
-  assert_eq(r3.done, false)
+  assert.are.equal(2, r3.value)
+  assert.are.equal(false, r3.done)
   local r4 = it.next()
-  assert_eq(r4.done, true)
+  assert.are.equal(true, r4.done)
 end)
 
 it("keys on empty array returns immediately done iterator", function()
   local it = exec_js("return [].keys();")
   local r = it.next()
-  assert_eq(r.done, true)
+  assert.are.equal(true, r.done)
 end)
 
 -- ============================================================================
@@ -1618,28 +1579,28 @@ end)
 
 it("values returns iterator with next method", function()
   local it = exec_js("return [10, 20, 30].values();")
-  assert_eq(type(it.next) == "table" or type(it.next) == "function", true)
+  assert.are.equal(true, type(it.next) == "table" or type(it.next) == "function")
 end)
 
 it("values iterator yields element values", function()
   local it = exec_js("return [10, 20, 30].values();")
   local r1 = it.next()
-  assert_eq(r1.value, 10)
-  assert_eq(r1.done, false)
+  assert.are.equal(10, r1.value)
+  assert.are.equal(false, r1.done)
   local r2 = it.next()
-  assert_eq(r2.value, 20)
-  assert_eq(r2.done, false)
+  assert.are.equal(20, r2.value)
+  assert.are.equal(false, r2.done)
   local r3 = it.next()
-  assert_eq(r3.value, 30)
-  assert_eq(r3.done, false)
+  assert.are.equal(30, r3.value)
+  assert.are.equal(false, r3.done)
   local r4 = it.next()
-  assert_eq(r4.done, true)
+  assert.are.equal(true, r4.done)
 end)
 
 it("values on empty array returns immediately done iterator", function()
   local it = exec_js("return [].values();")
   local r = it.next()
-  assert_eq(r.done, true)
+  assert.are.equal(true, r.done)
 end)
 
 -- ============================================================================
@@ -1648,32 +1609,32 @@ end)
 
 it("entries returns iterator with next method", function()
   local it = exec_js("return [10, 20, 30].entries();")
-  assert_eq(type(it.next) == "table" or type(it.next) == "function", true)
+  assert.are.equal(true, type(it.next) == "table" or type(it.next) == "function")
 end)
 
 it("entries iterator yields [index, value] pairs", function()
   local it = exec_js("return [10, 20, 30].entries();")
   local r1 = it.next()
-  assert_eq(r1.done, false)
-  assert_eq(r1.value[1], 0)
-  assert_eq(r1.value[2], 10)
-  assert_eq(r1.value.length, 2)
+  assert.are.equal(false, r1.done)
+  assert.are.equal(0, r1.value[1])
+  assert.are.equal(10, r1.value[2])
+  assert.are.equal(2, r1.value.length)
   local r2 = it.next()
-  assert_eq(r2.done, false)
-  assert_eq(r2.value[1], 1)
-  assert_eq(r2.value[2], 20)
+  assert.are.equal(false, r2.done)
+  assert.are.equal(1, r2.value[1])
+  assert.are.equal(20, r2.value[2])
   local r3 = it.next()
-  assert_eq(r3.done, false)
-  assert_eq(r3.value[1], 2)
-  assert_eq(r3.value[2], 30)
+  assert.are.equal(false, r3.done)
+  assert.are.equal(2, r3.value[1])
+  assert.are.equal(30, r3.value[2])
   local r4 = it.next()
-  assert_eq(r4.done, true)
+  assert.are.equal(true, r4.done)
 end)
 
 it("entries on empty array returns immediately done iterator", function()
   local it = exec_js("return [].entries();")
   local r = it.next()
-  assert_eq(r.done, true)
+  assert.are.equal(true, r.done)
 end)
 
 -- ============================================================================
@@ -1682,76 +1643,76 @@ end)
 
 it("flat basic flatten one level", function()
   local arr = exec_js("return [1, [2, 3], 4].flat();")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
 end)
 
 it("flat with depth 2", function()
   local arr = exec_js("return [1, [2, [3]]].flat(2);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("flat default depth is 1", function()
   local arr = exec_js("return [1, [2, [3]]].flat();")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(type(arr[3]), "table")
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal("table", type(arr[3]))
 end)
 
 it("flat(undefined) uses default depth 1", function()
   local arr = exec_js("return [1, [2, [3]]].flat(undefined);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(type(arr[3]), "table")
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal("table", type(arr[3]))
 end)
 
 it("flat(null) uses depth 0", function()
   local arr = exec_js("return [1, [2, [3]]].flat(null);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 1)
-  assert_eq(type(arr[2]), "table")
+  assert.are.equal(2, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("table", type(arr[2]))
 end)
 
 it("flat with depth 0 returns shallow copy", function()
   local arr = exec_js("return [1, [2, 3]].flat(0);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 1)
-  assert_eq(type(arr[2]), "table")
+  assert.are.equal(2, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("table", type(arr[2]))
 end)
 
 it("flat deeply nested with Infinity", function()
   local arr = exec_js("return [1, [2, [3, [4]]]].flat(Infinity);")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
 end)
 
 it("flat on empty array", function()
   local arr = exec_js("return [].flat();")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("flat skips holes in sparse array", function()
   local arr = exec_js("return [1,,3].flat();")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 it("flat negative depth treated as 0", function()
   local arr = exec_js("return [1, [2, 3]].flat(-1);")
-  assert_eq(arr.length, 2)
-  assert_eq(type(arr[2]), "table")
+  assert.are.equal(2, arr.length)
+  assert.are.equal("table", type(arr[2]))
 end)
 
 it("flat returns new array", function()
@@ -1760,8 +1721,8 @@ it("flat returns new array", function()
     var flat = orig.flat();
     return [orig.length, flat.length];
   ]=])
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 -- ============================================================================
@@ -1770,21 +1731,21 @@ end)
 
 it("flatMap basic map and flatten", function()
   local arr = exec_js("return [1, 2, 3].flatMap(function(x) { return [x, x * 2]; });")
-  assert_eq(arr.length, 6)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 2)
-  assert_eq(arr[4], 4)
-  assert_eq(arr[5], 3)
-  assert_eq(arr[6], 6)
+  assert.are.equal(6, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(2, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(3, arr[5])
+  assert.are.equal(6, arr[6])
 end)
 
 it("flatMap with non-array return values", function()
   local arr = exec_js("return [1, 2, 3].flatMap(function(x) { return x; });")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("flatMap with thisArg", function()
@@ -1792,30 +1753,30 @@ it("flatMap with thisArg", function()
     var ctx = { mult: 10 };
     return [1, 2].flatMap(function(x) { return [x * this.mult]; }, ctx);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[2], 20)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(20, arr[2])
 end)
 
 it("flatMap with index argument", function()
   local arr = exec_js("return [10, 20].flatMap(function(x, i) { return [x, i]; });")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[2], 0)
-  assert_eq(arr[3], 20)
-  assert_eq(arr[4], 1)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(0, arr[2])
+  assert.are.equal(20, arr[3])
+  assert.are.equal(1, arr[4])
 end)
 
 it("flatMap on empty array", function()
   local arr = exec_js("return [].flatMap(function(x) { return [x]; });")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("flatMap skips holes in sparse array", function()
   local arr = exec_js("return [1,,3].flatMap(function(x) { return [x]; });")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 it("flatMap throws TypeError on non-function", function()
@@ -1832,13 +1793,13 @@ end)
 
 it("flatMap with arrow function callback", function()
   local arr = exec_js("return [1, 2, 3].flatMap(x => [x, x * 2]);")
-  assert_eq(arr.length, 6)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 2)
-  assert_eq(arr[4], 4)
-  assert_eq(arr[5], 3)
-  assert_eq(arr[6], 6)
+  assert.are.equal(6, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(2, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(3, arr[5])
+  assert.are.equal(6, arr[6])
 end)
 
 -- ============================================================================
@@ -1847,10 +1808,10 @@ end)
 
 it("reverse basic", function()
   local arr = exec_js("return [1, 2, 3].reverse();")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 1)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(1, arr[3])
 end)
 
 it("reverse returns same reference", function()
@@ -1859,35 +1820,35 @@ it("reverse returns same reference", function()
     var r = a.reverse();
     return a === r;
   ]=])
-  assert_eq(arr, true)
+  assert.are.equal(true, arr)
 end)
 
 it("reverse empty array", function()
   local arr = exec_js("return [].reverse();")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("reverse single element", function()
   local arr = exec_js("return [42].reverse();")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 42)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(42, arr[1])
 end)
 
 it("reverse even length", function()
   local arr = exec_js("return [1, 2, 3, 4].reverse();")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 4)
-  assert_eq(arr[2], 3)
-  assert_eq(arr[3], 2)
-  assert_eq(arr[4], 1)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(4, arr[1])
+  assert.are.equal(3, arr[2])
+  assert.are.equal(2, arr[3])
+  assert.are.equal(1, arr[4])
 end)
 
 it("reverse sparse array", function()
   local arr = exec_js("return [1,,3].reverse();")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 3)
-  assert_eq(exec_js("return [1,,3].reverse()[1] === undefined;"), true)
-  assert_eq(arr[3], 1)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(true, exec_js("return [1,,3].reverse()[1] === undefined;"))
+  assert.are.equal(1, arr[3])
 end)
 
 -- ============================================================================
@@ -1896,45 +1857,45 @@ end)
 
 it("fill basic", function()
   local arr = exec_js("return [1, 2, 3].fill(0);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 0)
-  assert_eq(arr[2], 0)
-  assert_eq(arr[3], 0)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(0, arr[1])
+  assert.are.equal(0, arr[2])
+  assert.are.equal(0, arr[3])
 end)
 
 it("fill with start", function()
   local arr = exec_js("return [1, 2, 3, 4].fill(0, 2);")
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 0)
-  assert_eq(arr[4], 0)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(0, arr[3])
+  assert.are.equal(0, arr[4])
 end)
 
 it("fill with start and end", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].fill(0, 1, 3);")
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 0)
-  assert_eq(arr[3], 0)
-  assert_eq(arr[4], 4)
-  assert_eq(arr[5], 5)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(0, arr[2])
+  assert.are.equal(0, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(5, arr[5])
 end)
 
 it("fill with negative start", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].fill(0, -3);")
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 0)
-  assert_eq(arr[4], 0)
-  assert_eq(arr[5], 0)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(0, arr[3])
+  assert.are.equal(0, arr[4])
+  assert.are.equal(0, arr[5])
 end)
 
 it("fill with negative end", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].fill(0, 1, -1);")
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 0)
-  assert_eq(arr[3], 0)
-  assert_eq(arr[4], 0)
-  assert_eq(arr[5], 5)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(0, arr[2])
+  assert.are.equal(0, arr[3])
+  assert.are.equal(0, arr[4])
+  assert.are.equal(5, arr[5])
 end)
 
 it("fill returns same reference", function()
@@ -1943,12 +1904,12 @@ it("fill returns same reference", function()
     var r = a.fill(0);
     return a === r;
   ]=])
-  assert_eq(arr, true)
+  assert.are.equal(true, arr)
 end)
 
 it("fill on empty array", function()
   local arr = exec_js("return [].fill(0);")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 -- ============================================================================
@@ -1957,7 +1918,7 @@ end)
 
 it("shift removes and returns first element", function()
   local val = exec_js("return [1, 2, 3].shift();")
-  assert_eq(val, 1)
+  assert.are.equal(1, val)
 end)
 
 it("shift reduces length", function()
@@ -1966,13 +1927,13 @@ it("shift reduces length", function()
     a.shift();
     return a;
   ]=])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 it("shift on empty returns undefined", function()
-  assert_eq(exec_js("return [].shift() === undefined;"), true)
+  assert.are.equal(true, exec_js("return [].shift() === undefined;"))
 end)
 
 it("shift single element", function()
@@ -1981,7 +1942,7 @@ it("shift single element", function()
     a.shift();
     return a;
   ]=])
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("shift sparse array", function()
@@ -1990,9 +1951,9 @@ it("shift sparse array", function()
     a.shift();
     return a;
   ]=])
-  assert_eq(arr.length, 2)
-  assert_eq(exec_js("var a=[1,,3]; a.shift(); return a[0]===undefined;"), true)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(true, exec_js("var a=[1,,3]; a.shift(); return a[0]===undefined;"))
+  assert.are.equal(3, arr[2])
 end)
 
 -- ============================================================================
@@ -2005,14 +1966,14 @@ it("unshift prepends element", function()
     a.unshift(1);
     return a;
   ]=])
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("unshift returns new length", function()
-  assert_eq(exec_js("return [2, 3].unshift(1);"), 3)
+  assert.are.equal(3, exec_js("return [2, 3].unshift(1);"))
 end)
 
 it("unshift with multiple args", function()
@@ -2021,16 +1982,16 @@ it("unshift with multiple args", function()
     a.unshift(1, 2, 3);
     return a;
   ]=])
-  assert_eq(arr.length, 5)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
-  assert_eq(arr[5], 5)
+  assert.are.equal(5, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(5, arr[5])
 end)
 
 it("unshift with no args returns length", function()
-  assert_eq(exec_js("return [1, 2, 3].unshift();"), 3)
+  assert.are.equal(3, exec_js("return [1, 2, 3].unshift();"))
 end)
 
 it("unshift on empty array", function()
@@ -2039,8 +2000,8 @@ it("unshift on empty array", function()
     a.unshift(1);
     return a;
   ]=])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 1)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(1, arr[1])
 end)
 
 it("unshift on sparse array", function()
@@ -2049,13 +2010,10 @@ it("unshift on sparse array", function()
     a.unshift(0);
     return a;
   ]=])
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 0)
-  assert_eq(
-    exec_js("var a=[,,3]; a.unshift(0); return a[1]===undefined && a[2]===undefined;"),
-    true
-  )
-  assert_eq(arr[4], 3)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(0, arr[1])
+  assert.are.equal(true, exec_js("var a=[,,3]; a.unshift(0); return a[1]===undefined && a[2]===undefined;"))
+  assert.are.equal(3, arr[4])
 end)
 
 -- ============================================================================
@@ -2068,17 +2026,17 @@ it("splice delete only", function()
     a.splice(1, 2);
     return a;
   ]=])
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 4)
-  assert_eq(arr[3], 5)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(4, arr[2])
+  assert.are.equal(5, arr[3])
 end)
 
 it("splice returns deleted elements", function()
   local arr = exec_js("return [1, 2, 3, 4, 5].splice(1, 2);")
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], 2)
-  assert_eq(arr[2], 3)
+  assert.are.equal(2, arr.length)
+  assert.are.equal(2, arr[1])
+  assert.are.equal(3, arr[2])
 end)
 
 it("splice insert only", function()
@@ -2087,11 +2045,11 @@ it("splice insert only", function()
     a.splice(1, 0, 2, 3);
     return a;
   ]=])
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 4)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
 end)
 
 it("splice delete and insert", function()
@@ -2100,11 +2058,11 @@ it("splice delete and insert", function()
     a.splice(1, 1, 3, 4);
     return a;
   ]=])
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 3)
-  assert_eq(arr[3], 4)
-  assert_eq(arr[4], 5)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(3, arr[2])
+  assert.are.equal(4, arr[3])
+  assert.are.equal(5, arr[4])
 end)
 
 it("splice negative start", function()
@@ -2113,11 +2071,11 @@ it("splice negative start", function()
     a.splice(-2, 1);
     return a;
   ]=])
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(arr[4], 5)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(5, arr[4])
 end)
 
 it("splice deleteCount exceeds remaining", function()
@@ -2126,8 +2084,8 @@ it("splice deleteCount exceeds remaining", function()
     a.splice(1, 100);
     return a;
   ]=])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 1)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(1, arr[1])
 end)
 
 it("splice no args", function()
@@ -2136,7 +2094,7 @@ it("splice no args", function()
     a.splice();
     return a;
   ]=])
-  assert_eq(arr.length, 3)
+  assert.are.equal(3, arr.length)
 end)
 
 it("splice with no deleteCount", function()
@@ -2145,8 +2103,8 @@ it("splice with no deleteCount", function()
     a.splice(1);
     return a;
   ]=])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 1)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(1, arr[1])
 end)
 
 it("splice at end inserts", function()
@@ -2155,10 +2113,10 @@ it("splice at end inserts", function()
     a.splice(2, 0, 3);
     return a;
   ]=])
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 -- ============================================================================
@@ -2169,30 +2127,30 @@ it("sort with numeric comparator", function()
   local arr = exec_js([=[
     return [3, 1, 2].sort(function(a, b) { return a - b; });
   ]=])
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("sort default string comparison", function()
   local arr = exec_js("return [3, 1, 10, 2].sort();")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 10)
-  assert_eq(arr[3], 2)
-  assert_eq(arr[4], 3)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(10, arr[2])
+  assert.are.equal(2, arr[3])
+  assert.are.equal(3, arr[4])
 end)
 
 it("sort empty array", function()
   local arr = exec_js("return [].sort();")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("sort single element", function()
   local arr = exec_js("return [42].sort();")
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 42)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(42, arr[1])
 end)
 
 it("sort returns same reference", function()
@@ -2201,7 +2159,7 @@ it("sort returns same reference", function()
     var r = a.sort();
     return a === r;
   ]=])
-  assert_eq(arr, true)
+  assert.are.equal(true, arr)
 end)
 
 it("sort stability", function()
@@ -2215,10 +2173,10 @@ it("sort stability", function()
     items.sort(function(a, b) { return a.val - b.val; });
     return [items[0].name, items[1].name, items[2].name, items[3].name];
   ]=])
-  assert_eq(arr[1], "a")
-  assert_eq(arr[2], "b")
-  assert_eq(arr[3], "c")
-  assert_eq(arr[4], "d")
+  assert.are.equal("a", arr[1])
+  assert.are.equal("b", arr[2])
+  assert.are.equal("c", arr[3])
+  assert.are.equal("d", arr[4])
 end)
 
 it("sort sparse array removes holes", function()
@@ -2227,14 +2185,11 @@ it("sort sparse array removes holes", function()
     a.sort();
     return a;
   ]=])
-  assert_eq(arr.length, 5)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(
-    exec_js("var a=[3,,1,,2]; a.sort(); return a[3]===undefined && a[4]===undefined;"),
-    true
-  )
+  assert.are.equal(5, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(true, exec_js("var a=[3,,1,,2]; a.sort(); return a[3]===undefined && a[4]===undefined;"))
 end)
 
 it("sort throws TypeError on non-callable comparator", function()
@@ -2247,72 +2202,66 @@ it("sort comparator returning NaN treated as 0", function()
   local arr = exec_js([=[
     return [1, 2, 3].sort(function() { return NaN; });
   ]=])
-  assert_eq(arr.length, 3)
+  assert.are.equal(3, arr.length)
 end)
 
 it("sort with arrow function comparator", function()
   local arr = exec_js("return [3, 1, 2].sort((a, b) => a - b);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
 end)
 
 it("sort strings default", function()
   local arr = exec_js("return ['banana', 'apple', 'cherry'].sort();")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], "apple")
-  assert_eq(arr[2], "banana")
-  assert_eq(arr[3], "cherry")
+  assert.are.equal(3, arr.length)
+  assert.are.equal("apple", arr[1])
+  assert.are.equal("banana", arr[2])
+  assert.are.equal("cherry", arr[3])
 end)
 
 it("sort with no comparator on mixed numbers", function()
   local arr = exec_js("return [10, 2, 30, 1].sort();")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 10)
-  assert_eq(arr[3], 2)
-  assert_eq(arr[4], 30)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(10, arr[2])
+  assert.are.equal(2, arr[3])
+  assert.are.equal(30, arr[4])
 end)
 
 it("sort moves undefined to end with numbers", function()
   local arr = exec_js("return [3, undefined, 1, 2].sort();")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 3)
-  assert_eq(exec_js("return [3, undefined, 1, 2].sort()[4] === undefined;"), true)
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(true, exec_js("return [3, undefined, 1, 2].sort()[4] === undefined;"))
 end)
 
 it("sort moves multiple undefined to end", function()
   local arr = exec_js("return [undefined, 3, undefined, 1].sort();")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 1)
-  assert_eq(arr[2], 3)
-  assert_eq(
-    exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"),
-    true
-  )
+  assert.are.equal(4, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal(3, arr[2])
+  assert.are.equal(true, exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"))
 end)
 
 it("sort moves undefined to end with custom comparator", function()
   local arr = exec_js("return [3, undefined, 1, 2].sort(function(a, b) { return b - a; });")
-  assert_eq(arr.length, 4)
-  assert_eq(arr[1], 3)
-  assert_eq(arr[2], 2)
-  assert_eq(arr[3], 1)
-  assert_eq(
-    exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"),
-    true
-  )
+  assert.are.equal(4, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(1, arr[3])
+  assert.are.equal(true, exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"))
 end)
 
 it("sort moves undefined to end with string values", function()
   local arr = exec_js('return ["zzzz", undefined, "a"].sort();')
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], "a")
-  assert_eq(arr[2], "zzzz")
-  assert_eq(exec_js('return ["zzzz", undefined, "a"].sort()[3] === undefined;'), true)
+  assert.are.equal(3, arr.length)
+  assert.are.equal("a", arr[1])
+  assert.are.equal("zzzz", arr[2])
+  assert.are.equal(true, exec_js('return ["zzzz", undefined, "a"].sort()[3] === undefined;'))
 end)
 
 -- ============================================================================
@@ -2334,14 +2283,11 @@ end)
 -- ============================================================================
 
 it("Object.prototype.toLocaleString delegates to toString", function()
-  assert_eq(exec_js("return ({}).toLocaleString();"), "[object Object]")
+  assert.are.equal("[object Object]", exec_js("return ({}).toLocaleString();"))
 end)
 
 it("Object.prototype.toLocaleString uses custom toString", function()
-  assert_eq(
-    exec_js("return ({toString: function() { return 'custom'; }}).toLocaleString();"),
-    "custom"
-  )
+  assert.are.equal("custom", exec_js("return ({toString: function() { return 'custom'; }}).toLocaleString();"))
 end)
 
 -- ============================================================================
@@ -2349,35 +2295,35 @@ end)
 -- ============================================================================
 
 it("toLocaleString basic", function()
-  assert_eq(exec_js("return [1, 2, 3].toLocaleString();"), "1,2,3")
+  assert.are.equal("1,2,3", exec_js("return [1, 2, 3].toLocaleString();"))
 end)
 
 it("toLocaleString empty array", function()
-  assert_eq(exec_js("return [].toLocaleString();"), "")
+  assert.are.equal("", exec_js("return [].toLocaleString();"))
 end)
 
 it("toLocaleString single element", function()
-  assert_eq(exec_js("return [42].toLocaleString();"), "42")
+  assert.are.equal("42", exec_js("return [42].toLocaleString();"))
 end)
 
 it("toLocaleString mixed types", function()
-  assert_eq(exec_js("return [1, 'two', true].toLocaleString();"), "1,two,true")
+  assert.are.equal("1,two,true", exec_js("return [1, 'two', true].toLocaleString();"))
 end)
 
 it("toLocaleString with null and undefined", function()
-  assert_eq(exec_js("return [1, null, undefined, 3].toLocaleString();"), "1,,,3")
+  assert.are.equal("1,,,3", exec_js("return [1, null, undefined, 3].toLocaleString();"))
 end)
 
 it("toLocaleString sparse array", function()
-  assert_eq(exec_js("var a = [1, , 3]; return a.toLocaleString();"), "1,,3")
+  assert.are.equal("1,,3", exec_js("var a = [1, , 3]; return a.toLocaleString();"))
 end)
 
 it("toLocaleString nested arrays", function()
-  assert_eq(exec_js("return [[1,2],[3,4]].toLocaleString();"), "1,2,3,4")
+  assert.are.equal("1,2,3,4", exec_js("return [[1,2],[3,4]].toLocaleString();"))
 end)
 
 it("toLocaleString with object having toString", function()
-  assert_eq(exec_js("return [{toString: function() { return 'a'; }}].toLocaleString();"), "a")
+  assert.are.equal("a", exec_js("return [{toString: function() { return 'a'; }}].toLocaleString();"))
 end)
 
 it("toLocaleString generic call", function()
@@ -2387,7 +2333,7 @@ it("toLocaleString generic call", function()
     obj.length = 3;
     return Array.prototype.toLocaleString.call(obj);
   ]])
-  assert_eq(out, "a,b,c")
+  assert.are.equal("a,b,c", out)
 end)
 
 -- ============================================================================
@@ -2395,48 +2341,36 @@ end)
 -- ============================================================================
 
 it("for-in on array yields 0-based keys (#289)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in [10, 20, 30]) { r += k; }
-    return r;
-  ]]),
-    "012"
-  )
+  assert.are.equal("012", exec_js([[
+  var r = "";
+  for (var k in [10, 20, 30]) { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on single-element array (#289)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in [10]) { r += k; }
-    return r;
-  ]]),
-    "0"
-  )
+  assert.are.equal("0", exec_js([[
+  var r = "";
+  for (var k in [10]) { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on sparse array yields only existing keys (#289)", function()
-  assert_eq(
-    exec_js([[
-    var arr = []; arr[5] = 'x';
-    var r = "";
-    for (var k in arr) { r += k; }
-    return r;
-  ]]),
-    "5"
-  )
+  assert.are.equal("5", exec_js([[
+  var arr = []; arr[5] = 'x';
+  var r = "";
+  for (var k in arr) { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on empty array yields nothing (#289)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in []) { r += k; }
-    return r;
-  ]]),
-    ""
-  )
+  assert.are.equal("", exec_js([[
+  var r = "";
+  for (var k in []) { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on object still works (#289)", function()
@@ -2446,7 +2380,7 @@ it("for-in on object still works (#289)", function()
     keys.sort();
     return keys.join(",");
   ]])
-  assert_eq(result, "a,b")
+  assert.are.equal("a,b", result)
 end)
 
 -- ============================================================================
@@ -2454,84 +2388,63 @@ end)
 -- ============================================================================
 
 it("for-in on string yields 0-based keys (#350)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in "abc") { r += k; }
-    return r;
-  ]]),
-    "012"
-  )
+  assert.are.equal("012", exec_js([[
+  var r = "";
+  for (var k in "abc") { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on single-char string (#350)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in "x") { r += k; }
-    return r;
-  ]]),
-    "0"
-  )
+  assert.are.equal("0", exec_js([[
+  var r = "";
+  for (var k in "x") { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on empty string yields nothing (#350)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in "") { r += k; }
-    return r;
-  ]]),
-    ""
-  )
+  assert.are.equal("", exec_js([[
+  var r = "";
+  for (var k in "") { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on string variable (#350)", function()
-  assert_eq(
-    exec_js([[
-    var s = "hello";
-    var r = "";
-    for (var k in s) { r += k; }
-    return r;
-  ]]),
-    "01234"
-  )
+  assert.are.equal("01234", exec_js([[
+  var s = "hello";
+  var r = "";
+  for (var k in s) { r += k; }
+  return r;
+    ]]))
 end)
 
 -- for-in on boxed strings (#393)
 -- ============================================================================
 
 it("for-in on new String yields index keys (#393)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in new String("abc")) { r += k; }
-    return r;
-  ]]),
-    "012"
-  )
+  assert.are.equal("012", exec_js([[
+  var r = "";
+  for (var k in new String("abc")) { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on new String with extra property (#393)", function()
-  assert_eq(
-    exec_js([[
-    var s = new String("abc");
-    s.custom = "x";
-    var r = "";
-    for (var k in s) { r += k; }
-    return r;
-  ]]),
-    "012custom"
-  )
+  assert.are.equal("012custom", exec_js([[
+  var s = new String("abc");
+  s.custom = "x";
+  var r = "";
+  for (var k in s) { r += k; }
+  return r;
+    ]]))
 end)
 
 it("for-in on new String('') yields nothing (#393)", function()
-  assert_eq(
-    exec_js([[
-    var r = "";
-    for (var k in new String("")) { r += k; }
-    return r;
-  ]]),
-    ""
-  )
+  assert.are.equal("", exec_js([[
+  var r = "";
+  for (var k in new String("")) { r += k; }
+  return r;
+    ]]))
 end)

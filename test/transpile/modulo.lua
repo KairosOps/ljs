@@ -21,12 +21,12 @@ end
 
 it("% emits _ljs_mod with ToNumber coercion", function()
   local code = expr_code("a % b")
-  assert_eq(code, "_ljs_mod(_ljs_to_number(a), _ljs_to_number(b))")
+  assert.are.equal("_ljs_mod(_ljs_to_number(a), _ljs_to_number(b))", code)
 end)
 
 it("%= emits _ljs_mod with ToNumber assignment", function()
   local code = expr_code("a %= b")
-  assert_eq(code, "a = _ljs_mod(_ljs_to_number(a), _ljs_to_number(b))")
+  assert.are.equal("a = _ljs_mod(_ljs_to_number(a), _ljs_to_number(b))", code)
 end)
 
 it("_ljs_mod helper in preamble when % used", function()
@@ -45,51 +45,51 @@ end)
 
 -- Positive operands — both Lua and JS agree
 it("7 % 3 = 1", function()
-  assert_eq(eval_js("7 % 3"), 1)
+  assert.are.equal(1, eval_js("7 % 3"))
 end)
 
 it("10 % 4 = 2", function()
-  assert_eq(eval_js("10 % 4"), 2)
+  assert.are.equal(2, eval_js("10 % 4"))
 end)
 
 -- Negative dividend — JS sign follows dividend (truncated division)
 it("-7 % 3 = -1", function()
-  assert_eq(eval_js("-7 % 3"), -1)
+  assert.are.equal(-1, eval_js("-7 % 3"))
 end)
 
 it("-10 % 3 = -1", function()
-  assert_eq(eval_js("-10 % 3"), -1)
+  assert.are.equal(-1, eval_js("-10 % 3"))
 end)
 
 -- Negative divisor — JS sign follows dividend
 it("7 % -3 = 1", function()
-  assert_eq(eval_js("7 % -3"), 1)
+  assert.are.equal(1, eval_js("7 % -3"))
 end)
 
 it("10 % -3 = 1", function()
-  assert_eq(eval_js("10 % -3"), 1)
+  assert.are.equal(1, eval_js("10 % -3"))
 end)
 
 -- Both negative
 it("-7 % -3 = -1", function()
-  assert_eq(eval_js("-7 % -3"), -1)
+  assert.are.equal(-1, eval_js("-7 % -3"))
 end)
 
 it("-10 % -3 = -1", function()
-  assert_eq(eval_js("-10 % -3"), -1)
+  assert.are.equal(-1, eval_js("-10 % -3"))
 end)
 
 -- Float operands
 it("5.5 % 2.5 = 0.5", function()
-  assert_eq(eval_js("5.5 % 2.5"), 0.5)
+  assert.are.equal(0.5, eval_js("5.5 % 2.5"))
 end)
 
 it("-5.5 % 2.5 = -0.5", function()
-  assert_eq(eval_js("-5.5 % 2.5"), -0.5)
+  assert.are.equal(-0.5, eval_js("-5.5 % 2.5"))
 end)
 
 it("5.5 % -2.5 = 0.5", function()
-  assert_eq(eval_js("5.5 % -2.5"), 0.5)
+  assert.are.equal(0.5, eval_js("5.5 % -2.5"))
 end)
 
 -- Division by zero → NaN (Lua would crash)
@@ -125,23 +125,23 @@ end)
 
 -- Infinity divisor → dividend
 it("1 % Infinity = 1", function()
-  assert_eq(eval_js("1 % (1/0)"), 1)
+  assert.are.equal(1, eval_js("1 % (1/0)"))
 end)
 
 it("5 % Infinity = 5", function()
-  assert_eq(eval_js("5 % (1/0)"), 5)
+  assert.are.equal(5, eval_js("5 % (1/0)"))
 end)
 
 it("-5 % Infinity = -5", function()
-  assert_eq(eval_js("-5 % (1/0)"), -5)
+  assert.are.equal(-5, eval_js("-5 % (1/0)"))
 end)
 
 it("1 % -Infinity = 1", function()
-  assert_eq(eval_js("1 % (-1/0)"), 1)
+  assert.are.equal(1, eval_js("1 % (-1/0)"))
 end)
 
 it("-5 % -Infinity = -5", function()
-  assert_eq(eval_js("-5 % (-1/0)"), -5)
+  assert.are.equal(-5, eval_js("-5 % (-1/0)"))
 end)
 
 -- Infinity % Infinity → NaN
@@ -161,7 +161,7 @@ end)
 -- +0 dividend → +0
 it("0 % 5 = 0", function()
   local r = eval_js("0 % 5")
-  assert_eq(r, 0)
+  assert.are.equal(0, r)
   assert(1 / r > 0, "expected +0")
 end)
 
@@ -173,21 +173,21 @@ end)
 -- %= compound assignment
 it("x %= 3 uses _ljs_mod with ToNumber", function()
   local code = expr_code("x %= 3")
-  assert_eq(code, "x = _ljs_mod(_ljs_to_number(x), _ljs_to_number(3))")
+  assert.are.equal("x = _ljs_mod(_ljs_to_number(x), _ljs_to_number(3))", code)
 end)
 
 it("%= compound assignment runtime", function()
   local output = run_js("let x = -7; x %= 3; console.log(x);")
-  assert_eq(output:gsub("%s+", ""), "-1")
+  assert.are.equal("-1", output:gsub("%s+", ""))
 end)
 
 -- Full end-to-end
 it("% in expression context", function()
   local output = run_js("console.log(-7 % 3);")
-  assert_eq(output:gsub("%s+", ""), "-1")
+  assert.are.equal("-1", output:gsub("%s+", ""))
 end)
 
 it("% in variable assignment", function()
   local output = run_js("let r = 7 % -3; console.log(r);")
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)

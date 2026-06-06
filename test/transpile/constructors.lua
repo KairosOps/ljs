@@ -28,17 +28,17 @@ end)
 
 it("new Foo() emits _ljs_new", function()
   local code = expr_code("new Foo()")
-  assert_eq(code, "_ljs_new(Foo)")
+  assert.are.equal("_ljs_new(Foo)", code)
 end)
 
 it("new Foo(a, b) emits _ljs_new with args", function()
   local code = expr_code("new Foo(a, b)")
-  assert_eq(code, "_ljs_new(Foo, a, b)")
+  assert.are.equal("_ljs_new(Foo, a, b)", code)
 end)
 
 it("new Foo.bar() emits _ljs_new with member callee", function()
   local code = expr_code("new Foo.bar()")
-  assert_eq(code, "_ljs_new(_ljs_to_object(Foo).bar)")
+  assert.are.equal("_ljs_new(_ljs_to_object(Foo).bar)", code)
 end)
 
 -- ============================================================================
@@ -47,7 +47,7 @@ end)
 
 it("x instanceof Foo emits _ljs_instanceof", function()
   local code = expr_code("x instanceof Foo")
-  assert_eq(code, "_ljs_instanceof(x, Foo)")
+  assert.are.equal("_ljs_instanceof(x, Foo)", code)
 end)
 
 -- ============================================================================
@@ -104,7 +104,7 @@ it("basic constructor — this assignment", function()
     let f = new Foo(42);
     console.log(f.x);
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("constructor prototype method", function()
@@ -114,7 +114,7 @@ it("constructor prototype method", function()
     let d = new Animal("Rex");
     console.log(d.getName());
   ]])
-  assert_eq(out, "Rex\n")
+  assert.are.equal("Rex\n", out)
 end)
 
 it("Foo.prototype.constructor === Foo", function()
@@ -122,7 +122,7 @@ it("Foo.prototype.constructor === Foo", function()
     function Foo() {}
     console.log(Foo.prototype.constructor === Foo);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("own property shadows prototype", function()
@@ -132,7 +132,7 @@ it("own property shadows prototype", function()
     let f = new Foo();
     console.log(f.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("delete own property reveals prototype", function()
@@ -143,7 +143,7 @@ it("delete own property reveals prototype", function()
     delete f.x;
     console.log(f.x);
   ]])
-  assert_eq(out, "10\n")
+  assert.are.equal("10\n", out)
 end)
 
 it("constructor returns object — overrides instance", function()
@@ -152,7 +152,7 @@ it("constructor returns object — overrides instance", function()
     let f = new Foo();
     console.log(f.x);
   ]])
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("constructor returns primitive — instance returned", function()
@@ -161,7 +161,7 @@ it("constructor returns primitive — instance returned", function()
     let f = new Foo();
     console.log(typeof f);
   ]])
-  assert_eq(out, "object\n")
+  assert.are.equal("object\n", out)
 end)
 
 it("new without parens", function()
@@ -170,7 +170,7 @@ it("new without parens", function()
     let f = new Foo;
     console.log(f.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 -- ============================================================================
@@ -183,7 +183,7 @@ it("instanceof true", function()
     let f = new Foo();
     console.log(f instanceof Foo);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("instanceof false — different constructor", function()
@@ -193,7 +193,7 @@ it("instanceof false — different constructor", function()
     let f = new Foo();
     console.log(f instanceof Bar);
   ]])
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 it("instanceof with prototype chain", function()
@@ -206,7 +206,7 @@ it("instanceof with prototype chain", function()
     console.log(d instanceof Dog);
     console.log(d instanceof Animal);
   ]])
-  assert_eq(out, "true\ntrue\n")
+  assert.are.equal("true\ntrue\n", out)
 end)
 
 it("null instanceof Foo — false", function()
@@ -214,7 +214,7 @@ it("null instanceof Foo — false", function()
     function Foo() {}
     console.log(null instanceof Foo);
   ]])
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 it("42 instanceof Foo — false", function()
@@ -222,7 +222,7 @@ it("42 instanceof Foo — false", function()
     function Foo() {}
     console.log(42 instanceof Foo);
   ]])
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 it("instanceof throws TypeError when RHS is non-callable object", function()
@@ -270,7 +270,7 @@ it("instanceof false with primitive LHS and valid RHS (#603)", function()
   local out = run_js([[
     console.log(1 instanceof Number);
   ]])
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 -- ============================================================================
@@ -282,12 +282,12 @@ it("typeof constructor is function", function()
     function Foo() {}
     console.log(typeof Foo);
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("typeof Object is function", function()
   local out = run_js([[console.log(typeof Object);]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("typeof instance is object", function()
@@ -296,12 +296,12 @@ it("typeof instance is object", function()
     let f = new Foo();
     console.log(typeof f);
   ]])
-  assert_eq(out, "object\n")
+  assert.are.equal("object\n", out)
 end)
 
 it("typeof plain object is object", function()
   local out = run_js([[console.log(typeof {a: 1});]])
-  assert_eq(out, "object\n")
+  assert.are.equal("object\n", out)
 end)
 
 -- ============================================================================
@@ -313,7 +313,7 @@ it("new Object() creates empty object", function()
     let o = new Object();
     console.log(typeof o);
   ]])
-  assert_eq(out, "object\n")
+  assert.are.equal("object\n", out)
 end)
 
 it("Object.create still works after ctor wrapping", function()
@@ -322,7 +322,7 @@ it("Object.create still works after ctor wrapping", function()
     let o = Object.create(proto);
     console.log(o.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 -- ============================================================================
@@ -336,7 +336,7 @@ it("'in' operator walks prototype chain from constructor", function()
     let f = new Foo();
     console.log("method" in f);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("new-expression dot access with boolean key (#593)", function()
@@ -346,5 +346,5 @@ it("new-expression dot access with boolean key (#593)", function()
     let o = new Foo.true();
     console.log(o.x);
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)

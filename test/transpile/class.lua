@@ -82,7 +82,7 @@ it("basic class construct + method call", function()
     let f = new Foo(42);
     console.log(f.get());
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("typeof class is function", function()
@@ -90,7 +90,7 @@ it("typeof class is function", function()
     class Foo {}
     console.log(typeof Foo);
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("Foo.prototype.constructor === Foo", function()
@@ -98,7 +98,7 @@ it("Foo.prototype.constructor === Foo", function()
     class Foo {}
     console.log(Foo.prototype.constructor === Foo);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("instanceof own class", function()
@@ -107,7 +107,7 @@ it("instanceof own class", function()
     let f = new Foo();
     console.log(f instanceof Foo);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("class expression works", function()
@@ -116,7 +116,7 @@ it("class expression works", function()
     let f = new Foo(5);
     console.log(f.x);
   ]])
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("named class expression", function()
@@ -125,7 +125,7 @@ it("named class expression", function()
     let f = new F();
     console.log(f.name);
   ]])
-  assert_eq(out, "test\n")
+  assert.are.equal("test\n", out)
 end)
 
 it("extends inherits methods", function()
@@ -138,7 +138,7 @@ it("extends inherits methods", function()
     let d = new Dog("Rex");
     console.log(d.speak());
   ]])
-  assert_eq(out, "Rex speaks\n")
+  assert.are.equal("Rex speaks\n", out)
 end)
 
 it("instanceof parent class", function()
@@ -148,7 +148,7 @@ it("instanceof parent class", function()
     let d = new Dog();
     console.log(d instanceof Animal);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("instanceof own class with extends", function()
@@ -158,7 +158,7 @@ it("instanceof own class with extends", function()
     let d = new Dog();
     console.log(d instanceof Dog);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("override method", function()
@@ -173,7 +173,7 @@ it("override method", function()
     let d = new Dog("Rex");
     console.log(d.speak());
   ]])
-  assert_eq(out, "Rex barks\n")
+  assert.are.equal("Rex barks\n", out)
 end)
 
 it("super.method() in override", function()
@@ -188,7 +188,7 @@ it("super.method() in override", function()
     let d = new Dog("Rex");
     console.log(d.speak());
   ]])
-  assert_eq(out, "Rex speaks loudly\n")
+  assert.are.equal("Rex speaks loudly\n", out)
 end)
 
 it("static method call", function()
@@ -198,7 +198,7 @@ it("static method call", function()
     }
     console.log(Foo.hello());
   ]])
-  assert_eq(out, "world\n")
+  assert.are.equal("world\n", out)
 end)
 
 it("static method this is class", function()
@@ -208,7 +208,7 @@ it("static method this is class", function()
     }
     console.log(Foo.identity() === Foo);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("three levels of inheritance", function()
@@ -226,7 +226,7 @@ it("three levels of inheritance", function()
     let p = new Puppy("Tiny");
     console.log(p.speak());
   ]])
-  assert_eq(out, "Tiny speaks (dog) (puppy)\n")
+  assert.are.equal("Tiny speaks (dog) (puppy)\n", out)
 end)
 
 it("class with no methods — instance is object", function()
@@ -235,7 +235,7 @@ it("class with no methods — instance is object", function()
     let f = new Foo();
     console.log(typeof f);
   ]])
-  assert_eq(out, "object\n")
+  assert.are.equal("object\n", out)
 end)
 
 it("explicit super() in constructor sets properties", function()
@@ -249,7 +249,7 @@ it("explicit super() in constructor sets properties", function()
     let b = new B();
     console.log(b.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("explicit super() with args forwards them", function()
@@ -263,7 +263,7 @@ it("explicit super() with args forwards them", function()
     let b = new B();
     console.log(b.x);
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("super() as expression returns this", function()
@@ -277,7 +277,7 @@ it("super() as expression returns this", function()
     }
     new B();
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("super() with spread args in constructor", function()
@@ -293,7 +293,7 @@ it("super() with spread args forwards correctly", function()
     let b = new B();
     console.log(b.sum);
   ]])
-  assert_eq(out, "10\n")
+  assert.are.equal("10\n", out)
 end)
 
 it("super() with mixed literal and spread args", function()
@@ -303,7 +303,7 @@ it("super() with mixed literal and spread args", function()
     let b = new B([2, 3]);
     console.log(b.total);
   ]])
-  assert_eq(out, "6\n")
+  assert.are.equal("6\n", out)
 end)
 
 it("super() with spread and instanceof check", function()
@@ -313,7 +313,7 @@ it("super() with spread and instanceof check", function()
     let b = new B(10, 20);
     console.log(b.x, b.y, b instanceof A, b instanceof B);
   ]])
-  assert_eq(out, "10 20 true true\n")
+  assert.are.equal("10 20 true true\n", out)
 end)
 
 it("class with $ name has correct .name property", function()
@@ -321,7 +321,7 @@ it("class with $ name has correct .name property", function()
     class $Foo {}
     console.log($Foo.name);
   ]])
-  assert_eq(out, "$Foo\n")
+  assert.are.equal("$Foo\n", out)
 end)
 
 it("class expression with $ name works at runtime", function()
@@ -330,7 +330,7 @@ it("class expression with $ name works at runtime", function()
     let c = new C(7);
     console.log(c.x);
   ]])
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)
 
 it("class method with boolean key 'true' (#593)", function()
@@ -339,5 +339,5 @@ it("class method with boolean key 'true' (#593)", function()
     let c = new C();
     console.log(c.true());
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)

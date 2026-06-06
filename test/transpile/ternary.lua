@@ -9,24 +9,15 @@ local transpile_ok, expr_code, run_js, run_lua_source =
 -- ============================================================================
 
 it("ternary basic", function()
-  assert_eq(
-    expr_code("x ? 1 : 0"),
-    "(function() if _ljs_to_boolean(x) then return 1 else return 0 end end)()"
-  )
+  assert.are.equal("(function() if _ljs_to_boolean(x) then return 1 else return 0 end end)()", expr_code("x ? 1 : 0"))
 end)
 
 it("ternary falsy consequent correctness", function()
-  assert_eq(
-    expr_code("true ? false : 0"),
-    "(function() if _ljs_to_boolean(true) then return false else return 0 end end)()"
-  )
+  assert.are.equal("(function() if _ljs_to_boolean(true) then return false else return 0 end end)()", expr_code("true ? false : 0"))
 end)
 
 it("ternary in variable init", function()
-  assert_eq(
-    expr_code("let x = a ? 1 : 0;"),
-    "local x = (function() if _ljs_to_boolean(a) then return 1 else return 0 end end)()"
-  )
+  assert.are.equal("local x = (function() if _ljs_to_boolean(a) then return 1 else return 0 end end)()", expr_code("let x = a ? 1 : 0;"))
 end)
 
 it("ternary nested", function()
@@ -43,31 +34,31 @@ it("ternary integration: truthy branch", function()
   local output = run_lua_source(
     "local a = true\nlocal x = (function() if a then return 1 else return 0 end end)()\nprint(x)\n"
   )
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)
 
 it("ternary integration: falsy branch", function()
   local output = run_lua_source(
     "local a = false\nlocal x = (function() if a then return 1 else return 0 end end)()\nprint(x)\n"
   )
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("ternary integration: falsy consequent is not or'd away", function()
   local output = run_lua_source(
     "local x = (function() if true then return false else return 0 end end)()\nprint(tostring(x))\n"
   )
-  assert_eq(output:gsub("%s+", ""), "false")
+  assert.are.equal("false", output:gsub("%s+", ""))
 end)
 
 it("ternary integration: end-to-end via transpile", function()
   local output = run_js("let a = true; let x = a ? 42 : 0; console.log(x);")
-  assert_eq(output:gsub("%s+", ""), "42")
+  assert.are.equal("42", output:gsub("%s+", ""))
 end)
 
 it("ternary integration: end-to-end falsy", function()
   local output = run_js("let a = false; let x = a ? 42 : 99; console.log(x);")
-  assert_eq(output:gsub("%s+", ""), "99")
+  assert.are.equal("99", output:gsub("%s+", ""))
 end)
 
 it("ternary integration: side effects in untaken branch don't execute", function()
@@ -77,7 +68,7 @@ it("ternary integration: side effects in untaken branch don't execute", function
       .. "let result = true ? 42 : inc();"
       .. "console.log(count);"
   )
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("ternary integration: side effects in taken branch do execute", function()
@@ -87,5 +78,5 @@ it("ternary integration: side effects in taken branch do execute", function()
       .. "let result = false ? 42 : inc();"
       .. "console.log(count);"
   )
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)

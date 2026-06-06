@@ -113,7 +113,7 @@ it("extracted hasOwnProperty.call works", function()
     console.log(fn.call(o, "x"));
     console.log(fn.call(o, "y"));
   ]])
-  assert_eq(out, "true\nfalse\n")
+  assert.are.equal("true\nfalse\n", out)
 end)
 
 it("extracted toString.call works", function()
@@ -122,7 +122,7 @@ it("extracted toString.call works", function()
     let fn = o.toString;
     console.log(fn.call(o));
   ]])
-  assert_eq(out, "[object Object]\n")
+  assert.are.equal("[object Object]\n", out)
 end)
 
 it("extracted valueOf.call works", function()
@@ -131,7 +131,7 @@ it("extracted valueOf.call works", function()
     let fn = o.valueOf;
     console.log(fn.call(o) === o);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 -- Function.prototype methods extracted and called with .call()
@@ -142,7 +142,7 @@ it("extracted Function.prototype.call.call works", function()
     let callFn = greet.call;
     console.log(callFn.call(greet, { name: "World" }));
   ]])
-  assert_eq(out, "Hello, World\n")
+  assert.are.equal("Hello, World\n", out)
 end)
 
 it("extracted Function.prototype.apply.call works", function()
@@ -151,7 +151,7 @@ it("extracted Function.prototype.apply.call works", function()
     let applyFn = add.apply;
     console.log(applyFn.call(add, null, [3, 4]));
   ]])
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)
 
 it("extracted Function.prototype.call.apply works", function()
@@ -160,7 +160,7 @@ it("extracted Function.prototype.call.apply works", function()
     let callFn = greet.call;
     console.log(callFn.apply(greet, [{ name: "Applied" }]));
   ]])
-  assert_eq(out, "Hello, Applied\n")
+  assert.are.equal("Hello, Applied\n", out)
 end)
 
 -- Array.prototype methods extracted and called with .call()
@@ -175,7 +175,7 @@ it("extracted Array.prototype.push.call works", function()
     console.log(arr[2]);
     console.log(arr[3]);
   ]])
-  assert_eq(out, "4\n4\n3\n4\n")
+  assert.are.equal("4\n4\n3\n4\n", out)
 end)
 
 it("extracted Array.prototype.pop.call works", function()
@@ -186,7 +186,7 @@ it("extracted Array.prototype.pop.call works", function()
     console.log(val);
     console.log(arr.length);
   ]])
-  assert_eq(out, "3\n2\n")
+  assert.are.equal("3\n2\n", out)
 end)
 
 it("extracted Array.prototype.join.call works", function()
@@ -195,7 +195,7 @@ it("extracted Array.prototype.join.call works", function()
     let join = arr.join;
     console.log(join.call(arr, "-"));
   ]])
-  assert_eq(out, "1-2-3\n")
+  assert.are.equal("1-2-3\n", out)
 end)
 
 it("extracted Array.prototype.toString.call works", function()
@@ -204,7 +204,7 @@ it("extracted Array.prototype.toString.call works", function()
     let toString = arr.toString;
     console.log(toString.call(arr));
   ]])
-  assert_eq(out, "1,2,3\n")
+  assert.are.equal("1,2,3\n", out)
 end)
 
 it("extracted Array.prototype.map.call works", function()
@@ -216,7 +216,7 @@ it("extracted Array.prototype.map.call works", function()
     console.log(result[1]);
     console.log(result[2]);
   ]])
-  assert_eq(out, "2\n4\n6\n")
+  assert.are.equal("2\n4\n6\n", out)
 end)
 
 -- Error.prototype methods extracted and called
@@ -227,7 +227,7 @@ it("extracted Error.prototype.toString.call works", function()
     let fn = e.toString;
     console.log(fn.call(e));
   ]])
-  assert_eq(out, "Error: test error\n")
+  assert.are.equal("Error: test error\n", out)
 end)
 
 it("extracted TypeError.prototype.toString.call works", function()
@@ -236,7 +236,7 @@ it("extracted TypeError.prototype.toString.call works", function()
     let fn = e.toString;
     console.log(fn.call(e));
   ]])
-  assert_eq(out, "TypeError: bad type\n")
+  assert.are.equal("TypeError: bad type\n", out)
 end)
 
 -- Object.create extracted and called
@@ -248,7 +248,7 @@ it("extracted Object.create.call works", function()
     let o = create.call(Object, proto);
     console.log(o.greet);
   ]])
-  assert_eq(out, "hello\n")
+  assert.are.equal("hello\n", out)
 end)
 
 -- Direct prototype method calls (without extraction)
@@ -259,7 +259,7 @@ it("Object.prototype.hasOwnProperty.call(obj, key) works", function()
     console.log(Object.prototype.hasOwnProperty.call(o, "x"));
     console.log(Object.prototype.hasOwnProperty.call(o, "y"));
   ]])
-  assert_eq(out, "true\nfalse\n")
+  assert.are.equal("true\nfalse\n", out)
 end)
 
 it("Array.prototype.push.call(arr, val) works", function()
@@ -270,7 +270,7 @@ it("Array.prototype.push.call(arr, val) works", function()
     console.log(arr[1]);
     console.log(arr[2]);
   ]])
-  assert_eq(out, "3\n2\n3\n")
+  assert.are.equal("3\n2\n3\n", out)
 end)
 
 it("Array.prototype.pop.call(arr) works", function()
@@ -280,7 +280,7 @@ it("Array.prototype.pop.call(arr) works", function()
     console.log(val);
     console.log(arr.length);
   ]])
-  assert_eq(out, "20\n1\n")
+  assert.are.equal("20\n1\n", out)
 end)
 
 -- Class methods extracted and called with .call()
@@ -296,7 +296,7 @@ it("extracted class method .call works", function()
     console.log(fn.call(g));
     console.log(fn.call({ name: "Other" }));
   ]])
-  assert_eq(out, "Hello, World\nHello, Other\n")
+  assert.are.equal("Hello, World\nHello, Other\n", out)
 end)
 
 it("extracted class static method .call works", function()
@@ -307,7 +307,7 @@ it("extracted class static method .call works", function()
     let fn = Foo.identity;
     console.log(fn.call(Foo, 42));
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("class expression method .call works", function()
@@ -319,7 +319,7 @@ it("class expression method .call works", function()
     let fn = f.double;
     console.log(fn.call(f, 5));
   ]])
-  assert_eq(out, "10\n")
+  assert.are.equal("10\n", out)
 end)
 
 it("class with extends: extracted method .call works", function()
@@ -337,7 +337,7 @@ it("class with extends: extracted method .call works", function()
     let fn2 = d.bark;
     console.log(fn2.call(d));
   ]])
-  assert_eq(out, "Rex speaks\nRex barks\n")
+  assert.are.equal("Rex speaks\nRex barks\n", out)
 end)
 
 -- Method on extracted function still works (no regression)
@@ -351,7 +351,7 @@ it("extracted method still works with .apply", function()
     console.log(arr[2]);
     console.log(arr[3]);
   ]])
-  assert_eq(out, "4\n3\n4\n")
+  assert.are.equal("4\n3\n4\n", out)
 end)
 
 -- Chained .call (call.call) — the ultimate edge case
@@ -361,7 +361,7 @@ it("Function.prototype.call.call(fn, thisArg) works", function()
     function greet() { return "hi " + this.name; }
     console.log(Function.prototype.call.call(greet, { name: "test" }));
   ]])
-  assert_eq(out, "hi test\n")
+  assert.are.equal("hi test\n", out)
 end)
 
 it("Function.prototype.apply.call(fn, thisArg, args) works", function()
@@ -369,7 +369,7 @@ it("Function.prototype.apply.call(fn, thisArg, args) works", function()
     function add(a, b) { return a + b; }
     console.log(Function.prototype.apply.call(add, null, [10, 20]));
   ]])
-  assert_eq(out, "30\n")
+  assert.are.equal("30\n", out)
 end)
 
 -- hasOwnProperty on extracted method itself
@@ -381,7 +381,7 @@ it("extracted method hasOwnProperty via Function.prototype chain", function()
     console.log(typeof push.call);
     console.log(push.hasOwnProperty("call") === false);
   ]])
-  assert_eq(out, "function\ntrue\n")
+  assert.are.equal("function\ntrue\n", out)
 end)
 
 -- console methods (already wrapped, verify they still work)
@@ -391,7 +391,7 @@ it("console.log extraction and .call still works", function()
     let log = console.log;
     log.call(null, "extracted");
   ]])
-  assert_eq(out, "extracted\n")
+  assert.are.equal("extracted\n", out)
 end)
 
 it("console.error extraction and .call still works", function()
@@ -399,7 +399,7 @@ it("console.error extraction and .call still works", function()
     let err = console.error;
     err.call(null, "err msg");
   ]])
-  assert_eq(out, "err msg\n")
+  assert.are.equal("err msg\n", out)
 end)
 
 -- Math methods (already wrapped, verify they still work via .call)
@@ -409,7 +409,7 @@ it("Math.max.call works", function()
     let m = Math.max;
     console.log(m.call(Math, 1, 5, 3));
   ]])
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("Math.floor.apply works", function()
@@ -417,7 +417,7 @@ it("Math.floor.apply works", function()
     let f = Math.floor;
     console.log(f.apply(Math, [3.7]));
   ]])
-  assert_eq(out, "3\n")
+  assert.are.equal("3\n", out)
 end)
 
 -- Array.isArray, Array.from, Array.of (already wrapped)
@@ -428,7 +428,7 @@ it("Array.isArray.call works", function()
     console.log(isArr.call(Array, [1, 2]));
     console.log(isArr.call(Array, "hello"));
   ]])
-  assert_eq(out, "true\nfalse\n")
+  assert.are.equal("true\nfalse\n", out)
 end)
 
 it("Array.of.call works", function()
@@ -438,7 +438,7 @@ it("Array.of.call works", function()
     console.log(arr.length);
     console.log(arr[0]);
   ]])
-  assert_eq(out, "3\n1\n")
+  assert.are.equal("3\n1\n", out)
 end)
 
 -- JSON.parse and JSON.stringify (already wrapped)
@@ -449,7 +449,7 @@ it("JSON.parse.call works", function()
     let obj = parse.call(JSON, '{"a":1}');
     console.log(obj.a);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("JSON.stringify.call works", function()
@@ -458,7 +458,7 @@ it("JSON.stringify.call works", function()
     let s = stringify.call(JSON, { x: 42 });
     console.log(s);
   ]])
-  assert_eq(out, '{"x":42}\n')
+  assert.are.equal('{"x":42}\n', out)
 end)
 
 -- typeof on extracted methods
@@ -474,5 +474,5 @@ it("typeof extracted method is function", function()
     let hop = obj.hasOwnProperty;
     console.log(typeof hop);
   ]])
-  assert_eq(out, "function\nfunction\nfunction\nfunction\n")
+  assert.are.equal("function\nfunction\nfunction\nfunction\n", out)
 end)

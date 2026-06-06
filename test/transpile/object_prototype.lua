@@ -46,7 +46,7 @@ it("toString returns [object Object]", function()
     let o = {};
     console.log(o.toString());
   ]])
-  assert_eq(out, "[object Object]\n")
+  assert.are.equal("[object Object]\n", out)
 end)
 
 it("hasOwnProperty returns true for own property", function()
@@ -55,7 +55,7 @@ it("hasOwnProperty returns true for own property", function()
     console.log(o.hasOwnProperty("x"));
     console.log(o.hasOwnProperty("y"));
   ]])
-  assert_eq(out, "true\nfalse\n")
+  assert.are.equal("true\nfalse\n", out)
 end)
 
 it("valueOf returns the object itself", function()
@@ -64,7 +64,7 @@ it("valueOf returns the object itself", function()
     let v = o.valueOf();
     console.log(v === o);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("constructor instances inherit Object.prototype methods", function()
@@ -74,7 +74,7 @@ it("constructor instances inherit Object.prototype methods", function()
     console.log(f.hasOwnProperty("x"));
     console.log(f.toString());
   ]])
-  assert_eq(out, "true\n[object Object]\n")
+  assert.are.equal("true\n[object Object]\n", out)
 end)
 
 it("class instances inherit Object.prototype methods", function()
@@ -86,7 +86,7 @@ it("class instances inherit Object.prototype methods", function()
     console.log(f.hasOwnProperty("x"));
     console.log(f.toString());
   ]])
-  assert_eq(out, "true\n[object Object]\n")
+  assert.are.equal("true\n[object Object]\n", out)
 end)
 
 it("Object.create(null) has no toString", function()
@@ -94,7 +94,7 @@ it("Object.create(null) has no toString", function()
     let o = Object.create(null);
     console.log(o.toString === undefined);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("prototype chain: instance -> class proto -> Object.prototype", function()
@@ -107,28 +107,28 @@ it("prototype chain: instance -> class proto -> Object.prototype", function()
     console.log(a.toString());
     console.log(a.valueOf() === a);
   ]])
-  assert_eq(out, "true\n[object Object]\ntrue\n")
+  assert.are.equal("true\n[object Object]\ntrue\n", out)
 end)
 
 it("Object.prototype.constructor === Object", function()
   local out = run_js([[
     console.log(Object.prototype.constructor === Object);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("__proto__ getter: ({}).__proto__ === Object.prototype", function()
   local out = run_js([[
     console.log(({}).__proto__ === Object.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("__proto__ getter: Object.prototype.__proto__ is null", function()
   local out = run_js([[
     console.log(Object.prototype.__proto__);
   ]])
-  assert_eq(out, "null\n")
+  assert.are.equal("null\n", out)
 end)
 
 it("__proto__ setter: reassign prototype and inherit", function()
@@ -138,7 +138,7 @@ it("__proto__ setter: reassign prototype and inherit", function()
     obj.__proto__ = parent;
     console.log(obj.x);
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("__proto__ setter: set to null breaks prototype chain", function()
@@ -147,7 +147,7 @@ it("__proto__ setter: set to null breaks prototype chain", function()
     obj.__proto__ = null;
     console.log(obj.toString === undefined);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("__proto__ setter: non-object value is no-op", function()
@@ -156,7 +156,7 @@ it("__proto__ setter: non-object value is no-op", function()
     obj.__proto__ = 42;
     console.log(obj.toString === undefined);
   ]])
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 it("__proto__ computed access returns prototype", function()
@@ -164,7 +164,7 @@ it("__proto__ computed access returns prototype", function()
     let obj = {};
     console.log(obj["__proto__"] === Object.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("__proto__ on constructor instance", function()
@@ -173,7 +173,7 @@ it("__proto__ on constructor instance", function()
     let f = new Foo();
     console.log(f.__proto__ === Foo.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("__proto__ getter on function returns Function.prototype", function()
@@ -181,7 +181,7 @@ it("__proto__ getter on function returns Function.prototype", function()
     function foo() {}
     console.log(foo.__proto__ === Function.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it('__proto__ computed setter: obj["__proto__"] = parent', function()
@@ -191,7 +191,7 @@ it('__proto__ computed setter: obj["__proto__"] = parent', function()
     obj["__proto__"] = parent;
     console.log(obj.x);
   ]])
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("__proto__ assignment expression returns value", function()
@@ -201,7 +201,7 @@ it("__proto__ assignment expression returns value", function()
     let r = (obj.__proto__ = parent);
     console.log(r === parent);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("__proto__ destructuring target", function()
@@ -211,12 +211,12 @@ it("__proto__ destructuring target", function()
     [obj.__proto__] = [parent];
     console.log(obj.__proto__ === parent);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("string primitive __proto__ returns String.prototype", function()
   local out = run_js([[
     console.log("hello".__proto__ === String.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)

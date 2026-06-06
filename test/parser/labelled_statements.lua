@@ -25,11 +25,11 @@ it("parse labelled break with label field", function()
   local ast = parser.parse("outer: for (;;) { break outer; }")
   assert(ast)
   local labelled = ast.body[1]
-  assert_eq(labelled.type, "LabelledStatement")
-  assert_eq(labelled.label, "outer")
+  assert.are.equal("LabelledStatement", labelled.type)
+  assert.are.equal("outer", labelled.label)
   local brk = labelled.body.body.body[1]
-  assert_eq(brk.type, "BreakStatement")
-  assert_eq(brk.label, "outer")
+  assert.are.equal("BreakStatement", brk.type)
+  assert.are.equal("outer", brk.label)
 end)
 
 it("parse labelled continue", function()
@@ -85,11 +85,11 @@ it("unlabeled break/continue have nil label", function()
   local ast = parser.parse("for (;;) { break; continue; }")
   assert(ast)
   local brk = ast.body[1].body.body[1]
-  assert_eq(brk.type, "BreakStatement")
-  assert_eq(brk.label, nil)
+  assert.are.equal("BreakStatement", brk.type)
+  assert.are.equal(nil, brk.label)
   local cont = ast.body[1].body.body[2]
-  assert_eq(cont.type, "ContinueStatement")
-  assert_eq(cont.label, nil)
+  assert.are.equal("ContinueStatement", cont.type)
+  assert.are.equal(nil, cont.label)
 end)
 
 it("error: break nonexistent label", function()

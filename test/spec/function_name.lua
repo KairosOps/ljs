@@ -8,7 +8,7 @@ it("function declaration has .name", function()
     function foo() {}
     console.log(foo.name);
   ]])
-  assert_eq(out, "foo\n")
+  assert.are.equal("foo\n", out)
 end)
 
 it("named function expression has .name", function()
@@ -16,7 +16,7 @@ it("named function expression has .name", function()
     var fn = function bar() {};
     console.log(fn.name);
   ]])
-  assert_eq(out, "bar\n")
+  assert.are.equal("bar\n", out)
 end)
 
 it("anonymous function expression gets inferred name from var", function()
@@ -24,7 +24,7 @@ it("anonymous function expression gets inferred name from var", function()
     var baz = function() {};
     console.log(baz.name);
   ]])
-  assert_eq(out, "baz\n")
+  assert.are.equal("baz\n", out)
 end)
 
 it("arrow function gets inferred name from var", function()
@@ -32,21 +32,21 @@ it("arrow function gets inferred name from var", function()
     var arrow = () => {};
     console.log(arrow.name);
   ]])
-  assert_eq(out, "arrow\n")
+  assert.are.equal("arrow\n", out)
 end)
 
 it("anonymous function expression without assignment has empty name", function()
   local out = run_js([[
     console.log((function() {}).name === "");
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("anonymous arrow without assignment has empty name", function()
   local out = run_js([[
     console.log((() => {}).name === "");
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("function.name is non-writable: assignment silently fails", function()
@@ -55,7 +55,7 @@ it("function.name is non-writable: assignment silently fails", function()
     foo.name = "bar"
     console.log(foo.name);
   ]])
-  assert_eq(out, "foo\n")
+  assert.are.equal("foo\n", out)
 end)
 
 it("named function expression .name is non-writable", function()
@@ -64,7 +64,7 @@ it("named function expression .name is non-writable", function()
     fn.name = "baz";
     console.log(fn.name);
   ]])
-  assert_eq(out, "bar\n")
+  assert.are.equal("bar\n", out)
 end)
 
 it("arrow function .name is non-writable", function()
@@ -73,7 +73,7 @@ it("arrow function .name is non-writable", function()
     arrow.name = "other";
     console.log(arrow.name);
   ]])
-  assert_eq(out, "arrow\n")
+  assert.are.equal("arrow\n", out)
 end)
 
 it("Function.prototype.name is non-writable", function()
@@ -82,7 +82,7 @@ it("Function.prototype.name is non-writable", function()
     Function.prototype.name = "hacked";
     console.log(Function.prototype.name === orig);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 -- Regression tests: function-based __index must not break instanceof/prototype chain
@@ -92,14 +92,14 @@ it("function Foo() {}; Foo instanceof Function", function()
     function Foo() {}
     console.log(Foo instanceof Function);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("Object.getPrototypeOf(Function.prototype) === Object.prototype", function()
   local out = run_js([[
     console.log(Object.getPrototypeOf(Function.prototype) === Object.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("Object.getPrototypeOf(fn) on user functions", function()
@@ -109,7 +109,7 @@ it("Object.getPrototypeOf(fn) on user functions", function()
     var arrow = () => {};
     console.log(Object.getPrototypeOf(arrow) === Function.prototype);
   ]])
-  assert_eq(out, "true\ntrue\n")
+  assert.are.equal("true\ntrue\n", out)
 end)
 
 it("fn.__proto__ access", function()
@@ -117,7 +117,7 @@ it("fn.__proto__ access", function()
     function foo() {}
     console.log(foo.__proto__ === Function.prototype);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("custom properties still work on functions", function()
@@ -126,7 +126,7 @@ it("custom properties still work on functions", function()
     fn.x = 1;
     console.log(fn.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it('"name" in fn (in operator on function properties)', function()
@@ -134,14 +134,14 @@ it('"name" in fn (in operator on function properties)', function()
     function foo() {}
     console.log("name" in foo);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("named function expression self-reference returns the function", function()
   local out = run_js([[
     console.log(typeof (function myFunc() { return myFunc; })());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("named function expression self-reference equals the function object", function()
@@ -149,7 +149,7 @@ it("named function expression self-reference equals the function object", functi
     var fn = function bar() { return bar; };
     console.log(fn() === fn);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("named function expression name does not leak to outer scope", function()
@@ -159,28 +159,28 @@ it("named function expression name does not leak to outer scope", function()
     console.log(f);
     console.log(typeof g);
   ]])
-  assert_eq(out, "outer\nfunction\n")
+  assert.are.equal("outer\nfunction\n", out)
 end)
 
 it("named function expression self-reference with arguments", function()
   local out = run_js([[
     console.log((function f() { return arguments.callee === f; })());
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("param shadows function name binding", function()
   local out = run_js([[
     console.log((function f(f) { return typeof f; })(42));
   ]])
-  assert_eq(out, "number\n")
+  assert.are.equal("number\n", out)
 end)
 
 it("named function expression recursion via name", function()
   local out = run_js([[
     console.log((function f(n) { return n > 0 ? f(n-1) + 1 : 0; })(5));
   ]])
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("nested named function expressions", function()
@@ -192,47 +192,47 @@ it("nested named function expressions", function()
     })(3);
     console.log(result);
   ]])
-  assert_eq(out, "6\n")
+  assert.are.equal("6\n", out)
 end)
 
 it("named fn expr: assignment to name silently fails (sloppy)", function()
   local out = run_js([[
     console.log((function f() { f = 123; return typeof f; })());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("named fn expr: assignment returns RHS even though binding unchanged", function()
   local out = run_js([[
     console.log((function f() { return f = 123; })());
   ]])
-  assert_eq(out, "123\n")
+  assert.are.equal("123\n", out)
 end)
 
 it("named fn expr: multiple assignments all fail", function()
   local out = run_js([[
     console.log((function f() { f = 1; f = 2; return typeof f; })());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("named fn expr: compound assignment silently fails", function()
   local out = run_js([[
     console.log((function f() { f += 1; return typeof f; })());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("named fn expr: postfix update silently fails", function()
   local out = run_js([[
     console.log((function f() { f++; return typeof f; })());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("named fn expr: prefix update silently fails", function()
   local out = run_js([[
     console.log((function f() { ++f; return typeof f; })());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)

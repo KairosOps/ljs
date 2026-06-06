@@ -81,7 +81,7 @@ it("i++ in for loop produces correct count", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "012")
+  assert.are.equal("012", output:gsub("%s+", ""))
 end)
 
 it("i-- decrements correctly", function()
@@ -90,7 +90,7 @@ it("i-- decrements correctly", function()
     x--;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "4")
+  assert.are.equal("4", output:gsub("%s+", ""))
 end)
 
 it("postfix i++ returns old value", function()
@@ -98,7 +98,7 @@ it("postfix i++ returns old value", function()
     let x = 5;
     console.log(x++);
   ]])
-  assert_eq(output:gsub("%s+", ""), "5")
+  assert.are.equal("5", output:gsub("%s+", ""))
 end)
 
 it("prefix ++i returns new value", function()
@@ -106,7 +106,7 @@ it("prefix ++i returns new value", function()
     let x = 5;
     console.log(++x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "6")
+  assert.are.equal("6", output:gsub("%s+", ""))
 end)
 
 it("--i as statement emits _ljs_add (not raw subtraction)", function()
@@ -121,7 +121,7 @@ it("--string operand coerces via ToNumber", function()
     x--;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "4")
+  assert.are.equal("4", output:gsub("%s+", ""))
 end)
 
 it("--null operand coerces to -1", function()
@@ -130,7 +130,7 @@ it("--null operand coerces to -1", function()
     x--;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "-1")
+  assert.are.equal("-1", output:gsub("%s+", ""))
 end)
 
 it("--boolean true operand coerces to 0", function()
@@ -139,7 +139,7 @@ it("--boolean true operand coerces to 0", function()
     x--;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("--boolean false operand coerces to -1", function()
@@ -148,7 +148,7 @@ it("--boolean false operand coerces to -1", function()
     x--;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "-1")
+  assert.are.equal("-1", output:gsub("%s+", ""))
 end)
 
 it("--undefined operand produces NaN", function()
@@ -157,7 +157,7 @@ it("--undefined operand produces NaN", function()
     x--;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "NaN")
+  assert.are.equal("NaN", output:gsub("%s+", ""))
 end)
 
 it("prefix --x with string coerces via ToNumber", function()
@@ -165,7 +165,7 @@ it("prefix --x with string coerces via ToNumber", function()
     let x = "10";
     console.log(--x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "9")
+  assert.are.equal("9", output:gsub("%s+", ""))
 end)
 
 it("postfix i++ unit: _t holds _ljs_to_number(arg)", function()
@@ -178,7 +178,7 @@ it("postfix x++ with null returns 0", function()
     let x = null;
     console.log(x++);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("postfix x-- with null returns 0", function()
@@ -186,7 +186,7 @@ it("postfix x-- with null returns 0", function()
     let x = null;
     console.log(x--);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("postfix x++ with true returns 1", function()
@@ -194,7 +194,7 @@ it("postfix x++ with true returns 1", function()
     let x = true;
     console.log(x++);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)
 
 it("postfix x-- with true returns 1", function()
@@ -202,7 +202,7 @@ it("postfix x-- with true returns 1", function()
     let x = true;
     console.log(x--);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)
 
 it("postfix x++ with false returns 0", function()
@@ -210,7 +210,7 @@ it("postfix x++ with false returns 0", function()
     let x = false;
     console.log(x++);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("postfix x-- with false returns 0", function()
@@ -218,7 +218,7 @@ it("postfix x-- with false returns 0", function()
     let x = false;
     console.log(x--);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("postfix x++ with string returns ToNumber", function()
@@ -226,7 +226,7 @@ it("postfix x++ with string returns ToNumber", function()
     let x = "7";
     console.log(x++);
   ]])
-  assert_eq(output:gsub("%s+", ""), "7")
+  assert.are.equal("7", output:gsub("%s+", ""))
 end)
 
 it("postfix x-- with string returns ToNumber", function()
@@ -234,7 +234,7 @@ it("postfix x-- with string returns ToNumber", function()
     let x = "5";
     console.log(x--);
   ]])
-  assert_eq(output:gsub("%s+", ""), "5")
+  assert.are.equal("5", output:gsub("%s+", ""))
 end)
 
 it("postfix x-- with undefined returns NaN", function()
@@ -242,7 +242,7 @@ it("postfix x-- with undefined returns NaN", function()
     let x = undefined;
     console.log(x--);
   ]])
-  assert_eq(output:gsub("%s+", ""), "NaN")
+  assert.are.equal("NaN", output:gsub("%s+", ""))
 end)
 
 it("postfix x++ with undefined returns NaN", function()
@@ -250,7 +250,7 @@ it("postfix x++ with undefined returns NaN", function()
     let x = undefined;
     console.log(x++);
   ]])
-  assert_eq(output:gsub("%s+", ""), "NaN")
+  assert.are.equal("NaN", output:gsub("%s+", ""))
 end)
 
 it("++string operand coerces to number", function()
@@ -259,7 +259,7 @@ it("++string operand coerces to number", function()
     x++;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "6")
+  assert.are.equal("6", output:gsub("%s+", ""))
 end)
 
 it("++null operand coerces to 1", function()
@@ -268,7 +268,7 @@ it("++null operand coerces to 1", function()
     x++;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)
 
 it("++true operand coerces to 2", function()
@@ -277,7 +277,7 @@ it("++true operand coerces to 2", function()
     x++;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "2")
+  assert.are.equal("2", output:gsub("%s+", ""))
 end)
 
 it("++false operand coerces to 1", function()
@@ -286,7 +286,7 @@ it("++false operand coerces to 1", function()
     x++;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)
 
 it("++undefined operand produces NaN", function()
@@ -295,7 +295,7 @@ it("++undefined operand produces NaN", function()
     x++;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "NaN")
+  assert.are.equal("NaN", output:gsub("%s+", ""))
 end)
 
 it("++member expression coerces to number", function()
@@ -304,7 +304,7 @@ it("++member expression coerces to number", function()
     obj.a++;
     console.log(obj.a);
   ]])
-  assert_eq(output:gsub("%s+", ""), "4")
+  assert.are.equal("4", output:gsub("%s+", ""))
 end)
 
 it("prefix ++x with string coerces to number", function()
@@ -312,5 +312,5 @@ it("prefix ++x with string coerces to number", function()
     let x = "10";
     console.log(++x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "11")
+  assert.are.equal("11", output:gsub("%s+", ""))
 end)

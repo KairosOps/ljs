@@ -11,8 +11,8 @@ local function check_tokenize_err(src, msg_substr, line, col, label)
     string.find(err.message, msg_substr, 1, true),
     string.format("%s: expected '%s' in '%s'", label, msg_substr, err.message)
   )
-  assert_eq(err.line, line, label .. " line")
-  assert_eq(err.col, col, label .. " col")
+  assert.are.equal(line, err.line, label .. " line")
+  assert.are.equal(col, err.col, label .. " col")
   ---@diagnostic enable: need-check-nil
 end
 
@@ -25,8 +25,8 @@ local function check_parse_err(src, msg_substr, line, col, label)
     string.find(err.message, msg_substr, 1, true),
     string.format("%s: expected '%s' in '%s'", label, msg_substr, err.message)
   )
-  assert_eq(err.line, line, label .. " line")
-  assert_eq(err.col, col, label .. " col")
+  assert.are.equal(line, err.line, label .. " line")
+  assert.are.equal(col, err.col, label .. " col")
   ---@diagnostic enable: need-check-nil
 end
 
@@ -37,15 +37,15 @@ end
 it("tokenizer: == accepted as loose equality", function()
   local tokens = parser.tokenize("x == y")
   assert(tokens, "expected successful tokenization")
-  assert_eq(tokens[2].type, "==")
+  assert.are.equal("==", tokens[2].type)
 end)
 
 it("tokenizer: == on second line tokenizes correctly", function()
   local tokens = parser.tokenize("let x = 1;\nx == y")
   assert(tokens, "expected successful tokenization")
-  assert_eq(tokens[7].type, "==")
-  assert_eq(tokens[7].line, 2)
-  assert_eq(tokens[7].col, 3)
+  assert.are.equal("==", tokens[7].type)
+  assert.are.equal(2, tokens[7].line)
+  assert.are.equal(3, tokens[7].col)
 end)
 
 it("tokenizer: unexpected character with message and position", function()
@@ -193,7 +193,7 @@ end)
 it("parser: != accepted as loose inequality", function()
   local ast, err = parser.parse("x != y")
   assert(ast ~= nil, "expected successful parse for !=")
-  assert_eq(ast.body[1].expression.operator, "!=")
+  assert.are.equal("!=", ast.body[1].expression.operator)
 end)
 
 it("parser: error on third line has correct line number", function()
@@ -368,7 +368,7 @@ it("format_error without source returns message only", function()
   ---@diagnostic disable-next-line: need-check-nil
   local formatted = parser.format_error(err, nil)
   ---@diagnostic disable-next-line: need-check-nil
-  assert_eq(formatted, err.message)
+  assert.are.equal(err.message, formatted)
 end)
 
 it("format_error with line beyond source length shows message and empty context", function()
@@ -381,7 +381,7 @@ end)
 it("format_error with line 0 returns message only (no source context)", function()
   local err = parser.make_parse_error("test error", 0, 1)
   local formatted = parser.format_error(err, "some source")
-  assert_eq(formatted, "test error")
+  assert.are.equal("test error", formatted)
 end)
 
 it("format_error with multi-line source shows correct line", function()
@@ -415,7 +415,7 @@ it("return with newline is bare return (ASI)", function()
   local ast = parser.parse("function f() { return\n1; }")
   local fn = ast.body[1]
   local ret = fn.body.body[1]
-  assert_eq(ret.type, "ReturnStatement")
+  assert.are.equal("ReturnStatement", ret.type)
   assert(ret.argument == nil, "return\\n1 should have nil argument")
   ---@diagnostic enable: need-check-nil
 end)
@@ -424,8 +424,8 @@ it("return with newline produces expression statement after", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return\n1; }")
   local fn = ast.body[1]
-  assert_eq(#fn.body.body, 2, "should have return + expression statement")
-  assert_eq(fn.body.body[2].type, "ExpressionStatement")
+  assert.are.equal(2, #fn.body.body, "should have return + expression statement")
+  assert.are.equal("ExpressionStatement", fn.body.body[2].type)
   ---@diagnostic enable: need-check-nil
 end)
 
@@ -434,10 +434,10 @@ it("return same line still works normally", function()
   local ast = parser.parse("function f() { return 1; }")
   local fn = ast.body[1]
   local ret = fn.body.body[1]
-  assert_eq(ret.type, "ReturnStatement")
+  assert.are.equal("ReturnStatement", ret.type)
   assert(ret.argument ~= nil, "return 1 should have argument")
-  assert_eq(ret.argument.type, "NumberLiteral")
-  assert_eq(ret.argument.value, 1)
+  assert.are.equal("NumberLiteral", ret.argument.type)
+  assert.are.equal(1, ret.argument.value)
   ---@diagnostic enable: need-check-nil
 end)
 
@@ -446,7 +446,7 @@ it("return with newline and expression still works", function()
   local ast = parser.parse("function f() { return\n1 + 2; }")
   local fn = ast.body[1]
   local ret = fn.body.body[1]
-  assert_eq(ret.type, "ReturnStatement")
+  assert.are.equal("ReturnStatement", ret.type)
   assert(ret.argument == nil, "return\\n1+2 should have nil argument")
   ---@diagnostic enable: need-check-nil
 end)
@@ -471,7 +471,7 @@ it("return at end of function with newline before rbrace", function()
   local ast = parser.parse("function f() { return\n}")
   local fn = ast.body[1]
   local ret = fn.body.body[1]
-  assert_eq(ret.type, "ReturnStatement")
+  assert.are.equal("ReturnStatement", ret.type)
   assert(ret.argument == nil, "return before } should have nil argument")
   ---@diagnostic enable: need-check-nil
 end)
@@ -481,7 +481,7 @@ it("return with multiline comment containing newline is bare return", function()
   local ast = parser.parse("function f() { return/*\n*/1; }")
   local fn = ast.body[1]
   local ret = fn.body.body[1]
-  assert_eq(ret.type, "ReturnStatement")
+  assert.are.equal("ReturnStatement", ret.type)
   assert(ret.argument == nil, "return/*\\n*/1 should have nil argument")
   ---@diagnostic enable: need-check-nil
 end)
@@ -546,10 +546,10 @@ it("break\\nlabel is bare break (ASI restricted production)", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: while(true) { break\nlabel1 }")
   local block = ast.body[1].body.body.body
-  assert_eq(#block, 2, "should have break + expression statement")
-  assert_eq(block[1].type, "BreakStatement")
+  assert.are.equal(2, #block, "should have break + expression statement")
+  assert.are.equal("BreakStatement", block[1].type)
   assert(block[1].label == nil, "break should have no label")
-  assert_eq(block[2].type, "ExpressionStatement")
+  assert.are.equal("ExpressionStatement", block[2].type)
   ---@diagnostic enable: need-check-nil
 end)
 
@@ -557,10 +557,10 @@ it("continue\\nlabel is bare continue (ASI restricted production)", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: for(;;) { continue\nlabel1 }")
   local block = ast.body[1].body.body.body
-  assert_eq(#block, 2, "should have continue + expression statement")
-  assert_eq(block[1].type, "ContinueStatement")
+  assert.are.equal(2, #block, "should have continue + expression statement")
+  assert.are.equal("ContinueStatement", block[1].type)
   assert(block[1].label == nil, "continue should have no label")
-  assert_eq(block[2].type, "ExpressionStatement")
+  assert.are.equal("ExpressionStatement", block[2].type)
   ---@diagnostic enable: need-check-nil
 end)
 
@@ -568,9 +568,9 @@ it("break label on same line still consumes label", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: while(true) { break label1 }")
   local block = ast.body[1].body.body.body
-  assert_eq(#block, 1, "should have only break statement")
-  assert_eq(block[1].type, "BreakStatement")
-  assert_eq(block[1].label, "label1")
+  assert.are.equal(1, #block, "should have only break statement")
+  assert.are.equal("BreakStatement", block[1].type)
+  assert.are.equal("label1", block[1].label)
   ---@diagnostic enable: need-check-nil
 end)
 
@@ -578,9 +578,9 @@ it("continue label on same line still consumes label", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: for(;;) { continue label1 }")
   local block = ast.body[1].body.body.body
-  assert_eq(#block, 1, "should have only continue statement")
-  assert_eq(block[1].type, "ContinueStatement")
-  assert_eq(block[1].label, "label1")
+  assert.are.equal(1, #block, "should have only continue statement")
+  assert.are.equal("ContinueStatement", block[1].type)
+  assert.are.equal("label1", block[1].label)
   ---@diagnostic enable: need-check-nil
 end)
 

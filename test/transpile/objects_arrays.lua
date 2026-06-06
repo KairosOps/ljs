@@ -9,42 +9,42 @@ local transpile_ok, emit_ok, expr_code, run_js = H.transpile_ok, H.emit_ok, H.ex
 
 it("empty object", function()
   local code = expr_code("({});")
-  assert_eq(code, "_ljs_object({})")
+  assert.are.equal("_ljs_object({})", code)
 end)
 
 it("object with identifier keys", function()
   local code = expr_code("({a: 1, b: 2});")
-  assert_eq(code, "_ljs_object({a = 1, b = 2})")
+  assert.are.equal("_ljs_object({a = 1, b = 2})", code)
 end)
 
 it("object with string keys", function()
   local code = expr_code('({"key": 1});')
-  assert_eq(code, '_ljs_object({["key"] = 1})')
+  assert.are.equal('_ljs_object({["key"] = 1})', code)
 end)
 
 it("empty array", function()
   local code = expr_code("[]")
-  assert_eq(code, "_ljs_arr_lit()")
+  assert.are.equal("_ljs_arr_lit()", code)
 end)
 
 it("array with elements", function()
   local code = expr_code("[1, 2, 3]")
-  assert_eq(code, "_ljs_arr_lit(1, 2, 3)")
+  assert.are.equal("_ljs_arr_lit(1, 2, 3)", code)
 end)
 
 it("dot access", function()
   local code = expr_code("obj.prop")
-  assert_eq(code, "local _ = _ljs_to_object(obj).prop")
+  assert.are.equal("local _ = _ljs_to_object(obj).prop", code)
 end)
 
 it("computed string key no offset", function()
   local code = expr_code('obj["key"]')
-  assert_eq(code, 'local _ = _ljs_to_object(obj)["key"]')
+  assert.are.equal('local _ = _ljs_to_object(obj)["key"]', code)
 end)
 
 it("computed expression key uses _ljs_index", function()
   local code = expr_code("arr[i]")
-  assert_eq(code, "local _ = _ljs_to_object(arr)[_ljs_index(i)]")
+  assert.are.equal("local _ = _ljs_to_object(arr)[_ljs_index(i)]", code)
 end)
 
 -- ============================================================================
@@ -57,7 +57,7 @@ it("string variable as computed key works (#292)", function()
     let o = {a: 1};
     console.log(o[k]);
   ]])
-  assert_eq(output:match("%S+"), "1")
+  assert.are.equal("1", output:match("%S+"))
 end)
 
 it("numeric string variable as computed key works (#292)", function()
@@ -66,7 +66,7 @@ it("numeric string variable as computed key works (#292)", function()
     let arr = [42, 99];
     console.log(arr[k]);
   ]])
-  assert_eq(output:match("%S+"), "42")
+  assert.are.equal("42", output:match("%S+"))
 end)
 
 it("number variable as array index works (#292)", function()
@@ -75,7 +75,7 @@ it("number variable as array index works (#292)", function()
     let arr = [10, 20];
     console.log(arr[i]);
   ]])
-  assert_eq(output:match("%S+"), "10")
+  assert.are.equal("10", output:match("%S+"))
 end)
 
 -- ============================================================================
@@ -84,12 +84,12 @@ end)
 
 it("console.log emits _ljs_console_log", function()
   local code = emit_ok("console.log(x);")
-  assert_eq(code, "_ljs_console_log(x)\n")
+  assert.are.equal("_ljs_console_log(x)\n", code)
 end)
 
 it("console.log with multiple args emits _ljs_console_log", function()
   local code = emit_ok('console.log("a", "b");')
-  assert_eq(code, '_ljs_console_log("a", "b")\n')
+  assert.are.equal('_ljs_console_log("a", "b")\n', code)
 end)
 
 -- ============================================================================
@@ -108,7 +108,7 @@ it("method shorthand .name is correct at runtime (#346)", function()
     let o = { greet() { return "hi"; } };
     console.log(o.greet.name);
   ]])
-  assert_eq(output:match("%S+"), "greet")
+  assert.are.equal("greet", output:match("%S+"))
 end)
 
 it("method shorthand with params transpiles correctly", function()
@@ -121,12 +121,12 @@ end)
 
 it("shorthand property transpiles to key = key", function()
   local code = expr_code("({x});")
-  assert_eq(code, "_ljs_object({x = x})")
+  assert.are.equal("_ljs_object({x = x})", code)
 end)
 
 it("multiple shorthand properties", function()
   local code = expr_code("({x, y});")
-  assert_eq(code, "_ljs_object({x = x, y = y})")
+  assert.are.equal("_ljs_object({x = x, y = y})", code)
 end)
 
 it("mixed regular, shorthand, and method", function()
@@ -142,37 +142,37 @@ end)
 
 it("method shorthand is callable", function()
   local output = run_js("let o = { double(x) { return x * 2; } }; console.log(o.double(5));")
-  assert_eq(output:gsub("%s+", ""), "10")
+  assert.are.equal("10", output:gsub("%s+", ""))
 end)
 
 it("method shorthand with no params", function()
   local output = run_js("let o = { answer() { return 42; } }; console.log(o.answer());")
-  assert_eq(output:gsub("%s+", ""), "42")
+  assert.are.equal("42", output:gsub("%s+", ""))
 end)
 
 it("shorthand property uses variable value", function()
   local output = run_js("let x = 99; let o = { x }; console.log(o.x);")
-  assert_eq(output:gsub("%s+", ""), "99")
+  assert.are.equal("99", output:gsub("%s+", ""))
 end)
 
 it("sparse array with hole emits nil (#191)", function()
   local code = expr_code("[1,,3]")
-  assert_eq(code, "_ljs_arr_lit(1, nil, 3)")
+  assert.are.equal("_ljs_arr_lit(1, nil, 3)", code)
 end)
 
 it("leading hole in array (#191)", function()
   local code = expr_code("[,1,2]")
-  assert_eq(code, "_ljs_arr_lit(nil, 1, 2)")
+  assert.are.equal("_ljs_arr_lit(nil, 1, 2)", code)
 end)
 
 it("multiple consecutive holes in array (#191)", function()
   local code = expr_code("[1,,,4]")
-  assert_eq(code, "_ljs_arr_lit(1, nil, nil, 4)")
+  assert.are.equal("_ljs_arr_lit(1, nil, nil, 4)", code)
 end)
 
 it("trailing comma does not add slot (#191)", function()
   local code = expr_code("[1,2,]")
-  assert_eq(code, "_ljs_arr_lit(1, 2)")
+  assert.are.equal("_ljs_arr_lit(1, 2)", code)
 end)
 
 it("method shorthand mixed with shorthand property", function()
@@ -186,7 +186,7 @@ it("method shorthand mixed with shorthand property", function()
     console.log(o.greet());
   ]])
   local cleaned = output:gsub("%s+", "")
-  assert_eq(cleaned, "worldhelloworld")
+  assert.are.equal("worldhelloworld", cleaned)
 end)
 
 -- ============================================================================
@@ -200,7 +200,7 @@ end)
 
 it("object literal with $ key — runtime value", function()
   local out = run_js("let o = {$x: 42};\nconsole.log(o.$x);")
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("object shorthand with $ produces valid Lua", function()
@@ -210,17 +210,17 @@ end)
 
 it("object shorthand with $ — runtime value", function()
   local out = run_js("let $x = 42; let o = {$x};\nconsole.log(o.$x);")
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("boolean key 'true' in object literal (#593)", function()
   local out = run_js('let o = {true: 1};\nconsole.log(o["true"]);')
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("boolean key 'false' in object literal (#593)", function()
   local out = run_js('let o = {false: 0};\nconsole.log(o["false"]);')
-  assert_eq(out, "0\n")
+  assert.are.equal("0\n", out)
 end)
 
 it("both boolean keys in object literal (#593)", function()
@@ -230,7 +230,7 @@ end)
 
 it("dot access with boolean key (#593)", function()
   local out = run_js("let o = {true: 1};\nconsole.log(o.true);")
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 -- ============================================================================
@@ -239,15 +239,15 @@ end)
 
 it("escaped reserved word 'in' as property key (#596)", function()
   local out = run_js('let o = { \\u0069n: 42 };\nconsole.log(o["in"]);')
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("dot access with escaped property name (#596)", function()
   local out = run_js("let o = { foo: 99 };\nconsole.log(o.\\u0066oo);")
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("escaped non-keyword as variable name (#596)", function()
   local out = run_js("var \\u0066 = 7;\nconsole.log(f);")
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)

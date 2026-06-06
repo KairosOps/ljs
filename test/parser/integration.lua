@@ -24,9 +24,9 @@ end)
 it("parse: == produces BinaryExpression with operator ==", function()
   local ast, err = parser.parse("1 == 2")
   assert(ast ~= nil, "expected successful parse: " .. tostring(err))
-  assert_eq(ast.body[1].expression.operator, "==")
-  assert_eq(ast.body[1].expression.left.value, 1)
-  assert_eq(ast.body[1].expression.right.value, 2)
+  assert.are.equal("==", ast.body[1].expression.operator)
+  assert.are.equal(1, ast.body[1].expression.left.value)
+  assert.are.equal(2, ast.body[1].expression.right.value)
 end)
 
 it("error: ++ with no operand", function()
@@ -304,7 +304,7 @@ it("parse_tokens: error on unexpected token", function()
     tok(TK.EOF),
   }
   local ast, err = parser.parse_tokens(tokens)
-  assert_eq(ast, nil, "expected nil ast")
+  assert.are.equal(nil, ast, "expected nil ast")
   assert(err ~= nil, "expected error message")
 end)
 

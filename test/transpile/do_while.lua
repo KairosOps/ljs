@@ -150,9 +150,9 @@ end)
 it("multiple continues in do-while produce one label", function()
   local code = transpile_ok("do { if (a) { continue; } if (b) { continue; } c; } while (x);")
   local _, goto_count = code:gsub("goto _continue", "")
-  assert_eq(goto_count, 2, "expected 2 goto _continue")
+  assert.are.equal(2, goto_count, "expected 2 goto _continue")
   local _, label_count = code:gsub("::_continue::", "")
-  assert_eq(label_count, 1, "expected exactly 1 ::_continue:: label")
+  assert.are.equal(1, label_count, "expected exactly 1 ::_continue:: label")
 end)
 
 it("continue and break together in do-while", function()
@@ -169,7 +169,7 @@ end)
 it("nested do-while loops", function()
   local code = emit_ok("do do { x; } while (a); while (b);")
   local _, count = code:gsub("repeat", "")
-  assert_eq(count, 2, "expected 2 repeat")
+  assert.are.equal(2, count, "expected 2 repeat")
 end)
 
 it("do-while inside while", function()
@@ -207,7 +207,7 @@ end)
 it("multiple do-while in sequence", function()
   local code = emit_ok("do { a; } while (x); do { b; } while (y);")
   local _, count = code:gsub("repeat", "")
-  assert_eq(count, 2, "expected 2 repeat")
+  assert.are.equal(2, count, "expected 2 repeat")
   assert(code:find("until not _ljs_to_boolean%(x%)"), "expected until not _ljs_to_boolean(x)")
   assert(code:find("until not _ljs_to_boolean%(y%)"), "expected until not _ljs_to_boolean(y)")
 end)
@@ -284,7 +284,7 @@ it("do-while integration: body runs once with false condition", function()
     do { x = x + 1; } while (false);
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1")
+  assert.are.equal("1", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: basic counting", function()
@@ -293,7 +293,7 @@ it("do-while integration: basic counting", function()
     do { i = i + 1; } while (i < 3);
     console.log(i);
   ]])
-  assert_eq(output:gsub("%s+", ""), "3")
+  assert.are.equal("3", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: break exits loop", function()
@@ -305,7 +305,7 @@ it("do-while integration: break exits loop", function()
     } while (i < 10);
     console.log(i);
   ]])
-  assert_eq(output:gsub("%s+", ""), "2")
+  assert.are.equal("2", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: continue skips to condition", function()
@@ -319,7 +319,7 @@ it("do-while integration: continue skips to condition", function()
     } while (i < 5);
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1245")
+  assert.are.equal("1245", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: accumulator pattern", function()
@@ -332,7 +332,7 @@ it("do-while integration: accumulator pattern", function()
     } while (i <= 5);
     console.log(sum);
   ]])
-  assert_eq(output:gsub("%s+", ""), "15")
+  assert.are.equal("15", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: nested do-while", function()
@@ -363,7 +363,7 @@ it("do-while integration: while(false) vs do-while(false)", function()
     do { y = 1; } while (false);
     console.log(x + "," + y);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0,1")
+  assert.are.equal("0,1", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: continue inside switch inside do-while", function()
@@ -379,7 +379,7 @@ it("do-while integration: continue inside switch inside do-while", function()
     } while (i < 4);
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "134")
+  assert.are.equal("134", output:gsub("%s+", ""))
 end)
 
 it("do-while integration: break and continue together", function()
@@ -394,5 +394,5 @@ it("do-while integration: break and continue together", function()
     } while (i < 20);
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "12456")
+  assert.are.equal("12456", output:gsub("%s+", ""))
 end)

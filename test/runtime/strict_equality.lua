@@ -12,23 +12,23 @@ local eval_js, exec_js = R.eval_js, R.exec_js
 -- ============================================================================
 
 it("number === same number", function()
-  assert_eq(eval_js("1 === 1"), true)
+  assert.are.equal(true, eval_js("1 === 1"))
 end)
 
 it("string === same string", function()
-  assert_eq(eval_js('("abc" === "abc")'), true)
+  assert.are.equal(true, eval_js('("abc" === "abc")'))
 end)
 
 it("boolean === same boolean", function()
-  assert_eq(eval_js("true === true"), true)
+  assert.are.equal(true, eval_js("true === true"))
 end)
 
 it("object identity", function()
-  assert_eq(eval_js("({}) === ({})"), false)
+  assert.are.equal(false, eval_js("({}) === ({})"))
 end)
 
 it("same object is === itself", function()
-  assert_eq(eval_js("(function(){ var o = {}; return o === o; })()"), true)
+  assert.are.equal(true, eval_js("(function(){ var o = {}; return o === o; })()"))
 end)
 
 -- ============================================================================
@@ -36,15 +36,15 @@ end)
 -- ============================================================================
 
 it("number === string → false", function()
-  assert_eq(eval_js("1 === '1'"), false)
+  assert.are.equal(false, eval_js("1 === '1'"))
 end)
 
 it("boolean === number → false", function()
-  assert_eq(eval_js("true === 1"), false)
+  assert.are.equal(false, eval_js("true === 1"))
 end)
 
 it("null === undefined → false", function()
-  assert_eq(eval_js("null === undefined"), false)
+  assert.are.equal(false, eval_js("null === undefined"))
 end)
 
 -- ============================================================================
@@ -52,15 +52,15 @@ end)
 -- ============================================================================
 
 it("undefined === undefined (both sentinel)", function()
-  assert_eq(eval_js("undefined === undefined"), true)
+  assert.are.equal(true, eval_js("undefined === undefined"))
 end)
 
 it("undefined === undefined (one nil from missing arg)", function()
-  assert_eq(eval_js("(function(a){ return a === undefined; })()"), true)
+  assert.are.equal(true, eval_js("(function(a){ return a === undefined; })()"))
 end)
 
 it("null === null", function()
-  assert_eq(eval_js("null === null"), true)
+  assert.are.equal(true, eval_js("null === null"))
 end)
 
 -- ============================================================================
@@ -68,11 +68,11 @@ end)
 -- ============================================================================
 
 it("NaN === NaN → false", function()
-  assert_eq(eval_js("NaN === NaN"), false)
+  assert.are.equal(false, eval_js("NaN === NaN"))
 end)
 
 it("+0 === -0 → true", function()
-  assert_eq(eval_js("+0 === -0"), true)
+  assert.are.equal(true, eval_js("+0 === -0"))
 end)
 
 -- ============================================================================
@@ -80,15 +80,15 @@ end)
 -- ============================================================================
 
 it("undefined !== undefined → false", function()
-  assert_eq(eval_js("undefined !== undefined"), false)
+  assert.are.equal(false, eval_js("undefined !== undefined"))
 end)
 
 it("undefined !== null → true", function()
-  assert_eq(eval_js("undefined !== null"), true)
+  assert.are.equal(true, eval_js("undefined !== null"))
 end)
 
 it("NaN !== NaN → true", function()
-  assert_eq(eval_js("NaN !== NaN"), true)
+  assert.are.equal(true, eval_js("NaN !== NaN"))
 end)
 
 -- ============================================================================
@@ -96,27 +96,27 @@ end)
 -- ============================================================================
 
 it("Object.is(NaN, NaN) → true", function()
-  assert_eq(eval_js("Object.is(NaN, NaN)"), true)
+  assert.are.equal(true, eval_js("Object.is(NaN, NaN)"))
 end)
 
 it("Object.is(+0, -0) → false", function()
-  assert_eq(eval_js("Object.is(+0, -0)"), false)
+  assert.are.equal(false, eval_js("Object.is(+0, -0)"))
 end)
 
 it("Object.is(0, 0) → true", function()
-  assert_eq(eval_js("Object.is(0, 0)"), true)
+  assert.are.equal(true, eval_js("Object.is(0, 0)"))
 end)
 
 it("Object.is(undefined, undefined) → true", function()
-  assert_eq(eval_js("Object.is(undefined, undefined)"), true)
+  assert.are.equal(true, eval_js("Object.is(undefined, undefined)"))
 end)
 
 it("Object.is with nil/sentinel cross-case", function()
-  assert_eq(eval_js("(function(a){ return Object.is(a, undefined); })()"), true)
+  assert.are.equal(true, eval_js("(function(a){ return Object.is(a, undefined); })()"))
 end)
 
 it("Object.is(null, undefined) → false", function()
-  assert_eq(eval_js("Object.is(null, undefined)"), false)
+  assert.are.equal(false, eval_js("Object.is(null, undefined)"))
 end)
 
 -- ============================================================================
@@ -124,9 +124,9 @@ end)
 -- ============================================================================
 
 it("[1,,3].includes(undefined) treats holes as undefined", function()
-  assert_eq(eval_js("[1,,3].includes(undefined)"), true)
+  assert.are.equal(true, eval_js("[1,,3].includes(undefined)"))
 end)
 
 it("[undefined].includes(undefined)", function()
-  assert_eq(eval_js("[undefined].includes(undefined)"), true)
+  assert.are.equal(true, eval_js("[undefined].includes(undefined)"))
 end)

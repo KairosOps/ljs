@@ -28,7 +28,7 @@ end)
 
 it("spread call after function declaration runs correctly", function()
   local output = run_js("function f(a){ console.log(a) }\nlet args = [1]\nf(...args)")
-  assert_eq(output:match("^[^\n]*"), "1")
+  assert.are.equal("1", output:match("^[^\n]*"))
 end)
 
 it("semicolon in nested block", function()

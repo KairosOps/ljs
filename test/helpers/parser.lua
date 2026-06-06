@@ -39,9 +39,9 @@ end
 
 local function assert_tok(source, idx, ttype, tvalue, msg)
   local t = tok(source, idx)
-  assert_eq(t.type, ttype, msg or ("token " .. idx .. " type"))
+  assert.are.equal(ttype, t.type, msg or ("token " .. idx .. " type"))
   if tvalue ~= nil then
-    assert_eq(t.value, tvalue, msg or ("token " .. idx .. " value"))
+    assert.are.equal(tvalue, t.value, msg or ("token " .. idx .. " value"))
   end
 end
 
@@ -71,9 +71,9 @@ local function assert_parse_error(source, expected_line, expected_col, msg)
     error(string.format("%s: expected ParseError, got %s", msg or source, type(err)))
   end
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.line, expected_line, string.format("%s: error line", msg or source))
+  assert.are.equal(expected_line, err.line, string.format("%s: error line", msg or source))
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.col, expected_col, string.format("%s: error col", msg or source))
+  assert.are.equal(expected_col, err.col, string.format("%s: error col", msg or source))
 end
 
 local function assert_tokenize_error(source, expected_line, expected_col, msg)
@@ -85,9 +85,9 @@ local function assert_tokenize_error(source, expected_line, expected_col, msg)
     error(string.format("%s: expected ParseError, got %s", msg or source, type(err)))
   end
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.line, expected_line, string.format("%s: error line", msg or source))
+  assert.are.equal(expected_line, err.line, string.format("%s: error line", msg or source))
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.col, expected_col, string.format("%s: error col", msg or source))
+  assert.are.equal(expected_col, err.col, string.format("%s: error col", msg or source))
 end
 
 return {

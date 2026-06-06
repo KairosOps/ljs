@@ -44,7 +44,7 @@ it("Function.prototype.call invokes with custom this", function()
     let obj = { name: "World" };
     console.log(greet.call(obj));
   ]])
-  assert_eq(out, "Hello, World\n")
+  assert.are.equal("Hello, World\n", out)
 end)
 
 it("Function.prototype.call passes arguments", function()
@@ -52,7 +52,7 @@ it("Function.prototype.call passes arguments", function()
     function add(a, b) { return a + b; }
     console.log(add.call(null, 3, 4));
   ]])
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)
 
 it("Function.prototype.apply invokes with args array", function()
@@ -61,7 +61,7 @@ it("Function.prototype.apply invokes with args array", function()
     let args = [1, 2, 3];
     console.log(sum.apply(null, args));
   ]])
-  assert_eq(out, "6\n")
+  assert.are.equal("6\n", out)
 end)
 
 it("Function.prototype.apply with no args", function()
@@ -69,7 +69,7 @@ it("Function.prototype.apply with no args", function()
     function greet() { return "hi"; }
     console.log(greet.apply(null));
   ]])
-  assert_eq(out, "hi\n")
+  assert.are.equal("hi\n", out)
 end)
 
 it("method shorthand has call method via _ljs_fn", function()
@@ -82,7 +82,7 @@ it("method shorthand has call method via _ljs_fn", function()
     let other = { name: "other" };
     console.log(fn.call(other));
   ]])
-  assert_eq(out, "Hello other\n")
+  assert.are.equal("Hello other\n", out)
 end)
 
 it("arrow function has call method via _ljs_fn", function()
@@ -90,7 +90,7 @@ it("arrow function has call method via _ljs_fn", function()
     let greet = (x) => "Hello " + x;
     console.log(greet.call(null, "World"));
   ]])
-  assert_eq(out, "Hello World\n")
+  assert.are.equal("Hello World\n", out)
 end)
 
 it("constructor function has call method", function()
@@ -100,21 +100,21 @@ it("constructor function has call method", function()
     Foo.call(obj, 42);
     console.log(obj.x);
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("console.log.call works", function()
   local out = run_js([[
     console.log.call(null, "hello from call");
   ]])
-  assert_eq(out, "hello from call\n")
+  assert.are.equal("hello from call\n", out)
 end)
 
 it("console.log.apply works", function()
   local out = run_js([[
     console.log.apply(null, ["hello", "from", "apply"]);
   ]])
-  assert_eq(out, "hello from apply\n")
+  assert.are.equal("hello from apply\n", out)
 end)
 
 it("function inherits Object.prototype.hasOwnProperty", function()
@@ -122,7 +122,7 @@ it("function inherits Object.prototype.hasOwnProperty", function()
     function foo() {}
     console.log(foo.hasOwnProperty("prototype"));
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("recursive function declaration works", function()
@@ -133,7 +133,7 @@ it("recursive function declaration works", function()
     }
     console.log(fact(5));
   ]])
-  assert_eq(out, "120\n")
+  assert.are.equal("120\n", out)
 end)
 
 -- ============================================================================
@@ -145,7 +145,7 @@ it("Function.prototype.toString returns native code representation", function()
     function foo() {}
     console.log(foo.toString());
   ]])
-  assert_eq(out, "function () { [native code] }\n")
+  assert.are.equal("function () { [native code] }\n", out)
 end)
 
 it("Function.prototype.toString on anonymous function", function()
@@ -153,7 +153,7 @@ it("Function.prototype.toString on anonymous function", function()
     let f = function() {};
     console.log(f.toString());
   ]])
-  assert_eq(out, "function () { [native code] }\n")
+  assert.are.equal("function () { [native code] }\n", out)
 end)
 
 it("Function.prototype.toString on arrow function", function()
@@ -161,14 +161,14 @@ it("Function.prototype.toString on arrow function", function()
     let f = () => 1;
     console.log(f.toString());
   ]])
-  assert_eq(out, "function () { [native code] }\n")
+  assert.are.equal("function () { [native code] }\n", out)
 end)
 
 it("Function.prototype.toString on runtime function", function()
   local out = run_js([[
     console.log(console.log.toString());
   ]])
-  assert_eq(out, "function () { [native code] }\n")
+  assert.are.equal("function () { [native code] }\n", out)
 end)
 
 it("Function.prototype.toString on method shorthand", function()
@@ -176,7 +176,7 @@ it("Function.prototype.toString on method shorthand", function()
     let obj = { greet() { return "hi"; } };
     console.log(obj.greet.toString());
   ]])
-  assert_eq(out, "function () { [native code] }\n")
+  assert.are.equal("function () { [native code] }\n", out)
 end)
 
 it("Function.prototype.toString.call delegates correctly", function()
@@ -184,7 +184,7 @@ it("Function.prototype.toString.call delegates correctly", function()
     function foo() {}
     console.log(Function.prototype.toString.call(foo));
   ]])
-  assert_eq(out, "function () { [native code] }\n")
+  assert.are.equal("function () { [native code] }\n", out)
 end)
 
 it("function inherits Object.prototype.hasOwnProperty (still works with toString)", function()
@@ -193,5 +193,5 @@ it("function inherits Object.prototype.hasOwnProperty (still works with toString
     console.log(foo.hasOwnProperty("prototype"));
     console.log(foo.toString());
   ]])
-  assert_eq(out, "true\nfunction () { [native code] }\n")
+  assert.are.equal("true\nfunction () { [native code] }\n", out)
 end)

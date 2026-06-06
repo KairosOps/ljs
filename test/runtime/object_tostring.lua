@@ -3,99 +3,93 @@ local test, assert_eq = R.test, R.assert_eq
 local exec_js = R.exec_js
 
 it("Object.prototype.toString on plain object", function()
-  assert_eq(exec_js("return ({}).toString();"), "[object Object]")
+  assert.are.equal("[object Object]", exec_js("return ({}).toString();"))
 end)
 
 it("Object.prototype.toString on object with properties", function()
-  assert_eq(exec_js("return ({a: 1}).toString();"), "[object Object]")
+  assert.are.equal("[object Object]", exec_js("return ({a: 1}).toString();"))
 end)
 
 it("Object.prototype.toString via call on array", function()
-  assert_eq(exec_js("return Object.prototype.toString.call([1]);"), "[object Array]")
+  assert.are.equal("[object Array]", exec_js("return Object.prototype.toString.call([1]);"))
 end)
 
 it("Object.prototype.toString via call on empty array", function()
-  assert_eq(exec_js("return Object.prototype.toString.call([]);"), "[object Array]")
+  assert.are.equal("[object Array]", exec_js("return Object.prototype.toString.call([]);"))
 end)
 
 it("Object.prototype.toString via call on function", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(function() {});"), "[object Function]")
+  assert.are.equal("[object Function]", exec_js("return Object.prototype.toString.call(function() {});"))
 end)
 
 it("Object.prototype.toString via call on arrow function", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(() => {});"), "[object Function]")
+  assert.are.equal("[object Function]", exec_js("return Object.prototype.toString.call(() => {});"))
 end)
 
 it("Object.prototype.toString via call on error", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(new Error());"), "[object Error]")
+  assert.are.equal("[object Error]", exec_js("return Object.prototype.toString.call(new Error());"))
 end)
 
 it("Object.prototype.toString via call on TypeError", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(new TypeError());"), "[object Error]")
+  assert.are.equal("[object Error]", exec_js("return Object.prototype.toString.call(new TypeError());"))
 end)
 
 it("Object.prototype.toString via call on number", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(42);"), "[object Number]")
+  assert.are.equal("[object Number]", exec_js("return Object.prototype.toString.call(42);"))
 end)
 
 it("Object.prototype.toString via call on string", function()
-  assert_eq(exec_js("return Object.prototype.toString.call('hi');"), "[object String]")
+  assert.are.equal("[object String]", exec_js("return Object.prototype.toString.call('hi');"))
 end)
 
 it("Object.prototype.toString via call on boolean", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(true);"), "[object Boolean]")
+  assert.are.equal("[object Boolean]", exec_js("return Object.prototype.toString.call(true);"))
 end)
 
 it("Object.prototype.toString via call on null", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(null);"), "[object Null]")
+  assert.are.equal("[object Null]", exec_js("return Object.prototype.toString.call(null);"))
 end)
 
 it("Object.prototype.toString via call on undefined", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(undefined);"), "[object Undefined]")
+  assert.are.equal("[object Undefined]", exec_js("return Object.prototype.toString.call(undefined);"))
 end)
 
 it("Array.prototype.toString fallback to Object.prototype.toString when join is null", function()
-  assert_eq(
-    exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"),
-    "[object Array]"
-  )
+  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"))
 end)
 
 it("Array.prototype.toString fallback when join is a number", function()
-  assert_eq(exec_js("let arr = [1, 2, 3]; arr.join = 42; return arr.toString();"), "[object Array]")
+  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = 42; return arr.toString();"))
 end)
 
 it("Array.prototype.toString fallback when join is a string", function()
-  assert_eq(
-    exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"),
-    "[object Array]"
-  )
+  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"))
 end)
 
 it("Object() constructor boxes string primitive", function()
-  assert_eq(exec_js("return typeof Object('hello');"), "object")
+  assert.are.equal("object", exec_js("return typeof Object('hello');"))
 end)
 
 it("Object() constructor boxes number primitive", function()
-  assert_eq(exec_js("return typeof Object(42);"), "object")
+  assert.are.equal("object", exec_js("return typeof Object(42);"))
 end)
 
 it("Object() constructor boxes boolean primitive", function()
-  assert_eq(exec_js("return typeof Object(true);"), "object")
+  assert.are.equal("object", exec_js("return typeof Object(true);"))
 end)
 
 it("Object() with no args returns plain object", function()
-  assert_eq(exec_js("return typeof Object();"), "object")
+  assert.are.equal("object", exec_js("return typeof Object();"))
 end)
 
 it("Object.prototype.toString.call(Object('hello')) returns [object String]", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(Object('hello'));"), "[object String]")
+  assert.are.equal("[object String]", exec_js("return Object.prototype.toString.call(Object('hello'));"))
 end)
 
 it("Object.prototype.toString.call(Object(42)) returns [object Number]", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(Object(42));"), "[object Number]")
+  assert.are.equal("[object Number]", exec_js("return Object.prototype.toString.call(Object(42));"))
 end)
 
 it("Object.prototype.toString.call(Object(true)) returns [object Boolean]", function()
-  assert_eq(exec_js("return Object.prototype.toString.call(Object(true));"), "[object Boolean]")
+  assert.are.equal("[object Boolean]", exec_js("return Object.prototype.toString.call(Object(true));"))
 end)

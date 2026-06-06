@@ -39,57 +39,57 @@ end)
 
 it("let r = typeof x", function()
   local code = expr_code("let r = typeof x")
-  assert_eq(code, "local r = _ljs_typeof(x)")
+  assert.are.equal("local r = _ljs_typeof(x)", code)
 end)
 
 it("let r = typeof 42", function()
   local code = expr_code("let r = typeof 42")
-  assert_eq(code, "local r = _ljs_typeof(42)")
+  assert.are.equal("local r = _ljs_typeof(42)", code)
 end)
 
 it('let r = typeof "hello"', function()
   local code = expr_code('let r = typeof "hello"')
-  assert_eq(code, 'local r = _ljs_typeof("hello")')
+  assert.are.equal('local r = _ljs_typeof("hello")', code)
 end)
 
 it("let r = typeof true", function()
   local code = expr_code("let r = typeof true")
-  assert_eq(code, "local r = _ljs_typeof(true)")
+  assert.are.equal("local r = _ljs_typeof(true)", code)
 end)
 
 it("let r = typeof false", function()
   local code = expr_code("let r = typeof false")
-  assert_eq(code, "local r = _ljs_typeof(false)")
+  assert.are.equal("local r = _ljs_typeof(false)", code)
 end)
 
 it("let r = typeof null", function()
   local code = expr_code("let r = typeof null")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_null)")
+  assert.are.equal("local r = _ljs_typeof(_ljs_null)", code)
 end)
 
 it("let r = typeof obj.prop", function()
   local code = expr_code("let r = typeof obj.prop")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_to_object(obj).prop)")
+  assert.are.equal("local r = _ljs_typeof(_ljs_to_object(obj).prop)", code)
 end)
 
 it("let r = typeof obj[key]", function()
   local code = expr_code("let r = typeof obj[key]")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_to_object(obj)[_ljs_index(key)])")
+  assert.are.equal("local r = _ljs_typeof(_ljs_to_object(obj)[_ljs_index(key)])", code)
 end)
 
 it("let r = typeof arr[0]", function()
   local code = expr_code("let r = typeof arr[0]")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_to_object(arr)[(0) + 1])")
+  assert.are.equal("local r = _ljs_typeof(_ljs_to_object(arr)[(0) + 1])", code)
 end)
 
 it("let r = typeof f()", function()
   local code = expr_code("let r = typeof f()")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_call(f))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_call(f))", code)
 end)
 
 it("let r = typeof (1 + 2)", function()
   local code = expr_code("let r = typeof (1 + 2)")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_add(1, 2))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_add(1, 2))", code)
 end)
 
 -- ============================================================================
@@ -98,12 +98,12 @@ end)
 
 it("typeof typeof x (nested)", function()
   local code = expr_code("let r = typeof typeof x")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_typeof(x))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_typeof(x))", code)
 end)
 
 it("typeof typeof typeof x (triple nested)", function()
   local code = expr_code("let r = typeof typeof typeof x")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_typeof(_ljs_typeof(x)))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_typeof(_ljs_typeof(x)))", code)
 end)
 
 -- ============================================================================
@@ -112,22 +112,22 @@ end)
 
 it('typeof x === "number" (bare expression)', function()
   local code = expr_code('typeof x === "number"')
-  assert_eq(code, 'local _ = _ljs_strict_eq(_ljs_typeof(x), "number")')
+  assert.are.equal('local _ = _ljs_strict_eq(_ljs_typeof(x), "number")', code)
 end)
 
 it('typeof x !== "undefined" (bare expression)', function()
   local code = expr_code('typeof x !== "undefined"')
-  assert_eq(code, 'local _ = not _ljs_strict_eq(_ljs_typeof(x), "undefined")')
+  assert.are.equal('local _ = not _ljs_strict_eq(_ljs_typeof(x), "undefined")', code)
 end)
 
 it('typeof x === "function" (bare expression)', function()
   local code = expr_code('typeof x === "function"')
-  assert_eq(code, 'local _ = _ljs_strict_eq(_ljs_typeof(x), "function")')
+  assert.are.equal('local _ = _ljs_strict_eq(_ljs_typeof(x), "function")', code)
 end)
 
 it('let ok = typeof x === "number"', function()
   local code = expr_code('let ok = typeof x === "number"')
-  assert_eq(code, 'local ok = _ljs_strict_eq(_ljs_typeof(x), "number")')
+  assert.are.equal('local ok = _ljs_strict_eq(_ljs_typeof(x), "number")', code)
 end)
 
 -- ============================================================================
@@ -136,23 +136,17 @@ end)
 
 it("typeof x + typeof y", function()
   local code = expr_code("typeof x + typeof y")
-  assert_eq(code, "_ljs_add(_ljs_typeof(x), _ljs_typeof(y))")
+  assert.are.equal("_ljs_add(_ljs_typeof(x), _ljs_typeof(y))", code)
 end)
 
 it("typeof x && typeof y", function()
   local code = expr_code("typeof x && typeof y")
-  assert_eq(
-    code,
-    "(function() local _ljs_v = _ljs_typeof(x); if _ljs_to_boolean(_ljs_v) then return _ljs_typeof(y) else return _ljs_v end end)()"
-  )
+  assert.are.equal("(function() local _ljs_v = _ljs_typeof(x); if _ljs_to_boolean(_ljs_v) then return _ljs_typeof(y) else return _ljs_v end end)()", code)
 end)
 
 it("typeof x || typeof y", function()
   local code = expr_code("typeof x || typeof y")
-  assert_eq(
-    code,
-    "(function() local _ljs_v = _ljs_typeof(x); if _ljs_to_boolean(_ljs_v) then return _ljs_v else return _ljs_typeof(y) end end)()"
-  )
+  assert.are.equal("(function() local _ljs_v = _ljs_typeof(x); if _ljs_to_boolean(_ljs_v) then return _ljs_v else return _ljs_typeof(y) end end)()", code)
 end)
 
 -- ============================================================================
@@ -161,18 +155,12 @@ end)
 
 it('let r = typeof x === "number" ? 1 : 0', function()
   local code = expr_code('let r = typeof x === "number" ? 1 : 0')
-  assert_eq(
-    code,
-    'local r = (function() if _ljs_to_boolean(_ljs_strict_eq(_ljs_typeof(x), "number")) then return 1 else return 0 end end)()'
-  )
+  assert.are.equal('local r = (function() if _ljs_to_boolean(_ljs_strict_eq(_ljs_typeof(x), "number")) then return 1 else return 0 end end)()', code)
 end)
 
 it('let r = typeof f === "function" ? f() : null', function()
   local code = expr_code('let r = typeof f === "function" ? f() : null')
-  assert_eq(
-    code,
-    'local r = (function() if _ljs_to_boolean(_ljs_strict_eq(_ljs_typeof(f), "function")) then return _ljs_call(f) else return _ljs_null end end)()'
-  )
+  assert.are.equal('local r = (function() if _ljs_to_boolean(_ljs_strict_eq(_ljs_typeof(f), "function")) then return _ljs_call(f) else return _ljs_null end end)()', code)
 end)
 
 -- ============================================================================
@@ -181,12 +169,12 @@ end)
 
 it("result = typeof x", function()
   local code = expr_code("result = typeof x")
-  assert_eq(code, "result = _ljs_typeof(x)")
+  assert.are.equal("result = _ljs_typeof(x)", code)
 end)
 
 it("x += typeof y", function()
   local code = expr_code("x += typeof y")
-  assert_eq(code, "x = _ljs_add(x, _ljs_typeof(y))")
+  assert.are.equal("x = _ljs_add(x, _ljs_typeof(y))", code)
 end)
 
 -- ============================================================================
@@ -195,32 +183,32 @@ end)
 
 it("!typeof x", function()
   local code = expr_code("!typeof x")
-  assert_eq(code, "local _ = not _ljs_to_boolean(_ljs_typeof(x))")
+  assert.are.equal("local _ = not _ljs_to_boolean(_ljs_typeof(x))", code)
 end)
 
 it("let r = typeof !x", function()
   local code = expr_code("let r = typeof !x")
-  assert_eq(code, "local r = _ljs_typeof(not _ljs_to_boolean(x))")
+  assert.are.equal("local r = _ljs_typeof(not _ljs_to_boolean(x))", code)
 end)
 
 it("let r = typeof -x", function()
   local code = expr_code("let r = typeof -x")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_neg(x))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_neg(x))", code)
 end)
 
 it("-typeof x", function()
   local code = expr_code("-typeof x")
-  assert_eq(code, "local _ = _ljs_neg(_ljs_typeof(x))")
+  assert.are.equal("local _ = _ljs_neg(_ljs_typeof(x))", code)
 end)
 
 it("let r = typeof +x", function()
   local code = expr_code("let r = typeof +x")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_to_number(x))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_to_number(x))", code)
 end)
 
 it("let r = typeof ~x", function()
   local code = expr_code("let r = typeof ~x")
-  assert_eq(code, "local r = _ljs_typeof(_ljs_bnot(x))")
+  assert.are.equal("local r = _ljs_typeof(_ljs_bnot(x))", code)
 end)
 
 -- ============================================================================
@@ -234,7 +222,7 @@ end)
 
 it("let r = typeof delete obj.prop", function()
   local code = expr_code("let r = typeof delete obj.prop")
-  assert_eq(code, 'local r = _ljs_typeof(_ljs_delete(_ljs_to_object(obj), "prop"))')
+  assert.are.equal('local r = _ljs_typeof(_ljs_delete(_ljs_to_object(obj), "prop"))', code)
 end)
 
 -- ============================================================================
@@ -265,12 +253,12 @@ end)
 
 it("typeof in array element", function()
   local code = expr_code("[typeof x]")
-  assert_eq(code, "_ljs_arr_lit(_ljs_typeof(x))")
+  assert.are.equal("_ljs_arr_lit(_ljs_typeof(x))", code)
 end)
 
 it("typeof in object value", function()
   local code = expr_code("({a: typeof x})")
-  assert_eq(code, "_ljs_object({a = _ljs_typeof(x)})")
+  assert.are.equal("_ljs_object({a = _ljs_typeof(x)})", code)
 end)
 
 -- ============================================================================
@@ -301,7 +289,7 @@ local function _ljs_typeof(x)
 end
 print(_ljs_typeof(42))
 ]])
-  assert_eq(output, "number\n")
+  assert.are.equal("number\n", output)
 end)
 
 it('integration: typeof "hello" === "string"', function()
@@ -314,7 +302,7 @@ local function _ljs_typeof(x)
 end
 print(_ljs_typeof("hello"))
 ]])
-  assert_eq(output, "string\n")
+  assert.are.equal("string\n", output)
 end)
 
 it('integration: typeof true === "boolean"', function()
@@ -327,7 +315,7 @@ local function _ljs_typeof(x)
 end
 print(_ljs_typeof(true))
 ]])
-  assert_eq(output, "boolean\n")
+  assert.are.equal("boolean\n", output)
 end)
 
 it('integration: typeof nil === "undefined"', function()
@@ -340,7 +328,7 @@ local function _ljs_typeof(x)
 end
 print(_ljs_typeof(nil))
 ]])
-  assert_eq(output, "undefined\n")
+  assert.are.equal("undefined\n", output)
 end)
 
 it('integration: typeof {} === "object"', function()
@@ -353,7 +341,7 @@ local function _ljs_typeof(x)
 end
 print(_ljs_typeof({}))
 ]])
-  assert_eq(output, "object\n")
+  assert.are.equal("object\n", output)
 end)
 
 it('integration: typeof function() end === "function"', function()
@@ -366,7 +354,7 @@ local function _ljs_typeof(x)
 end
 print(_ljs_typeof(function() end))
 ]])
-  assert_eq(output, "function\n")
+  assert.are.equal("function\n", output)
 end)
 
 it("integration: typeof check in if statement", function()
@@ -382,7 +370,7 @@ if _ljs_typeof(x) == "number" then
   print("is number")
 end
 ]])
-  assert_eq(output, "is number\n")
+  assert.are.equal("is number\n", output)
 end)
 
 it('integration: typeof x !== "undefined" pattern', function()
@@ -398,7 +386,7 @@ if _ljs_typeof(x) ~= "undefined" then
   print("defined")
 end
 ]])
-  assert_eq(output, "defined\n")
+  assert.are.equal("defined\n", output)
 end)
 
 it("integration: end-to-end typeof transpile is loadable", function()

@@ -21,68 +21,68 @@ end)
 
 it("var b = a += 2 executes correctly", function()
   local output = run_js("let a = 1; let b = a += 2; console.log(a, b);")
-  assert_eq(output, "3 3\n")
+  assert.are.equal("3 3\n", output)
 end)
 
 -- Test: Compound assignment with -= operator
 it("var b = a -= 1 executes correctly", function()
   local output = run_js("let a = 5; let b = a -= 1; console.log(a, b);")
-  assert_eq(output, "4 4\n")
+  assert.are.equal("4 4\n", output)
 end)
 
 -- Test: Compound assignment with *= operator
 it("var b = a *= 2 executes correctly", function()
   local output = run_js("let a = 3; let b = a *= 2; console.log(a, b);")
-  assert_eq(output, "6 6\n")
+  assert.are.equal("6 6\n", output)
 end)
 
 -- Test: Compound assignment with /= operator
 it("var b = a /= 2 executes correctly", function()
   local output = run_js("let a = 10; let b = a /= 2; console.log(a, b);")
-  assert_eq(output, "5 5\n")
+  assert.are.equal("5 5\n", output)
 end)
 
 -- Test: Compound assignment with %= operator
 it("var b = a %= 3 executes correctly", function()
   local output = run_js("let a = 10; let b = a %= 3; console.log(a, b);")
-  assert_eq(output, "1 1\n")
+  assert.are.equal("1 1\n", output)
 end)
 
 -- Test: Compound assignment with **= operator
 it("var b = a **= 2 executes correctly", function()
   local output = run_js("let a = 3; let b = a **= 2; console.log(a, b);")
-  assert_eq(output, "9 9\n")
+  assert.are.equal("9 9\n", output)
 end)
 
 -- Test: Bitwise compound operators
 it("var b = a &= 3 executes correctly", function()
   local output = run_js("let a = 7; let b = a &= 3; console.log(a, b);")
-  assert_eq(output, "3 3\n")
+  assert.are.equal("3 3\n", output)
 end)
 
 it("var b = a |= 4 executes correctly", function()
   local output = run_js("let a = 1; let b = a |= 4; console.log(a, b);")
-  assert_eq(output, "5 5\n")
+  assert.are.equal("5 5\n", output)
 end)
 
 it("var b = a ^= 3 executes correctly", function()
   local output = run_js("let a = 1; let b = a ^= 3; console.log(a, b);")
-  assert_eq(output, "2 2\n")
+  assert.are.equal("2 2\n", output)
 end)
 
 it("var b = a <<= 1 executes correctly", function()
   local output = run_js("let a = 4; let b = a <<= 1; console.log(a, b);")
-  assert_eq(output, "8 8\n")
+  assert.are.equal("8 8\n", output)
 end)
 
 it("var b = a >>= 1 executes correctly", function()
   local output = run_js("let a = 8; let b = a >>= 1; console.log(a, b);")
-  assert_eq(output, "4 4\n")
+  assert.are.equal("4 4\n", output)
 end)
 
 it("var b = a >>>= 1 executes correctly", function()
   local output = run_js("let a = 8; let b = a >>>= 1; console.log(a, b);")
-  assert_eq(output, "4 4\n")
+  assert.are.equal("4 4\n", output)
 end)
 
 -- Test: Compound assignment in function argument
@@ -93,7 +93,7 @@ it("compound assignment in function argument", function()
     test(x += 3);
     console.log(x);
   ]])
-  assert_eq(output, "8\n8\n")
+  assert.are.equal("8\n8\n", output)
 end)
 
 -- Test: Compound assignment in return statement
@@ -104,7 +104,7 @@ it("compound assignment in return statement", function()
     let result = test();
     console.log(result, a);
   ]])
-  assert_eq(output, "15 15\n")
+  assert.are.equal("15 15\n", output)
 end)
 
 -- Test: Nested compound assignments
@@ -114,7 +114,7 @@ it("nested compound assignments", function()
     let c = (a += 1) + (b += 2);
     console.log(a, b, c);
   ]])
-  assert_eq(output, "2 4 6\n")
+  assert.are.equal("2 4 6\n", output)
 end)
 
 -- Test: Member expression with compound assignment
@@ -124,7 +124,7 @@ it("member expression compound assignment in initializer", function()
     let y = obj.x += 5;
     console.log(y, obj.x);
   ]])
-  assert_eq(output, "6 6\n")
+  assert.are.equal("6 6\n", output)
 end)
 
 -- Test: Compound assignment in ternary expression
@@ -134,7 +134,7 @@ it("compound assignment in ternary condition branch", function()
     let y = x > 5 ? x += 1 : x -= 1;
     console.log(x, y);
   ]])
-  assert_eq(output, "11 11\n")
+  assert.are.equal("11 11\n", output)
 end)
 
 it("compound assignment in ternary else branch", function()
@@ -143,7 +143,7 @@ it("compound assignment in ternary else branch", function()
     let y = x > 5 ? x += 1 : x -= 1;
     console.log(x, y);
   ]])
-  assert_eq(output, "2 2\n")
+  assert.are.equal("2 2\n", output)
 end)
 
 -- Test: Standalone compound assignment (statement context) - should still work
@@ -153,7 +153,7 @@ it("standalone compound assignment as statement", function()
     a += 2;
     console.log(a);
   ]])
-  assert_eq(output, "3\n")
+  assert.are.equal("3\n", output)
 end)
 
 -- Test: Multiple compound assignments in expression
@@ -163,7 +163,7 @@ it("compound assignment in array literal", function()
     let arr = [a += 1, b += 2];
     console.log(a, b, arr[0], arr[1]);
   ]])
-  assert_eq(output, "2 4 2 4\n")
+  assert.are.equal("2 4 2 4\n", output)
 end)
 
 -- Test: Compound assignment in object literal
@@ -173,7 +173,7 @@ it("compound assignment in object literal", function()
     let obj = { val: x += 2 };
     console.log(x, obj.val);
   ]])
-  assert_eq(output, "7 7\n")
+  assert.are.equal("7 7\n", output)
 end)
 
 -- Test: Chained compound assignments
@@ -184,7 +184,7 @@ it("chained compound assignments", function()
     let c = (a += 1);
     console.log(a, b, c);
   ]])
-  assert_eq(output, "3 2 3\n")
+  assert.are.equal("3 2 3\n", output)
 end)
 
 -- Test: Plain assignment in expression context (should already work)
@@ -194,7 +194,7 @@ it("plain assignment in expression context", function()
     let b = (a = 5);
     console.log(a, b);
   ]])
-  assert_eq(output, "5 5\n")
+  assert.are.equal("5 5\n", output)
 end)
 
 -- Test: Compound assignment mixed with spread args (#559)
@@ -205,7 +205,7 @@ it("compound assignment mixed with spread args", function()
     sum(x += 1, ...[2, 3]);
     console.log(x);
   ]])
-  assert_eq(output, "11\n6\n")
+  assert.are.equal("11\n6\n", output)
 end)
 
 it("compound assignment as sole arg with spread in same call", function()
@@ -215,7 +215,7 @@ it("compound assignment as sole arg with spread in same call", function()
     test(x *= 2, ...[7, 8]);
     console.log(x);
   ]])
-  assert_eq(output, "20 7 8\n20\n")
+  assert.are.equal("20 7 8\n20\n", output)
 end)
 
 -- ============================================================================
@@ -228,7 +228,7 @@ it("plain assignment inside addition expression", function()
     var y = (x = 5) + 1;
     console.log(x, y);
   ]])
-  assert_eq(output, "5 6\n")
+  assert.are.equal("5 6\n", output)
 end)
 
 it("plain assignment inside division in if-condition", function()
@@ -240,7 +240,7 @@ it("plain assignment inside division in if-condition", function()
       console.log("pass");
     }
   ]])
-  assert_eq(output, "pass\n")
+  assert.are.equal("pass\n", output)
 end)
 
 it("plain assignment in binary + comparison", function()
@@ -250,7 +250,7 @@ it("plain assignment in binary + comparison", function()
       console.log("yes");
     }
   ]])
-  assert_eq(output, "yes\n")
+  assert.are.equal("yes\n", output)
 end)
 
 -- ============================================================================
@@ -268,7 +268,7 @@ it("compound assignment on member expr caches LHS (side-effect count)", function
     obj.x += 5;
     console.log(calls);
   ]])
-  assert_eq(output, "2\n")
+  assert.are.equal("2\n", output)
 end)
 
 it("compound assignment on computed member caches index (i++ evaluated once)", function()
@@ -278,7 +278,7 @@ it("compound assignment on computed member caches index (i++ evaluated once)", f
     arr[i++].x += 10;
     console.log(i, arr[0].x, arr[1].x);
   ]])
-  assert_eq(output, "1 11 2\n")
+  assert.are.equal("1 11 2\n", output)
 end)
 
 it("compound assignment on nested member expression", function()
@@ -287,7 +287,7 @@ it("compound assignment on nested member expression", function()
     a.b.c += 5;
     console.log(a.b.c);
   ]])
-  assert_eq(output, "6\n")
+  assert.are.equal("6\n", output)
 end)
 
 it("compound assignment *= on member expression statement", function()
@@ -296,7 +296,7 @@ it("compound assignment *= on member expression statement", function()
     obj.x *= 4;
     console.log(obj.x);
   ]])
-  assert_eq(output, "12\n")
+  assert.are.equal("12\n", output)
 end)
 
 it("%= on member expression caches LHS", function()
@@ -306,7 +306,7 @@ it("%= on member expression caches LHS", function()
     arr[i++].x %= 3;
     console.log(i, arr[0].x, arr[1].x);
   ]])
-  assert_eq(output, "1 1 20\n")
+  assert.are.equal("1 1 20\n", output)
 end)
 
 it("compound assignment on null base throws before evaluating RHS", function()
@@ -316,7 +316,7 @@ it("compound assignment on null base throws before evaluating RHS", function()
     var expr = function() { throw new Error("right"); };
     try { base[prop()] *= expr(); } catch(e) { console.log(e.message); }
   ]])
-  assert_eq(output, "key\n")
+  assert.are.equal("key\n", output)
 end)
 
 it("compound assignment member LHS evaluates key expression once", function()
@@ -327,5 +327,5 @@ it("compound assignment member LHS evaluates key expression once", function()
     obj[getKey()] += 10;
     console.log(keyCalls, obj.x);
   ]])
-  assert_eq(output, "1 15\n")
+  assert.are.equal("1 15\n", output)
 end)

@@ -77,82 +77,70 @@ end)
 
 it("let r = delete obj.prop (expression context)", function()
   local code = expr_code("let r = delete obj.prop")
-  assert_eq(code, 'local r = _ljs_delete(_ljs_to_object(obj), "prop")')
+  assert.are.equal('local r = _ljs_delete(_ljs_to_object(obj), "prop")', code)
 end)
 
 it("let r = delete obj[key] (expression, computed)", function()
   local code = expr_code("let r = delete obj[key]")
-  assert_eq(code, "local r = _ljs_delete(_ljs_to_object(obj), _ljs_index(key))")
+  assert.are.equal("local r = _ljs_delete(_ljs_to_object(obj), _ljs_index(key))", code)
 end)
 
 it("let r = delete arr[0] (expression, numeric)", function()
   local code = expr_code("let r = delete arr[0]")
-  assert_eq(code, "local r = _ljs_delete(_ljs_to_object(arr), (0) + 1)")
+  assert.are.equal("local r = _ljs_delete(_ljs_to_object(arr), (0) + 1)", code)
 end)
 
 it("let r = delete x (expression, identifier — true)", function()
   local code = expr_code("let r = delete x")
-  assert_eq(code, "local r = true")
+  assert.are.equal("local r = true", code)
 end)
 
 it("let r = delete 42 (expression, literal — true)", function()
   local code = expr_code("let r = delete 42")
-  assert_eq(code, "local r = true")
+  assert.are.equal("local r = true", code)
 end)
 
 it("let r = delete null (expression, null — true)", function()
   local code = expr_code("let r = delete null")
-  assert_eq(code, "local r = true")
+  assert.are.equal("local r = true", code)
 end)
 
 it("result = delete obj.prop (assignment RHS)", function()
   local code = expr_code("result = delete obj.prop")
-  assert_eq(code, 'result = _ljs_delete(_ljs_to_object(obj), "prop")')
+  assert.are.equal('result = _ljs_delete(_ljs_to_object(obj), "prop")', code)
 end)
 
 it("x += delete y (compound assignment RHS)", function()
   local code = expr_code("x += delete y")
-  assert_eq(code, "x = _ljs_add(x, true)")
+  assert.are.equal("x = _ljs_add(x, true)", code)
 end)
 
 it("delete in binary: delete obj.prop + 1", function()
   local code = expr_code("delete obj.prop + 1")
-  assert_eq(code, '_ljs_add(_ljs_delete(_ljs_to_object(obj), "prop"), 1)')
+  assert.are.equal('_ljs_add(_ljs_delete(_ljs_to_object(obj), "prop"), 1)', code)
 end)
 
 it("delete in binary: delete obj.prop === true", function()
   local code = expr_code("delete obj.prop === true")
-  assert_eq(code, 'local _ = _ljs_strict_eq(_ljs_delete(_ljs_to_object(obj), "prop"), true)')
+  assert.are.equal('local _ = _ljs_strict_eq(_ljs_delete(_ljs_to_object(obj), "prop"), true)', code)
 end)
 
 it("delete in logical: delete x && delete y", function()
   local code = expr_code("delete x && delete y")
-  assert_eq(
-    code,
-    "(function() local _ljs_v = true; if _ljs_to_boolean(_ljs_v) then return true else return _ljs_v end end)()"
-  )
+  assert.are.equal("(function() local _ljs_v = true; if _ljs_to_boolean(_ljs_v) then return true else return _ljs_v end end)()", code)
 end)
 
 it("delete in logical: delete obj.prop || delete y", function()
   local code = expr_code("delete obj.prop || delete y")
-  assert_eq(
-    code,
-    '(function() local _ljs_v = _ljs_delete(_ljs_to_object(obj), "prop"); if _ljs_to_boolean(_ljs_v) then return _ljs_v else return true end end)()'
-  )
+  assert.are.equal('(function() local _ljs_v = _ljs_delete(_ljs_to_object(obj), "prop"); if _ljs_to_boolean(_ljs_v) then return _ljs_v else return true end end)()', code)
 end)
 
 it("delete in ternary: delete obj.prop ? 1 : 0", function()
-  assert_eq(
-    expr_code("let r = delete obj.prop ? 1 : 0;"),
-    'local r = (function() if _ljs_to_boolean(_ljs_delete(_ljs_to_object(obj), "prop")) then return 1 else return 0 end end)()'
-  )
+  assert.are.equal('local r = (function() if _ljs_to_boolean(_ljs_delete(_ljs_to_object(obj), "prop")) then return 1 else return 0 end end)()', expr_code("let r = delete obj.prop ? 1 : 0;"))
 end)
 
 it("delete in ternary: flag ? delete obj.prop : delete y", function()
-  assert_eq(
-    expr_code("let r = flag ? delete obj.prop : delete y;"),
-    'local r = (function() if _ljs_to_boolean(flag) then return _ljs_delete(_ljs_to_object(obj), "prop") else return true end end)()'
-  )
+  assert.are.equal('local r = (function() if _ljs_to_boolean(flag) then return _ljs_delete(_ljs_to_object(obj), "prop") else return true end end)()', expr_code("let r = flag ? delete obj.prop : delete y;"))
 end)
 
 it("delete in if condition", function()
@@ -189,17 +177,17 @@ end)
 
 it("delete in array element", function()
   local code = expr_code("[delete obj.prop]")
-  assert_eq(code, '_ljs_arr_lit(_ljs_delete(_ljs_to_object(obj), "prop"))')
+  assert.are.equal('_ljs_arr_lit(_ljs_delete(_ljs_to_object(obj), "prop"))', code)
 end)
 
 it("delete in object value", function()
   local code = expr_code("({a: delete obj.prop})")
-  assert_eq(code, '_ljs_object({a = _ljs_delete(_ljs_to_object(obj), "prop")})')
+  assert.are.equal('_ljs_object({a = _ljs_delete(_ljs_to_object(obj), "prop")})', code)
 end)
 
 it("!delete x (unary NOT of delete)", function()
   local code = expr_code("!delete x")
-  assert_eq(code, "local _ = not _ljs_to_boolean(true)")
+  assert.are.equal("local _ = not _ljs_to_boolean(true)", code)
 end)
 
 it("delete !x (delete of unary NOT)", function()
@@ -219,7 +207,7 @@ end)
 
 it("let r = delete delete obj.prop (double delete, expression)", function()
   local code = expr_code("let r = delete delete obj.prop")
-  assert_eq(code, "local r = true")
+  assert.are.equal("local r = true", code)
 end)
 
 it("multiple delete member statements", function()
@@ -256,27 +244,27 @@ it("delete member in switch case", function()
 end)
 
 it("let r = delete undefined (non-configurable global)", function()
-  assert_eq(expr_code("let r = delete undefined"), "local r = false")
+  assert.are.equal("local r = false", expr_code("let r = delete undefined"))
 end)
 
 it("let r = delete NaN (non-configurable global)", function()
-  assert_eq(expr_code("let r = delete NaN"), "local r = false")
+  assert.are.equal("local r = false", expr_code("let r = delete NaN"))
 end)
 
 it("let r = delete Infinity (non-configurable global)", function()
-  assert_eq(expr_code("let r = delete Infinity"), "local r = false")
+  assert.are.equal("local r = false", expr_code("let r = delete Infinity"))
 end)
 
 it("let r = delete declared_var (declared identifier)", function()
-  assert_eq(expr_code("let x; let r = delete x"), "local r = false")
+  assert.are.equal("local r = false", expr_code("let x; let r = delete x"))
 end)
 
 it("delete delete undefined (double delete — inner false, outer true)", function()
-  assert_eq(expr_code("let r = delete delete undefined"), "local r = true")
+  assert.are.equal("local r = true", expr_code("let r = delete delete undefined"))
 end)
 
 it("let r = delete undeclaredVar (undeclared identifier — true)", function()
-  assert_eq(expr_code("let r = delete undeclaredVar"), "local r = true")
+  assert.are.equal("local r = true", expr_code("let r = delete undeclaredVar"))
 end)
 
 it("delete string index wraps in _ljs_to_object", function()
@@ -289,7 +277,7 @@ end)
 
 it("delete number property wraps in _ljs_to_object", function()
   local code = expr_code("let r = delete (42).x")
-  assert_eq(code, 'local r = _ljs_delete(_ljs_to_object(42), "x")')
+  assert.are.equal('local r = _ljs_delete(_ljs_to_object(42), "x")', code)
 end)
 
 it("delete boolean property wraps in _ljs_to_object", function()
@@ -298,21 +286,21 @@ it("delete boolean property wraps in _ljs_to_object", function()
 end)
 
 it("delete arguments returns false (non-strict, no params)", function()
-  assert_eq(run_js("(function(){ console.log(delete arguments); })()"), "false\n")
+  assert.are.equal("false\n", run_js("(function(){ console.log(delete arguments); })()"))
 end)
 
 it("delete arguments returns false (non-strict, with params)", function()
-  assert_eq(run_js("(function(x){ console.log(delete arguments); })(1)"), "false\n")
+  assert.are.equal("false\n", run_js("(function(x){ console.log(delete arguments); })(1)"))
 end)
 
 it("delete arguments[0] returns true (member expression)", function()
-  assert_eq(run_js("(function(x){ console.log(delete arguments[0]); })(1)"), "true\n")
+  assert.are.equal("true\n", run_js("(function(x){ console.log(delete arguments[0]); })(1)"))
 end)
 
 it("delete arguments.callee returns true (member expression)", function()
-  assert_eq(run_js("(function(){ console.log(delete arguments.callee); })()"), "true\n")
+  assert.are.equal("true\n", run_js("(function(){ console.log(delete arguments.callee); })()"))
 end)
 
 it("delete arguments.length returns true (member expression)", function()
-  assert_eq(run_js("(function(){ console.log(delete arguments.length); })()"), "true\n")
+  assert.are.equal("true\n", run_js("(function(){ console.log(delete arguments.length); })()"))
 end)

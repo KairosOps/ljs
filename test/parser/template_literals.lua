@@ -17,9 +17,9 @@ it("tokenize simple template literal", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].type, "TemplateLiteral")
-  assert_eq(tokens[1].value.quasis[1], "hello")
-  assert_eq(#tokens[1].value.expression_sources, 0)
+  assert.are.equal("TemplateLiteral", tokens[1].type)
+  assert.are.equal("hello", tokens[1].value.quasis[1])
+  assert.are.equal(0, #tokens[1].value.expression_sources)
 end)
 
 it("tokenize template with one interpolation", function()
@@ -27,11 +27,11 @@ it("tokenize template with one interpolation", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].type, "TemplateLiteral")
-  assert_eq(tokens[1].value.quasis[1], "hello ")
-  assert_eq(tokens[1].value.quasis[2], "")
-  assert_eq(tokens[1].value.expression_sources[1], "name")
-  assert_eq(#tokens[1].value.expression_sources, 1)
+  assert.are.equal("TemplateLiteral", tokens[1].type)
+  assert.are.equal("hello ", tokens[1].value.quasis[1])
+  assert.are.equal("", tokens[1].value.quasis[2])
+  assert.are.equal("name", tokens[1].value.expression_sources[1])
+  assert.are.equal(1, #tokens[1].value.expression_sources)
 end)
 
 it("tokenize template with multiple interpolations", function()
@@ -39,11 +39,11 @@ it("tokenize template with multiple interpolations", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "")
-  assert_eq(tokens[1].value.quasis[2], " and ")
-  assert_eq(tokens[1].value.quasis[3], "")
-  assert_eq(tokens[1].value.expression_sources[1], "a")
-  assert_eq(tokens[1].value.expression_sources[2], "b")
+  assert.are.equal("", tokens[1].value.quasis[1])
+  assert.are.equal(" and ", tokens[1].value.quasis[2])
+  assert.are.equal("", tokens[1].value.quasis[3])
+  assert.are.equal("a", tokens[1].value.expression_sources[1])
+  assert.are.equal("b", tokens[1].value.expression_sources[2])
 end)
 
 it("tokenize template with expression containing braces", function()
@@ -51,9 +51,9 @@ it("tokenize template with expression containing braces", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "result: ")
-  assert_eq(tokens[1].value.quasis[2], "")
-  assert_eq(tokens[1].value.expression_sources[1], "obj[key]")
+  assert.are.equal("result: ", tokens[1].value.quasis[1])
+  assert.are.equal("", tokens[1].value.quasis[2])
+  assert.are.equal("obj[key]", tokens[1].value.expression_sources[1])
 end)
 
 it("tokenize multi-line template literal", function()
@@ -61,7 +61,7 @@ it("tokenize multi-line template literal", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "line1\nline2")
+  assert.are.equal("line1\nline2", tokens[1].value.quasis[1])
 end)
 
 it("parse multi-line template literal", function()
@@ -84,7 +84,7 @@ it("tokenize template with escape \\n", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "a\nb")
+  assert.are.equal("a\nb", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escape \\t", function()
@@ -92,7 +92,7 @@ it("tokenize template with escape \\t", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "a\tb")
+  assert.are.equal("a\tb", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escaped backtick", function()
@@ -100,7 +100,7 @@ it("tokenize template with escaped backtick", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "a`b")
+  assert.are.equal("a`b", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escaped backslash", function()
@@ -108,7 +108,7 @@ it("tokenize template with escaped backslash", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "a\\b")
+  assert.are.equal("a\\b", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escaped dollar sign", function()
@@ -116,7 +116,7 @@ it("tokenize template with escaped dollar sign", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "$not_expr")
+  assert.are.equal("$not_expr", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escape \\0", function()
@@ -124,7 +124,7 @@ it("tokenize template with escape \\0", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "a" .. string.char(0) .. "b")
+  assert.are.equal("a" .. string.char(0) .. "b", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with legacy octal escape \\1", function()
@@ -132,7 +132,7 @@ it("tokenize template with legacy octal escape \\1", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], string.char(1))
+  assert.are.equal(string.char(1), tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with legacy octal escape \\12", function()
@@ -140,7 +140,7 @@ it("tokenize template with legacy octal escape \\12", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], string.char(10))
+  assert.are.equal(string.char(10), tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with legacy octal escape \\377", function()
@@ -148,7 +148,7 @@ it("tokenize template with legacy octal escape \\377", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], string.char(255))
+  assert.are.equal(string.char(255), tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with NonOctalDecimalEscapeSequence \\8", function()
@@ -156,7 +156,7 @@ it("tokenize template with NonOctalDecimalEscapeSequence \\8", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "8")
+  assert.are.equal("8", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with \\08 is null + literal 8", function()
@@ -164,7 +164,7 @@ it("tokenize template with \\08 is null + literal 8", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], string.char(0) .. "8")
+  assert.are.equal(string.char(0) .. "8", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escape \\xHH", function()
@@ -172,7 +172,7 @@ it("tokenize template with escape \\xHH", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "A")
+  assert.are.equal("A", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escape \\uXXXX", function()
@@ -180,7 +180,7 @@ it("tokenize template with escape \\uXXXX", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "A")
+  assert.are.equal("A", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escape \\uXXXX multi-byte", function()
@@ -188,7 +188,7 @@ it("tokenize template with escape \\uXXXX multi-byte", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "\xC3\xA9")
+  assert.are.equal("\xC3\xA9", tokens[1].value.quasis[1])
 end)
 
 it("tokenize template with escape \\u{X...}", function()
@@ -196,7 +196,7 @@ it("tokenize template with escape \\u{X...}", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "A")
+  assert.are.equal("A", tokens[1].value.quasis[1])
 end)
 
 it("parse template with escape", function()
@@ -245,7 +245,7 @@ it("template with expression containing string", function()
   if not tokens then
     error("tokenize failed: " .. tostring(err))
   end
-  assert_eq(tokens[1].value.quasis[1], "a ")
-  assert_eq(tokens[1].value.quasis[2], " b")
-  assert_eq(tokens[1].value.expression_sources[1], '"} not end"')
+  assert.are.equal("a ", tokens[1].value.quasis[1])
+  assert.are.equal(" b", tokens[1].value.quasis[2])
+  assert.are.equal('"} not end"', tokens[1].value.expression_sources[1])
 end)

@@ -8,7 +8,7 @@ it("function declaration is hoisted before use", function()
     console.log(foo());
     function foo() { return 42; }
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("multiple function declarations are hoisted", function()
@@ -18,7 +18,7 @@ it("multiple function declarations are hoisted", function()
     function a() { return 1; }
     function b() { return 2; }
   ]])
-  assert_eq(out, "1\n2\n")
+  assert.are.equal("1\n2\n", out)
 end)
 
 it("last duplicate function declaration wins", function()
@@ -27,7 +27,7 @@ it("last duplicate function declaration wins", function()
     function foo() { return 1; }
     function foo() { return 2; }
   ]])
-  assert_eq(out, "2\n")
+  assert.are.equal("2\n", out)
 end)
 
 it("function declarations are hoisted inside function body", function()
@@ -38,7 +38,7 @@ it("function declarations are hoisted inside function body", function()
     }
     outer();
   ]])
-  assert_eq(out, "hoisted\n")
+  assert.are.equal("hoisted\n", out)
 end)
 
 it("function hoisting works with var declarations", function()
@@ -49,7 +49,7 @@ it("function hoisting works with var declarations", function()
     console.log(x);
     console.log(greet());
   ]])
-  assert_eq(out, "function\n1\nhi\n")
+  assert.are.equal("function\n1\nhi\n", out)
 end)
 
 it("function expression is NOT hoisted", function()
@@ -58,7 +58,7 @@ it("function expression is NOT hoisted", function()
     var bar = function() { return 1; };
     console.log(x);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("function hoisting with var destructured object — ok", function()
@@ -67,7 +67,7 @@ it("function hoisting with var destructured object — ok", function()
     var {a} = {};
     console.log(typeof a);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("function hoisting with let destructured object — SyntaxError", function()
@@ -78,7 +78,7 @@ it("function hoisting with let destructured object — SyntaxError", function()
     let {a} = {};
   ]]
   )
-  assert_eq(ok, false)
+  assert.are.equal(false, ok)
   assert(err:find("SyntaxError"), "expected SyntaxError, got: " .. tostring(err))
 end)
 
@@ -88,7 +88,7 @@ it("function hoisting with var multi-prop destructured object — ok", function(
     var {a, b} = {b: 2};
     console.log(typeof a, b);
   ]])
-  assert_eq(out, "undefined 2\n")
+  assert.are.equal("undefined 2\n", out)
 end)
 
 it("function hoisting with var simple declaration — ok", function()
@@ -97,7 +97,7 @@ it("function hoisting with var simple declaration — ok", function()
     var a = 1;
     console.log(a);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("function hoisting with var rest destructured object — ok", function()
@@ -106,7 +106,7 @@ it("function hoisting with var rest destructured object — ok", function()
     var {...a} = {x: 1};
     console.log(a.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("function hoisting with var destructured object default value — ok (#387)", function()
@@ -115,7 +115,7 @@ it("function hoisting with var destructured object default value — ok (#387)",
     var {a = 1} = {};
     console.log(a);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("function hoisting with var destructured array default value — ok (#387)", function()
@@ -124,7 +124,7 @@ it("function hoisting with var destructured array default value — ok (#387)", 
     var [[a = 1]] = [[]];
     console.log(a);
   ]==])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("function hoisting with let destructured object default value — SyntaxError (#387)", function()
@@ -135,7 +135,7 @@ it("function hoisting with let destructured object default value — SyntaxError
   let {a = 1} = {};
 ]]
   )
-  assert_eq(ok, false)
+  assert.are.equal(false, ok)
   assert(err:find("SyntaxError"), "expected SyntaxError, got: " .. tostring(err))
 end)
 
@@ -149,7 +149,7 @@ it(
   const {a = 1} = {};
 ]]
     )
-    assert_eq(ok, false)
+    assert.are.equal(false, ok)
     assert(err:find("SyntaxError"), "expected SyntaxError, got: " .. tostring(err))
   end
 )
@@ -160,5 +160,5 @@ it("function hoisting with var destructured nested object default value — ok (
     var {x: {a = 1}} = {x: {}};
     console.log(a);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)

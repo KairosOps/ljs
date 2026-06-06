@@ -25,7 +25,7 @@ end)
 it("switch with fallthrough", function()
   local code = transpile_ok("switch (x) { case 1: case 2: a; break; }")
   local _, n = code:gsub("_ljs_matched = true", "")
-  assert_eq(n, 2, "both cases should set matched flag")
+  assert.are.equal(2, n, "both cases should set matched flag")
 end)
 
 it("empty switch", function()
@@ -53,7 +53,7 @@ end)
 it("nested switch uses same variable names (shadowing)", function()
   local code = transpile_ok("switch (a) { case 1: switch (b) { case 2: break; } break; }")
   local _, n = code:gsub("local _ljs_sw", "")
-  assert_eq(n, 2, "expected two _ljs_sw declarations (shadowing)")
+  assert.are.equal(2, n, "expected two _ljs_sw declarations (shadowing)")
 end)
 
 -- ============================================================================
@@ -69,7 +69,7 @@ it("switch integration: matches correct case", function()
       case 3: console.log("three"); break;
     }
   ]])
-  assert_eq(output:gsub("%s+", ""), "two")
+  assert.are.equal("two", output:gsub("%s+", ""))
 end)
 
 it("switch integration: default runs when no match", function()
@@ -80,7 +80,7 @@ it("switch integration: default runs when no match", function()
       default: console.log("other"); break;
     }
   ]])
-  assert_eq(output:gsub("%s+", ""), "other")
+  assert.are.equal("other", output:gsub("%s+", ""))
 end)
 
 it("switch integration: fallthrough", function()
@@ -94,7 +94,7 @@ it("switch integration: fallthrough", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "ab")
+  assert.are.equal("ab", output:gsub("%s+", ""))
 end)
 
 it("switch integration: no fallthrough when break present", function()
@@ -108,7 +108,7 @@ it("switch integration: no fallthrough when break present", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "b")
+  assert.are.equal("b", output:gsub("%s+", ""))
 end)
 
 it("switch integration: string cases", function()
@@ -119,7 +119,7 @@ it("switch integration: string cases", function()
       case "bye": console.log("cya"); break;
     }
   ]])
-  assert_eq(output:gsub("%s+", ""), "hi")
+  assert.are.equal("hi", output:gsub("%s+", ""))
 end)
 
 it("switch integration: nested switch", function()
@@ -136,7 +136,7 @@ it("switch integration: nested switch", function()
       case 2: console.log("2"); break;
     }
   ]])
-  assert_eq(output:gsub("%s+", ""), "1-2")
+  assert.are.equal("1-2", output:gsub("%s+", ""))
 end)
 
 it("switch integration: default in middle", function()
@@ -148,7 +148,7 @@ it("switch integration: default in middle", function()
       case 2: console.log("two"); break;
     }
   ]])
-  assert_eq(output:gsub("%s+", ""), "other")
+  assert.are.equal("other", output:gsub("%s+", ""))
 end)
 
 it("switch integration: switch inside while with break", function()
@@ -172,7 +172,7 @@ it("switch scope isolation: let inside and outside switch", function()
     let x = 1;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "21")
+  assert.are.equal("21", output:gsub("%s+", ""))
 end)
 
 it("switch scope isolation: const inside and outside switch", function()
@@ -181,5 +181,5 @@ it("switch scope isolation: const inside and outside switch", function()
     const x = 1;
     console.log(x);
   ]])
-  assert_eq(output:gsub("%s+", ""), "21")
+  assert.are.equal("21", output:gsub("%s+", ""))
 end)

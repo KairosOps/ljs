@@ -28,9 +28,9 @@ it("arrow function setting .arguments throws TypeError", function()
 end)
 
 it("regular function .caller does not throw", function()
-  assert_eq(exec_js("function f() {} return typeof f.caller;"), "undefined")
+  assert.are.equal("undefined", exec_js("function f() {} return typeof f.caller;"))
 end)
 
 it("regular function .arguments does not throw", function()
-  assert_eq(exec_js("function f() {} return typeof f.arguments;"), "undefined")
+  assert.are.equal("undefined", exec_js("function f() {} return typeof f.arguments;"))
 end)

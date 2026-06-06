@@ -16,7 +16,7 @@ it("for-in arguments should not enumerate length (#600)", function()
     }
     f(1, 2, 3);
   ]])
-  assert_eq(out, "OK\n")
+  assert.are.equal("OK\n", out)
 end)
 
 it("for-in arguments should not enumerate callee (#600)", function()
@@ -32,7 +32,7 @@ it("for-in arguments should not enumerate callee (#600)", function()
     }
     f(1, 2, 3);
   ]])
-  assert_eq(out, "OK\n")
+  assert.are.equal("OK\n", out)
 end)
 
 it("Object.keys(arguments) should not include length or callee (#600)", function()
@@ -42,7 +42,7 @@ it("Object.keys(arguments) should not include length or callee (#600)", function
     }
     f(10, 20, 30);
   ]])
-  assert_eq(out, "0,1,2\n")
+  assert.are.equal("0,1,2\n", out)
 end)
 
 it("arguments.length should still be readable (#600)", function()
@@ -52,7 +52,7 @@ it("arguments.length should still be readable (#600)", function()
     }
     f(1, 2, 3);
   ]])
-  assert_eq(out, "3\n")
+  assert.are.equal("3\n", out)
 end)
 
 it("arguments.callee should still be readable (#600)", function()
@@ -62,5 +62,5 @@ it("arguments.callee should still be readable (#600)", function()
     }
     f(1, 2);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)

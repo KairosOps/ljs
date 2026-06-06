@@ -62,9 +62,9 @@ end)
 it("multiple continues in same loop produce one label", function()
   local code = transpile_ok("while (x) { if (a) { continue; } if (b) { continue; } c; }")
   local _, goto_count = code:gsub("goto _continue", "")
-  assert_eq(goto_count, 2, "expected 2 goto _continue")
+  assert.are.equal(2, goto_count, "expected 2 goto _continue")
   local _, label_count = code:gsub("::_continue::", "")
-  assert_eq(label_count, 1, "expected exactly 1 ::_continue:: label")
+  assert.are.equal(1, label_count, "expected exactly 1 ::_continue:: label")
 end)
 
 it("continue inside switch inside while", function()
@@ -85,9 +85,9 @@ it("nested loops each get own label via lexical scoping", function()
     }
   ]])
   local _, label_count = code:gsub("::_continue::", "")
-  assert_eq(label_count, 2, "expected 2 ::_continue:: labels (one per loop)")
+  assert.are.equal(2, label_count, "expected 2 ::_continue:: labels (one per loop)")
   local _, goto_count = code:gsub("goto _continue", "")
-  assert_eq(goto_count, 2, "expected 2 goto _continue")
+  assert.are.equal(2, goto_count, "expected 2 goto _continue")
 end)
 
 it("continue as last statement in loop body", function()
@@ -99,9 +99,9 @@ end)
 it("continue in for-of nested inside while", function()
   local code = transpile_ok("while (a) { for (let x of b) { continue; } continue; }")
   local _, label_count = code:gsub("::_continue::", "")
-  assert_eq(label_count, 2, "expected 2 labels (one per loop)")
+  assert.are.equal(2, label_count, "expected 2 labels (one per loop)")
   local _, goto_count = code:gsub("goto _continue", "")
-  assert_eq(goto_count, 2, "expected 2 gotos")
+  assert.are.equal(2, goto_count, "expected 2 gotos")
 end)
 
 it("for-of without continue has no label", function()
@@ -153,7 +153,7 @@ it("continue integration: skips rest of while body", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1245")
+  assert.are.equal("1245", output:gsub("%s+", ""))
 end)
 
 it("continue integration: for-of skip element", function()
@@ -165,7 +165,7 @@ it("continue integration: for-of skip element", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "13")
+  assert.are.equal("13", output:gsub("%s+", ""))
 end)
 
 it("continue integration: C-style for update still runs", function()
@@ -177,7 +177,7 @@ it("continue integration: C-style for update still runs", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0134")
+  assert.are.equal("0134", output:gsub("%s+", ""))
 end)
 
 it("continue integration: for-in skip key", function()
@@ -230,7 +230,7 @@ it("continue integration: inside switch inside while", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "134")
+  assert.are.equal("134", output:gsub("%s+", ""))
 end)
 
 it("continue integration: continue and break in same loop", function()
@@ -245,7 +245,7 @@ it("continue integration: continue and break in same loop", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1245")
+  assert.are.equal("1245", output:gsub("%s+", ""))
 end)
 
 it("continue integration: continue as only statement in loop", function()
@@ -259,7 +259,7 @@ it("continue integration: continue as only statement in loop", function()
     }
     console.log(count);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0")
+  assert.are.equal("0", output:gsub("%s+", ""))
 end)
 
 it("continue integration: continue inside deeply nested if", function()
@@ -275,7 +275,7 @@ it("continue integration: continue inside deeply nested if", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0124")
+  assert.are.equal("0124", output:gsub("%s+", ""))
 end)
 
 it("continue integration: C-style for with continue hitting every iteration", function()
@@ -287,7 +287,7 @@ it("continue integration: C-style for with continue hitting every iteration", fu
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "")
+  assert.are.equal("", output:gsub("%s+", ""))
 end)
 
 it("continue integration: continue and break in for-of", function()
@@ -300,7 +300,7 @@ it("continue integration: continue and break in for-of", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "134")
+  assert.are.equal("134", output:gsub("%s+", ""))
 end)
 
 it("continue integration: for-of inside while with continue in both", function()
@@ -333,7 +333,7 @@ it("continue integration: C-style for with local after continue runs correctly",
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0103040")
+  assert.are.equal("0103040", output:gsub("%s+", ""))
 end)
 
 it("continue integration: nested for loops with locals after continue", function()

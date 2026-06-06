@@ -12,7 +12,7 @@ end)
 
 it("array destructuring — runtime values", function()
   local out = run_js("let [a, b] = [10, 20];\nconsole.log(a, b);")
-  assert_eq(out, "10 20\n")
+  assert.are.equal("10 20\n", out)
 end)
 
 it("object destructuring transpiles to temp + key extraction", function()
@@ -24,77 +24,77 @@ end)
 
 it("object destructuring — runtime values", function()
   local out = run_js("let {x, y} = {x: 1, y: 2};\nconsole.log(x, y);")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("object rename destructuring", function()
   local out = run_js("let {x: y} = {x: 42};\nconsole.log(y);")
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("default value in object destructuring — default used", function()
   local out = run_js("let {x = 10} = {};\nconsole.log(x);")
-  assert_eq(out, "10\n")
+  assert.are.equal("10\n", out)
 end)
 
 it("default value in object destructuring — value present", function()
   local out = run_js("let {x = 10} = {x: 5};\nconsole.log(x);")
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("default value in array destructuring — default used", function()
   local out = run_js("let [a = 99] = [undefined];\nconsole.log(a);")
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("default value in array destructuring — value present", function()
   local out = run_js("let [a = 99] = [7];\nconsole.log(a);")
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)
 
 it("rest in array destructuring", function()
   local out = run_js("let [a, ...rest] = [1, 2, 3];\nconsole.log(a, rest[0], rest[1]);")
-  assert_eq(out, "1 2 3\n")
+  assert.are.equal("1 2 3\n", out)
 end)
 
 it("hole in array destructuring", function()
   local out = run_js("let [, b] = [10, 20];\nconsole.log(b);")
-  assert_eq(out, "20\n")
+  assert.are.equal("20\n", out)
 end)
 
 it("nested object destructuring", function()
   local out = run_js("let {a: {b}} = {a: {b: 42}};\nconsole.log(b);")
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("nested array in object destructuring", function()
   local out = run_js("let {a: [b]} = {a: [99]};\nconsole.log(b);")
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("default value not triggered by false (#173)", function()
   local out = run_js("let {x = 10} = {x: false};\nconsole.log(x);")
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 it("default value not triggered by 0 (#173)", function()
   local out = run_js("let {x = 10} = {x: 0};\nconsole.log(x);")
-  assert_eq(out, "0\n")
+  assert.are.equal("0\n", out)
 end)
 
 it("default value not triggered by empty string (#173)", function()
   local out = run_js('let {x = 10} = {x: ""};\nconsole.log(x);')
-  assert_eq(out, "\n")
+  assert.are.equal("\n", out)
 end)
 
 it("default value not triggered by null (#173)", function()
   local out = run_js("let {x = 10} = {x: null};\nconsole.log(x);")
-  assert_eq(out, "null\n")
+  assert.are.equal("null\n", out)
 end)
 
 it("rest in object destructuring", function()
   local out = run_js("let {x, ...rest} = {x: 1, y: 2, z: 3};\nconsole.log(x, rest.y, rest.z);")
-  assert_eq(out, "1 2 3\n")
+  assert.are.equal("1 2 3\n", out)
 end)
 
 it("destructure_counter resets between transpiles (#174)", function()
@@ -108,42 +108,42 @@ end)
 
 it("bare array destructuring assignment — runtime values (#181)", function()
   local out = run_js("let a, b; [a, b] = [1, 2];\nconsole.log(a, b);")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("bare array destructuring with holes — runtime values (#181)", function()
   local out = run_js("let a, b; [a, , b] = [1, 2, 3];\nconsole.log(a, b);")
-  assert_eq(out, "1 3\n")
+  assert.are.equal("1 3\n", out)
 end)
 
 it("bare object destructuring assignment — runtime values (#181)", function()
   local out = run_js("let x, y; ({x, y} = {x: 1, y: 2});\nconsole.log(x, y);")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("nested array destructuring assignment — runtime values (#181)", function()
   local out = run_js("let a, b; [a, [b]] = [1, [2]];\nconsole.log(a, b);")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("default value in bare array destructuring — default used (#181)", function()
   local out = run_js("let a; [a = 10] = [undefined];\nconsole.log(a);")
-  assert_eq(out, "10\n")
+  assert.are.equal("10\n", out)
 end)
 
 it("default value in bare array destructuring — value present (#181)", function()
   local out = run_js("let a; [a = 10] = [5];\nconsole.log(a);")
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("rest in bare array destructuring assignment (#181)", function()
   local out = run_js("let a, b; [a, ...b] = [1, 2, 3];\nconsole.log(a, b[0], b[1]);")
-  assert_eq(out, "1 2 3\n")
+  assert.are.equal("1 2 3\n", out)
 end)
 
 it("rest in array destructuring assignment with $ identifier", function()
   local out = run_js("let $rest; [...$rest] = [1, 2, 3];\nconsole.log($rest[0], $rest[1]);")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("destructuring assignment expression context — IIFE (#181)", function()
@@ -153,42 +153,42 @@ end)
 
 it("destructuring assignment returns RHS value (#181)", function()
   local out = run_js("let a, b; let c = [a, b] = [42, 99];\nconsole.log(c[0], c[1]);")
-  assert_eq(out, "42 99\n")
+  assert.are.equal("42 99\n", out)
 end)
 
 it("object destructuring assignment with rename (#181)", function()
   local out = run_js("let y; ({x: y} = {x: 42});\nconsole.log(y);")
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("function expression with array destructuring param (#182)", function()
   local out = run_js("(function([a, b]) { console.log(a, b); })([10, 20]);")
-  assert_eq(out, "10 20\n")
+  assert.are.equal("10 20\n", out)
 end)
 
 it("function expression with array destructuring param and hole (#182)", function()
   local out = run_js("(function([, b]) { console.log(b); })([10, 20]);")
-  assert_eq(out, "20\n")
+  assert.are.equal("20\n", out)
 end)
 
 it("arrow function with array destructuring param (#182)", function()
   local out = run_js("(([a, b]) => { console.log(a, b); })([10, 20]);")
-  assert_eq(out, "10 20\n")
+  assert.are.equal("10 20\n", out)
 end)
 
 it("arrow function with array destructuring param and hole (#182)", function()
   local out = run_js("(([, b]) => { console.log(b); })([10, 20]);")
-  assert_eq(out, "20\n")
+  assert.are.equal("20\n", out)
 end)
 
 it("function expression with object destructuring param (#182)", function()
   local out = run_js("(function({x, y}) { console.log(x, y); })({x: 1, y: 2});")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("arrow function with object destructuring param (#182)", function()
   local out = run_js("(({x, y}) => { console.log(x, y); })({x: 1, y: 2});")
-  assert_eq(out, "1 2\n")
+  assert.are.equal("1 2\n", out)
 end)
 
 it("destructure with compound += RHS produces valid Lua (#390)", function()
@@ -235,27 +235,27 @@ end)
 
 it("object destructure declaration with number RHS (#397)", function()
   local out = run_js("let {a} = 10;\nconsole.log(a);")
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("object destructure declaration with string RHS (#397)", function()
   local out = run_js('let {length} = "hello";\nconsole.log(length);')
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("object destructure declaration with boolean RHS (#397)", function()
   local out = run_js("let {constructor: c} = 42;\nconsole.log(typeof c);")
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("object destructure assignment with number RHS (#397)", function()
   local out = run_js("let a; ({a} = 10);\nconsole.log(a);")
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("object destructure assignment with string RHS (#397)", function()
   local out = run_js('let a; ({length: a} = "hello");\nconsole.log(a);')
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("object destructure declaration with null RHS throws TypeError (#397)", function()
@@ -263,7 +263,7 @@ it("object destructure declaration with null RHS throws TypeError (#397)", funct
     try { let {a} = null; console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("object destructure declaration with undefined RHS throws TypeError (#397)", function()
@@ -271,7 +271,7 @@ it("object destructure declaration with undefined RHS throws TypeError (#397)", 
     try { let {a} = undefined; console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("object destructure assignment with null RHS throws TypeError (#397)", function()
@@ -280,7 +280,7 @@ it("object destructure assignment with null RHS throws TypeError (#397)", functi
     try { ({a} = null); console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("object destructure assignment with undefined RHS throws TypeError (#397)", function()
@@ -289,7 +289,7 @@ it("object destructure assignment with undefined RHS throws TypeError (#397)", f
     try { ({a} = undefined); console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 -- ============================================================================
@@ -303,17 +303,17 @@ end)
 
 it("object destructuring with $ default — default used", function()
   local out = run_js("let { $x = 10 } = {};\nconsole.log($x);")
-  assert_eq(out, "10\n")
+  assert.are.equal("10\n", out)
 end)
 
 it("object destructuring with $ default — value present", function()
   local out = run_js("let { $x = 10 } = { $x: 5 };\nconsole.log($x);")
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("destructuring with boolean key 'true' (#593)", function()
   local out = run_js("var {true: a} = {true: 1};\nconsole.log(a);")
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("nested array destructuring with null throws TypeError (#711)", function()
@@ -321,7 +321,7 @@ it("nested array destructuring with null throws TypeError (#711)", function()
     try { let [[x]] = [null]; console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]=])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("nested array destructuring with undefined throws TypeError (#711)", function()
@@ -329,7 +329,7 @@ it("nested array destructuring with undefined throws TypeError (#711)", function
     try { let [[x]] = [undefined]; console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]=])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("arrow param nested array destructuring null throws TypeError (#711)", function()
@@ -338,7 +338,7 @@ it("arrow param nested array destructuring null throws TypeError (#711)", functi
     try { f([null]); console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]=])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("array destructuring declaration with null throws TypeError (#711)", function()
@@ -346,7 +346,7 @@ it("array destructuring declaration with null throws TypeError (#711)", function
     try { let [a] = null; console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]=])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("array destructuring declaration with undefined throws TypeError (#711)", function()
@@ -354,5 +354,5 @@ it("array destructuring declaration with undefined throws TypeError (#711)", fun
     try { let [a] = undefined; console.log("no error"); }
     catch(e) { console.log("caught"); }
   ]=])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)

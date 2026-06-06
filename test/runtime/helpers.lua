@@ -30,11 +30,11 @@ end
 
 -- Step 1: Number → Number (identity)
 it("ToNumber: number identity — 42, 0, -1, 3.14, 1e10", function()
-  assert_eq(eval_js("Number(42)"), 42)
-  assert_eq(eval_js("Number(0)"), 0)
-  assert_eq(eval_js("Number(-1)"), -1)
-  assert_eq(eval_js("Number(3.14)"), 3.14)
-  assert_eq(eval_js("Number(1e10)"), 1e10)
+  assert.are.equal(42, eval_js("Number(42)"))
+  assert.are.equal(0, eval_js("Number(0)"))
+  assert.are.equal(-1, eval_js("Number(-1)"))
+  assert.are.equal(3.14, eval_js("Number(3.14)"))
+  assert.are.equal(1e10, eval_js("Number(1e10)"))
 end)
 
 -- Step 1: NaN → NaN (identity, per spec)
@@ -44,14 +44,14 @@ end)
 
 -- Step 1: Infinity → Infinity (identity)
 it("ToNumber: Infinity returns Infinity", function()
-  assert_eq(eval_js("Number(Infinity)"), math.huge)
-  assert_eq(eval_js("Number(-Infinity)"), -math.huge)
+  assert.are.equal(math.huge, eval_js("Number(Infinity)"))
+  assert.are.equal(-math.huge, eval_js("Number(-Infinity)"))
 end)
 
 -- Step 1: -0 → -0 (identity)
 it("ToNumber: -0 returns -0", function()
   local val = eval_js("Number(-0)")
-  assert_eq(val, 0)
+  assert.are.equal(0, val)
   assert(1 / val == -math.huge, "-0 should give -Infinity on division, got " .. tostring(1 / val))
 end)
 
@@ -62,162 +62,162 @@ end)
 
 -- Step 4: null → +0
 it("ToNumber: null returns +0", function()
-  assert_eq(eval_js("Number(null)"), 0)
+  assert.are.equal(0, eval_js("Number(null)"))
 end)
 
 -- Step 4: false → +0
 it("ToNumber: false returns +0", function()
-  assert_eq(eval_js("Number(false)"), 0)
+  assert.are.equal(0, eval_js("Number(false)"))
 end)
 
 -- Step 5: true → 1
 it("ToNumber: true returns 1", function()
-  assert_eq(eval_js("Number(true)"), 1)
+  assert.are.equal(1, eval_js("Number(true)"))
 end)
 
 -- Step 6 / §7.1.4.1: StringToNumber — empty and whitespace-only strings → +0
 it("ToNumber: empty string returns +0", function()
-  assert_eq(eval_js('Number("")'), 0)
+  assert.are.equal(0, eval_js('Number("")'))
 end)
 
 it("ToNumber: single space returns +0", function()
-  assert_eq(eval_js("Number(' ')"), 0)
+  assert.are.equal(0, eval_js("Number(' ')"))
 end)
 
 it("ToNumber: tab+newline returns +0 (whitespace-only)", function()
-  assert_eq(eval_js('Number("\\t\\n")'), 0)
+  assert.are.equal(0, eval_js('Number("\\t\\n")'))
 end)
 
 it("ToNumber: multiple spaces returns +0", function()
-  assert_eq(eval_js("Number('   ')"), 0)
+  assert.are.equal(0, eval_js("Number('   ')"))
 end)
 
 -- §7.1.4.1: basic decimal numeric strings
 it("ToNumber: '42' returns 42", function()
-  assert_eq(eval_js("Number('42')"), 42)
+  assert.are.equal(42, eval_js("Number('42')"))
 end)
 
 it("ToNumber: '0' returns 0", function()
-  assert_eq(eval_js("Number('0')"), 0)
+  assert.are.equal(0, eval_js("Number('0')"))
 end)
 
 it("ToNumber: '3.14' returns 3.14", function()
-  assert_eq(eval_js("Number('3.14')"), 3.14)
+  assert.are.equal(3.14, eval_js("Number('3.14')"))
 end)
 
 it("ToNumber: '.5' returns 0.5", function()
-  assert_eq(eval_js("Number('.5')"), 0.5)
+  assert.are.equal(0.5, eval_js("Number('.5')"))
 end)
 
 it("ToNumber: '0.0' returns 0", function()
-  assert_eq(eval_js("Number('0.0')"), 0)
+  assert.are.equal(0, eval_js("Number('0.0')"))
 end)
 
 -- §7.1.4.1: signed strings (+/- prefix)
 it("ToNumber: '+42' returns 42", function()
-  assert_eq(eval_js("Number('+42')"), 42)
+  assert.are.equal(42, eval_js("Number('+42')"))
 end)
 
 it("ToNumber: '-42' returns -42", function()
-  assert_eq(eval_js("Number('-42')"), -42)
+  assert.are.equal(-42, eval_js("Number('-42')"))
 end)
 
 it("ToNumber: '+0' returns +0", function()
-  assert_eq(eval_js("Number('+0')"), 0)
+  assert.are.equal(0, eval_js("Number('+0')"))
 end)
 
 it("ToNumber: '-0' returns -0", function()
   local val = eval_js("Number('-0')")
-  assert_eq(val, 0)
+  assert.are.equal(0, val)
   assert(1 / val == -math.huge, "'-0' should give -Infinity on division")
 end)
 
 -- §7.1.4.1: exponents
 it("ToNumber: '1e3' returns 1000", function()
-  assert_eq(eval_js("Number('1e3')"), 1000)
+  assert.are.equal(1000, eval_js("Number('1e3')"))
 end)
 
 it("ToNumber: '1E3' returns 1000 (uppercase E)", function()
-  assert_eq(eval_js("Number('1E3')"), 1000)
+  assert.are.equal(1000, eval_js("Number('1E3')"))
 end)
 
 it("ToNumber: '1.5e-2' returns 0.015", function()
-  assert_eq(eval_js("Number('1.5e-2')"), 0.015)
+  assert.are.equal(0.015, eval_js("Number('1.5e-2')"))
 end)
 
 it("ToNumber: '2E+4' returns 20000", function()
-  assert_eq(eval_js("Number('2E+4')"), 20000)
+  assert.are.equal(20000, eval_js("Number('2E+4')"))
 end)
 
 it("ToNumber: '.1e1' returns 1", function()
-  assert_eq(eval_js("Number('.1e1')"), 1)
+  assert.are.equal(1, eval_js("Number('.1e1')"))
 end)
 
 -- §7.1.4.1: leading zeros (valid per spec — not treated as octal in StringNumericLiteral)
 it("ToNumber: '007' returns 7 (leading zeros are decimal)", function()
-  assert_eq(eval_js("Number('007')"), 7)
+  assert.are.equal(7, eval_js("Number('007')"))
 end)
 
 it("ToNumber: '00.5' returns 0.5 (leading zeros decimal)", function()
-  assert_eq(eval_js("Number('00.5')"), 0.5)
+  assert.are.equal(0.5, eval_js("Number('00.5')"))
 end)
 
 -- §7.1.4.1: Infinity strings
 it("ToNumber: 'Infinity' returns +Infinity", function()
-  assert_eq(eval_js("Number('Infinity')"), math.huge)
+  assert.are.equal(math.huge, eval_js("Number('Infinity')"))
 end)
 
 it("ToNumber: '+Infinity' returns +Infinity", function()
-  assert_eq(eval_js("Number('+Infinity')"), math.huge)
+  assert.are.equal(math.huge, eval_js("Number('+Infinity')"))
 end)
 
 it("ToNumber: '-Infinity' returns -Infinity", function()
-  assert_eq(eval_js("Number('-Infinity')"), -math.huge)
+  assert.are.equal(-math.huge, eval_js("Number('-Infinity')"))
 end)
 
 -- §7.1.4.1: NonDecimalIntegerLiteral — hex, octal, binary
 it("ToNumber: '0x1F' returns 31 (hex)", function()
-  assert_eq(eval_js("Number('0x1F')"), 31)
+  assert.are.equal(31, eval_js("Number('0x1F')"))
 end)
 
 it("ToNumber: '0xFF' returns 255 (hex)", function()
-  assert_eq(eval_js("Number('0xFF')"), 255)
+  assert.are.equal(255, eval_js("Number('0xFF')"))
 end)
 
 it("ToNumber: '0XAB' returns 171 (uppercase hex)", function()
-  assert_eq(eval_js("Number('0XAB')"), 171)
+  assert.are.equal(171, eval_js("Number('0XAB')"))
 end)
 
 it("ToNumber: '0o17' returns 15 (octal)", function()
-  assert_eq(eval_js("Number('0o17')"), 15)
+  assert.are.equal(15, eval_js("Number('0o17')"))
 end)
 
 it("ToNumber: '0O77' returns 63 (uppercase octal)", function()
-  assert_eq(eval_js("Number('0O77')"), 63)
+  assert.are.equal(63, eval_js("Number('0O77')"))
 end)
 
 it("ToNumber: '0b1010' returns 10 (binary)", function()
-  assert_eq(eval_js("Number('0b1010')"), 10)
+  assert.are.equal(10, eval_js("Number('0b1010')"))
 end)
 
 it("ToNumber: '0B110' returns 6 (uppercase binary)", function()
-  assert_eq(eval_js("Number('0B110')"), 6)
+  assert.are.equal(6, eval_js("Number('0B110')"))
 end)
 
 it("ToNumber: '0o0' returns 0 (octal zero)", function()
-  assert_eq(eval_js("Number('0o0')"), 0)
+  assert.are.equal(0, eval_js("Number('0o0')"))
 end)
 
 it("ToNumber: '0b0' returns 0 (binary zero)", function()
-  assert_eq(eval_js("Number('0b0')"), 0)
+  assert.are.equal(0, eval_js("Number('0b0')"))
 end)
 
 it("ToNumber: '0o01' returns 1 (leading zero octal)", function()
-  assert_eq(eval_js("Number('0o01')"), 1)
+  assert.are.equal(1, eval_js("Number('0o01')"))
 end)
 
 it("ToNumber: '0b0010' returns 2 (leading zeros binary)", function()
-  assert_eq(eval_js("Number('0b0010')"), 2)
+  assert.are.equal(2, eval_js("Number('0b0010')"))
 end)
 
 it("ToNumber: '0o' returns NaN (empty octal)", function()
@@ -266,61 +266,61 @@ end)
 
 -- §7.1.4.1: whitespace-padded numeric strings (spec: trim before parse)
 it("ToNumber: '  42  ' returns 42 (whitespace-padded)", function()
-  assert_eq(eval_js("Number('  42  ')"), 42)
+  assert.are.equal(42, eval_js("Number('  42  ')"))
 end)
 
 it("ToNumber: '  3.14  ' returns 3.14 (whitespace-padded float)", function()
-  assert_eq(eval_js("Number('  3.14  ')"), 3.14)
+  assert.are.equal(3.14, eval_js("Number('  3.14  ')"))
 end)
 
 it("ToNumber: '  Infinity  ' returns Infinity (whitespace-padded)", function()
-  assert_eq(eval_js("Number('  Infinity  ')"), math.huge)
+  assert.are.equal(math.huge, eval_js("Number('  Infinity  ')"))
 end)
 
 it("ToNumber: '  -Infinity  ' returns -Infinity (whitespace-padded)", function()
-  assert_eq(eval_js("Number('  -Infinity  ')"), -math.huge)
+  assert.are.equal(-math.huge, eval_js("Number('  -Infinity  ')"))
 end)
 
 it("ToNumber: '  +Infinity  ' returns +Infinity (whitespace-padded)", function()
-  assert_eq(eval_js("Number('  +Infinity  ')"), math.huge)
+  assert.are.equal(math.huge, eval_js("Number('  +Infinity  ')"))
 end)
 
 it("ToNumber: '\\nInfinity\\t' returns +Infinity (mixed whitespace)", function()
-  assert_eq(eval_js('Number("\\nInfinity\\t")'), math.huge)
+  assert.are.equal(math.huge, eval_js('Number("\\nInfinity\\t")'))
 end)
 
 it("ToNumber: '\\n-Infinity\\r\\n' returns -Infinity (mixed whitespace)", function()
-  assert_eq(eval_js('Number("\\n-Infinity\\r\\n")'), -math.huge)
+  assert.are.equal(-math.huge, eval_js('Number("\\n-Infinity\\r\\n")'))
 end)
 
 it("ToNumber: '\\n42\\t' returns 42 (line terminator whitespace)", function()
-  assert_eq(eval_js('Number("\\n42\\t")'), 42)
+  assert.are.equal(42, eval_js('Number("\\n42\\t")'))
 end)
 
 it("ToNumber: '  0x1F  ' returns 31 (whitespace-padded hex)", function()
-  assert_eq(eval_js("Number('  0x1F  ')"), 31)
+  assert.are.equal(31, eval_js("Number('  0x1F  ')"))
 end)
 
 it("ToNumber: '  0o17  ' returns 15 (whitespace-padded octal)", function()
-  assert_eq(eval_js("Number('  0o17  ')"), 15)
+  assert.are.equal(15, eval_js("Number('  0o17  ')"))
 end)
 
 it("ToNumber: '  0b1010  ' returns 10 (whitespace-padded binary)", function()
-  assert_eq(eval_js("Number('  0b1010  ')"), 10)
+  assert.are.equal(10, eval_js("Number('  0b1010  ')"))
 end)
 
 it("ToNumber: '  +0  ' returns +0 (whitespace-padded signed zero)", function()
-  assert_eq(eval_js("Number('  +0  ')"), 0)
+  assert.are.equal(0, eval_js("Number('  +0  ')"))
 end)
 
 it("ToNumber: '  -0  ' returns -0 (whitespace-padded signed neg zero)", function()
   local val = eval_js("Number('  -0  ')")
-  assert_eq(val, 0)
+  assert.are.equal(0, val)
   assert(1 / val == -math.huge, "'  -0  ' should give -Infinity on division")
 end)
 
 it("ToNumber: ' \\t\\n\\r\\f\\v ' returns +0 (mixed whitespace-only)", function()
-  assert_eq(eval_js('Number(" \\t\\n\\r\\f\\v ")'), 0)
+  assert.are.equal(0, eval_js('Number(" \\t\\n\\r\\f\\v ")'))
 end)
 
 -- §7.1.4.1: strings that MUST produce NaN
@@ -406,52 +406,52 @@ it("ToNumber: plain object {} returns NaN", function()
 end)
 
 it("ToNumber: object with valueOf returning 42 returns 42", function()
-  assert_eq(eval_js("Number({valueOf: function() { return 42 }})"), 42)
+  assert.are.equal(42, eval_js("Number({valueOf: function() { return 42 }})"))
 end)
 
 it("ToNumber: object with toString returning '7' returns 7", function()
-  assert_eq(eval_js("Number({toString: function() { return '7' }})"), 7)
+  assert.are.equal(7, eval_js("Number({toString: function() { return '7' }})"))
 end)
 
 it("ToNumber: object with valueOf returning string '3' returns 3", function()
-  assert_eq(eval_js("Number({valueOf: function() { return '3' }})"), 3)
+  assert.are.equal(3, eval_js("Number({valueOf: function() { return '3' }})"))
 end)
 
 -- Cross-check via isNaN and isFinite (both call _ljs_to_number internally)
 it("ToNumber: isNaN('') returns false (empty string → +0)", function()
-  assert_eq(eval_js("isNaN('')"), false)
+  assert.are.equal(false, eval_js("isNaN('')"))
 end)
 
 it("ToNumber: isNaN(' ') returns false (whitespace → +0)", function()
-  assert_eq(eval_js("isNaN(' ')"), false)
+  assert.are.equal(false, eval_js("isNaN(' ')"))
 end)
 
 it("ToNumber: isNaN('hello') returns true", function()
-  assert_eq(eval_js("isNaN('hello')"), true)
+  assert.are.equal(true, eval_js("isNaN('hello')"))
 end)
 
 it("ToNumber: isFinite('42') returns true", function()
-  assert_eq(eval_js("isFinite('42')"), true)
+  assert.are.equal(true, eval_js("isFinite('42')"))
 end)
 
 it("ToNumber: isFinite('Infinity') returns false", function()
-  assert_eq(eval_js("isFinite('Infinity')"), false)
+  assert.are.equal(false, eval_js("isFinite('Infinity')"))
 end)
 
 it("ToNumber: isFinite('hello') returns false", function()
-  assert_eq(eval_js("isFinite('hello')"), false)
+  assert.are.equal(false, eval_js("isFinite('hello')"))
 end)
 
 it("ToNumber: isFinite(null) returns true (null → +0)", function()
-  assert_eq(eval_js("isFinite(null)"), true)
+  assert.are.equal(true, eval_js("isFinite(null)"))
 end)
 
 it("ToNumber: isFinite(undefined) returns false (undefined → NaN)", function()
-  assert_eq(eval_js("isFinite(undefined)"), false)
+  assert.are.equal(false, eval_js("isFinite(undefined)"))
 end)
 
 it("ToNumber: isFinite('') returns true (empty string → +0)", function()
-  assert_eq(eval_js("isFinite('')"), true)
+  assert.are.equal(true, eval_js("isFinite('')"))
 end)
 
 -- ============================================================================
@@ -460,109 +460,109 @@ end)
 
 -- Step 2: falsy values
 it("ToBoolean: undefined returns false", function()
-  assert_eq(eval_js("Boolean(undefined)"), false)
+  assert.are.equal(false, eval_js("Boolean(undefined)"))
 end)
 
 it("ToBoolean: null returns false", function()
-  assert_eq(eval_js("Boolean(null)"), false)
+  assert.are.equal(false, eval_js("Boolean(null)"))
 end)
 
 it("ToBoolean: +0 returns false", function()
-  assert_eq(eval_js("Boolean(0)"), false)
+  assert.are.equal(false, eval_js("Boolean(0)"))
 end)
 
 it("ToBoolean: -0 returns false", function()
-  assert_eq(eval_js("Boolean(-0)"), false)
+  assert.are.equal(false, eval_js("Boolean(-0)"))
 end)
 
 it("ToBoolean: NaN returns false", function()
-  assert_eq(eval_js("Boolean(NaN)"), false)
+  assert.are.equal(false, eval_js("Boolean(NaN)"))
 end)
 
 it("ToBoolean: empty string returns false", function()
-  assert_eq(eval_js('Boolean("")'), false)
+  assert.are.equal(false, eval_js('Boolean("")'))
 end)
 
 -- Step 1: boolean identity
 it("ToBoolean: true returns true", function()
-  assert_eq(eval_js("Boolean(true)"), true)
+  assert.are.equal(true, eval_js("Boolean(true)"))
 end)
 
 it("ToBoolean: false returns false (identity)", function()
-  assert_eq(eval_js("Boolean(false)"), false)
+  assert.are.equal(false, eval_js("Boolean(false)"))
 end)
 
 -- Step 4: truthy numbers
 it("ToBoolean: 1 returns true", function()
-  assert_eq(eval_js("Boolean(1)"), true)
+  assert.are.equal(true, eval_js("Boolean(1)"))
 end)
 
 it("ToBoolean: -1 returns true", function()
-  assert_eq(eval_js("Boolean(-1)"), true)
+  assert.are.equal(true, eval_js("Boolean(-1)"))
 end)
 
 it("ToBoolean: 42 returns true", function()
-  assert_eq(eval_js("Boolean(42)"), true)
+  assert.are.equal(true, eval_js("Boolean(42)"))
 end)
 
 it("ToBoolean: 0.5 returns true", function()
-  assert_eq(eval_js("Boolean(0.5)"), true)
+  assert.are.equal(true, eval_js("Boolean(0.5)"))
 end)
 
 it("ToBoolean: Infinity returns true", function()
-  assert_eq(eval_js("Boolean(Infinity)"), true)
+  assert.are.equal(true, eval_js("Boolean(Infinity)"))
 end)
 
 it("ToBoolean: -Infinity returns true", function()
-  assert_eq(eval_js("Boolean(-Infinity)"), true)
+  assert.are.equal(true, eval_js("Boolean(-Infinity)"))
 end)
 
 it("ToBoolean: 1e-308 returns true (very small nonzero)", function()
-  assert_eq(eval_js("Boolean(1e-308)"), true)
+  assert.are.equal(true, eval_js("Boolean(1e-308)"))
 end)
 
 -- Step 4: truthy strings (anything non-empty)
 it("ToBoolean: 'hello' returns true", function()
-  assert_eq(eval_js("Boolean('hello')"), true)
+  assert.are.equal(true, eval_js("Boolean('hello')"))
 end)
 
 it("ToBoolean: '0' returns true (non-empty string!)", function()
-  assert_eq(eval_js("Boolean('0')"), true)
+  assert.are.equal(true, eval_js("Boolean('0')"))
 end)
 
 it("ToBoolean: 'false' returns true (non-empty string!)", function()
-  assert_eq(eval_js("Boolean('false')"), true)
+  assert.are.equal(true, eval_js("Boolean('false')"))
 end)
 
 it("ToBoolean: ' ' returns true (whitespace string)", function()
-  assert_eq(eval_js("Boolean(' ')"), true)
+  assert.are.equal(true, eval_js("Boolean(' ')"))
 end)
 
 it("ToBoolean: '\\n' returns true (newline string)", function()
-  assert_eq(eval_js('Boolean("\\n")'), true)
+  assert.are.equal(true, eval_js('Boolean("\\n")'))
 end)
 
 it("ToBoolean: 'NaN' returns true (non-empty string!)", function()
-  assert_eq(eval_js("Boolean('NaN')"), true)
+  assert.are.equal(true, eval_js("Boolean('NaN')"))
 end)
 
 it("ToBoolean: 'null' returns true (non-empty string!)", function()
-  assert_eq(eval_js("Boolean('null')"), true)
+  assert.are.equal(true, eval_js("Boolean('null')"))
 end)
 
 it("ToBoolean: 'undefined' returns true (non-empty string!)", function()
-  assert_eq(eval_js("Boolean('undefined')"), true)
+  assert.are.equal(true, eval_js("Boolean('undefined')"))
 end)
 
 -- Step 4: truthy objects
 it("ToBoolean: {} returns true (empty object)", function()
-  assert_eq(eval_js("Boolean({})"), true)
+  assert.are.equal(true, eval_js("Boolean({})"))
 end)
 
 it("ToBoolean: [] returns true (empty array)", function()
-  assert_eq(eval_js("Boolean([])"), true)
+  assert.are.equal(true, eval_js("Boolean([])"))
 end)
 
 it("ToBoolean: function(){} returns true", function()
-  assert_eq(eval_js("Boolean(function(){})"), true)
+  assert.are.equal(true, eval_js("Boolean(function(){})"))
 end)

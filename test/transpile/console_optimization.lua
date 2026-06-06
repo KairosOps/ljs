@@ -5,22 +5,22 @@ local transpile_ok, emit_ok, run_js = H.transpile_ok, H.emit_ok, H.run_js
 
 it("console.log emits _ljs_console_log", function()
   local code = emit_ok('console.log("hello")')
-  assert_eq(code, '_ljs_console_log("hello")\n')
+  assert.are.equal('_ljs_console_log("hello")\n', code)
 end)
 
 it("console.error emits _ljs_console_error", function()
   local code = emit_ok('console.error("bad")')
-  assert_eq(code, '_ljs_console_error("bad")\n')
+  assert.are.equal('_ljs_console_error("bad")\n', code)
 end)
 
 it("console.warn emits _ljs_console_warn", function()
   local code = emit_ok('console.warn("caution")')
-  assert_eq(code, '_ljs_console_warn("caution")\n')
+  assert.are.equal('_ljs_console_warn("caution")\n', code)
 end)
 
 it("console.info emits _ljs_console_info", function()
   local code = emit_ok('console.info("note")')
-  assert_eq(code, '_ljs_console_info("note")\n')
+  assert.are.equal('_ljs_console_info("note")\n', code)
 end)
 
 it("computed member console['log'] NOT optimized", function()
@@ -54,20 +54,20 @@ end)
 
 it("run_js: console.log prints to stdout", function()
   local output = run_js('console.log("hello")')
-  assert_eq(output, "hello\n")
+  assert.are.equal("hello\n", output)
 end)
 
 it("run_js: console.error prints to stderr", function()
   local output = run_js('console.error("err")')
-  assert_eq(output, "err\n")
+  assert.are.equal("err\n", output)
 end)
 
 it("run_js: console.log with multiple args", function()
   local output = run_js("console.log(1, 2, 3)")
-  assert_eq(output, "1 2 3\n")
+  assert.are.equal("1 2 3\n", output)
 end)
 
 it("run_js: console.log with object arg", function()
   local output = run_js("console.log({a: 1})")
-  assert_eq(output, "{ a: 1 }\n")
+  assert.are.equal("{ a: 1 }\n", output)
 end)

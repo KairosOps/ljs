@@ -19,7 +19,7 @@ it("labelled break reaches code after loop", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0done")
+  assert.are.equal("0done", output:gsub("%s+", ""))
 end)
 
 it("labelled continue from for loop", function()
@@ -31,7 +31,7 @@ it("labelled continue from for loop", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0134")
+  assert.are.equal("0134", output:gsub("%s+", ""))
 end)
 
 it("nested loops with labelled break outer", function()
@@ -62,7 +62,7 @@ it("multi-label: a: b: for(;;) { break a; }", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "012done")
+  assert.are.equal("012done", output:gsub("%s+", ""))
 end)
 
 it("labelled break from while loop", function()
@@ -77,7 +77,7 @@ it("labelled break from while loop", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "012done")
+  assert.are.equal("012done", output:gsub("%s+", ""))
 end)
 
 it("labelled continue from while loop", function()
@@ -91,7 +91,7 @@ it("labelled continue from while loop", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "1245")
+  assert.are.equal("1245", output:gsub("%s+", ""))
 end)
 
 it("labelled break from switch", function()
@@ -108,7 +108,7 @@ it("labelled break from switch", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "onedone")
+  assert.are.equal("onedone", output:gsub("%s+", ""))
 end)
 
 it("labelled break from plain block", function()
@@ -122,7 +122,7 @@ it("labelled break from plain block", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "insidedone")
+  assert.are.equal("insidedone", output:gsub("%s+", ""))
 end)
 
 it("labelled for-of with break", function()
@@ -134,7 +134,7 @@ it("labelled for-of with break", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "12")
+  assert.are.equal("12", output:gsub("%s+", ""))
 end)
 
 it("labelled for-in with break", function()
@@ -165,7 +165,7 @@ it("labelled do-while with break", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "012done")
+  assert.are.equal("012done", output:gsub("%s+", ""))
 end)
 
 it("continue outer from nested loop", function()
@@ -209,7 +209,7 @@ it("multiple labelled loops in sequence", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "a0a1b0b1")
+  assert.are.equal("a0a1b0b1", output:gsub("%s+", ""))
 end)
 
 it("labelled break inside try/catch exits outer loop", function()
@@ -223,7 +223,7 @@ it("labelled break inside try/catch exits outer loop", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "done")
+  assert.are.equal("done", output:gsub("%s+", ""))
 end)
 
 it("labelled continue inside try/catch", function()
@@ -236,7 +236,7 @@ it("labelled continue inside try/catch", function()
     result = result + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "done")
+  assert.are.equal("done", output:gsub("%s+", ""))
 end)
 
 it("labelled break inside try/finally", function()
@@ -249,7 +249,7 @@ it("labelled break inside try/finally", function()
     result = (finallyRan ? "yes" : "no") + "done";
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "yesdone")
+  assert.are.equal("yesdone", output:gsub("%s+", ""))
 end)
 
 it("unlabeled continue inside labeled for loop is loadable", function()
@@ -277,7 +277,7 @@ it("unlabeled continue inside labeled for loop skips correctly", function()
     }
     console.log(result);
   ]])
-  assert_eq(output:gsub("%s+", ""), "0124")
+  assert.are.equal("0124", output:gsub("%s+", ""))
 end)
 
 it("unlabeled continue in nested labeled loops targets inner loop", function()

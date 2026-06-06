@@ -35,7 +35,7 @@ it("inherited data property", function()
     let o = Object.create(proto);
     console.log(o.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("inherited method with correct this", function()
@@ -45,7 +45,7 @@ it("inherited method with correct this", function()
     o.x = 2;
     console.log(o.getX());
   ]])
-  assert_eq(out, "2\n")
+  assert.are.equal("2\n", out)
 end)
 
 it("own property shadows prototype", function()
@@ -56,7 +56,7 @@ it("own property shadows prototype", function()
     console.log(o.x);
     console.log(proto.x);
   ]])
-  assert_eq(out, "2\n1\n")
+  assert.are.equal("2\n1\n", out)
 end)
 
 it("Object.create(null) creates null-prototype object", function()
@@ -65,7 +65,7 @@ it("Object.create(null) creates null-prototype object", function()
     o.x = 5;
     console.log(o.x);
   ]])
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("delete own shadow reveals prototype", function()
@@ -76,7 +76,7 @@ it("delete own shadow reveals prototype", function()
     delete o.x;
     console.log(o.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("'in' walks prototype chain", function()
@@ -85,7 +85,7 @@ it("'in' walks prototype chain", function()
     let o = Object.create(proto);
     console.log("x" in o);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("multi-level prototype chain", function()
@@ -95,7 +95,7 @@ it("multi-level prototype chain", function()
     let c = Object.create(b);
     console.log(c.x);
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("dynamic method addition to proto visible to children", function()
@@ -105,12 +105,12 @@ it("dynamic method addition to proto visible to children", function()
     proto.getX = function() { return this.x; };
     console.log(o.getX());
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("console.log works as runtime object", function()
   local out = run_js('console.log("works");')
-  assert_eq(out, "works\n")
+  assert.are.equal("works\n", out)
 end)
 
 it("console.log extraction works", function()
@@ -118,7 +118,7 @@ it("console.log extraction works", function()
     let log = console.log;
     log("extracted");
   ]])
-  assert_eq(out, "extracted\n")
+  assert.are.equal("extracted\n", out)
 end)
 
 it("console.log with multiple args", function()

@@ -9,7 +9,7 @@ local eval_js, exec_js, transpile_js = R.eval_js, R.exec_js, R.transpile_js
 
 it("Object.keys on plain object", function()
   local arr = exec_js("return Object.keys({a: 1, b: 2});")
-  assert_eq(arr.length, 2)
+  assert.are.equal(2, arr.length)
   local found_a, found_b = false, false
   for i = 1, arr.length do
     if arr[i] == "a" then
@@ -24,22 +24,19 @@ it("Object.keys on plain object", function()
 end)
 
 it("Object.keys returns a JS Array", function()
-  assert_eq(exec_js("return Array.isArray(Object.keys({a: 1}));"), true)
+  assert.are.equal(true, exec_js("return Array.isArray(Object.keys({a: 1}));"))
 end)
 
 it("Object.keys result has Array.prototype methods", function()
-  assert_eq(
-    exec_js([[
-    var k = Object.keys({a: 1, b: 2, c: 3});
-    return typeof k.map === "function" && typeof k.join === "function";
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var k = Object.keys({a: 1, b: 2, c: 3});
+  return typeof k.map === "function" && typeof k.join === "function";
+    ]]))
 end)
 
 it("Object.keys on empty object", function()
   local arr = exec_js("return Object.keys({});")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("Object.keys throws TypeError on null", function()
@@ -56,10 +53,10 @@ end)
 
 it("Object.keys on array returns 0-based string indices", function()
   local arr = exec_js("return Object.keys([10, 20, 30]);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], "0")
-  assert_eq(arr[2], "1")
-  assert_eq(arr[3], "2")
+  assert.are.equal(3, arr.length)
+  assert.are.equal("0", arr[1])
+  assert.are.equal("1", arr[2])
+  assert.are.equal("2", arr[3])
 end)
 
 it("Object.keys on array-like object returns string keys", function()
@@ -69,9 +66,9 @@ it("Object.keys on array-like object returns string keys", function()
     o.length = 1;
     return Object.keys(o);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], "0")
-  assert_eq(arr[2], "length")
+  assert.are.equal(2, arr.length)
+  assert.are.equal("0", arr[1])
+  assert.are.equal("length", arr[2])
 end)
 
 -- ============================================================================
@@ -80,7 +77,7 @@ end)
 
 it("Object.values on plain object", function()
   local arr = exec_js("return Object.values({a: 1, b: 2});")
-  assert_eq(arr.length, 2)
+  assert.are.equal(2, arr.length)
   local found_1, found_2 = false, false
   for i = 1, arr.length do
     if arr[i] == 1 then
@@ -96,21 +93,18 @@ end)
 
 it("Object.values on empty object", function()
   local arr = exec_js("return Object.values({});")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("Object.values returns a JS Array", function()
-  assert_eq(exec_js("return Array.isArray(Object.values({a: 1}));"), true)
+  assert.are.equal(true, exec_js("return Array.isArray(Object.values({a: 1}));"))
 end)
 
 it("Object.values result has Array.prototype methods", function()
-  assert_eq(
-    exec_js([[
-    var v = Object.values({a: 1, b: 2});
-    return typeof v.map === "function" && typeof v.join === "function";
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var v = Object.values({a: 1, b: 2});
+  return typeof v.map === "function" && typeof v.join === "function";
+    ]]))
 end)
 
 it("Object.values throws TypeError on null", function()
@@ -121,10 +115,10 @@ end)
 
 it("Object.values on array returns elements", function()
   local arr = exec_js("return Object.values([10, 20, 30]);")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[2], 20)
-  assert_eq(arr[3], 30)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(20, arr[2])
+  assert.are.equal(30, arr[3])
 end)
 
 -- ============================================================================
@@ -133,17 +127,17 @@ end)
 
 it("Object.entries on plain object", function()
   local arr = exec_js("return Object.entries({a: 1, b: 2});")
-  assert_eq(arr.length, 2)
+  assert.are.equal(2, arr.length)
   local found_a, found_b = false, false
   for i = 1, arr.length do
     local entry = arr[i]
-    assert_eq(entry.length, 2)
+    assert.are.equal(2, entry.length)
     if entry[1] == "a" then
-      assert_eq(entry[2], 1)
+      assert.are.equal(1, entry[2])
       found_a = true
     end
     if entry[1] == "b" then
-      assert_eq(entry[2], 2)
+      assert.are.equal(2, entry[2])
       found_b = true
     end
   end
@@ -153,41 +147,32 @@ end)
 
 it("Object.entries on empty object", function()
   local arr = exec_js("return Object.entries({});")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("Object.entries returns a JS Array", function()
-  assert_eq(exec_js("return Array.isArray(Object.entries({a: 1}));"), true)
+  assert.are.equal(true, exec_js("return Array.isArray(Object.entries({a: 1}));"))
 end)
 
 it("Object.entries result has Array.prototype methods", function()
-  assert_eq(
-    exec_js([[
-    var e = Object.entries({a: 1, b: 2});
-    return typeof e.map === "function" && typeof e.join === "function";
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var e = Object.entries({a: 1, b: 2});
+  return typeof e.map === "function" && typeof e.join === "function";
+    ]]))
 end)
 
 it("Object.entries sub-arrays are JS Arrays", function()
-  assert_eq(
-    exec_js([[
-    var e = Object.entries({a: 1});
-    return Array.isArray(e[0]);
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var e = Object.entries({a: 1});
+  return Array.isArray(e[0]);
+    ]]))
 end)
 
 it("Object.entries sub-arrays have Array.prototype methods", function()
-  assert_eq(
-    exec_js([[
-    var e = Object.entries({a: 1});
-    return typeof e[0].map === "function";
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var e = Object.entries({a: 1});
+  return typeof e[0].map === "function";
+    ]]))
 end)
 
 it("Object.entries throws TypeError on null", function()
@@ -198,11 +183,11 @@ end)
 
 it("Object.entries on array returns [index, value] pairs", function()
   local arr = exec_js('return Object.entries(["x", "y"]);')
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1][1], "0")
-  assert_eq(arr[1][2], "x")
-  assert_eq(arr[2][1], "1")
-  assert_eq(arr[2][2], "y")
+  assert.are.equal(2, arr.length)
+  assert.are.equal("0", arr[1][1])
+  assert.are.equal("x", arr[1][2])
+  assert.are.equal("1", arr[2][1])
+  assert.are.equal("y", arr[2][2])
 end)
 
 -- ============================================================================
@@ -215,9 +200,9 @@ it("Object.assign copies properties from source to target", function()
     Object.assign(target, {b: 2, c: 3});
     return target;
   ]])
-  assert_eq(result.a, 1)
-  assert_eq(result.b, 2)
-  assert_eq(result.c, 3)
+  assert.are.equal(1, result.a)
+  assert.are.equal(2, result.b)
+  assert.are.equal(3, result.c)
 end)
 
 it("Object.assign returns target", function()
@@ -226,7 +211,7 @@ it("Object.assign returns target", function()
     var returned = Object.assign(target, {y: 2});
     return returned === target;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.assign with single arg returns target", function()
@@ -234,7 +219,7 @@ it("Object.assign with single arg returns target", function()
     var obj = {a: 1};
     return Object.assign(obj) === obj;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.assign skips null and undefined sources", function()
@@ -243,8 +228,8 @@ it("Object.assign skips null and undefined sources", function()
     Object.assign(target, null, undefined, {b: 2});
     return target;
   ]])
-  assert_eq(result.a, 1)
-  assert_eq(result.b, 2)
+  assert.are.equal(1, result.a)
+  assert.are.equal(2, result.b)
 end)
 
 it("Object.assign overwrites existing properties", function()
@@ -253,8 +238,8 @@ it("Object.assign overwrites existing properties", function()
     Object.assign(target, {a: 10});
     return target;
   ]])
-  assert_eq(result.a, 10)
-  assert_eq(result.b, 2)
+  assert.are.equal(10, result.a)
+  assert.are.equal(2, result.b)
 end)
 
 it("Object.assign throws TypeError on null target", function()
@@ -269,9 +254,9 @@ it("Object.assign with multiple sources", function()
     Object.assign(target, {a: 1}, {b: 2}, {c: 3});
     return target;
   ]])
-  assert_eq(result.a, 1)
-  assert_eq(result.b, 2)
-  assert_eq(result.c, 3)
+  assert.are.equal(1, result.a)
+  assert.are.equal(2, result.b)
+  assert.are.equal(3, result.c)
 end)
 
 it("Object.assign with array source", function()
@@ -280,9 +265,9 @@ it("Object.assign with array source", function()
     Object.assign(target, [1, 2, 3]);
     return target;
   ]])
-  assert_eq(result["0"], 1)
-  assert_eq(result["1"], 2)
-  assert_eq(result["2"], 3)
+  assert.are.equal(1, result["0"])
+  assert.are.equal(2, result["1"])
+  assert.are.equal(3, result["2"])
 end)
 
 -- ============================================================================
@@ -290,61 +275,58 @@ end)
 -- ============================================================================
 
 it("Object.is with same numbers", function()
-  assert_eq(exec_js("return Object.is(42, 42);"), true)
+  assert.are.equal(true, exec_js("return Object.is(42, 42);"))
 end)
 
 it("Object.is with different numbers", function()
-  assert_eq(exec_js("return Object.is(1, 2);"), false)
+  assert.are.equal(false, exec_js("return Object.is(1, 2);"))
 end)
 
 it("Object.is NaN equals NaN", function()
-  assert_eq(exec_js("return Object.is(NaN, NaN);"), true)
+  assert.are.equal(true, exec_js("return Object.is(NaN, NaN);"))
 end)
 
 it("Object.is distinguishes +0 and -0", function()
-  assert_eq(exec_js("return Object.is(0, -0);"), false)
+  assert.are.equal(false, exec_js("return Object.is(0, -0);"))
 end)
 
 it("Object.is +0 equals +0", function()
-  assert_eq(exec_js("return Object.is(+0, +0);"), true)
+  assert.are.equal(true, exec_js("return Object.is(+0, +0);"))
 end)
 
 it("Object.is -0 equals -0", function()
-  assert_eq(exec_js("return Object.is(-0, -0);"), true)
+  assert.are.equal(true, exec_js("return Object.is(-0, -0);"))
 end)
 
 it("Object.is with same strings", function()
-  assert_eq(exec_js("return Object.is('hello', 'hello');"), true)
+  assert.are.equal(true, exec_js("return Object.is('hello', 'hello');"))
 end)
 
 it("Object.is with different strings", function()
-  assert_eq(exec_js("return Object.is('a', 'b');"), false)
+  assert.are.equal(false, exec_js("return Object.is('a', 'b');"))
 end)
 
 it("Object.is with same booleans", function()
-  assert_eq(exec_js("return Object.is(true, true);"), true)
+  assert.are.equal(true, exec_js("return Object.is(true, true);"))
 end)
 
 it("Object.is null equals null", function()
-  assert_eq(exec_js("return Object.is(null, null);"), true)
+  assert.are.equal(true, exec_js("return Object.is(null, null);"))
 end)
 
 it("Object.is null not equal to undefined", function()
-  assert_eq(exec_js("return Object.is(null, undefined);"), false)
+  assert.are.equal(false, exec_js("return Object.is(null, undefined);"))
 end)
 
 it("Object.is with objects checks identity", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    return Object.is(obj, obj);
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  return Object.is(obj, obj);
+    ]]))
 end)
 
 it("Object.is with different objects returns false", function()
-  assert_eq(exec_js("return Object.is({}, {});"), false)
+  assert.are.equal(false, exec_js("return Object.is({}, {});"))
 end)
 
 -- ============================================================================
@@ -353,7 +335,7 @@ end)
 
 it("Object.getOwnPropertyNames on plain object", function()
   local arr = exec_js("return Object.getOwnPropertyNames({a: 1, b: 2});")
-  assert_eq(arr.length, 2)
+  assert.are.equal(2, arr.length)
   local found_a, found_b = false, false
   for i = 1, arr.length do
     if arr[i] == "a" then
@@ -369,21 +351,18 @@ end)
 
 it("Object.getOwnPropertyNames on empty object", function()
   local arr = exec_js("return Object.getOwnPropertyNames({});")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("Object.getOwnPropertyNames returns a JS Array", function()
-  assert_eq(exec_js("return Array.isArray(Object.getOwnPropertyNames({a: 1}));"), true)
+  assert.are.equal(true, exec_js("return Array.isArray(Object.getOwnPropertyNames({a: 1}));"))
 end)
 
 it("Object.getOwnPropertyNames result has Array.prototype methods", function()
-  assert_eq(
-    exec_js([[
-    var n = Object.getOwnPropertyNames({a: 1, b: 2});
-    return typeof n.map === "function" && typeof n.join === "function";
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var n = Object.getOwnPropertyNames({a: 1, b: 2});
+  return typeof n.map === "function" && typeof n.join === "function";
+    ]]))
 end)
 
 it("Object.getOwnPropertyNames throws TypeError on null", function()
@@ -401,7 +380,7 @@ it("Object.freeze returns the object", function()
     var obj = {a: 1};
     return Object.freeze(obj) === obj;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.freeze prevents adding new properties", function()
@@ -422,7 +401,7 @@ it("Object.freeze prevents modifying existing properties", function()
     obj.a = 99;
     return obj.a;
   ]])
-  assert_eq(result, 1)
+  assert.are.equal(1, result)
 end)
 
 it("Object.freeze prevents deleting properties", function()
@@ -431,7 +410,7 @@ it("Object.freeze prevents deleting properties", function()
     delete obj.a;
     return obj.a;
   ]])
-  assert_eq(result, 1)
+  assert.are.equal(1, result)
 end)
 
 it("Object.freeze makes properties non-writable", function()
@@ -441,7 +420,7 @@ it("Object.freeze makes properties non-writable", function()
     var d = Object.getOwnPropertyDescriptor(obj, 'a');
     return d.writable;
   ]])
-  assert_eq(result, false)
+  assert.are.equal(false, result)
 end)
 
 it("Object.freeze makes properties non-configurable", function()
@@ -451,19 +430,19 @@ it("Object.freeze makes properties non-configurable", function()
     var d = Object.getOwnPropertyDescriptor(obj, 'a');
     return d.configurable;
   ]])
-  assert_eq(result, false)
+  assert.are.equal(false, result)
 end)
 
 it("Object.freeze on non-object returns the value", function()
-  assert_eq(exec_js("return Object.freeze(42);"), 42)
+  assert.are.equal(42, exec_js("return Object.freeze(42);"))
 end)
 
 it("Object.freeze on string returns the string", function()
-  assert_eq(exec_js("return Object.freeze('hello');"), "hello")
+  assert.are.equal("hello", exec_js("return Object.freeze('hello');"))
 end)
 
 it("Object.freeze on undefined returns undefined", function()
-  assert_eq(exec_js("return Object.freeze(undefined) === undefined;"), true)
+  assert.are.equal(true, exec_js("return Object.freeze(undefined) === undefined;"))
 end)
 
 -- ============================================================================
@@ -475,7 +454,7 @@ it("Object.seal returns the object", function()
     var obj = {a: 1};
     return Object.seal(obj) === obj;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.seal prevents adding new properties", function()
@@ -496,7 +475,7 @@ it("Object.seal allows modifying existing properties", function()
     obj.a = 99;
     return obj.a;
   ]])
-  assert_eq(result, 99)
+  assert.are.equal(99, result)
 end)
 
 it("Object.seal makes properties non-configurable", function()
@@ -506,7 +485,7 @@ it("Object.seal makes properties non-configurable", function()
     var d = Object.getOwnPropertyDescriptor(obj, 'a');
     return d.configurable;
   ]])
-  assert_eq(result, false)
+  assert.are.equal(false, result)
 end)
 
 it("Object.seal keeps writable properties writable", function()
@@ -516,7 +495,7 @@ it("Object.seal keeps writable properties writable", function()
     var d = Object.getOwnPropertyDescriptor(obj, 'a');
     return d.writable;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.seal prevents deleting properties", function()
@@ -525,11 +504,11 @@ it("Object.seal prevents deleting properties", function()
     delete obj.a;
     return obj.a;
   ]])
-  assert_eq(result, 1)
+  assert.are.equal(1, result)
 end)
 
 it("Object.seal on non-object returns the value", function()
-  assert_eq(exec_js("return Object.seal(42);"), 42)
+  assert.are.equal(42, exec_js("return Object.seal(42);"))
 end)
 
 -- ============================================================================
@@ -541,7 +520,7 @@ it("Object.preventExtensions returns the object", function()
     var obj = {a: 1};
     return Object.preventExtensions(obj) === obj;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.preventExtensions prevents adding new properties", function()
@@ -562,7 +541,7 @@ it("Object.preventExtensions allows modifying existing properties", function()
     obj.a = 99;
     return obj.a;
   ]])
-  assert_eq(result, 99)
+  assert.are.equal(99, result)
 end)
 
 it("Object.preventExtensions allows deleting properties", function()
@@ -571,15 +550,15 @@ it("Object.preventExtensions allows deleting properties", function()
     delete obj.a;
     return obj.a === undefined;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.preventExtensions on non-object returns the value", function()
-  assert_eq(exec_js("return Object.preventExtensions(42);"), 42)
+  assert.are.equal(42, exec_js("return Object.preventExtensions(42);"))
 end)
 
 it("Object.preventExtensions on string returns the string", function()
-  assert_eq(exec_js("return Object.preventExtensions('hello');"), "hello")
+  assert.are.equal("hello", exec_js("return Object.preventExtensions('hello');"))
 end)
 
 -- ============================================================================
@@ -587,27 +566,27 @@ end)
 -- ============================================================================
 
 it("Object.isExtensible returns true for plain object", function()
-  assert_eq(exec_js("return Object.isExtensible({});"), true)
+  assert.are.equal(true, exec_js("return Object.isExtensible({});"))
 end)
 
 it("Object.isExtensible returns false for frozen object", function()
-  assert_eq(exec_js("return Object.isExtensible(Object.freeze({}));"), false)
+  assert.are.equal(false, exec_js("return Object.isExtensible(Object.freeze({}));"))
 end)
 
 it("Object.isExtensible returns false for sealed object", function()
-  assert_eq(exec_js("return Object.isExtensible(Object.seal({}));"), false)
+  assert.are.equal(false, exec_js("return Object.isExtensible(Object.seal({}));"))
 end)
 
 it("Object.isExtensible returns false for preventExtensions object", function()
-  assert_eq(exec_js("return Object.isExtensible(Object.preventExtensions({}));"), false)
+  assert.are.equal(false, exec_js("return Object.isExtensible(Object.preventExtensions({}));"))
 end)
 
 it("Object.isExtensible returns false for non-object", function()
-  assert_eq(exec_js("return Object.isExtensible(42);"), false)
+  assert.are.equal(false, exec_js("return Object.isExtensible(42);"))
 end)
 
 it("Object.isExtensible returns false for null", function()
-  assert_eq(exec_js("return Object.isExtensible(null);"), false)
+  assert.are.equal(false, exec_js("return Object.isExtensible(null);"))
 end)
 
 -- ============================================================================
@@ -615,31 +594,31 @@ end)
 -- ============================================================================
 
 it("Object.isFrozen returns false for plain object", function()
-  assert_eq(exec_js("return Object.isFrozen({});"), false)
+  assert.are.equal(false, exec_js("return Object.isFrozen({});"))
 end)
 
 it("Object.isFrozen returns true for frozen object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.freeze({}));"), true)
+  assert.are.equal(true, exec_js("return Object.isFrozen(Object.freeze({}));"))
 end)
 
 it("Object.isFrozen returns true for non-object", function()
-  assert_eq(exec_js("return Object.isFrozen(42);"), true)
+  assert.are.equal(true, exec_js("return Object.isFrozen(42);"))
 end)
 
 it("Object.isFrozen returns false for sealed object with writable props", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.seal({a: 1}));"), false)
+  assert.are.equal(false, exec_js("return Object.isFrozen(Object.seal({a: 1}));"))
 end)
 
 it("Object.isFrozen returns true for empty sealed object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.seal({}));"), true)
+  assert.are.equal(true, exec_js("return Object.isFrozen(Object.seal({}));"))
 end)
 
 it("Object.isFrozen returns false for preventExtensions object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({a: 1}));"), false)
+  assert.are.equal(false, exec_js("return Object.isFrozen(Object.preventExtensions({a: 1}));"))
 end)
 
 it("Object.isFrozen returns true for empty preventExtensions object", function()
-  assert_eq(exec_js("return Object.isFrozen(Object.preventExtensions({}));"), true)
+  assert.are.equal(true, exec_js("return Object.isFrozen(Object.preventExtensions({}));"))
 end)
 
 -- ============================================================================
@@ -647,27 +626,27 @@ end)
 -- ============================================================================
 
 it("Object.isSealed returns false for plain object", function()
-  assert_eq(exec_js("return Object.isSealed({});"), false)
+  assert.are.equal(false, exec_js("return Object.isSealed({});"))
 end)
 
 it("Object.isSealed returns true for sealed object", function()
-  assert_eq(exec_js("return Object.isSealed(Object.seal({}));"), true)
+  assert.are.equal(true, exec_js("return Object.isSealed(Object.seal({}));"))
 end)
 
 it("Object.isSealed returns true for frozen object", function()
-  assert_eq(exec_js("return Object.isSealed(Object.freeze({}));"), true)
+  assert.are.equal(true, exec_js("return Object.isSealed(Object.freeze({}));"))
 end)
 
 it("Object.isSealed returns true for non-object", function()
-  assert_eq(exec_js("return Object.isSealed('hello');"), true)
+  assert.are.equal(true, exec_js("return Object.isSealed('hello');"))
 end)
 
 it("Object.isSealed returns false for preventExtensions object", function()
-  assert_eq(exec_js("return Object.isSealed(Object.preventExtensions({a: 1}));"), false)
+  assert.are.equal(false, exec_js("return Object.isSealed(Object.preventExtensions({a: 1}));"))
 end)
 
 it("Object.isSealed returns true for empty preventExtensions object", function()
-  assert_eq(exec_js("return Object.isSealed(Object.preventExtensions({}));"), true)
+  assert.are.equal(true, exec_js("return Object.isSealed(Object.preventExtensions({}));"))
 end)
 
 -- ============================================================================
@@ -675,15 +654,15 @@ end)
 -- ============================================================================
 
 it("Object.getPrototypeOf({}) === Object.prototype", function()
-  assert_eq(exec_js("return Object.getPrototypeOf({}) === Object.prototype;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf({}) === Object.prototype;"))
 end)
 
 it("Object.getPrototypeOf(Object.create(null)) returns null", function()
-  assert_eq(exec_js("return Object.getPrototypeOf(Object.create(null)) === null;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf(Object.create(null)) === null;"))
 end)
 
 it("Object.getPrototypeOf(Object.prototype) returns null", function()
-  assert_eq(exec_js("return Object.getPrototypeOf(Object.prototype) === null;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf(Object.prototype) === null;"))
 end)
 
 it("Object.getPrototypeOf throws TypeError on null", function()
@@ -699,26 +678,23 @@ it("Object.getPrototypeOf throws TypeError on undefined", function()
 end)
 
 it("Object.getPrototypeOf on function returns Function.prototype", function()
-  assert_eq(exec_js("return Object.getPrototypeOf(function(){}) === Function.prototype;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf(function(){}) === Function.prototype;"))
 end)
 
 it("Object.getPrototypeOf on number returns Number.prototype", function()
-  assert_eq(exec_js("return Object.getPrototypeOf(42) === Number.prototype;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf(42) === Number.prototype;"))
 end)
 
 it("Object.getPrototypeOf on string returns String.prototype", function()
-  assert_eq(exec_js("return Object.getPrototypeOf('hello') === String.prototype;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf('hello') === String.prototype;"))
 end)
 
 it("Object.getPrototypeOf on new String returns String.prototype", function()
-  assert_eq(
-    exec_js("return Object.getPrototypeOf(new String('hello')) === String.prototype;"),
-    true
-  )
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf(new String('hello')) === String.prototype;"))
 end)
 
 it("Object.getPrototypeOf on boolean returns Boolean.prototype", function()
-  assert_eq(exec_js("return Object.getPrototypeOf(true) === Boolean.prototype;"), true)
+  assert.are.equal(true, exec_js("return Object.getPrototypeOf(true) === Boolean.prototype;"))
 end)
 
 -- ============================================================================
@@ -732,18 +708,15 @@ it("Object.setPrototypeOf sets prototype and returns obj", function()
     var returned = Object.setPrototypeOf(obj, proto);
     return returned === obj && Object.getPrototypeOf(obj) === proto;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.setPrototypeOf with null proto", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.setPrototypeOf(obj, null);
-    return Object.getPrototypeOf(obj) === null;
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  Object.setPrototypeOf(obj, null);
+  return Object.getPrototypeOf(obj) === null;
+    ]]))
 end)
 
 it("Object.setPrototypeOf TypeError on null obj", function()
@@ -796,23 +769,20 @@ it("Object.setPrototypeOf TypeError on circular prototype chain", function()
 end)
 
 it("Object.setPrototypeOf same proto is no-op", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    var proto = Object.getPrototypeOf(obj);
-    var returned = Object.setPrototypeOf(obj, proto);
-    return returned === obj && Object.getPrototypeOf(obj) === proto;
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  var proto = Object.getPrototypeOf(obj);
+  var returned = Object.setPrototypeOf(obj, proto);
+  return returned === obj && Object.getPrototypeOf(obj) === proto;
+    ]]))
 end)
 
 it("Object.setPrototypeOf on non-table returns obj as-is", function()
-  assert_eq(exec_js("return Object.setPrototypeOf(42, {});"), 42)
+  assert.are.equal(42, exec_js("return Object.setPrototypeOf(42, {});"))
 end)
 
 it("Object.setPrototypeOf on string primitive returns string", function()
-  assert_eq(exec_js([[return Object.setPrototypeOf("hello", {});]]), "hello")
+  assert.are.equal("hello", exec_js([[return Object.setPrototypeOf("hello", {});]]))
 end)
 
 it("Object.setPrototypeOf TypeError on frozen object", function()
@@ -844,35 +814,35 @@ end)
 -- ============================================================================
 
 it("[1,2,3].hasOwnProperty(0) returns true", function()
-  assert_eq(exec_js("return [1,2,3].hasOwnProperty(0);"), true)
+  assert.are.equal(true, exec_js("return [1,2,3].hasOwnProperty(0);"))
 end)
 
 it("[1,2,3].hasOwnProperty('0') returns true", function()
-  assert_eq(exec_js("return [1,2,3].hasOwnProperty('0');"), true)
+  assert.are.equal(true, exec_js("return [1,2,3].hasOwnProperty('0');"))
 end)
 
 it("[1,2,3].hasOwnProperty(2) returns true", function()
-  assert_eq(exec_js("return [1,2,3].hasOwnProperty(2);"), true)
+  assert.are.equal(true, exec_js("return [1,2,3].hasOwnProperty(2);"))
 end)
 
 it("[1,2,3].hasOwnProperty(3) returns false (out of bounds)", function()
-  assert_eq(exec_js("return [1,2,3].hasOwnProperty(3);"), false)
+  assert.are.equal(false, exec_js("return [1,2,3].hasOwnProperty(3);"))
 end)
 
 it("[1,2,3].hasOwnProperty('length') returns true", function()
-  assert_eq(exec_js("return [1,2,3].hasOwnProperty('length');"), true)
+  assert.are.equal(true, exec_js("return [1,2,3].hasOwnProperty('length');"))
 end)
 
 it("({}).hasOwnProperty('toString') returns false (inherited)", function()
-  assert_eq(exec_js("return ({}).hasOwnProperty('toString');"), false)
+  assert.are.equal(false, exec_js("return ({}).hasOwnProperty('toString');"))
 end)
 
 it("({a:1}).hasOwnProperty('a') returns true", function()
-  assert_eq(exec_js("return ({a:1}).hasOwnProperty('a');"), true)
+  assert.are.equal(true, exec_js("return ({a:1}).hasOwnProperty('a');"))
 end)
 
 it("({a:1}).hasOwnProperty('b') returns false", function()
-  assert_eq(exec_js("return ({a:1}).hasOwnProperty('b');"), false)
+  assert.are.equal(false, exec_js("return ({a:1}).hasOwnProperty('b');"))
 end)
 
 -- ============================================================================
@@ -880,39 +850,39 @@ end)
 -- ============================================================================
 
 it("'hello'.hasOwnProperty('length') returns true (string exotic)", function()
-  assert_eq(exec_js([[return "hello".hasOwnProperty("length");]]), true)
+  assert.are.equal(true, exec_js([[return "hello".hasOwnProperty("length");]]))
 end)
 
 it("'hello'.hasOwnProperty('0') returns true (string exotic index)", function()
-  assert_eq(exec_js([[return "hello".hasOwnProperty("0");]]), true)
+  assert.are.equal(true, exec_js([[return "hello".hasOwnProperty("0");]]))
 end)
 
 it("'hello'.hasOwnProperty('5') returns false (out of bounds)", function()
-  assert_eq(exec_js([[return "hello".hasOwnProperty("5");]]), false)
+  assert.are.equal(false, exec_js([[return "hello".hasOwnProperty("5");]]))
 end)
 
 it("'hello'.hasOwnProperty('-1') returns false", function()
-  assert_eq(exec_js([[return "hello".hasOwnProperty("-1");]]), false)
+  assert.are.equal(false, exec_js([[return "hello".hasOwnProperty("-1");]]))
 end)
 
 it("'hello'.hasOwnProperty('charAt') returns false (inherited)", function()
-  assert_eq(exec_js([[return "hello".hasOwnProperty("charAt");]]), false)
+  assert.are.equal(false, exec_js([[return "hello".hasOwnProperty("charAt");]]))
 end)
 
 it("(42).hasOwnProperty('toString') returns false (inherited)", function()
-  assert_eq(exec_js("return (42).hasOwnProperty('toString');"), false)
+  assert.are.equal(false, exec_js("return (42).hasOwnProperty('toString');"))
 end)
 
 it("''.hasOwnProperty('length') returns true", function()
-  assert_eq(exec_js([[return "".hasOwnProperty("length");]]), true)
+  assert.are.equal(true, exec_js([[return "".hasOwnProperty("length");]]))
 end)
 
 it("''.hasOwnProperty('0') returns false", function()
-  assert_eq(exec_js([[return "".hasOwnProperty("0");]]), false)
+  assert.are.equal(false, exec_js([[return "".hasOwnProperty("0");]]))
 end)
 
 it("(42).hasOwnProperty('length') returns false", function()
-  assert_eq(exec_js("return (42).hasOwnProperty('length');"), false)
+  assert.are.equal(false, exec_js("return (42).hasOwnProperty('length');"))
 end)
 
 -- ============================================================================
@@ -920,11 +890,11 @@ end)
 -- ============================================================================
 
 it("typeof Object.defineProperty is function", function()
-  assert_eq(eval_js("typeof Object.defineProperty"), "function")
+  assert.are.equal("function", eval_js("typeof Object.defineProperty"))
 end)
 
 it("typeof Object.getOwnPropertyDescriptor is function", function()
-  assert_eq(eval_js("typeof Object.getOwnPropertyDescriptor"), "function")
+  assert.are.equal("function", eval_js("typeof Object.getOwnPropertyDescriptor"))
 end)
 
 it("Object.defineProperty returns the object", function()
@@ -932,68 +902,53 @@ it("Object.defineProperty returns the object", function()
     var obj = {};
     return Object.defineProperty(obj, 'x', {value: 1}) === obj;
   ]])
-  assert_eq(result, true)
+  assert.are.equal(true, result)
 end)
 
 it("Object.defineProperty sets value", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42});
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42});
+  return obj.x;
+    ]]))
 end)
 
 it("Object.defineProperty writable false prevents assignment", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42, writable: false});
-    obj.x = 100;
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42, writable: false});
+  obj.x = 100;
+  return obj.x;
+    ]]))
 end)
 
 it("Object.defineProperty with getter", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {get: function() { return 1; }});
-    return obj.x;
-  ]]),
-    1
-  )
+  assert.are.equal(1, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {get: function() { return 1; }});
+  return obj.x;
+    ]]))
 end)
 
 it("Object.defineProperty with setter", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {set: function(v) { this._x = v; }});
-    obj.x = 42;
-    return obj._x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {set: function(v) { this._x = v; }});
+  obj.x = 42;
+  return obj._x;
+    ]]))
 end)
 
 it("Object.defineProperty with getter and setter", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {
-      get: function() { return this._x; },
-      set: function(v) { this._x = v; }
-    });
-    obj.x = 42;
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {
+    get: function() { return this._x; },
+    set: function(v) { this._x = v; }
+  });
+  obj.x = 42;
+  return obj.x;
+    ]]))
 end)
 
 -- ============================================================================
@@ -1001,23 +956,17 @@ end)
 -- ============================================================================
 
 it("Object.getOwnPropertyDescriptor returns descriptor for data property", function()
-  assert_eq(
-    exec_js([[
-    var obj = {a: 1};
-    var d = Object.getOwnPropertyDescriptor(obj, 'a');
-    return d.value;
-  ]]),
-    1
-  )
+  assert.are.equal(1, exec_js([[
+  var obj = {a: 1};
+  var d = Object.getOwnPropertyDescriptor(obj, 'a');
+  return d.value;
+    ]]))
 end)
 
 it("Object.getOwnPropertyDescriptor returns undefined for missing property", function()
-  assert_eq(
-    exec_js([[
-    return Object.getOwnPropertyDescriptor({a: 1}, 'b') === undefined;
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  return Object.getOwnPropertyDescriptor({a: 1}, 'b') === undefined;
+    ]]))
 end)
 
 it("Object.getOwnPropertyDescriptor returns descriptor for accessor property", function()
@@ -1027,7 +976,7 @@ it("Object.getOwnPropertyDescriptor returns descriptor for accessor property", f
     var d = Object.getOwnPropertyDescriptor(obj, 'x');
     return typeof d.get;
   ]])
-  assert_eq(result, "function")
+  assert.are.equal("function", result)
 end)
 
 it("Object.getOwnPropertyDescriptor returns writable/enumerable/configurable for data", function()
@@ -1037,7 +986,7 @@ it("Object.getOwnPropertyDescriptor returns writable/enumerable/configurable for
     var d = Object.getOwnPropertyDescriptor(obj, 'x');
     return d.value + ',' + d.writable + ',' + d.enumerable + ',' + d.configurable;
   ]])
-  assert_eq(result, "42,false,true,true")
+  assert.are.equal("42,false,true,true", result)
 end)
 
 -- ============================================================================
@@ -1086,25 +1035,19 @@ it("defineProperty throws TypeError for accessor+data (get+set+value+writable)",
 end)
 
 it("defineProperty accepts data-only descriptor", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42, writable: true});
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42, writable: true});
+  return obj.x;
+    ]]))
 end)
 
 it("defineProperty accepts accessor-only descriptor", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {get: function() { return 99; }});
-    return obj.x;
-  ]]),
-    99
-  )
+  assert.are.equal(99, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {get: function() { return 99; }});
+  return obj.x;
+    ]]))
 end)
 
 -- ============================================================================
@@ -1118,9 +1061,9 @@ it("Object.keys includes accessor descriptor property", function()
     Object.defineProperty(obj, 'y', {get: function() { return 2; }, enumerable: true});
     return Object.keys(obj);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], "x")
-  assert_eq(arr[2], "y")
+  assert.are.equal(2, arr.length)
+  assert.are.equal("x", arr[1])
+  assert.are.equal("y", arr[2])
 end)
 
 it("Object.values includes accessor descriptor values", function()
@@ -1129,8 +1072,8 @@ it("Object.values includes accessor descriptor values", function()
     Object.defineProperty(obj, 'x', {get: function() { return 42; }, enumerable: true});
     return Object.values(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 42)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(42, arr[1])
 end)
 
 it("Object.entries includes accessor descriptor key-value pairs", function()
@@ -1139,9 +1082,9 @@ it("Object.entries includes accessor descriptor key-value pairs", function()
     Object.defineProperty(obj, 'x', {get: function() { return 10; }, enumerable: true});
     return Object.entries(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1][1], "x")
-  assert_eq(arr[1][2], 10)
+  assert.are.equal(1, arr.length)
+  assert.are.equal("x", arr[1][1])
+  assert.are.equal(10, arr[1][2])
 end)
 
 it("Object.keys includes non-writable data descriptor property", function()
@@ -1150,8 +1093,8 @@ it("Object.keys includes non-writable data descriptor property", function()
     Object.defineProperty(obj, 'x', {value: 1, writable: false, enumerable: true, configurable: true});
     return Object.keys(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "x")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("x", arr[1])
 end)
 
 it("Object.keys includes writable data descriptor property", function()
@@ -1160,8 +1103,8 @@ it("Object.keys includes writable data descriptor property", function()
     Object.defineProperty(obj, 'x', {value: 1, writable: true, enumerable: true, configurable: true});
     return Object.keys(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "x")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("x", arr[1])
 end)
 
 it("Object.keys includes mix of plain and descriptor properties", function()
@@ -1170,9 +1113,9 @@ it("Object.keys includes mix of plain and descriptor properties", function()
     Object.defineProperty(obj, 'b', {get: function() { return 2; }, enumerable: true});
     return Object.keys(obj);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], "a")
-  assert_eq(arr[2], "b")
+  assert.are.equal(2, arr.length)
+  assert.are.equal("a", arr[1])
+  assert.are.equal("b", arr[2])
 end)
 
 it("Object.getOwnPropertyNames includes non-enumerable descriptor property", function()
@@ -1181,8 +1124,8 @@ it("Object.getOwnPropertyNames includes non-enumerable descriptor property", fun
     Object.defineProperty(obj, 'hidden', {value: 1, enumerable: false, configurable: true});
     return Object.getOwnPropertyNames(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "hidden")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("hidden", arr[1])
 end)
 
 -- ============================================================================
@@ -1196,8 +1139,8 @@ it("Object.keys skips non-enumerable data descriptor", function()
     Object.defineProperty(obj, 'y', {value: 2, enumerable: true, configurable: true});
     return Object.keys(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "y")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("y", arr[1])
 end)
 
 it("Object.keys skips non-enumerable accessor descriptor", function()
@@ -1207,8 +1150,8 @@ it("Object.keys skips non-enumerable accessor descriptor", function()
     Object.defineProperty(obj, 'y', {value: 2, enumerable: true, configurable: true});
     return Object.keys(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], "y")
+  assert.are.equal(1, arr.length)
+  assert.are.equal("y", arr[1])
 end)
 
 it("Object.values skips non-enumerable descriptor property", function()
@@ -1218,8 +1161,8 @@ it("Object.values skips non-enumerable descriptor property", function()
     Object.defineProperty(obj, 'shown', {value: 42, enumerable: true, configurable: true});
     return Object.values(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1], 42)
+  assert.are.equal(1, arr.length)
+  assert.are.equal(42, arr[1])
 end)
 
 it("Object.entries skips non-enumerable descriptor property", function()
@@ -1229,9 +1172,9 @@ it("Object.entries skips non-enumerable descriptor property", function()
     Object.defineProperty(obj, 'shown', {value: 42, enumerable: true, configurable: true});
     return Object.entries(obj);
   ]])
-  assert_eq(arr.length, 1)
-  assert_eq(arr[1][1], "shown")
-  assert_eq(arr[1][2], 42)
+  assert.are.equal(1, arr.length)
+  assert.are.equal("shown", arr[1][1])
+  assert.are.equal(42, arr[1][2])
 end)
 
 it("Object.getOwnPropertyNames includes both enumerable and non-enumerable", function()
@@ -1241,9 +1184,9 @@ it("Object.getOwnPropertyNames includes both enumerable and non-enumerable", fun
     Object.defineProperty(obj, 'b', {value: 2, enumerable: true, configurable: true});
     return Object.getOwnPropertyNames(obj);
   ]])
-  assert_eq(arr.length, 2)
-  assert_eq(arr[1], "a")
-  assert_eq(arr[2], "b")
+  assert.are.equal(2, arr.length)
+  assert.are.equal("a", arr[1])
+  assert.are.equal("b", arr[2])
 end)
 
 -- ============================================================================
@@ -1321,27 +1264,21 @@ it("redefine non-configurable accessor with different getter throws TypeError", 
 end)
 
 it("redefine configurable property succeeds", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 1, configurable: true});
-    Object.defineProperty(obj, 'x', {value: 2, configurable: true});
-    return obj.x;
-  ]]),
-    2
-  )
+  assert.are.equal(2, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 1, configurable: true});
+  Object.defineProperty(obj, 'x', {value: 2, configurable: true});
+  return obj.x;
+    ]]))
 end)
 
 it("redefine non-configurable with same value is no-op", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42, writable: false, configurable: false});
-    Object.defineProperty(obj, 'x', {value: 42});
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42, writable: false, configurable: false});
+  Object.defineProperty(obj, 'x', {value: 42});
+  return obj.x;
+    ]]))
 end)
 
 it("redefine non-configurable accessor preserving getter/setter is ok", function()
@@ -1352,7 +1289,7 @@ it("redefine non-configurable accessor preserving getter/setter is ok", function
     Object.defineProperty(obj, 'x', {get: getter});
     return obj.x;
   ]])
-  assert_eq(fn, 1)
+  assert.are.equal(1, fn)
 end)
 
 -- ============================================================================
@@ -1366,53 +1303,41 @@ it("delete configurable descriptor property returns true and removes", function(
     var r = delete obj.x;
     return r + ',' + (obj.x === undefined);
   ]])
-  assert_eq(result, "true,true")
+  assert.are.equal("true,true", result)
 end)
 
 it("delete non-configurable descriptor property returns false", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 1, configurable: false});
-    var r = delete obj.x;
-    return r + ',' + obj.x;
-  ]]),
-    "false,1"
-  )
+  assert.are.equal("false,1", exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 1, configurable: false});
+  var r = delete obj.x;
+  return r + ',' + obj.x;
+    ]]))
 end)
 
 it("delete non-configurable accessor property returns false", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {get: function() { return 99; }, configurable: false});
-    var r = delete obj.x;
-    return r + ',' + obj.x;
-  ]]),
-    "false,99"
-  )
+  assert.are.equal("false,99", exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {get: function() { return 99; }, configurable: false});
+  var r = delete obj.x;
+  return r + ',' + obj.x;
+    ]]))
 end)
 
 it("delete configurable accessor property returns true", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {get: function() { return 99; }, configurable: true});
-    var r = delete obj.x;
-    return r;
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {get: function() { return 99; }, configurable: true});
+  var r = delete obj.x;
+  return r;
+    ]]))
 end)
 
 it("delete plain property returns true", function()
-  assert_eq(
-    exec_js([[
-    var obj = {x: 1};
-    return delete obj.x;
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {x: 1};
+  return delete obj.x;
+    ]]))
 end)
 
 -- ============================================================================
@@ -1420,69 +1345,51 @@ end)
 -- ============================================================================
 
 it("hasOwnProperty returns true for data descriptor property", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42});
-    return obj.hasOwnProperty('x');
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42});
+  return obj.hasOwnProperty('x');
+    ]]))
 end)
 
 it("hasOwnProperty returns true for accessor descriptor property", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {get: function() { return 1; }});
-    return obj.hasOwnProperty('x');
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {get: function() { return 1; }});
+  return obj.hasOwnProperty('x');
+    ]]))
 end)
 
 it("hasOwnProperty returns true for writable data descriptor", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42, writable: true, configurable: true});
-    return obj.hasOwnProperty('x');
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42, writable: true, configurable: true});
+  return obj.hasOwnProperty('x');
+    ]]))
 end)
 
 it("hasOwnProperty returns false for missing descriptor property", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42});
-    return obj.hasOwnProperty('y');
-  ]]),
-    false
-  )
+  assert.are.equal(false, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42});
+  return obj.hasOwnProperty('y');
+    ]]))
 end)
 
 it("hasOwnProperty still works for plain properties", function()
-  assert_eq(
-    exec_js([[
-    var obj = {a: 1};
-    return obj.hasOwnProperty('a');
-  ]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[
+  var obj = {a: 1};
+  return obj.hasOwnProperty('a');
+    ]]))
 end)
 
 it("hasOwnProperty returns false after delete of configurable descriptor", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42, configurable: true});
-    delete obj.x;
-    return obj.hasOwnProperty('x');
-  ]]),
-    false
-  )
+  assert.are.equal(false, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42, configurable: true});
+  delete obj.x;
+  return obj.hasOwnProperty('x');
+    ]]))
 end)
 
 -- ============================================================================
@@ -1490,27 +1397,21 @@ end)
 -- ============================================================================
 
 it("writable data descriptor allows assignment", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 1, writable: true, configurable: true});
-    obj.x = 42;
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 1, writable: true, configurable: true});
+  obj.x = 42;
+  return obj.x;
+    ]]))
 end)
 
 it("non-writable data descriptor prevents assignment", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {value: 42, writable: false});
-    obj.x = 100;
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {value: 42, writable: false});
+  obj.x = 100;
+  return obj.x;
+    ]]))
 end)
 
 it("writable data descriptor getOwnPropertyDescriptor reflects writes", function()
@@ -1521,7 +1422,7 @@ it("writable data descriptor getOwnPropertyDescriptor reflects writes", function
     var d = Object.getOwnPropertyDescriptor(obj, 'x');
     return d.value;
   ]])
-  assert_eq(result, 99)
+  assert.are.equal(99, result)
 end)
 
 -- ============================================================================
@@ -1529,19 +1430,16 @@ end)
 -- ============================================================================
 
 it("accessor descriptor setter updates backing field", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {
-      get: function() { return this._x; },
-      set: function(v) { this._x = v; },
-      configurable: true
-    });
-    obj.x = 42;
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {
+    get: function() { return this._x; },
+    set: function(v) { this._x = v; },
+    configurable: true
+  });
+  obj.x = 42;
+  return obj.x;
+    ]]))
 end)
 
 -- ============================================================================
@@ -1549,22 +1447,19 @@ end)
 -- ============================================================================
 
 it("redefine accessor descriptor adding setter preserves getter", function()
-  assert_eq(
-    exec_js([[
-    var obj = {};
-    Object.defineProperty(obj, 'x', {
-      get: function() { return this._v; },
-      configurable: true
-    });
-    Object.defineProperty(obj, 'x', {
-      set: function(v) { this._v = v; },
-      configurable: true
-    });
-    obj.x = 42;
-    return obj.x;
-  ]]),
-    42
-  )
+  assert.are.equal(42, exec_js([[
+  var obj = {};
+  Object.defineProperty(obj, 'x', {
+    get: function() { return this._v; },
+    configurable: true
+  });
+  Object.defineProperty(obj, 'x', {
+    set: function(v) { this._v = v; },
+    configurable: true
+  });
+  obj.x = 42;
+  return obj.x;
+    ]]))
 end)
 
 -- ============================================================================
@@ -1613,7 +1508,7 @@ it("delete array.length does not remove length", function()
     delete a.length;
     return a.length;
   ]])
-  assert_eq(result, 3)
+  assert.are.equal(3, result)
 end)
 
 it("delete string.length returns false", function()
@@ -1658,5 +1553,5 @@ it("Object.defineProperty on preventExtensions modifying existing property succe
     Object.defineProperty(o, "x", {value: 42});
     return o.x;
   ]])
-  assert_eq(result, 42)
+  assert.are.equal(42, result)
 end)

@@ -9,22 +9,22 @@ local transpile_ok, expr_code, run_js = H.transpile_ok, H.expr_code, H.run_js
 
 it("this in method body emits _ljs_arrow_this", function()
   local code = expr_code("this")
-  assert_eq(code, "local _ = _ljs_arrow_this")
+  assert.are.equal("local _ = _ljs_arrow_this", code)
 end)
 
 it("method call routes through _ljs_call_member", function()
   local code = expr_code("obj.m(a)")
-  assert_eq(code, '_ljs_call_member(obj, "m", a)')
+  assert.are.equal('_ljs_call_member(obj, "m", a)', code)
 end)
 
 it("direct call routes through _ljs_call", function()
   local code = expr_code("f(a)")
-  assert_eq(code, "_ljs_call(f, a)")
+  assert.are.equal("_ljs_call(f, a)", code)
 end)
 
 it("computed member call routes through _ljs_call_member", function()
   local code = expr_code("obj[k](a)")
-  assert_eq(code, "_ljs_call_member(obj, _ljs_index(k), a)")
+  assert.are.equal("_ljs_call_member(obj, _ljs_index(k), a)", code)
 end)
 
 it("method shorthand gets _ljs_this param", function()
@@ -74,7 +74,7 @@ it("method call binds this to object", function()
     };
     console.log(obj.greet());
   ]])
-  assert_eq(output:gsub("%s+", ""), "hello")
+  assert.are.equal("hello", output:gsub("%s+", ""))
 end)
 
 it("this in method with params", function()
@@ -85,7 +85,7 @@ it("this in method with params", function()
     };
     console.log(obj.add(5));
   ]])
-  assert_eq(output:gsub("%s+", ""), "15")
+  assert.are.equal("15", output:gsub("%s+", ""))
 end)
 
 it("direct call this is global object (sloppy mode)", function()
@@ -94,7 +94,7 @@ it("direct call this is global object (sloppy mode)", function()
     let t = getThis();
     console.log(t === undefined);
   ]])
-  assert_eq(output:gsub("%s+", ""), "false")
+  assert.are.equal("false", output:gsub("%s+", ""))
 end)
 
 it("arrow function captures lexical this", function()
@@ -108,7 +108,7 @@ it("arrow function captures lexical this", function()
     };
     console.log(obj.getArrow());
   ]])
-  assert_eq(output:gsub("%s+", ""), "captured")
+  assert.are.equal("captured", output:gsub("%s+", ""))
 end)
 
 it("chained method calls bind this correctly", function()
@@ -119,7 +119,7 @@ it("chained method calls bind this correctly", function()
     };
     console.log(obj.double());
   ]])
-  assert_eq(output:gsub("%s+", ""), "10")
+  assert.are.equal("10", output:gsub("%s+", ""))
 end)
 
 it("dynamic method addition works", function()
@@ -128,7 +128,7 @@ it("dynamic method addition works", function()
     obj.getX = function() { return this.x; };
     console.log(obj.getX());
   ]])
-  assert_eq(output:gsub("%s+", ""), "42")
+  assert.are.equal("42", output:gsub("%s+", ""))
 end)
 
 it("typeof this in method returns object", function()
@@ -138,14 +138,14 @@ it("typeof this in method returns object", function()
     };
     console.log(obj.check());
   ]])
-  assert_eq(output:gsub("%s+", ""), "object")
+  assert.are.equal("object", output:gsub("%s+", ""))
 end)
 
 it("typeof this at global scope returns object", function()
   local output = run_js([[
     console.log(typeof this);
   ]])
-  assert_eq(output:gsub("%s+", ""), "object")
+  assert.are.equal("object", output:gsub("%s+", ""))
 end)
 
 it("this in nested object method binds to inner object", function()
@@ -158,7 +158,7 @@ it("this in nested object method binds to inner object", function()
     };
     console.log(obj.inner.get());
   ]])
-  assert_eq(output:gsub("%s+", ""), "99")
+  assert.are.equal("99", output:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -194,7 +194,7 @@ end)
 it("nested regular function does not propagate this to outer", function()
   local code = transpile_ok("function f() { function g() { this.y = 1; } return g; }")
   local _, n_bind = code:gsub("_ljs_arrow_this = _ljs_bind_this", "")
-  assert_eq(n_bind, 1)
+  assert.are.equal(1, n_bind)
 end)
 
 it("super in constructor still emits _ljs_arrow_this", function()

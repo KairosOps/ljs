@@ -261,9 +261,9 @@ it('parse for ("hello".length;;) {} (in for init)', function()
   local ast = parser.parse('for ("hello".length;;) {}')
   assert(ast, "expected parse to succeed")
   local f = ast.body[1]
-  assert_eq(f.type, "ForStatement")
-  assert_eq(f.init.type, "ExpressionStatement")
-  assert_eq(f.init.expression.type, "MemberExpression")
+  assert.are.equal("ForStatement", f.type)
+  assert.are.equal("ExpressionStatement", f.init.type)
+  assert.are.equal("MemberExpression", f.init.expression.type)
 end)
 
 -- ============================================================================

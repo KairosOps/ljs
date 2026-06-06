@@ -14,35 +14,35 @@ local eval_js, exec_js, transpile_js = R.eval_js, R.exec_js, R.transpile_js
 -- ============================================================================
 
 it("parse number: 123.456", function()
-  assert_eq(exec_js("return JSON.parse('123.456');"), 123.456)
+  assert.are.equal(123.456, exec_js("return JSON.parse('123.456');"))
 end)
 
 it("parse number: -123", function()
-  assert_eq(exec_js("return JSON.parse('-123');"), -123)
+  assert.are.equal(-123, exec_js("return JSON.parse('-123');"))
 end)
 
 it("parse number: -567.765", function()
-  assert_eq(exec_js("return JSON.parse('-567.765');"), -567.765)
+  assert.are.equal(-567.765, exec_js("return JSON.parse('-567.765');"))
 end)
 
 it("parse number: 0", function()
-  assert_eq(exec_js("return JSON.parse('0');"), 0)
+  assert.are.equal(0, exec_js("return JSON.parse('0');"))
 end)
 
 it("parse number: 12.3", function()
-  assert_eq(exec_js("return JSON.parse('12.3');"), 12.3)
+  assert.are.equal(12.3, exec_js("return JSON.parse('12.3');"))
 end)
 
 it("parse number: scientific notation 13e2", function()
-  assert_eq(exec_js("return JSON.parse('13e2');"), 13e2)
+  assert.are.equal(13e2, exec_js("return JSON.parse('13e2');"))
 end)
 
 it("parse number: scientific notation 13E+2", function()
-  assert_eq(exec_js("return JSON.parse('13E+2');"), 13e2)
+  assert.are.equal(13e2, exec_js("return JSON.parse('13E+2');"))
 end)
 
 it("parse number: scientific notation 13e-2", function()
-  assert_eq(exec_js("return JSON.parse('13e-2');"), 13e-2)
+  assert.are.equal(13e-2, exec_js("return JSON.parse('13e-2');"))
 end)
 
 -- ============================================================================
@@ -50,15 +50,15 @@ end)
 -- ============================================================================
 
 it("parse literal: true", function()
-  assert_eq(exec_js("return JSON.parse('true');"), true)
+  assert.are.equal(true, exec_js("return JSON.parse('true');"))
 end)
 
 it("parse literal: false", function()
-  assert_eq(exec_js("return JSON.parse('false');"), false)
+  assert.are.equal(false, exec_js("return JSON.parse('false');"))
 end)
 
 it("parse literal: null → JSON.null", function()
-  assert_eq(exec_js("return JSON.parse('null') === JSON['null'];"), true)
+  assert.are.equal(true, exec_js("return JSON.parse('null') === JSON['null'];"))
 end)
 
 -- ============================================================================
@@ -66,15 +66,15 @@ end)
 -- ============================================================================
 
 it("stringify true", function()
-  assert_eq(exec_js("return JSON.stringify(true);"), "true")
+  assert.are.equal("true", exec_js("return JSON.stringify(true);"))
 end)
 
 it("stringify false", function()
-  assert_eq(exec_js("return JSON.stringify(false);"), "false")
+  assert.are.equal("false", exec_js("return JSON.stringify(false);"))
 end)
 
 it("stringify null", function()
-  assert_eq(exec_js("return JSON.stringify(null);"), "null")
+  assert.are.equal("null", exec_js("return JSON.stringify(null);"))
 end)
 
 -- ============================================================================
@@ -82,15 +82,15 @@ end)
 -- ============================================================================
 
 it("string round-trip: empty string", function()
-  assert_eq(exec_js("return JSON.stringify(JSON.parse('\"\"'));"), '""')
+  assert.are.equal('""', exec_js("return JSON.stringify(JSON.parse('\"\"'));"))
 end)
 
 it("string round-trip: backslash", function()
-  assert_eq(exec_js([[return JSON.stringify(JSON.parse('"\\\\"'));]]), [["\\"]])
+  assert.are.equal([["\\"]], exec_js([[return JSON.stringify(JSON.parse('"\\\\"'));]]))
 end)
 
 it("string round-trip: Hello world", function()
-  assert_eq(exec_js([[return JSON.stringify(JSON.parse('"Hello world"'));]]), '"Hello world"')
+  assert.are.equal('"Hello world"', exec_js([[return JSON.stringify(JSON.parse('"Hello world"'));]]))
 end)
 
 -- ============================================================================
@@ -98,10 +98,7 @@ end)
 -- ============================================================================
 
 it("parse unicode: Japanese", function()
-  assert_eq(
-    exec_js([[return JSON.parse('"\\u3053\\u3093\\u306b\\u3061\\u306f\\u4e16\\u754c"');]]),
-    "こんにちは世界"
-  )
+  assert.are.equal("こんにちは世界", exec_js([[return JSON.parse('"\\u3053\\u3093\\u306b\\u3061\\u306f\\u4e16\\u754c"');]]))
 end)
 
 -- ============================================================================
@@ -109,19 +106,19 @@ end)
 -- ============================================================================
 
 it("parse escape: unicode smiley ☺", function()
-  assert_eq(exec_js([[return JSON.parse('"\\u263a"');]]), "☺")
+  assert.are.equal("☺", exec_js([[return JSON.parse('"\\u263a"');]]))
 end)
 
 it("parse escape: surrogate pair 😂", function()
-  assert_eq(exec_js([[return JSON.parse('"\\ud83d\\ude02"');]]), "😂")
+  assert.are.equal("😂", exec_js([[return JSON.parse('"\\ud83d\\ude02"');]]))
 end)
 
 it('parse escape: \\r\\n\\t\\\\\\"', function()
-  assert_eq(exec_js([[return JSON.parse('"\\r\\n\\t\\\\\\""');]]), '\r\n\t\\"')
+  assert.are.equal('\r\n\t\\"', exec_js([[return JSON.parse('"\\r\\n\\t\\\\\\""');]]))
 end)
 
 it("parse escape: forward slash", function()
-  assert_eq(exec_js([[return JSON.parse('"\\/"');]]), "/")
+  assert.are.equal("/", exec_js([[return JSON.parse('"\\/"');]]))
 end)
 
 -- ============================================================================
@@ -129,19 +126,19 @@ end)
 -- ============================================================================
 
 it("stringify escape: quotes", function()
-  assert_eq(exec_js([[return JSON.stringify("\"x\"");]]), [["\"x\""]])
+  assert.are.equal([["\"x\""]], exec_js([[return JSON.stringify("\"x\"");]]))
 end)
 
 it("stringify escape: newline", function()
-  assert_eq(exec_js("return JSON.stringify('x\\ny');"), [["x\ny"]])
+  assert.are.equal([["x\ny"]], exec_js("return JSON.stringify('x\\ny');"))
 end)
 
 it("stringify escape: control characters", function()
-  assert_eq(exec_js([[return JSON.stringify(JSON.parse('"x\\u0000y"'))]]), [["x\u0000y"]])
+  assert.are.equal([["x\u0000y"]], exec_js([[return JSON.stringify(JSON.parse('"x\\u0000y"'))]]))
 end)
 
 it('stringify escape: \\r\\n\\t\\\\\\"', function()
-  assert_eq(exec_js("return JSON.stringify('\\r\\n\\t\\\\\\\"');"), [["\r\n\t\\\""]])
+  assert.are.equal([["\r\n\t\\\""]], exec_js("return JSON.stringify('\\r\\n\\t\\\\\\\"');"))
 end)
 
 -- ============================================================================
@@ -150,24 +147,24 @@ end)
 
 it("parse array: simple", function()
   local arr = exec_js('return JSON.parse(\'["cat","dog","owl"]\');')
-  assert_eq(arr[1], "cat")
-  assert_eq(arr[2], "dog")
-  assert_eq(arr[3], "owl")
-  assert_eq(arr.length, 3)
+  assert.are.equal("cat", arr[1])
+  assert.are.equal("dog", arr[2])
+  assert.are.equal("owl", arr[3])
+  assert.are.equal(3, arr.length)
 end)
 
 it("parse array: numbers", function()
   local arr = exec_js("return JSON.parse('[1, 2, 3, 4, 5, 6]');")
-  assert_eq(arr.length, 6)
+  assert.are.equal(6, arr.length)
   for i = 1, 6 do
-    assert_eq(arr[i], i)
+    assert.are.equal(i, arr[i])
   end
 end)
 
 it("parse array: mixed", function()
   local arr = exec_js([[return JSON.parse('[1, 2, 3, "hello"]');]])
-  assert_eq(arr.length, 4)
-  assert_eq(arr[4], "hello")
+  assert.are.equal(4, arr.length)
+  assert.are.equal("hello", arr[4])
 end)
 
 -- ============================================================================
@@ -176,18 +173,18 @@ end)
 
 it("parse object: simple", function()
   local obj = exec_js([[return JSON.parse('{ "name": "test", "id": 231 }');]])
-  assert_eq(obj.name, "test")
-  assert_eq(obj.id, 231)
+  assert.are.equal("test", obj.name)
+  assert.are.equal(231, obj.id)
 end)
 
 it("parse object: nested", function()
   local obj = exec_js([[return JSON.parse('{"x":1,"y":2,"z":[1,2,3]}');]])
-  assert_eq(obj.x, 1)
-  assert_eq(obj.y, 2)
-  assert_eq(obj.z.length, 3)
-  assert_eq(obj.z[1], 1)
-  assert_eq(obj.z[2], 2)
-  assert_eq(obj.z[3], 3)
+  assert.are.equal(1, obj.x)
+  assert.are.equal(2, obj.y)
+  assert.are.equal(3, obj.z.length)
+  assert.are.equal(1, obj.z[1])
+  assert.are.equal(2, obj.z[2])
+  assert.are.equal(3, obj.z[3])
 end)
 
 -- ============================================================================
@@ -196,16 +193,16 @@ end)
 
 it("parse empty array", function()
   local arr = exec_js("return JSON.parse('[]');")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("parse empty object", function()
   local obj = exec_js("return JSON.parse('{}');")
-  assert_eq(next(obj), nil)
+  assert.are.equal(nil, next(obj))
 end)
 
 it("parse empty string", function()
-  assert_eq(exec_js([[return JSON.parse('""');]]), "")
+  assert.are.equal("", exec_js([[return JSON.parse('""');]]))
 end)
 
 -- ============================================================================
@@ -260,11 +257,11 @@ end
 -- ============================================================================
 
 it("stringify array", function()
-  assert_eq(exec_js("return JSON.stringify([1, 2, 3]);"), "[1,2,3]")
+  assert.are.equal("[1,2,3]", exec_js("return JSON.stringify([1, 2, 3]);"))
 end)
 
 it("stringify empty array", function()
-  assert_eq(exec_js("return JSON.stringify([]);"), "[]")
+  assert.are.equal("[]", exec_js("return JSON.stringify([]);"))
 end)
 
 -- ============================================================================
@@ -278,11 +275,11 @@ it("stringify object", function()
 end)
 
 it("stringify empty object", function()
-  assert_eq(exec_js("return JSON.stringify({});"), "{}")
+  assert.are.equal("{}", exec_js("return JSON.stringify({});"))
 end)
 
 it("stringify nested", function()
-  assert_eq(exec_js("return JSON.stringify({x:[1]});"), '{"x":[1]}')
+  assert.are.equal('{"x":[1]}', exec_js("return JSON.stringify({x:[1]});"))
 end)
 
 it("stringify object with numeric .length is serialized as object", function()
@@ -297,11 +294,11 @@ end)
 -- ============================================================================
 
 it("stringify number: 123.456", function()
-  assert_eq(exec_js("return JSON.stringify(123.456);"), "123.456")
+  assert.are.equal("123.456", exec_js("return JSON.stringify(123.456);"))
 end)
 
 it("stringify number: 0", function()
-  assert_eq(exec_js("return JSON.stringify(0);"), "0")
+  assert.are.equal("0", exec_js("return JSON.stringify(0);"))
 end)
 
 -- ============================================================================
@@ -313,15 +310,15 @@ end)
 -- ============================================================================
 
 it("stringify NaN → null", function()
-  assert_eq(exec_js("return JSON.stringify(0/0);"), "null")
+  assert.are.equal("null", exec_js("return JSON.stringify(0/0);"))
 end)
 
 it("stringify Infinity → null", function()
-  assert_eq(exec_js("return JSON.stringify(1/0);"), "null")
+  assert.are.equal("null", exec_js("return JSON.stringify(1/0);"))
 end)
 
 it("stringify -Infinity → null", function()
-  assert_eq(exec_js("return JSON.stringify(-1/0);"), "null")
+  assert.are.equal("null", exec_js("return JSON.stringify(-1/0);"))
 end)
 
 -- ============================================================================
@@ -329,11 +326,11 @@ end)
 -- ============================================================================
 
 it("round-trip array", function()
-  assert_eq(exec_js("return JSON.stringify(JSON.parse('[10,20]'));"), "[10,20]")
+  assert.are.equal("[10,20]", exec_js("return JSON.stringify(JSON.parse('[10,20]'));"))
 end)
 
 it("round-trip object", function()
-  assert_eq(exec_js([[return JSON.stringify(JSON.parse('{"k":"v"}'));]]), '{"k":"v"}')
+  assert.are.equal('{"k":"v"}', exec_js([[return JSON.stringify(JSON.parse('{"k":"v"}'));]]))
 end)
 
 -- ============================================================================
@@ -346,27 +343,27 @@ end)
 
 it("parse array gets .length", function()
   local arr = exec_js("return JSON.parse('[10, 20, 30]');")
-  assert_eq(arr.length, 3)
-  assert_eq(arr[1], 10)
-  assert_eq(arr[3], 30)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(10, arr[1])
+  assert.are.equal(30, arr[3])
 end)
 
 it("parse empty array gets .length = 0", function()
   local arr = exec_js("return JSON.parse('[]');")
-  assert_eq(arr.length, 0)
+  assert.are.equal(0, arr.length)
 end)
 
 it("parse nested arrays get .length", function()
   local obj = exec_js("return JSON.parse('{\"a\":[[1]]}');")
-  assert_eq(obj.a.length, 1)
-  assert_eq(obj.a[1].length, 1)
-  assert_eq(obj.a[1][1], 1)
+  assert.are.equal(1, obj.a.length)
+  assert.are.equal(1, obj.a[1].length)
+  assert.are.equal(1, obj.a[1][1])
 end)
 
 it("parse array has Array.prototype methods", function()
   local arr = exec_js([[var a = JSON.parse('[1,2]'); a.push(3); return a;]])
-  assert_eq(arr.length, 3)
-  assert_eq(arr[3], 3)
+  assert.are.equal(3, arr.length)
+  assert.are.equal(3, arr[3])
 end)
 
 -- ============================================================================
@@ -377,13 +374,13 @@ end)
 -- ============================================================================
 
 it("parse object is _ljs_object (has prototype methods)", function()
-  assert_eq(exec_js([[return JSON.parse('{"a":1}').hasOwnProperty('a');]]), true)
-  assert_eq(exec_js([[return JSON.parse('{"a":1}').hasOwnProperty('b');]]), false)
+  assert.are.equal(true, exec_js([[return JSON.parse('{"a":1}').hasOwnProperty('a');]]))
+  assert.are.equal(false, exec_js([[return JSON.parse('{"a":1}').hasOwnProperty('b');]]))
 end)
 
 it("parse nested object values are wrapped", function()
-  assert_eq(exec_js([[return JSON.parse('{"inner":{"x":42}}').inner.hasOwnProperty('x');]]), true)
-  assert_eq(exec_js([[return JSON.parse('{"inner":{"x":42}}').inner.x;]]), 42)
+  assert.are.equal(true, exec_js([[return JSON.parse('{"inner":{"x":42}}').inner.hasOwnProperty('x');]]))
+  assert.are.equal(42, exec_js([[return JSON.parse('{"inner":{"x":42}}').inner.x;]]))
 end)
 
 -- ============================================================================
@@ -395,11 +392,11 @@ end)
 -- ============================================================================
 
 it("stringify JS array literal", function()
-  assert_eq(exec_js("return JSON.stringify([10, 20, 30]);"), "[10,20,30]")
+  assert.are.equal("[10,20,30]", exec_js("return JSON.stringify([10, 20, 30]);"))
 end)
 
 it("stringify JS array with null element → null", function()
-  assert_eq(exec_js("return JSON.stringify([null]);"), "[null]")
+  assert.are.equal("[null]", exec_js("return JSON.stringify([null]);"))
 end)
 
 -- ============================================================================
@@ -414,30 +411,27 @@ end)
 -- ============================================================================
 
 it("stringify skips nil/undefined values in objects", function()
-  assert_eq(exec_js("return JSON.stringify({a: undefined});"), "{}")
+  assert.are.equal("{}", exec_js("return JSON.stringify({a: undefined});"))
 end)
 
 it("parse object with null value preserves key", function()
-  assert_eq(exec_js([[return JSON.parse('{"a":null}').hasOwnProperty('a');]]), true)
+  assert.are.equal(true, exec_js([[return JSON.parse('{"a":null}').hasOwnProperty('a');]]))
 end)
 
 it("parse object with null value round-trips", function()
-  assert_eq(exec_js([[return JSON.stringify(JSON.parse('{"a":null}'));]]), '{"a":null}')
+  assert.are.equal('{"a":null}', exec_js([[return JSON.stringify(JSON.parse('{"a":null}'));]]))
 end)
 
 it("parse array with null element round-trips", function()
-  assert_eq(exec_js("return JSON.stringify(JSON.parse('[1,null,3]'));"), "[1,null,3]")
+  assert.are.equal("[1,null,3]", exec_js("return JSON.stringify(JSON.parse('[1,null,3]'));"))
 end)
 
 it("parse nested object with null round-trips", function()
-  assert_eq(
-    exec_js([[return JSON.stringify(JSON.parse('{"a":{"b":null},"c":null}'));]]),
-    '{"a":{"b":null},"c":null}'
-  )
+  assert.are.equal('{"a":{"b":null},"c":null}', exec_js([[return JSON.stringify(JSON.parse('{"a":{"b":null},"c":null}'));]]))
 end)
 
 it("JSON.null round-trips through stringify", function()
-  assert_eq(exec_js("return JSON.stringify(JSON['null']);"), "null")
+  assert.are.equal("null", exec_js("return JSON.stringify(JSON['null']);"))
 end)
 
 -- ============================================================================
@@ -449,7 +443,7 @@ end)
 -- ============================================================================
 
 it("stringify skips function values in objects", function()
-  assert_eq(exec_js("return JSON.stringify({a: function(){}});"), "{}")
+  assert.are.equal("{}", exec_js("return JSON.stringify({a: function(){}});"))
 end)
 
 -- ============================================================================

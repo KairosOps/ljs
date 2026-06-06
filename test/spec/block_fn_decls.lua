@@ -13,7 +13,7 @@ it("sloppy: fn decl in if block is accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in if(false) block — typeof is undefined outside", function()
@@ -26,7 +26,7 @@ it("sloppy: fn decl in if(false) block — typeof is undefined outside", functio
     }
     console.log(outer());
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("sloppy: fn decl in for loop body — accessible outside", function()
@@ -39,7 +39,7 @@ it("sloppy: fn decl in for loop body — accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in while loop — accessible outside", function()
@@ -54,7 +54,7 @@ it("sloppy: fn decl in while loop — accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in switch case — accessible outside", function()
@@ -68,7 +68,7 @@ it("sloppy: fn decl in switch case — accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in try block — accessible outside", function()
@@ -79,7 +79,7 @@ it("sloppy: fn decl in try block — accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in catch block — accessible outside", function()
@@ -90,7 +90,7 @@ it("sloppy: fn decl in catch block — accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in labeled block — accessible outside", function()
@@ -101,7 +101,7 @@ it("sloppy: fn decl in labeled block — accessible outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("strict: fn decl in if block — typeof undefined outside", function()
@@ -115,7 +115,7 @@ it("strict: fn decl in if block — typeof undefined outside", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("strict: fn decl in if block — accessible inside the block", function()
@@ -131,7 +131,7 @@ it("strict: fn decl in if block — accessible inside the block", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: same fn name in different blocks — last wins", function()
@@ -143,7 +143,7 @@ it("sloppy: same fn name in different blocks — last wins", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "2\n")
+  assert.are.equal("2\n", out)
 end)
 
 it("sloppy: var + block fn decl of same name", function()
@@ -155,7 +155,7 @@ it("sloppy: var + block fn decl of same name", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)
 
 it("sloppy: fn decl in nested blocks — accessible at function level", function()
@@ -170,5 +170,5 @@ it("sloppy: fn decl in nested blocks — accessible at function level", function
     }
     console.log(outer());
   ]])
-  assert_eq(out, "function\n")
+  assert.are.equal("function\n", out)
 end)

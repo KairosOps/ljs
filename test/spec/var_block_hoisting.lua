@@ -9,7 +9,7 @@ it("var in block is function-scoped (#705)", function()
     function f() { { var x = 1; } return x; }
     console.log(f());
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("var in nested block is function-scoped (#705)", function()
@@ -17,7 +17,7 @@ it("var in nested block is function-scoped (#705)", function()
     function f() { { { var x = 42; } } return x; }
     console.log(f());
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("var in block without initializer is undefined (#705)", function()
@@ -25,7 +25,7 @@ it("var in block without initializer is undefined (#705)", function()
     function f() { { var x; } return x; }
     console.log(f());
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("var in if-block is function-scoped (#705)", function()
@@ -36,7 +36,7 @@ it("var in if-block is function-scoped (#705)", function()
     }
     console.log(f());
   ]])
-  assert_eq(out, "yes\n")
+  assert.are.equal("yes\n", out)
 end)
 
 it("var in while-loop body is function-scoped (#705)", function()
@@ -48,7 +48,7 @@ it("var in while-loop body is function-scoped (#705)", function()
     }
     console.log(f());
   ]])
-  assert_eq(out, "loop\n")
+  assert.are.equal("loop\n", out)
 end)
 
 it("var in block at global scope is accessible (#705)", function()
@@ -56,7 +56,7 @@ it("var in block at global scope is accessible (#705)", function()
     { var x = 99; }
     console.log(x);
   ]])
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("var re-declaration in block merges with function-level var (#705)", function()
@@ -68,7 +68,7 @@ it("var re-declaration in block merges with function-level var (#705)", function
     }
     console.log(f());
   ]])
-  assert_eq(out, "2\n")
+  assert.are.equal("2\n", out)
 end)
 
 it("var in block coexists with let in same block (#705)", function()
@@ -79,7 +79,7 @@ it("var in block coexists with let in same block (#705)", function()
     }
     console.log(f());
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("var in for-loop body block is function-scoped (#705)", function()
@@ -90,7 +90,7 @@ it("var in for-loop body block is function-scoped (#705)", function()
     }
     console.log(f());
   ]])
-  assert_eq(out, "0\n")
+  assert.are.equal("0\n", out)
 end)
 
 it("var in switch case is function-scoped (#705)", function()
@@ -104,7 +104,7 @@ it("var in switch case is function-scoped (#705)", function()
     }
     console.log(f(1));
   ]])
-  assert_eq(out, "one\n")
+  assert.are.equal("one\n", out)
 end)
 
 it("var in try block is function-scoped (#705)", function()
@@ -115,7 +115,7 @@ it("var in try block is function-scoped (#705)", function()
     }
     console.log(f());
   ]])
-  assert_eq(out, "tried\n")
+  assert.are.equal("tried\n", out)
 end)
 
 it("var in catch block is function-scoped (#705)", function()
@@ -126,7 +126,7 @@ it("var in catch block is function-scoped (#705)", function()
     }
     console.log(f());
   ]])
-  assert_eq(out, "caught\n")
+  assert.are.equal("caught\n", out)
 end)
 
 it("for-of var at function top level is function-scoped (#730)", function()
@@ -134,7 +134,7 @@ it("for-of var at function top level is function-scoped (#730)", function()
     function f() { for (var x of [10, 20]) {} return x; }
     console.log(f());
   ]])
-  assert_eq(out, "20\n")
+  assert.are.equal("20\n", out)
 end)
 
 it("for-in var at function top level is function-scoped (#730)", function()
@@ -142,7 +142,7 @@ it("for-in var at function top level is function-scoped (#730)", function()
     function f() { for (var x in {a:1}) {} return x; }
     console.log(f());
   ]])
-  assert_eq(out, "a\n")
+  assert.are.equal("a\n", out)
 end)
 
 it("for-of var inside block is function-scoped (#730)", function()
@@ -150,7 +150,7 @@ it("for-of var inside block is function-scoped (#730)", function()
     function f() { { for (var x of [5]) {} } return x; }
     console.log(f());
   ]])
-  assert_eq(out, "5\n")
+  assert.are.equal("5\n", out)
 end)
 
 it("for-in var inside block is function-scoped (#730)", function()
@@ -158,7 +158,7 @@ it("for-in var inside block is function-scoped (#730)", function()
     function f() { { for (var x in {a:0}) {} } return x; }
     console.log(f());
   ]])
-  assert_eq(out, "a\n")
+  assert.are.equal("a\n", out)
 end)
 
 it("for-of destructuring var inside block is function-scoped (#730)", function()
@@ -166,5 +166,5 @@ it("for-of destructuring var inside block is function-scoped (#730)", function()
     function f() { { for (var [a, b] of [[1,2],[3,4]]) {} } return a; }
     console.log(f());
   ]=])
-  assert_eq(out, "3\n")
+  assert.are.equal("3\n", out)
 end)

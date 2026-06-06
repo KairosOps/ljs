@@ -134,37 +134,31 @@ end)
 -- ============================================================================
 
 it("caught non-callable error is instanceof TypeError", function()
-  assert_eq(exec_js([[try { (5)() } catch(e) { return e instanceof TypeError; }]]), true)
+  assert.are.equal(true, exec_js([[try { (5)() } catch(e) { return e instanceof TypeError; }]]))
 end)
 
 it("caught member-call-on-null error is instanceof TypeError", function()
-  assert_eq(exec_js([[try { null.foo() } catch(e) { return e instanceof TypeError; }]]), true)
+  assert.are.equal(true, exec_js([[try { null.foo() } catch(e) { return e instanceof TypeError; }]]))
 end)
 
 it("caught not-a-constructor error is instanceof TypeError", function()
-  assert_eq(
-    exec_js([[try { var x = 5; new x(); } catch(e) { return e instanceof TypeError; }]]),
-    true
-  )
+  assert.are.equal(true, exec_js([[try { var x = 5; new x(); } catch(e) { return e instanceof TypeError; }]]))
 end)
 
 it("caught error is instanceof Error", function()
-  assert_eq(exec_js([[try { (5)() } catch(e) { return e instanceof Error; }]]), true)
+  assert.are.equal(true, exec_js([[try { (5)() } catch(e) { return e instanceof Error; }]]))
 end)
 
 it("caught error is not instanceof RangeError", function()
-  assert_eq(exec_js([[try { (5)() } catch(e) { return e instanceof RangeError; }]]), false)
+  assert.are.equal(false, exec_js([[try { (5)() } catch(e) { return e instanceof RangeError; }]]))
 end)
 
 it("caught error has message property", function()
-  assert_eq(
-    exec_js([[try { (5)() } catch(e) { return e.message; }]]):find("is not a function") ~= nil,
-    true
-  )
+  assert.are.equal(true, exec_js([[try { (5)() } catch(e) { return e.message; }]]):find("is not a function") ~= nil)
 end)
 
 it("caught error has name property", function()
-  assert_eq(exec_js([[try { (5)() } catch(e) { return e.name; }]]), "TypeError")
+  assert.are.equal("TypeError", exec_js([[try { (5)() } catch(e) { return e.name; }]]))
 end)
 
 -- ============================================================================
@@ -192,7 +186,7 @@ it("new on method shorthand throws TypeError", function()
 end)
 
 it("new on regular function succeeds (#521 regression guard)", function()
-  assert_eq(exec_js([[function F() { this.x = 42; }; return (new F()).x;]]), 42)
+  assert.are.equal(42, exec_js([[function F() { this.x = 42; }; return (new F()).x;]]))
 end)
 
 it("new on bound arrow function throws TypeError", function()

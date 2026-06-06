@@ -106,21 +106,21 @@ it("for...of on string iterates characters", function()
     for (let c of "abc") { r += c; }
     console.log(r);
   ]])
-  assert_eq(out, "abc\n")
+  assert.are.equal("abc\n", out)
 end)
 
 it("for...of on multi-byte UTF-8 string iterates code points", function()
   local out = run_js(
     'let n = 0; for (let c of "caf' .. string.char(195, 169) .. '") { n++; } console.log(n);'
   )
-  assert_eq(out, "4\n")
+  assert.are.equal("4\n", out)
 end)
 
 it("for...of on emoji string iterates code points", function()
   local out = run_js(
     'let n = 0; for (let c of "' .. string.char(240, 159, 152, 128) .. '") { n++; } console.log(n);'
   )
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("for...of on mixed ASCII/multi-byte/emoji iterates code points", function()
@@ -130,7 +130,7 @@ it("for...of on mixed ASCII/multi-byte/emoji iterates code points", function()
       .. string.char(240, 159, 152, 128) -- 😀 (4-byte)
       .. 'b") { r += c + " "; } console.log(r);'
   )
-  assert_eq(out, "a " .. string.char(195, 169) .. " " .. string.char(240, 159, 152, 128) .. " b \n")
+  assert.are.equal("a " .. string.char(195, 169) .. " " .. string.char(240, 159, 152, 128) .. " b \n", out)
 end)
 
 -- ============================================================================
@@ -344,12 +344,12 @@ end)
 
 it("bare expr in if body produces valid Lua (integration)", function()
   local output = run_js("if (true) { 42; } else { 0; }")
-  assert_eq(output, "")
+  assert.are.equal("", output)
 end)
 
 it("bare expr in while body produces valid Lua (integration)", function()
   local output = run_js("let x = 0; while (x < 1) { x; x = x + 1; }")
-  assert_eq(output, "")
+  assert.are.equal("", output)
 end)
 
 -- ============================================================================
@@ -365,7 +365,7 @@ it("for...of on arguments iterates values", function()
     }
     console.log(f(1, 2, 3));
   ]])
-  assert_eq(out, "123\n")
+  assert.are.equal("123\n", out)
 end)
 
 it("arguments has length and indexed access", function()
@@ -376,7 +376,7 @@ it("arguments has length and indexed access", function()
     }
     f("a", "b");
   ]])
-  assert_eq(out, "2\na\n")
+  assert.are.equal("2\na\n", out)
 end)
 
 -- ============================================================================
@@ -391,7 +391,7 @@ it("arrow function inherits arguments from enclosing function (#356)", function(
     }
     console.log(f(42));
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("arrow function body does not emit local arguments preamble (#356)", function()
@@ -443,7 +443,7 @@ it("parameter named arguments shadows arguments object (#358)", function()
     }
     console.log(f(99));
   ]])
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)
 
 it("parameter named arguments does not emit arguments binding (#358)", function()
@@ -463,7 +463,7 @@ it("arguments in default param triggers arguments binding (#680)", function()
     function f(x = arguments[0]) { return x; }
     console.log(f(42));
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("arguments in default param: declaration precedes defaults in output (#680)", function()
@@ -483,7 +483,7 @@ it("arguments in destructuring default triggers arguments binding (#680)", funct
     function f({ x = arguments[0] }) { return x; }
     console.log(f({}));
   ]])
-  assert_eq(out, "{}\n")
+  assert.are.equal("{}\n", out)
 end)
 
 -- ============================================================================
@@ -495,7 +495,7 @@ it("arguments[0] with destructuring param contains actual arg (#684)", function(
     function f({ x }) { return arguments[0]; }
     console.log(typeof f({}));
   ]])
-  assert_eq(out, "object\n")
+  assert.are.equal("object\n", out)
 end)
 
 it("arguments.length with destructuring param (#684)", function()
@@ -503,7 +503,7 @@ it("arguments.length with destructuring param (#684)", function()
     function f({ x }) { return arguments.length; }
     console.log(f({}));
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("arguments[1] with destructuring and extra args (#684)", function()
@@ -511,7 +511,7 @@ it("arguments[1] with destructuring and extra args (#684)", function()
     function f({ x }, y) { return arguments[1]; }
     console.log(f({}, 42));
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("arguments default value sees correct arg with destructuring (#684)", function()
@@ -519,7 +519,7 @@ it("arguments default value sees correct arg with destructuring (#684)", functio
     function f({ x = arguments[0] }) { return x; }
     console.log(f(42));
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 -- ============================================================================
@@ -552,7 +552,7 @@ it("for-of bare array destructuring runtime (#440)", function()
     let a = 0, b = 0;
     for ([a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
   ]=])
-  assert_eq(out, "1 2\n3 4\n")
+  assert.are.equal("1 2\n3 4\n", out)
 end)
 
 it("for-of bare object destructuring runtime (#440)", function()
@@ -560,7 +560,7 @@ it("for-of bare object destructuring runtime (#440)", function()
     let x = 0, y = 0;
     for ({x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
   ]=])
-  assert_eq(out, "1 2\n3 4\n")
+  assert.are.equal("1 2\n3 4\n", out)
 end)
 
 -- ============================================================================
@@ -597,35 +597,35 @@ it("for-of let array destructuring runtime (#449)", function()
   local out = run_js([=[
     for (let [a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
   ]=])
-  assert_eq(out, "1 2\n3 4\n")
+  assert.are.equal("1 2\n3 4\n", out)
 end)
 
 it("for-of const object destructuring runtime (#449)", function()
   local out = run_js([=[
     for (const {x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
   ]=])
-  assert_eq(out, "1 2\n3 4\n")
+  assert.are.equal("1 2\n3 4\n", out)
 end)
 
 it("for-of var array destructuring runtime (#449)", function()
   local out = run_js([=[
     for (var [a, b] of [[5, 6], [7, 8]]) { console.log(a, b); }
   ]=])
-  assert_eq(out, "5 6\n7 8\n")
+  assert.are.equal("5 6\n7 8\n", out)
 end)
 
 it("for-in let object destructuring runtime (#449)", function()
   local out = run_js([=[
     for (let {length} in {ab: 1, cd: 2}) { console.log(length); }
   ]=])
-  assert_eq(out, "2\n2\n")
+  assert.are.equal("2\n2\n", out)
 end)
 
 it("for-in let array destructuring runtime (#449)", function()
   local out = run_js([=[
     for (let [a] in {x: 1}) { console.log(a); }
   ]=])
-  assert_eq(out, "x\n")
+  assert.are.equal("x\n", out)
 end)
 
 -- ============================================================================
@@ -669,7 +669,7 @@ it("for with conditional break integration (#562)", function()
       console.log(i);
     }
   ]])
-  assert_eq(out, "0\n1\n2\n3\n4\n5\n")
+  assert.are.equal("0\n1\n2\n3\n4\n5\n", out)
 end)
 
 -- ============================================================================
@@ -685,7 +685,7 @@ it("bare fn decl in if consequent is block-scoped (#701)", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("bare fn decl in if alternate is block-scoped (#701)", function()
@@ -696,7 +696,7 @@ it("bare fn decl in if alternate is block-scoped (#701)", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)
 
 it("bare fn decl in both consequent and alternate (#701)", function()
@@ -707,7 +707,7 @@ it("bare fn decl in both consequent and alternate (#701)", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("bare fn decl in if consequent does not leak hoist to outer scope (#701)", function()
@@ -728,5 +728,5 @@ it("bare fn decl in if(false) alternate is accessible (#701)", function()
     }
     console.log(outer());
   ]])
-  assert_eq(out, "99\n")
+  assert.are.equal("99\n", out)
 end)

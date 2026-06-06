@@ -64,7 +64,7 @@ it("strict function called directly returns undefined this", function()
     function f() { return this; }
     console.log(f() === undefined);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("strict method called on null returns null this", function()
@@ -73,7 +73,7 @@ it("strict method called on null returns null this", function()
     function f() { return this; }
     console.log(f.call(null) === null);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("sloppy function called directly returns global this", function()
@@ -81,7 +81,7 @@ it("sloppy function called directly returns global this", function()
     function f() { return this; }
     console.log(f() === undefined);
   ]])
-  assert_eq(out, "false\n")
+  assert.are.equal("false\n", out)
 end)
 
 it("strict nested function this is undefined", function()
@@ -93,7 +93,7 @@ it("strict nested function this is undefined", function()
     }
     console.log(outer() === undefined);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 it("strict function with own directive this is undefined", function()
@@ -104,7 +104,7 @@ it("strict function with own directive this is undefined", function()
     }
     console.log(f() === undefined);
   ]])
-  assert_eq(out, "true\n")
+  assert.are.equal("true\n", out)
 end)
 
 -- ============================================================================
@@ -153,17 +153,17 @@ end)
 
 it("sloppy mode assignment to undeclared creates global", function()
   local out = run_js("sloppyTestVar = 42; console.log(sloppyTestVar);")
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("strict mode assignment to declared var is fine", function()
   local out = run_js('"use strict"; let x = 1; console.log(x);')
-  assert_eq(out, "1\n")
+  assert.are.equal("1\n", out)
 end)
 
 it("strict mode assignment to declared var in function is fine", function()
   local out = run_js('"use strict"; function f() { let y = 2; console.log(y); } f();')
-  assert_eq(out, "2\n")
+  assert.are.equal("2\n", out)
 end)
 
 -- #719: var redeclaration with function declaration in strict mode
@@ -188,7 +188,7 @@ end)
 
 it("sloppy mode function then var with init with same name is OK", function()
   local out = run_js("function x() {} var x = 1; console.log(typeof x);")
-  assert_eq(out, "number\n")
+  assert.are.equal("number\n", out)
 end)
 
 it("strict mode let then function with same name is SyntaxError", function()
@@ -220,7 +220,7 @@ end)
 
 it("strict mode separate var and function names are OK", function()
   local out = run_js('"use strict"; var a; function b() {} console.log(typeof a, typeof b);')
-  assert_eq(out, "undefined function\n")
+  assert.are.equal("undefined function\n", out)
 end)
 
 -- #720: function declarations in blocks are block-scoped in strict mode
@@ -233,7 +233,7 @@ it("strict mode: function in if block is block-scoped", function()
     }
     console.log(typeof f);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("strict mode: function in if without braces is block-scoped", function()
@@ -242,7 +242,7 @@ it("strict mode: function in if without braces is block-scoped", function()
     if (true) function f() { return 1; }
     console.log(typeof f);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("strict mode: function in for loop body is block-scoped", function()
@@ -253,7 +253,7 @@ it("strict mode: function in for loop body is block-scoped", function()
     }
     console.log(typeof f);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("strict mode: function accessible inside block where declared", function()
@@ -264,7 +264,7 @@ it("strict mode: function accessible inside block where declared", function()
       console.log(f());
     }
   ]])
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("strict mode: function in while body is block-scoped", function()
@@ -275,7 +275,7 @@ it("strict mode: function in while body is block-scoped", function()
     }
     console.log(typeof f);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 it("strict mode: function in else block is block-scoped", function()
@@ -286,7 +286,7 @@ it("strict mode: function in else block is block-scoped", function()
     }
     console.log(typeof f);
   ]])
-  assert_eq(out, "undefined\n")
+  assert.are.equal("undefined\n", out)
 end)
 
 -- #744: for-in/for-of with undeclared target in strict mode throws ReferenceError
@@ -307,20 +307,20 @@ end)
 
 it("strict mode: for-in with declared var is fine (#744)", function()
   local out = run_js('"use strict"; var x; for (x in {a: 1}) {} console.log(typeof x);')
-  assert_eq(out, "string\n")
+  assert.are.equal("string\n", out)
 end)
 
 it("strict mode: for-of with declared let is fine (#744)", function()
   local out = run_js('"use strict"; var x; for (x of [42]) {} console.log(x);')
-  assert_eq(out, "42\n")
+  assert.are.equal("42\n", out)
 end)
 
 it("sloppy mode: for-in with undeclared target creates global (#744)", function()
   local out = run_js("for (sloppyForIn in {a: 1}) {} console.log(sloppyForIn);")
-  assert_eq(out, "a\n")
+  assert.are.equal("a\n", out)
 end)
 
 it("sloppy mode: for-of with undeclared target creates global (#744)", function()
   local out = run_js("for (sloppyForOf of [7]) {} console.log(sloppyForOf);")
-  assert_eq(out, "7\n")
+  assert.are.equal("7\n", out)
 end)

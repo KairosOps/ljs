@@ -12,15 +12,15 @@ it("NaN is defined", function()
 end)
 
 it("NaN !== NaN is true", function()
-  assert_eq(eval_js("NaN !== NaN"), true)
+  assert.are.equal(true, eval_js("NaN !== NaN"))
 end)
 
 it("NaN === NaN is false", function()
-  assert_eq(eval_js("NaN === NaN"), false)
+  assert.are.equal(false, eval_js("NaN === NaN"))
 end)
 
 it("typeof NaN is 'number'", function()
-  assert_eq(eval_js("typeof NaN"), "number")
+  assert.are.equal("number", eval_js("typeof NaN"))
 end)
 
 it("NaN + 1 is NaN", function()
@@ -34,10 +34,10 @@ it("NaN * 0 is NaN", function()
 end)
 
 it("NaN comparisons all false", function()
-  assert_eq(eval_js("NaN > 0"), false)
-  assert_eq(eval_js("NaN < 0"), false)
-  assert_eq(eval_js("NaN >= 0"), false)
-  assert_eq(eval_js("NaN <= 0"), false)
+  assert.are.equal(false, eval_js("NaN > 0"))
+  assert.are.equal(false, eval_js("NaN < 0"))
+  assert.are.equal(false, eval_js("NaN >= 0"))
+  assert.are.equal(false, eval_js("NaN <= 0"))
 end)
 
 -- ============================================================================
@@ -46,39 +46,39 @@ end)
 
 it("Infinity is defined", function()
   local val = eval_js("Infinity")
-  assert_eq(val, math.huge)
+  assert.are.equal(math.huge, val)
 end)
 
 it("typeof Infinity is 'number'", function()
-  assert_eq(eval_js("typeof Infinity"), "number")
+  assert.are.equal("number", eval_js("typeof Infinity"))
 end)
 
 it("Infinity + 1 is Infinity", function()
-  assert_eq(eval_js("Infinity + 1"), math.huge)
+  assert.are.equal(math.huge, eval_js("Infinity + 1"))
 end)
 
 it("Infinity * 2 is Infinity", function()
-  assert_eq(eval_js("Infinity * 2"), math.huge)
+  assert.are.equal(math.huge, eval_js("Infinity * 2"))
 end)
 
 it("Infinity + Infinity is Infinity", function()
-  assert_eq(eval_js("Infinity + Infinity"), math.huge)
+  assert.are.equal(math.huge, eval_js("Infinity + Infinity"))
 end)
 
 it("Infinity === Infinity is true", function()
-  assert_eq(eval_js("Infinity === Infinity"), true)
+  assert.are.equal(true, eval_js("Infinity === Infinity"))
 end)
 
 it("Infinity > large number", function()
-  assert_eq(eval_js("Infinity > 999999999999"), true)
+  assert.are.equal(true, eval_js("Infinity > 999999999999"))
 end)
 
 it("-Infinity < large negative", function()
-  assert_eq(eval_js("-Infinity < -999999999999"), true)
+  assert.are.equal(true, eval_js("-Infinity < -999999999999"))
 end)
 
 it("1 / Infinity is 0", function()
-  assert_eq(eval_js("1 / Infinity"), 0)
+  assert.are.equal(0, eval_js("1 / Infinity"))
 end)
 
 -- ============================================================================
@@ -86,23 +86,23 @@ end)
 -- ============================================================================
 
 it("-Infinity is negative infinity", function()
-  assert_eq(eval_js("-Infinity"), -math.huge)
+  assert.are.equal(-math.huge, eval_js("-Infinity"))
 end)
 
 it("typeof -Infinity is 'number'", function()
-  assert_eq(eval_js("typeof -Infinity"), "number")
+  assert.are.equal("number", eval_js("typeof -Infinity"))
 end)
 
 it("-Infinity === -Infinity is true", function()
-  assert_eq(eval_js("-Infinity === -Infinity"), true)
+  assert.are.equal(true, eval_js("-Infinity === -Infinity"))
 end)
 
 it("Infinity === -Infinity is false", function()
-  assert_eq(eval_js("Infinity === -Infinity"), false)
+  assert.are.equal(false, eval_js("Infinity === -Infinity"))
 end)
 
 it("-Infinity < large negative", function()
-  assert_eq(eval_js("-Infinity < -999999999999"), true)
+  assert.are.equal(true, eval_js("-Infinity < -999999999999"))
 end)
 
 it("Infinity - Infinity is NaN", function()
@@ -125,75 +125,75 @@ end)
 -- ============================================================================
 
 it("typeof isNaN is 'function'", function()
-  assert_eq(eval_js("typeof isNaN"), "function")
+  assert.are.equal("function", eval_js("typeof isNaN"))
 end)
 
 it("isNaN(NaN) is true", function()
-  assert_eq(eval_js("isNaN(NaN)"), true)
+  assert.are.equal(true, eval_js("isNaN(NaN)"))
 end)
 
 it("isNaN(0/0) is true", function()
-  assert_eq(eval_js("isNaN(0/0)"), true)
+  assert.are.equal(true, eval_js("isNaN(0/0)"))
 end)
 
 it("isNaN(42) is false", function()
-  assert_eq(eval_js("isNaN(42)"), false)
+  assert.are.equal(false, eval_js("isNaN(42)"))
 end)
 
 it("isNaN(0) is false", function()
-  assert_eq(eval_js("isNaN(0)"), false)
+  assert.are.equal(false, eval_js("isNaN(0)"))
 end)
 
 it("isNaN(Infinity) is false", function()
-  assert_eq(eval_js("isNaN(Infinity)"), false)
+  assert.are.equal(false, eval_js("isNaN(Infinity)"))
 end)
 
 it("isNaN(-Infinity) is false", function()
-  assert_eq(eval_js("isNaN(-Infinity)"), false)
+  assert.are.equal(false, eval_js("isNaN(-Infinity)"))
 end)
 
 it("isNaN('hello') is true (coerces to NaN)", function()
-  assert_eq(eval_js("isNaN('hello')"), true)
+  assert.are.equal(true, eval_js("isNaN('hello')"))
 end)
 
 it("isNaN('42') is false (coerces to 42)", function()
-  assert_eq(eval_js("isNaN('42')"), false)
+  assert.are.equal(false, eval_js("isNaN('42')"))
 end)
 
 it("isNaN('') is false (coerces to 0)", function()
-  assert_eq(eval_js("isNaN('')"), false)
+  assert.are.equal(false, eval_js("isNaN('')"))
 end)
 
 it("isNaN(null) is false (coerces to 0)", function()
-  assert_eq(eval_js("isNaN(null)"), false)
+  assert.are.equal(false, eval_js("isNaN(null)"))
 end)
 
 it("isNaN(true) is false (coerces to 1)", function()
-  assert_eq(eval_js("isNaN(true)"), false)
+  assert.are.equal(false, eval_js("isNaN(true)"))
 end)
 
 it("isNaN(false) is false (coerces to 0)", function()
-  assert_eq(eval_js("isNaN(false)"), false)
+  assert.are.equal(false, eval_js("isNaN(false)"))
 end)
 
 it("isNaN(undefined) is true (coerces to NaN)", function()
-  assert_eq(eval_js("isNaN(undefined)"), true)
+  assert.are.equal(true, eval_js("isNaN(undefined)"))
 end)
 
 it("isNaN('Infinity') is false (StringToNumber → +∞)", function()
-  assert_eq(eval_js("isNaN('Infinity')"), false)
+  assert.are.equal(false, eval_js("isNaN('Infinity')"))
 end)
 
 it("isNaN('+Infinity') is false (StringToNumber → +∞)", function()
-  assert_eq(eval_js("isNaN('+Infinity')"), false)
+  assert.are.equal(false, eval_js("isNaN('+Infinity')"))
 end)
 
 it("isNaN('-Infinity') is false (StringToNumber → -∞)", function()
-  assert_eq(eval_js("isNaN('-Infinity')"), false)
+  assert.are.equal(false, eval_js("isNaN('-Infinity')"))
 end)
 
 it("isNaN('NaN') is true (StringToNumber → NaN)", function()
-  assert_eq(eval_js("isNaN('NaN')"), true)
+  assert.are.equal(true, eval_js("isNaN('NaN')"))
 end)
 
 -- ============================================================================
@@ -201,71 +201,71 @@ end)
 -- ============================================================================
 
 it("typeof isFinite is 'function'", function()
-  assert_eq(eval_js("typeof isFinite"), "function")
+  assert.are.equal("function", eval_js("typeof isFinite"))
 end)
 
 it("isFinite(42) is true", function()
-  assert_eq(eval_js("isFinite(42)"), true)
+  assert.are.equal(true, eval_js("isFinite(42)"))
 end)
 
 it("isFinite(0) is true", function()
-  assert_eq(eval_js("isFinite(0)"), true)
+  assert.are.equal(true, eval_js("isFinite(0)"))
 end)
 
 it("isFinite(Infinity) is false", function()
-  assert_eq(eval_js("isFinite(Infinity)"), false)
+  assert.are.equal(false, eval_js("isFinite(Infinity)"))
 end)
 
 it("isFinite(-Infinity) is false", function()
-  assert_eq(eval_js("isFinite(-Infinity)"), false)
+  assert.are.equal(false, eval_js("isFinite(-Infinity)"))
 end)
 
 it("isFinite(NaN) is false", function()
-  assert_eq(eval_js("isFinite(NaN)"), false)
+  assert.are.equal(false, eval_js("isFinite(NaN)"))
 end)
 
 it("isFinite('42') is true (coerces to 42)", function()
-  assert_eq(eval_js("isFinite('42')"), true)
+  assert.are.equal(true, eval_js("isFinite('42')"))
 end)
 
 it("isFinite('hello') is false (coerces to NaN)", function()
-  assert_eq(eval_js("isFinite('hello')"), false)
+  assert.are.equal(false, eval_js("isFinite('hello')"))
 end)
 
 it("isFinite('') is true (coerces to 0)", function()
-  assert_eq(eval_js("isFinite('')"), true)
+  assert.are.equal(true, eval_js("isFinite('')"))
 end)
 
 it("isFinite(null) is true (coerces to 0)", function()
-  assert_eq(eval_js("isFinite(null)"), true)
+  assert.are.equal(true, eval_js("isFinite(null)"))
 end)
 
 it("isFinite(true) is true (coerces to 1)", function()
-  assert_eq(eval_js("isFinite(true)"), true)
+  assert.are.equal(true, eval_js("isFinite(true)"))
 end)
 
 it("isFinite(false) is true (coerces to 0)", function()
-  assert_eq(eval_js("isFinite(false)"), true)
+  assert.are.equal(true, eval_js("isFinite(false)"))
 end)
 
 it("isFinite(undefined) is false (coerces to NaN)", function()
-  assert_eq(eval_js("isFinite(undefined)"), false)
+  assert.are.equal(false, eval_js("isFinite(undefined)"))
 end)
 
 it("isFinite('Infinity') is false (StringToNumber → +∞)", function()
-  assert_eq(eval_js("isFinite('Infinity')"), false)
+  assert.are.equal(false, eval_js("isFinite('Infinity')"))
 end)
 
 it("isFinite('+Infinity') is false (StringToNumber → +∞)", function()
-  assert_eq(eval_js("isFinite('+Infinity')"), false)
+  assert.are.equal(false, eval_js("isFinite('+Infinity')"))
 end)
 
 it("isFinite('-Infinity') is false (StringToNumber → -∞)", function()
-  assert_eq(eval_js("isFinite('-Infinity')"), false)
+  assert.are.equal(false, eval_js("isFinite('-Infinity')"))
 end)
 
 it("isFinite('NaN') is false (StringToNumber → NaN)", function()
-  assert_eq(eval_js("isFinite('NaN')"), false)
+  assert.are.equal(false, eval_js("isFinite('NaN')"))
 end)
 
 -- ============================================================================
@@ -273,7 +273,7 @@ end)
 -- ============================================================================
 
 it("var NaN = 42 in function shadows global NaN", function()
-  assert_eq(eval_js([[(function() { var NaN = 42; return NaN; })()]]), 42)
+  assert.are.equal(42, eval_js([[(function() { var NaN = 42; return NaN; })()]]))
 end)
 
 it("global NaN is unchanged after function-local shadow", function()
@@ -283,12 +283,12 @@ it("global NaN is unchanged after function-local shadow", function()
 end)
 
 it("var Infinity = 42 in function shadows global Infinity", function()
-  assert_eq(eval_js([[(function() { var Infinity = 42; return Infinity; })()]]), 42)
+  assert.are.equal(42, eval_js([[(function() { var Infinity = 42; return Infinity; })()]]))
 end)
 
 it("global Infinity is unchanged after function-local shadow", function()
   exec_js([[(function() { var Infinity = 42; return Infinity; })()]])
-  assert_eq(eval_js("Infinity"), math.huge)
+  assert.are.equal(math.huge, eval_js("Infinity"))
 end)
 
 -- ============================================================================
@@ -296,11 +296,11 @@ end)
 -- ============================================================================
 
 it("NaN as property name", function()
-  assert_eq(exec_js([[var obj = {}; obj.NaN = 'got it'; return obj.NaN;]]), "got it")
+  assert.are.equal("got it", exec_js([[var obj = {}; obj.NaN = 'got it'; return obj.NaN;]]))
 end)
 
 it("Infinity as property name", function()
-  assert_eq(exec_js([[var obj = {}; obj.Infinity = 'val'; return obj.Infinity;]]), "val")
+  assert.are.equal("val", exec_js([[var obj = {}; obj.Infinity = 'val'; return obj.Infinity;]]))
 end)
 
 -- ============================================================================
@@ -310,8 +310,8 @@ end)
 it("NaN in array literal", function()
   local arr = eval_js("[NaN, 1, Infinity]")
   assert(arr[1] ~= arr[1], "arr[1] should be NaN")
-  assert_eq(arr[2], 1)
-  assert_eq(arr[3], math.huge)
+  assert.are.equal(1, arr[2])
+  assert.are.equal(math.huge, arr[3])
 end)
 
 it("NaN as function return value", function()
@@ -320,15 +320,15 @@ it("NaN as function return value", function()
 end)
 
 it("Infinity as function return value", function()
-  assert_eq(eval_js([[(function() { return Infinity; })()]]), math.huge)
+  assert.are.equal(math.huge, eval_js([[(function() { return Infinity; })()]]))
 end)
 
 it("computed -Infinity via arithmetic", function()
-  assert_eq(eval_js("-1 / 0"), -math.huge)
+  assert.are.equal(-math.huge, eval_js("-1 / 0"))
 end)
 
 it("computed Infinity via arithmetic", function()
-  assert_eq(eval_js("1 / 0"), math.huge)
+  assert.are.equal(math.huge, eval_js("1 / 0"))
 end)
 
 -- ============================================================================
@@ -336,11 +336,11 @@ end)
 -- ============================================================================
 
 it("isNaN() with no args is true (undefined → NaN)", function()
-  assert_eq(eval_js("isNaN()"), true)
+  assert.are.equal(true, eval_js("isNaN()"))
 end)
 
 it("isFinite() with no args is false (undefined → NaN)", function()
-  assert_eq(eval_js("isFinite()"), false)
+  assert.are.equal(false, eval_js("isFinite()"))
 end)
 
 -- ============================================================================
@@ -348,47 +348,47 @@ end)
 -- ============================================================================
 
 it("typeof parseInt is 'function'", function()
-  assert_eq(eval_js("typeof parseInt"), "function")
+  assert.are.equal("function", eval_js("typeof parseInt"))
 end)
 
 it("parseInt('42') is 42", function()
-  assert_eq(eval_js("parseInt('42')"), 42)
+  assert.are.equal(42, eval_js("parseInt('42')"))
 end)
 
 it("parseInt('-7') is -7", function()
-  assert_eq(eval_js("parseInt('-7')"), -7)
+  assert.are.equal(-7, eval_js("parseInt('-7')"))
 end)
 
 it("parseInt('  42') is 42 (leading whitespace)", function()
-  assert_eq(eval_js("parseInt('  42')"), 42)
+  assert.are.equal(42, eval_js("parseInt('  42')"))
 end)
 
 it("parseInt('FF', 16) is 255", function()
-  assert_eq(eval_js("parseInt('FF', 16)"), 255)
+  assert.are.equal(255, eval_js("parseInt('FF', 16)"))
 end)
 
 it("parseInt('10', 2) is 2", function()
-  assert_eq(eval_js("parseInt('10', 2)"), 2)
+  assert.are.equal(2, eval_js("parseInt('10', 2)"))
 end)
 
 it("parseInt('10', 8) is 8", function()
-  assert_eq(eval_js("parseInt('10', 8)"), 8)
+  assert.are.equal(8, eval_js("parseInt('10', 8)"))
 end)
 
 it("parseInt('0xFF') is 255 (auto-hex)", function()
-  assert_eq(eval_js("parseInt('0xFF')"), 255)
+  assert.are.equal(255, eval_js("parseInt('0xFF')"))
 end)
 
 it("parseInt('0X1a') is 26 (case-insensitive hex)", function()
-  assert_eq(eval_js("parseInt('0X1a')"), 26)
+  assert.are.equal(26, eval_js("parseInt('0X1a')"))
 end)
 
 it("parseInt('0x10', 10) is 0 (prefix not stripped for radix 10)", function()
-  assert_eq(eval_js("parseInt('0x10', 10)"), 0)
+  assert.are.equal(0, eval_js("parseInt('0x10', 10)"))
 end)
 
 it("parseInt('123abc') is 123 (trailing junk)", function()
-  assert_eq(eval_js("parseInt('123abc')"), 123)
+  assert.are.equal(123, eval_js("parseInt('123abc')"))
 end)
 
 it("parseInt('') is NaN", function()
@@ -417,19 +417,19 @@ it("parseInt('0x') is NaN (prefix with no digits)", function()
 end)
 
 it("parseInt('0', 0) is 0", function()
-  assert_eq(eval_js("parseInt('0', 0)"), 0)
+  assert.are.equal(0, eval_js("parseInt('0', 0)"))
 end)
 
 it("parseInt('10', 16.5) is 16 (non-integer radix uses ToInt32)", function()
-  assert_eq(eval_js("parseInt('10', 16.5)"), 16)
+  assert.are.equal(16, eval_js("parseInt('10', 16.5)"))
 end)
 
 it("parseInt('10', Infinity) is 10 (Infinity radix treated as no radix)", function()
-  assert_eq(eval_js("parseInt('10', Infinity)"), 10)
+  assert.are.equal(10, eval_js("parseInt('10', Infinity)"))
 end)
 
 it("parseInt('10', NaN) is 10 (NaN radix treated as no radix)", function()
-  assert_eq(eval_js("parseInt('10', NaN)"), 10)
+  assert.are.equal(10, eval_js("parseInt('10', NaN)"))
 end)
 
 -- ============================================================================
@@ -437,55 +437,55 @@ end)
 -- ============================================================================
 
 it("typeof parseFloat is 'function'", function()
-  assert_eq(eval_js("typeof parseFloat"), "function")
+  assert.are.equal("function", eval_js("typeof parseFloat"))
 end)
 
 it("parseFloat('3.14') is 3.14", function()
-  assert_eq(eval_js("parseFloat('3.14')"), 3.14)
+  assert.are.equal(3.14, eval_js("parseFloat('3.14')"))
 end)
 
 it("parseFloat('-7.5') is -7.5", function()
-  assert_eq(eval_js("parseFloat('-7.5')"), -7.5)
+  assert.are.equal(-7.5, eval_js("parseFloat('-7.5')"))
 end)
 
 it("parseFloat('.5') is 0.5", function()
-  assert_eq(eval_js("parseFloat('.5')"), 0.5)
+  assert.are.equal(0.5, eval_js("parseFloat('.5')"))
 end)
 
 it("parseFloat('3.') is 3", function()
-  assert_eq(eval_js("parseFloat('3.')"), 3)
+  assert.are.equal(3, eval_js("parseFloat('3.')"))
 end)
 
 it("parseFloat('3e2') is 300", function()
-  assert_eq(eval_js("parseFloat('3e2')"), 300)
+  assert.are.equal(300, eval_js("parseFloat('3e2')"))
 end)
 
 it("parseFloat('3.14e-1') is 0.314", function()
-  assert_eq(eval_js("parseFloat('3.14e-1')"), 0.314)
+  assert.are.equal(0.314, eval_js("parseFloat('3.14e-1')"))
 end)
 
 it("parseFloat('  3.14abc') is 3.14 (whitespace + junk)", function()
-  assert_eq(eval_js("parseFloat('  3.14abc')"), 3.14)
+  assert.are.equal(3.14, eval_js("parseFloat('  3.14abc')"))
 end)
 
 it("parseFloat('3.14abc') is 3.14 (trailing junk)", function()
-  assert_eq(eval_js("parseFloat('3.14abc')"), 3.14)
+  assert.are.equal(3.14, eval_js("parseFloat('3.14abc')"))
 end)
 
 it("parseFloat('0xFF') is 0 (stops at x)", function()
-  assert_eq(eval_js("parseFloat('0xFF')"), 0)
+  assert.are.equal(0, eval_js("parseFloat('0xFF')"))
 end)
 
 it("parseFloat('Infinity') is Infinity", function()
-  assert_eq(eval_js("parseFloat('Infinity')"), math.huge)
+  assert.are.equal(math.huge, eval_js("parseFloat('Infinity')"))
 end)
 
 it("parseFloat('-Infinity') is -Infinity", function()
-  assert_eq(eval_js("parseFloat('-Infinity')"), -math.huge)
+  assert.are.equal(-math.huge, eval_js("parseFloat('-Infinity')"))
 end)
 
 it("parseFloat('+Infinity') is Infinity", function()
-  assert_eq(eval_js("parseFloat('+Infinity')"), math.huge)
+  assert.are.equal(math.huge, eval_js("parseFloat('+Infinity')"))
 end)
 
 it("parseFloat('') is NaN", function()
@@ -503,13 +503,13 @@ end)
 -- ============================================================================
 
 it("typeof globalThis is 'object'", function()
-  assert_eq(eval_js("typeof globalThis"), "object")
+  assert.are.equal("object", eval_js("typeof globalThis"))
 end)
 
 it("globalThis is the same object as sloppy-mode this", function()
-  assert_eq(eval_js("globalThis === (function() { return this; })()"), true)
+  assert.are.equal(true, eval_js("globalThis === (function() { return this; })()"))
 end)
 
 it("globalThis is the same object as .call(null) this", function()
-  assert_eq(eval_js("globalThis === (function() { return this; }).call(null)"), true)
+  assert.are.equal(true, eval_js("globalThis === (function() { return this; }).call(null)"))
 end)

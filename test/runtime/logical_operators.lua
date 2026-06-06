@@ -7,11 +7,11 @@ local eval_js, exec_js = R.eval_js, R.exec_js
 -- ============================================================================
 
 it("&& returns left when ToBoolean(left) is false (0)", function()
-  assert_eq(eval_js("0 && true"), 0)
+  assert.are.equal(0, eval_js("0 && true"))
 end)
 
 it("&& returns left when ToBoolean(left) is false (empty string)", function()
-  assert_eq(eval_js('"" && true'), "")
+  assert.are.equal("", eval_js('"" && true'))
 end)
 
 it("&& returns left when ToBoolean(left) is false (NaN)", function()
@@ -25,27 +25,27 @@ it("&& returns left when ToBoolean(left) is false (null)", function()
 end)
 
 it("&& returns left when ToBoolean(left) is false (false)", function()
-  assert_eq(eval_js("false && true"), false)
+  assert.are.equal(false, eval_js("false && true"))
 end)
 
 it("&& returns right when ToBoolean(left) is true", function()
-  assert_eq(eval_js("1 && 42"), 42)
+  assert.are.equal(42, eval_js("1 && 42"))
 end)
 
 it("&& returns right when left is truthy (string)", function()
-  assert_eq(eval_js('"hello" && 42'), 42)
+  assert.are.equal(42, eval_js('"hello" && 42'))
 end)
 
 it("&& returns right when left is truthy and right is falsy (false)", function()
-  assert_eq(eval_js("1 && false"), false)
+  assert.are.equal(false, eval_js("1 && false"))
 end)
 
 it("&& returns right when left is truthy and right is falsy (0)", function()
-  assert_eq(eval_js("1 && 0"), 0)
+  assert.are.equal(0, eval_js("1 && 0"))
 end)
 
 it("&& returns right when left is truthy and right is falsy (undefined)", function()
-  assert_eq(exec_js("return (1 && undefined) === undefined;"), true)
+  assert.are.equal(true, exec_js("return (1 && undefined) === undefined;"))
 end)
 
 it("&& short-circuits: right not evaluated when left is falsy", function()
@@ -55,7 +55,7 @@ it("&& short-circuits: right not evaluated when left is falsy", function()
     var r = 0 && f();
     return called;
   ]]
-  assert_eq(exec_js(code), false)
+  assert.are.equal(false, exec_js(code))
 end)
 
 it("&& evaluates right when left is truthy", function()
@@ -65,7 +65,7 @@ it("&& evaluates right when left is truthy", function()
     var r = 1 && f();
     return r;
   ]]
-  assert_eq(exec_js(code), 42)
+  assert.are.equal(42, exec_js(code))
 end)
 
 -- ============================================================================
@@ -73,39 +73,39 @@ end)
 -- ============================================================================
 
 it("|| returns left when ToBoolean(left) is true", function()
-  assert_eq(eval_js("1 || 42"), 1)
+  assert.are.equal(1, eval_js("1 || 42"))
 end)
 
 it("|| returns left when ToBoolean(left) is true (string)", function()
-  assert_eq(eval_js('"hello" || 42'), "hello")
+  assert.are.equal("hello", eval_js('"hello" || 42'))
 end)
 
 it("|| returns left when left is truthy (non-zero number)", function()
-  assert_eq(eval_js("42 || 0"), 42)
+  assert.are.equal(42, eval_js("42 || 0"))
 end)
 
 it("|| returns right when ToBoolean(left) is false (0)", function()
-  assert_eq(eval_js('0 || "default"'), "default")
+  assert.are.equal("default", eval_js('0 || "default"'))
 end)
 
 it("|| returns right when ToBoolean(left) is false (empty string)", function()
-  assert_eq(eval_js('"" || "fallback"'), "fallback")
+  assert.are.equal("fallback", eval_js('"" || "fallback"'))
 end)
 
 it("|| returns right when ToBoolean(left) is false (NaN)", function()
-  assert_eq(eval_js("NaN || 42"), 42)
+  assert.are.equal(42, eval_js("NaN || 42"))
 end)
 
 it("|| returns right when ToBoolean(left) is false (null)", function()
-  assert_eq(eval_js("null || 42"), 42)
+  assert.are.equal(42, eval_js("null || 42"))
 end)
 
 it("|| returns right when ToBoolean(left) is false (false)", function()
-  assert_eq(eval_js("false || 42"), 42)
+  assert.are.equal(42, eval_js("false || 42"))
 end)
 
 it("|| returns right when ToBoolean(left) is false (undefined)", function()
-  assert_eq(eval_js("undefined || 42"), 42)
+  assert.are.equal(42, eval_js("undefined || 42"))
 end)
 
 it("|| short-circuits: right not evaluated when left is truthy", function()
@@ -115,7 +115,7 @@ it("|| short-circuits: right not evaluated when left is truthy", function()
     var r = 1 || f();
     return called;
   ]]
-  assert_eq(exec_js(code), false)
+  assert.are.equal(false, exec_js(code))
 end)
 
 it("|| evaluates right when left is falsy", function()
@@ -125,7 +125,7 @@ it("|| evaluates right when left is falsy", function()
     var r = 0 || f();
     return r;
   ]]
-  assert_eq(exec_js(code), 42)
+  assert.are.equal(42, exec_js(code))
 end)
 
 -- ============================================================================
@@ -133,21 +133,21 @@ end)
 -- ============================================================================
 
 it("chained ||: 0 || 0 || 'found'", function()
-  assert_eq(eval_js('0 || 0 || "found"'), "found")
+  assert.are.equal("found", eval_js('0 || 0 || "found"'))
 end)
 
 it("chained &&: 1 && 2 && 3", function()
-  assert_eq(eval_js("1 && 2 && 3"), 3)
+  assert.are.equal(3, eval_js("1 && 2 && 3"))
 end)
 
 it("chained &&: 1 && 0 && 3", function()
-  assert_eq(eval_js("1 && 0 && 3"), 0)
+  assert.are.equal(0, eval_js("1 && 0 && 3"))
 end)
 
 it("mixed && and ||: 0 && true || 'yes'", function()
-  assert_eq(eval_js('0 && true || "yes"'), "yes")
+  assert.are.equal("yes", eval_js('0 && true || "yes"'))
 end)
 
 it("mixed && and ||: 1 && 0 || 'fallback'", function()
-  assert_eq(eval_js('1 && 0 || "fallback"'), "fallback")
+  assert.are.equal("fallback", eval_js('1 && 0 || "fallback"'))
 end)

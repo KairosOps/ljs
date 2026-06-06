@@ -16,54 +16,54 @@ end)
 
 it("sequence expression: variable init", function()
   local output = run_js("let x = (1, 2, 3); console.log(x);")
-  assert_eq(output:gsub("%s+", ""), "3")
+  assert.are.equal("3", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: side effects in earlier expressions", function()
   local output = run_js("let x = 0; let y = (x = 1, x + 1); console.log(y);")
-  assert_eq(output:gsub("%s+", ""), "2")
+  assert.are.equal("2", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: for-loop init with comma", function()
   local output = run_js("for (let i = (1, 0); i < 3; i++) { console.log(i); }")
-  assert_eq(output:gsub("%s+", ""), "012")
+  assert.are.equal("012", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: bare expression statement", function()
   local output = run_js("let x = 0; (x = 1, x = 2); console.log(x);")
-  assert_eq(output:gsub("%s+", ""), "2")
+  assert.are.equal("2", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: comma in if condition", function()
   local output = run_js("let hit = false; if ((0, true)) { hit = true; } console.log(hit);")
-  assert_eq(output:gsub("%s+", ""), "true")
+  assert.are.equal("true", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: unparenthesized comma in for-loop init", function()
   local output = run_js("var i, j; for (i = 0, j = 5; i < j; i++) { console.log(i); }")
-  assert_eq(output:gsub("%s+", ""), "01234")
+  assert.are.equal("01234", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: for-loop update with comma", function()
   local output =
     run_js("let i = 0, j = 5; let s = ''; for (; i < j; i++, j--) { s += i; } console.log(s);")
-  assert_eq(output:gsub("%s+", ""), "012")
+  assert.are.equal("012", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: comma in while condition", function()
   local output =
     run_js("let count = 0; while ((count = count + 1, count < 3)) { console.log(count); }")
-  assert_eq(output:gsub("%s+", ""), "12")
+  assert.are.equal("12", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: comma in return", function()
   local output = run_js("function f() { return (1, 42); } console.log(f());")
-  assert_eq(output:gsub("%s+", ""), "42")
+  assert.are.equal("42", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: nested comma operators", function()
   local output = run_js("let x = (1, (2, 3)); console.log(x);")
-  assert_eq(output:gsub("%s+", ""), "3")
+  assert.are.equal("3", output:gsub("%s+", ""))
 end)
 
 it("sequence expression: comma in throw", function()

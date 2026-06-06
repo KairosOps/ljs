@@ -21,7 +21,7 @@ it("break inside finally overrides normal completion", function()
   -- The break in finally should exit the loop immediately.
   -- "X" should not be added.
   -- Loop should not continue to i=1.
-  assert_eq(output, "T0F0\n")
+  assert.are.equal("T0F0\n", output)
 end)
 
 it("break inside finally overrides throw", function()
@@ -40,7 +40,7 @@ it("break inside finally overrides throw", function()
   ]])
   -- Expected: "T0F0"
   -- The break in finally should override the throw and exit the loop normally.
-  assert_eq(output, "T0F0\n")
+  assert.are.equal("T0F0\n", output)
 end)
 
 it("continue inside finally overrides throw", function()
@@ -58,7 +58,7 @@ it("continue inside finally overrides throw", function()
     console.log(result);
   ]])
   -- Expected: "T0F0T1F1"
-  assert_eq(output, "T0F0T1F1\n")
+  assert.are.equal("T0F0T1F1\n", output)
 end)
 
 it("nested try-finally with break in inner finally", function()
@@ -79,5 +79,5 @@ it("nested try-finally with break in inner finally", function()
     console.log(result);
   ]])
   -- Expected: "T0F10F20"
-  assert_eq(output, "T0F10F20\n")
+  assert.are.equal("T0F10F20\n", output)
 end)

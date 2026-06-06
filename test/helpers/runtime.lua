@@ -32,7 +32,7 @@ local function eval_js(js_expr)
 end
 
 local function assert_js(js_expr, expected, msg)
-  assert_eq(eval_js(js_expr), expected, msg or js_expr)
+  assert.are.equal(expected, eval_js(js_expr), msg or js_expr)
 end
 
 return {

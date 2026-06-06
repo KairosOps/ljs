@@ -9,17 +9,17 @@ local transpile_ok, emit_ok, run_js = H.transpile_ok, H.emit_ok, H.run_js
 
 it("null?.x returns undefined", function()
   local out = run_js("console.log(null?.x);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("undefined?.foo returns undefined", function()
   local out = run_js("console.log(undefined?.foo);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("{a:1}?.a returns 1", function()
   local out = run_js("console.log(({a:1})?.a);")
-  assert_eq(out:gsub("%s+", ""), "1")
+  assert.are.equal("1", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -28,12 +28,12 @@ end)
 
 it("null?.[0] returns undefined", function()
   local out = run_js("console.log(null?.[0]);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("[10,20]?.[1] returns 20", function()
   local out = run_js("console.log([10,20]?.[1]);")
-  assert_eq(out:gsub("%s+", ""), "20")
+  assert.are.equal("20", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -42,17 +42,17 @@ end)
 
 it("null?.() returns undefined", function()
   local out = run_js("console.log(null?.());")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("undefined?.() returns undefined", function()
   local out = run_js("console.log(undefined?.());")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("(function(){return 42})?.() returns 42", function()
   local out = run_js("console.log((function(){return 42})?.());")
-  assert_eq(out:gsub("%s+", ""), "42")
+  assert.are.equal("42", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -61,17 +61,17 @@ end)
 
 it("a?.b?.c with a=null returns undefined", function()
   local out = run_js("let a = null; console.log(a?.b?.c);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.b?.c with a.b=null returns undefined", function()
   local out = run_js("let a = {b:null}; console.log(a?.b?.c);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.b?.c with a.b.c=5 returns 5", function()
   local out = run_js("let a = {b:{c:5}}; console.log(a?.b?.c);")
-  assert_eq(out:gsub("%s+", ""), "5")
+  assert.are.equal("5", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -80,17 +80,17 @@ end)
 
 it("null?.toString() returns undefined", function()
   local out = run_js("console.log(null?.toString());")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("(42)?.toString() returns '42'", function()
   local out = run_js("console.log((42)?.toString());")
-  assert_eq(out:gsub("%s+", ""), "42")
+  assert.are.equal("42", out:gsub("%s+", ""))
 end)
 
 it("({f(){return 1}})?.f() returns 1", function()
   local out = run_js("console.log(({f(){return 1}})?.f());")
-  assert_eq(out:gsub("%s+", ""), "1")
+  assert.are.equal("1", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -99,17 +99,17 @@ end)
 
 it("0?.toString() returns '0'", function()
   local out = run_js("console.log(0?.toString());")
-  assert_eq(out:gsub("%s+", ""), "0")
+  assert.are.equal("0", out:gsub("%s+", ""))
 end)
 
 it('""?.length returns 0', function()
   local out = run_js('console.log(""?.length);')
-  assert_eq(out:gsub("%s+", ""), "0")
+  assert.are.equal("0", out:gsub("%s+", ""))
 end)
 
 it("false?.toString() returns 'false'", function()
   local out = run_js("console.log(false?.toString());")
-  assert_eq(out:gsub("%s+", ""), "false")
+  assert.are.equal("false", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -118,22 +118,22 @@ end)
 
 it("a?.b.c with a={b:{c:3}} returns 3", function()
   local out = run_js("let a = {b:{c:3}}; console.log(a?.b.c);")
-  assert_eq(out:gsub("%s+", ""), "3")
+  assert.are.equal("3", out:gsub("%s+", ""))
 end)
 
 it("a?.b.c with a=null returns undefined", function()
   local out = run_js("let a = null; console.log(a?.b.c);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.b.c?.d with a={b:{c:{d:7}}} returns 7", function()
   local out = run_js("let a = {b:{c:{d:7}}}; console.log(a?.b.c?.d);")
-  assert_eq(out:gsub("%s+", ""), "7")
+  assert.are.equal("7", out:gsub("%s+", ""))
 end)
 
 it("a?.b.c?.d with a={b:{c:null}} returns undefined", function()
   local out = run_js("let a = {b:{c:null}}; console.log(a?.b.c?.d);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -156,12 +156,12 @@ end)
 
 it("a ?? b?.c — nullish coalescing with optional chain", function()
   local out = run_js("let a = null; console.log(a ?? b?.c);")
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.b || c — logical OR with optional chain", function()
   local out = run_js("let a = null; console.log(a?.b || 'fallback');")
-  assert_eq(out:gsub("%s+", ""), "fallback")
+  assert.are.equal("fallback", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -173,7 +173,7 @@ it("a?.b() with correct this binding", function()
     let a = {b: function() { return this.x; }, x: 42};
     console.log(a?.b());
   ]])
-  assert_eq(out:gsub("%s+", ""), "42")
+  assert.are.equal("42", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -186,7 +186,7 @@ it("delete a?.b deletes property when base is non-nilish", function()
     let r = delete a?.b;
     console.log(r, a.b === undefined);
   ]])
-  assert_eq(out:gsub("%s+", ""), "truetrue")
+  assert.are.equal("truetrue", out:gsub("%s+", ""))
 end)
 
 it("delete null?.b returns true without error", function()
@@ -194,7 +194,7 @@ it("delete null?.b returns true without error", function()
     let r = delete null?.b;
     console.log(r);
   ]])
-  assert_eq(out:gsub("%s+", ""), "true")
+  assert.are.equal("true", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -208,7 +208,7 @@ it("f()?.x calls f() exactly once", function()
     let v = f()?.x;
     console.log(count);
   ]])
-  assert_eq(out:gsub("%s+", ""), "1")
+  assert.are.equal("1", out:gsub("%s+", ""))
 end)
 
 -- ============================================================================
@@ -220,7 +220,7 @@ it("a?.b?.() — optional member then optional call", function()
     let a = {b: function() { return 99; }};
     console.log(a?.b?.());
   ]])
-  assert_eq(out:gsub("%s+", ""), "99")
+  assert.are.equal("99", out:gsub("%s+", ""))
 end)
 
 it("a?.b?.() with a=null returns undefined", function()
@@ -228,7 +228,7 @@ it("a?.b?.() with a=null returns undefined", function()
     let a = null;
     console.log(a?.b?.());
   ]])
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.(arg1, arg2) — optional call with arguments", function()
@@ -236,7 +236,7 @@ it("a?.(arg1, arg2) — optional call with arguments", function()
     let f = function(x, y) { return x + y; };
     console.log(f?.(3, 4));
   ]])
-  assert_eq(out:gsub("%s+", ""), "7")
+  assert.are.equal("7", out:gsub("%s+", ""))
 end)
 
 it("a?.(arg1, arg2) with a=null returns undefined", function()
@@ -244,7 +244,7 @@ it("a?.(arg1, arg2) with a=null returns undefined", function()
     let f = null;
     console.log(f?.(3, 4));
   ]])
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.[0]?.b — computed access then optional member chain", function()
@@ -252,7 +252,7 @@ it("a?.[0]?.b — computed access then optional member chain", function()
     let a = [{b: 42}];
     console.log(a?.[0]?.b);
   ]])
-  assert_eq(out:gsub("%s+", ""), "42")
+  assert.are.equal("42", out:gsub("%s+", ""))
 end)
 
 it("a?.[0]?.b with a=null returns undefined", function()
@@ -260,7 +260,7 @@ it("a?.[0]?.b with a=null returns undefined", function()
     let a = null;
     console.log(a?.[0]?.b);
   ]])
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
 
 it("a?.[0]?.b with a[0]=null returns undefined", function()
@@ -268,5 +268,5 @@ it("a?.[0]?.b with a[0]=null returns undefined", function()
     let a = [null];
     console.log(a?.[0]?.b);
   ]])
-  assert_eq(out:gsub("%s+", ""), "undefined")
+  assert.are.equal("undefined", out:gsub("%s+", ""))
 end)
