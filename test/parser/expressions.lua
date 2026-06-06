@@ -1002,6 +1002,26 @@ test("escaped \\u006eull in expression is SyntaxError", function()
   assert_parse_fail("x = \\u006eull;", "escaped")
 end)
 
+test("escaped \\u0064ebugger in expression is SyntaxError (#757)", function()
+  assert_parse_fail("\\u0064ebugger;", "escaped")
+end)
+
+test("escaped \\u0065num in expression is SyntaxError (#757)", function()
+  assert_parse_fail("\\u0065num;", "escaped")
+end)
+
+test("escaped \\u0077ith in expression is SyntaxError (#757)", function()
+  assert_parse_fail("\\u0077ith;", "escaped")
+end)
+
+test("escaped \\u0065xport in expression is SyntaxError (#757)", function()
+  assert_parse_fail("\\u0065xport;", "escaped")
+end)
+
+test("escaped \\u0069mport in expression is SyntaxError (#757)", function()
+  assert_parse_fail("\\u0069mport;", "escaped")
+end)
+
 -- ============================================================================
 -- ASI RESTRICTED PRODUCTION: postfix ++/--
 -- ECMA-262 §13.4: LeftHandSideExpression [no LineTerminator here] ++ / --

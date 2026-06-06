@@ -205,6 +205,62 @@ local KEYWORDS = {
 
 M.KEYWORDS = KEYWORDS
 
+local RESERVED_WORDS = {
+  ["await"] = true,
+  ["break"] = true,
+  ["case"] = true,
+  ["catch"] = true,
+  ["class"] = true,
+  ["const"] = true,
+  ["continue"] = true,
+  ["debugger"] = true,
+  ["default"] = true,
+  ["delete"] = true,
+  ["do"] = true,
+  ["else"] = true,
+  ["enum"] = true,
+  ["export"] = true,
+  ["extends"] = true,
+  ["false"] = true,
+  ["finally"] = true,
+  ["for"] = true,
+  ["function"] = true,
+  ["if"] = true,
+  ["import"] = true,
+  ["in"] = true,
+  ["instanceof"] = true,
+  ["new"] = true,
+  ["null"] = true,
+  ["return"] = true,
+  ["super"] = true,
+  ["switch"] = true,
+  ["this"] = true,
+  ["throw"] = true,
+  ["true"] = true,
+  ["try"] = true,
+  ["typeof"] = true,
+  ["var"] = true,
+  ["void"] = true,
+  ["while"] = true,
+  ["with"] = true,
+  ["yield"] = true,
+}
+
+local STRICT_RESERVED_WORDS = {
+  ["implements"] = true,
+  ["interface"] = true,
+  ["let"] = true,
+  ["package"] = true,
+  ["private"] = true,
+  ["protected"] = true,
+  ["public"] = true,
+  ["static"] = true,
+  ["yield"] = true,
+}
+
+M.RESERVED_WORDS = RESERVED_WORDS
+M.STRICT_RESERVED_WORDS = STRICT_RESERVED_WORDS
+
 -- Reverse set of all unique token types produced by KEYWORDS.
 -- Used by is_property_name() to accept keywords as property names (obj.return, {class: 1}).
 local KEYWORD_TOKEN_TYPES = {}
