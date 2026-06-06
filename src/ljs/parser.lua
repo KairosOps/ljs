@@ -45,7 +45,9 @@ local function property_name_value(tok)
 end
 
 local function check_escaped_reserved(tok, ctx)
-  if not tok.escaped then return end
+  if not tok.escaped then
+    return
+  end
   if RESERVED_WORDS[tok.value] then
     parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
   end
@@ -2003,15 +2005,14 @@ function P.object_literal(ctx, stream, tok)
 
   local function parse_property(ctx, s)
     local key
+    local key_token
     local key_is_identifier = false
-    local key_escaped = false
     if s.is_property_name() then
-      local key_token = s.advance()
-      key_escaped = not not key_token.escaped
+      key_token = s.advance()
       key = ast.identifier(property_name_value(key_token), key_token)
       key_is_identifier = true
     elseif s.is(TOKEN.STRING) then
-      local key_token = s.advance()
+      key_token = s.advance()
       key = ast.string_literal(key_token.value, key_token)
     else
       parse_error("Expected property key", s.peek().line, s.peek().col)
@@ -2041,14 +2042,7 @@ function P.object_literal(ctx, stream, tok)
       fn.strict = saved_strict or has_directive
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
-      if key_escaped then
-        if RESERVED_WORDS[key.name] then
-          parse_error("Keyword must not contain escaped characters", key.line, key.col)
-        end
-        if ctx.in_strict and STRICT_RESERVED_WORDS[key.name] then
-          parse_error("Keyword must not contain escaped characters", key.line, key.col)
-        end
-      end
+      check_escaped_reserved(key_token, ctx)
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
     else
       parse_error("Expected ':', '(', ',', or '}' after property key", s.peek().line, s.peek().col)

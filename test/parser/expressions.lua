@@ -1022,6 +1022,13 @@ test("escaped \\u0069mport in expression is SyntaxError (#757)", function()
   assert_parse_fail("\\u0069mport;", "escaped")
 end)
 
+test("escaped \\u0079ield in sloppy mode is accepted", function()
+  assert_parse_ok(
+    "var \\u0079ield = 1;",
+    { A.var_decl("var", { A.declarator(A.id("yield"), A.num(1)) }) }
+  )
+end)
+
 -- ============================================================================
 -- ASI RESTRICTED PRODUCTION: postfix ++/--
 -- ECMA-262 §13.4: LeftHandSideExpression [no LineTerminator here] ++ / --

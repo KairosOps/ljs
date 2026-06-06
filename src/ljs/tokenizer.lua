@@ -243,7 +243,6 @@ local RESERVED_WORDS = {
   ["void"] = true,
   ["while"] = true,
   ["with"] = true,
-  ["yield"] = true,
 }
 
 local STRICT_RESERVED_WORDS = {
