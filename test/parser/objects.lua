@@ -478,3 +478,11 @@ test("__proto__ data + shorthand is OK (#761)", function()
     })),
   })
 end)
+
+-- ============================================================================
+-- Strict-mode reserved word shorthand properties (13.1) (#761)
+-- ============================================================================
+
+test("strict mode: implements shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ implements })', "strict mode reserved word")
+end)

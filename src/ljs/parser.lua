@@ -2055,6 +2055,13 @@ function P.object_literal(ctx, stream, tok)
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
       check_escaped_reserved(key_token, ctx)
+      local key_name = key.name
+      if RESERVED_WORDS[key_name] then
+        parse_error("Unexpected token '" .. key_name .. "'", key_token.line, key_token.col)
+      end
+      if ctx.in_strict and STRICT_RESERVED_WORDS[key_name] then
+        parse_error("Unexpected strict mode reserved word '" .. key_name .. "'", key_token.line, key_token.col)
+      end
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
     else
       parse_error("Expected ':', '(', ',', or '}' after property key", s.peek().line, s.peek().col)
