@@ -44,6 +44,16 @@ local function property_name_value(tok)
   return tok.value
 end
 
+local function check_escaped_reserved(tok, ctx)
+  if not tok.escaped then return end
+  if RESERVED_WORDS[tok.value] then
+    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+end
+
 local function consume_identifier(stream)
   local tok = stream.consume(TOKEN.IDENTIFIER)
   if tok.escaped and RESERVED_WORDS[tok.value] then
@@ -484,9 +494,7 @@ function P.object_pattern(ctx, stream)
         local value = P.binding_element(ctx, stream)
         properties[#properties + 1] = ast.property(key, value, false, key_token, false)
       elseif stream.is(TOKEN.ASSIGN) then
-        if key_token.escaped and RESERVED_WORDS[key_token.value] then
-          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
-        end
+        check_escaped_reserved(key_token, ctx)
         stream.advance()
         local default_expr = P.assignment_expression(ctx, stream)
         properties[#properties + 1] = ast.property(
@@ -497,9 +505,7 @@ function P.object_pattern(ctx, stream)
           true
         )
       else
-        if key_token.escaped and RESERVED_WORDS[key_token.value] then
-          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
-        end
+        check_escaped_reserved(key_token, ctx)
         properties[#properties + 1] =
           ast.property(key, ast.identifier(key.name, key_token), false, key_token, true)
       end
@@ -1497,9 +1503,7 @@ nuds[TOKEN.SUPER] = function(ctx, stream, tok)
 end
 
 nuds[TOKEN.IDENTIFIER] = function(ctx, stream, tok)
-  if tok.escaped and RESERVED_WORDS[tok.value] then
-    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
-  end
+  check_escaped_reserved(tok, ctx)
 
   local expr = ast.identifier(tok.value, tok)
 
@@ -2039,8 +2043,13 @@ function P.object_literal(ctx, stream, tok)
       fn.strict = saved_strict or has_directive
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
-      if key_escaped and RESERVED_WORDS[key.name] then
-        parse_error("Keyword must not contain escaped characters", key.line, key.col)
+      if key_escaped then
+        if RESERVED_WORDS[key.name] then
+          parse_error("Keyword must not contain escaped characters", key.line, key.col)
+        end
+        if ctx.in_strict and STRICT_RESERVED_WORDS[key.name] then
+          parse_error("Keyword must not contain escaped characters", key.line, key.col)
+        end
       end
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
     else
