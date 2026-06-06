@@ -3003,10 +3003,10 @@ function M.preamble()
     helpers_str = helpers_str .. read_runtime("helpers/" .. group)
   end
   _preamble_cache = read_runtime("proto")
-    .. "local _ljs_arrow_this = nil\n"
     .. "local _ljs_undefined = {}\n"
     .. "local _ljs_null = {}\n"
     .. "local _ljs_global = {}\n"
+    .. "local _ljs_arrow_this = _ljs_global\n"
     .. "local TypeError, RangeError\n"
     .. "setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })\n\n"
     .. read_runtime("number_tostring")
