@@ -85,8 +85,8 @@ Run `make test` after each step. Commit with `refactor:`.
 ## Test File Management
 
 Tests live in `test/<layer>/` — look at existing tests in the same layer to learn
-conventions, helpers, and import patterns. When creating a new test file, register it
-in `test/run.lua` following the existing pattern for that layer.
+conventions, helpers, and import patterns. Test files must end in `_spec.lua` for
+busted auto-discovery. No manual registration needed.
 
 ## Spec Verification
 
@@ -113,7 +113,7 @@ Never:
 - Skip `make test` — always run it
 - Use raw string concat in the transpiler for Lua syntax
 - Ask the user — the plan has answers. Read source/docs to fill gaps.
-- Forget to register new test files in `test/run.lua`
+- Forget to name new test files with `_spec.lua` suffix (busted won't discover them)
 
 ## Reports
 
