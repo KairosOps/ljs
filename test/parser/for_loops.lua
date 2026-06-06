@@ -517,6 +517,26 @@ test("error: for-of with let as LHS (#758)", function()
   assert_parse_fail("for (let of [1]) {}", "for-of")
 end)
 
+test("error: for-of let bound name 'let' (#758)", function()
+  assert_parse_fail("for (let let of [1]) {}", "let")
+end)
+
+test("error: for-in let bound name 'let' (#759)", function()
+  assert_parse_fail("for (let let in {}) {}", "let")
+end)
+
+test("error: for-of const duplicate bound names (#758)", function()
+  assert_parse_fail("for (const {a, a} of [1]) {}", "Duplicate")
+end)
+
+test("error: for-in const duplicate bound names (#759)", function()
+  assert_parse_fail("for (const {a, a} in {}) {}", "Duplicate")
+end)
+
+test("error: for-of let duplicate bound names in array pattern (#758)", function()
+  assert_parse_fail("for (let [a, a] of [1]) {}", "Duplicate")
+end)
+
 test("error: C-style for with uninitialized array destructuring (#451)", function()
   assert_parse_fail("for (let [a, b]; ; ) {}", "Missing initializer in destructuring declaration")
 end)

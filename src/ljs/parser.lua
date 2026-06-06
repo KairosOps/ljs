@@ -704,6 +704,47 @@ local function validate_lhs_assignment_target(expr, loop_kind, line, col)
   )
 end
 
+local function collect_bound_names(node, names)
+  names = names or {}
+  if not node then
+    return names
+  end
+  local t = node.type
+  if t == ast.TYPE_IDENTIFIER then
+    names[#names + 1] = node.name
+  elseif t == ast.TYPE_ARRAY_PATTERN then
+    local count = node.count or #node.elements
+    for i = 1, count do
+      collect_bound_names(node.elements[i], names)
+    end
+  elseif t == ast.TYPE_OBJECT_PATTERN then
+    for _, prop in ipairs(node.properties) do
+      if prop.type == ast.TYPE_PROPERTY then
+        collect_bound_names(prop.value, names)
+      elseif prop.type == ast.TYPE_REST_ELEMENT then
+        collect_bound_names(prop.argument, names)
+      end
+    end
+  elseif t == ast.TYPE_ASSIGNMENT_PATTERN then
+    collect_bound_names(node.left, names)
+  elseif t == ast.TYPE_REST_ELEMENT then
+    collect_bound_names(node.argument, names)
+  end
+  return names
+end
+
+local function check_for_declaration_no_duplicates(left, line, col)
+  local decl = left.declarations[1]
+  local names = collect_bound_names(decl.name)
+  local seen = {}
+  for _, name in ipairs(names) do
+    if seen[name] then
+      parse_error("Duplicate binding '" .. name .. "' in for-loop", line, col)
+    end
+    seen[name] = true
+  end
+end
+
 --- Parse for statement: dispatches between for...of, for...in, and C-style for(;;).
 function P.for_statement(ctx, stream)
   local kw = stream.consume(TOKEN.FOR)
@@ -824,6 +865,9 @@ function P.for_of_from_left(ctx, stream, left, kw)
       stream.peek().col
     )
   end
+  if left.kind ~= "var" then
+    check_for_declaration_no_duplicates(left, stream.peek().line, stream.peek().col)
+  end
   stream.consume(TOKEN.OF)
   local right = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
@@ -849,6 +893,9 @@ function P.for_in_from_left(ctx, stream, left, kw)
       stream.peek().line,
       stream.peek().col
     )
+  end
+  if left.kind ~= "var" then
+    check_for_declaration_no_duplicates(left, stream.peek().line, stream.peek().col)
   end
   stream.consume(TOKEN.IN)
   local right = P.expression(ctx, stream)
