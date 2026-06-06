@@ -207,7 +207,7 @@ describe("Strict Mode tests", function()
 
   it("strict: destructuring param + use strict in arrow is SyntaxError", function()
     local ast, err = parser.parse("({ x }) => { 'use strict'; }")
-    assert(ast == nil, "expected parse failure for destructuring + use strict")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -216,7 +216,7 @@ describe("Strict Mode tests", function()
 
   it("strict: default param + use strict in arrow is SyntaxError", function()
     local ast, err = parser.parse("(a = 1) => { 'use strict'; }")
-    assert(ast == nil, "expected parse failure for default param + use strict")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -225,7 +225,7 @@ describe("Strict Mode tests", function()
 
   it("strict: rest param + use strict in arrow is SyntaxError", function()
     local ast, err = parser.parse("(...a) => { 'use strict'; }")
-    assert(ast == nil, "expected parse failure for rest param + use strict")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -241,7 +241,7 @@ describe("Strict Mode tests", function()
 
   it("strict: destructuring param + use strict in function expression is SyntaxError", function()
     local ast, err = parser.parse("let f = function({ x }) { 'use strict'; };")
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -250,7 +250,7 @@ describe("Strict Mode tests", function()
 
   it("strict: default param + use strict in function declaration is SyntaxError", function()
     local ast, err = parser.parse("function f(a = 1) { 'use strict'; }")
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -259,7 +259,7 @@ describe("Strict Mode tests", function()
 
   it("strict: rest param + use strict in function declaration is SyntaxError", function()
     local ast, err = parser.parse("function f(...a) { 'use strict'; }")
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -275,7 +275,7 @@ describe("Strict Mode tests", function()
 
   it("strict: array destructuring param + use strict in arrow is SyntaxError", function()
     local ast, err = parser.parse("([a]) => { 'use strict'; }")
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(
       tostring(err):find("Illegal 'use strict'"),
       "expected Illegal 'use strict' error, got: " .. tostring(err)
@@ -284,19 +284,19 @@ describe("Strict Mode tests", function()
 
   it("strict: escaped \\u0069mplements in var destructuring is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; var {\\u0069mplements} = {};')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 
   it("strict: escaped \\u0069nterface in expression is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; \\u0069nterface;')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 
   it("strict: escaped \\u0070ackage in function param is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; function f({\\u0070ackage}) {}')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 
@@ -312,25 +312,25 @@ describe("Strict Mode tests", function()
 
   it("strict: escaped \\u0073tatic in class method body is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; function f() { var {\\u0073tatic} = {}; }')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 
   it("strict: escaped \\u0070rivate in object shorthand is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; x = {\\u0070rivate};')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 
   it("strict: escaped \\u0069mplements as var name is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; var \\u0069mplements = 1;')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 
   it("strict: escaped \\u0070ackage as function name is SyntaxError (#757)", function()
     local ast, err = parser.parse('"use strict"; function \\u0070ackage() {}')
-    assert(ast == nil, "expected parse failure")
+    assert.is_nil(ast)
     assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
   end)
 

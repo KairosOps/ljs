@@ -402,7 +402,7 @@ describe(
       }
       for _, src in ipairs(cases) do
         local ast, err = parser.parse(src)
-        assert(ast == nil, "expected nil ast for: " .. src)
+        assert.is_nil(ast)
         assert.is_not_nil(err)
         assert(
           parser.is_parse_error(err),

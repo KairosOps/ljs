@@ -675,7 +675,7 @@ describe("Switch tests", function()
       tok_constructor(TK.EOF),
     }
     local ast, err = parser.parse_tokens(tokens)
-    assert(ast == nil, "expected parse failure for bare break")
+    assert.is_nil(ast)
     assert.is_not_nil(err)
   end)
 
@@ -686,7 +686,7 @@ describe("Switch tests", function()
       tok_constructor(TK.EOF),
     }
     local ast, err = parser.parse_tokens(tokens)
-    assert(ast == nil, "expected parse failure for bare continue")
+    assert.is_nil(ast)
     assert.is_not_nil(err)
   end)
 end)

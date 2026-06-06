@@ -2,7 +2,7 @@ local parser = require("ljs.parser")
 
 local function check_tokenize_err(src, msg_substr, line, col, label)
   local tokens, err = parser.tokenize(src)
-  assert(tokens == nil, string.format("%s: expected failure", label))
+  assert.is_nil(tokens)
   assert(parser.is_parse_error(err), string.format("%s: expected ParseError", label))
   ---@diagnostic disable: need-check-nil
   assert(
@@ -16,7 +16,7 @@ end
 
 local function check_parse_err(src, msg_substr, line, col, label)
   local ast, err = parser.parse(src)
-  assert(ast == nil, string.format("%s: expected failure", label))
+  assert.is_nil(ast)
   assert(parser.is_parse_error(err), string.format("%s: expected ParseError", label))
   ---@diagnostic disable: need-check-nil
   assert(
@@ -223,7 +223,7 @@ describe("PROPERTY: all error paths return well-formed ParseError", function()
     }
     for _, src in ipairs(sources) do
       local ast, err = parser.parse(src)
-      assert(ast == nil, "expected nil ast for: " .. src)
+      assert.is_nil(ast)
       assert(parser.is_parse_error(err), "expected ParseError for: " .. src)
       ---@diagnostic disable-next-line: need-check-nil
       assert(type(err.message) == "string" and #err.message > 0, "missing message for: " .. src)
@@ -244,7 +244,7 @@ describe("PROPERTY: all error paths return well-formed ParseError", function()
     }
     for _, src in ipairs(sources) do
       local tokens, err = parser.tokenize(src)
-      assert(tokens == nil, "expected nil tokens for: " .. src)
+      assert.is_nil(tokens)
       assert(parser.is_parse_error(err), "expected ParseError for: " .. src)
       ---@diagnostic disable-next-line: need-check-nil
       assert(type(err.message) == "string" and #err.message > 0, "missing message for: " .. src)
@@ -289,7 +289,7 @@ describe("PROPERTY: valid input never returns errors", function()
     for _, src in ipairs(valid) do
       local ast, err = parser.parse(src)
       assert.is_not_nil(ast)
-      assert(err == nil, "expected nil error for: " .. src)
+      assert.is_nil(err)
     end
   end)
 
@@ -303,7 +303,7 @@ describe("PROPERTY: valid input never returns errors", function()
     for _, src in ipairs(valid) do
       local tokens, err = parser.tokenize(src)
       assert.is_not_nil(tokens)
-      assert(err == nil, "expected nil error for: " .. src)
+      assert.is_nil(err)
     end
   end)
 end)
@@ -397,7 +397,7 @@ describe(
       local fn = ast.body[1]
       local ret = fn.body.body[1]
       assert.are.equal("ReturnStatement", ret.type)
-      assert(ret.argument == nil, "return\\n1 should have nil argument")
+      assert.is_nil(ret.argument)
       ---@diagnostic enable: need-check-nil
     end)
 
@@ -428,7 +428,7 @@ describe(
       local fn = ast.body[1]
       local ret = fn.body.body[1]
       assert.are.equal("ReturnStatement", ret.type)
-      assert(ret.argument == nil, "return\\n1+2 should have nil argument")
+      assert.is_nil(ret.argument)
       ---@diagnostic enable: need-check-nil
     end)
 
@@ -453,7 +453,7 @@ describe(
       local fn = ast.body[1]
       local ret = fn.body.body[1]
       assert.are.equal("ReturnStatement", ret.type)
-      assert(ret.argument == nil, "return before } should have nil argument")
+      assert.is_nil(ret.argument)
       ---@diagnostic enable: need-check-nil
     end)
 
@@ -463,7 +463,7 @@ describe(
       local fn = ast.body[1]
       local ret = fn.body.body[1]
       assert.are.equal("ReturnStatement", ret.type)
-      assert(ret.argument == nil, "return/*\\n*/1 should have nil argument")
+      assert.is_nil(ret.argument)
       ---@diagnostic enable: need-check-nil
     end)
 
@@ -528,7 +528,7 @@ describe(
       local block = ast.body[1].body.body.body
       assert.are.equal(2, #block, "should have break + expression statement")
       assert.are.equal("BreakStatement", block[1].type)
-      assert(block[1].label == nil, "break should have no label")
+      assert.is_nil(block[1].label)
       assert.are.equal("ExpressionStatement", block[2].type)
       ---@diagnostic enable: need-check-nil
     end)
@@ -539,7 +539,7 @@ describe(
       local block = ast.body[1].body.body.body
       assert.are.equal(2, #block, "should have continue + expression statement")
       assert.are.equal("ContinueStatement", block[1].type)
-      assert(block[1].label == nil, "continue should have no label")
+      assert.is_nil(block[1].label)
       assert.are.equal("ExpressionStatement", block[2].type)
       ---@diagnostic enable: need-check-nil
     end)

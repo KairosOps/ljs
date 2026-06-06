@@ -637,17 +637,9 @@ describe(
       assert(tokens)
       for i, t in ipairs(tokens) do
         if t.type == "EOF" then
-          assert(t.value == nil, string.format("EOF token %d should have nil value", i))
+          assert.is_nil(t.value)
         elseif punctuation[t.type] then
-          assert(
-            t.value == nil,
-            string.format(
-              "punctuation token %d (%s) should have nil value, got %s",
-              i,
-              t.type,
-              tostring(t.value)
-            )
-          )
+          assert.is_nil(t.value)
         elseif t.type == "Number" then
           assert(
             type(t.value) == "number",
@@ -669,10 +661,7 @@ describe(
             string.format("Identifier token %d should have string value, got %s", i, type(t.value))
           )
         elseif t.type == "Null" or t.type == "Undefined" then
-          assert(
-            t.value == nil,
-            string.format("%s token %d should have nil value, got %s", t.type, i, tostring(t.value))
-          )
+          assert.is_nil(t.value)
         end
       end
     end)
