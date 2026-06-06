@@ -5,6 +5,9 @@ local function _ljs_to_number(x)
   if _ljs_is_undef(x) then
     return 0 / 0
   end
+  if _ljs_is_symbol(x) then
+    _ljs_type_error("Cannot convert a Symbol value to a number")
+  end
   local tx = type(x)
   if tx == "boolean" then
     return x and 1 or 0
