@@ -376,7 +376,7 @@ describe("Keywords as object literal keys (IdentifierName vs Identifier)", funct
 end)
 
 describe(
-  "UNICODE ESCAPE SEQUENCES IN PROPERTY NAMES ECMA-262: PropertyName uses IdentifierName (not Identifier), so escaped reserved words are valid property names: { \u0069n: 42 } → obj['in']",
+  "UNICODE ESCAPE SEQUENCES IN PROPERTY NAMES ECMA-262: PropertyName uses IdentifierName (not Identifier), so escaped reserved words are valid property names: { \\u0069n: 42 } → obj['in']",
   function()
     it("escaped 'in' as property name: { \\u0069n: 42 }", function()
       assert_parse_ok("let o = { \\u0069n: 42 };", {
