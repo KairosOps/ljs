@@ -9,7 +9,7 @@ local function assert_parse_ok(source, expected_body, msg)
   if not ast then
     error(string.format("%s: parse failed: %s", msg or source, tostring(err)))
   end
-  assert_table_eq(ast, { type = "Program", body = expected_body }, msg or source)
+  assert.are.same({ type = "Program", body = expected_body }, ast, msg or source)
 end
 
 local function assert_parse_fail(source, substr, msg)

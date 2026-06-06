@@ -655,16 +655,13 @@ it("parse_tokens: minimal switch", function()
     tok_constructor(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert_table_eq(
-    ast,
-    A.program({
-      A.switch(A.id("x"), {
-        A.case(A.num(1), {
-          A.break_(),
-        }),
+  assert.are.same(A.program({
+    A.switch(A.id("x"), {
+      A.case(A.num(1), {
+        A.break_(),
       }),
-    })
-  )
+    }),
+  }), ast)
 end)
 
 it("parse_tokens: break statement at top level fails", function()

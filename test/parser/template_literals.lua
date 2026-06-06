@@ -9,7 +9,7 @@ local function assert_parse_ok(source, expected_body, msg)
   if not result then
     error(string.format("%s: parse failed: %s", msg or source, tostring(err)))
   end
-  assert_table_eq(result, { type = "Program", body = expected_body }, msg or source)
+  assert.are.same({ type = "Program", body = expected_body }, result, msg or source)
 end
 
 it("tokenize simple template literal", function()

@@ -128,7 +128,7 @@ it("parse BinaryExpression all operators", function()
   for _, tc in ipairs(ops) do
     local ast = parser.parse(tc[1])
     assert(ast)
-    assert_table_eq(ast.body[1].expression.operator, tc[2], "operator for " .. tc[1])
+    assert.are.same(tc[2], ast.body[1].expression.operator, "operator for " .. tc[1])
   end
 end)
 
@@ -210,17 +210,17 @@ it("precedence: ** binds tighter than all binary operators (both directions)", f
     local ast_r = parser.parse(src_r)
     assert(ast_r, "expected parse for: " .. src_r)
     local expr_r = ast_r.body[1].expression
-    assert_table_eq(expr_r.operator, op, "outer op for: " .. src_r)
-    assert_table_eq(expr_r.right.type, "BinaryExpression", "right child type for: " .. src_r)
-    assert_table_eq(expr_r.right.operator, "**", "right child op for: " .. src_r)
+    assert.are.same(op, expr_r.operator, "outer op for: " .. src_r)
+    assert.are.same("BinaryExpression", expr_r.right.type, "right child type for: " .. src_r)
+    assert.are.same("**", expr_r.right.operator, "right child op for: " .. src_r)
 
     local src_l = string.format("a ** b %s c;", op)
     local ast_l = parser.parse(src_l)
     assert(ast_l, "expected parse for: " .. src_l)
     local expr_l = ast_l.body[1].expression
-    assert_table_eq(expr_l.operator, op, "outer op for: " .. src_l)
-    assert_table_eq(expr_l.left.type, "BinaryExpression", "left child type for: " .. src_l)
-    assert_table_eq(expr_l.left.operator, "**", "left child op for: " .. src_l)
+    assert.are.same(op, expr_l.operator, "outer op for: " .. src_l)
+    assert.are.same("BinaryExpression", expr_l.left.type, "left child type for: " .. src_l)
+    assert.are.same("**", expr_l.left.operator, "left child op for: " .. src_l)
   end
 end)
 
@@ -239,42 +239,18 @@ it("precedence: equality (=== !== == !=) lower than relational (< > <= >= instan
       local ast_r = parser.parse(src_r)
       assert(ast_r, "expected parse for: " .. src_r)
       local expr_r = ast_r.body[1].expression
-      assert_table_eq(
-        expr_r.operator,
-        eq_op,
-        "outer operator should be " .. eq_op .. " for: " .. src_r
-      )
-      assert_table_eq(
-        expr_r.right.type,
-        "BinaryExpression",
-        "right child should be BinaryExpression for: " .. src_r
-      )
-      assert_table_eq(
-        expr_r.right.operator,
-        rel_op,
-        "right child operator should be " .. rel_op .. " for: " .. src_r
-      )
+      assert.are.same(eq_op, expr_r.operator, "outer operator should be " .. eq_op .. " for: " .. src_r)
+      assert.are.same("BinaryExpression", expr_r.right.type, "right child should be BinaryExpression for: " .. src_r)
+      assert.are.same(rel_op, expr_r.right.operator, "right child operator should be " .. rel_op .. " for: " .. src_r)
 
       -- a REL b EQ c → (a REL b) EQ c
       local src_l = string.format("a %s b %s c;", rel_op, eq_op)
       local ast_l = parser.parse(src_l)
       assert(ast_l, "expected parse for: " .. src_l)
       local expr_l = ast_l.body[1].expression
-      assert_table_eq(
-        expr_l.operator,
-        eq_op,
-        "outer operator should be " .. eq_op .. " for: " .. src_l
-      )
-      assert_table_eq(
-        expr_l.left.type,
-        "BinaryExpression",
-        "left child should be BinaryExpression for: " .. src_l
-      )
-      assert_table_eq(
-        expr_l.left.operator,
-        rel_op,
-        "left child operator should be " .. rel_op .. " for: " .. src_l
-      )
+      assert.are.same(eq_op, expr_l.operator, "outer operator should be " .. eq_op .. " for: " .. src_l)
+      assert.are.same("BinaryExpression", expr_l.left.type, "left child should be BinaryExpression for: " .. src_l)
+      assert.are.same(rel_op, expr_l.left.operator, "left child operator should be " .. rel_op .. " for: " .. src_l)
     end
   end
 end)
@@ -289,38 +265,18 @@ it("precedence: equality lower than 'in' operator", function()
     local ast_r = parser.parse(src_r)
     assert(ast_r, "expected parse for: " .. src_r)
     local expr_r = ast_r.body[1].expression
-    assert_table_eq(
-      expr_r.operator,
-      eq_op,
-      "outer operator should be " .. eq_op .. " for: " .. src_r
-    )
-    assert_table_eq(
-      expr_r.right.type,
-      "BinaryExpression",
-      "right child should be BinaryExpression for: " .. src_r
-    )
-    assert_table_eq(
-      expr_r.right.operator,
-      "in",
-      "right child operator should be 'in' for: " .. src_r
-    )
+    assert.are.same(eq_op, expr_r.operator, "outer operator should be " .. eq_op .. " for: " .. src_r)
+    assert.are.same("BinaryExpression", expr_r.right.type, "right child should be BinaryExpression for: " .. src_r)
+    assert.are.same("in", expr_r.right.operator, "right child operator should be 'in' for: " .. src_r)
 
     -- a in b EQ c → (a in b) EQ c
     local src_l = string.format("a in b %s c;", eq_op)
     local ast_l = parser.parse(src_l)
     assert(ast_l, "expected parse for: " .. src_l)
     local expr_l = ast_l.body[1].expression
-    assert_table_eq(
-      expr_l.operator,
-      eq_op,
-      "outer operator should be " .. eq_op .. " for: " .. src_l
-    )
-    assert_table_eq(
-      expr_l.left.type,
-      "BinaryExpression",
-      "left child should be BinaryExpression for: " .. src_l
-    )
-    assert_table_eq(expr_l.left.operator, "in", "left child operator should be 'in' for: " .. src_l)
+    assert.are.same(eq_op, expr_l.operator, "outer operator should be " .. eq_op .. " for: " .. src_l)
+    assert.are.same("BinaryExpression", expr_l.left.type, "left child should be BinaryExpression for: " .. src_l)
+    assert.are.same("in", expr_l.left.operator, "left child operator should be 'in' for: " .. src_l)
   end
 end)
 
