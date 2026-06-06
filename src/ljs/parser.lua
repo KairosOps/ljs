@@ -25,6 +25,8 @@ local tokenizer = require("ljs.tokenizer")
 
 local TOKEN = tokenizer.TOKEN
 local KEYWORDS = tokenizer.KEYWORDS
+local RESERVED_WORDS = tokenizer.RESERVED_WORDS
+local STRICT_RESERVED_WORDS = tokenizer.STRICT_RESERVED_WORDS
 local tokenize = tokenizer.tokenize
 local make_token_stream = tokenizer.make_token_stream
 local parse_error = tokenizer.parse_error
@@ -42,11 +44,21 @@ local function property_name_value(tok)
   return tok.value
 end
 
-local function consume_identifier(stream)
-  local tok = stream.consume(TOKEN.IDENTIFIER)
-  if tok.escaped and KEYWORDS[tok.value] then
+local function check_escaped_reserved(tok, ctx)
+  if not tok.escaped then
+    return
+  end
+  if RESERVED_WORDS[tok.value] then
     parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
   end
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+end
+
+local function consume_identifier(stream, ctx)
+  local tok = stream.consume(TOKEN.IDENTIFIER)
+  check_escaped_reserved(tok, ctx)
   return tok
 end
 
@@ -438,7 +450,7 @@ function P.variable_declarator(ctx, stream, no_in, for_loop)
   elseif token.type == TOKEN.LBRACKET then
     name = P.array_pattern(ctx, stream)
   else
-    consume_identifier(stream)
+    consume_identifier(stream, ctx)
     name = ast.identifier(token.value, token)
   end
 
@@ -466,7 +478,7 @@ function P.object_pattern(ctx, stream)
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
     if stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = consume_identifier(stream)
+      local id_token = consume_identifier(stream, ctx)
       properties[#properties + 1] =
         ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
       if not stream.is(TOKEN.RBRACE) then
@@ -482,9 +494,7 @@ function P.object_pattern(ctx, stream)
         local value = P.binding_element(ctx, stream)
         properties[#properties + 1] = ast.property(key, value, false, key_token, false)
       elseif stream.is(TOKEN.ASSIGN) then
-        if key_token.escaped and KEYWORDS[key_token.value] then
-          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
-        end
+        check_escaped_reserved(key_token, ctx)
         stream.advance()
         local default_expr = P.assignment_expression(ctx, stream)
         properties[#properties + 1] = ast.property(
@@ -495,9 +505,7 @@ function P.object_pattern(ctx, stream)
           true
         )
       else
-        if key_token.escaped and KEYWORDS[key_token.value] then
-          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
-        end
+        check_escaped_reserved(key_token, ctx)
         properties[#properties + 1] =
           ast.property(key, ast.identifier(key.name, key_token), false, key_token, true)
       end
@@ -525,7 +533,7 @@ function P.array_pattern(ctx, stream)
       stream.advance()
     elseif stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = consume_identifier(stream)
+      local id_token = consume_identifier(stream, ctx)
       elements[idx] = ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
       idx = idx + 1
       if not stream.is(TOKEN.RBRACKET) then
@@ -554,7 +562,7 @@ function P.binding_element(ctx, stream)
   elseif token.type == TOKEN.LBRACKET then
     return P.array_pattern(ctx, stream)
   else
-    consume_identifier(stream)
+    consume_identifier(stream, ctx)
     local name = ast.identifier(token.value, token)
     if stream.is(TOKEN.ASSIGN) then
       local assign_tok = stream.advance()
@@ -697,11 +705,7 @@ local function validate_lhs_assignment_target(expr, loop_kind, line, col)
   if t == ast.TYPE_OBJECT_PATTERN then
     return
   end
-  parse_error(
-    "Invalid left-hand side in for-" .. loop_kind .. " loop",
-    line,
-    col
-  )
+  parse_error("Invalid left-hand side in for-" .. loop_kind .. " loop", line, col)
 end
 
 local function collect_bound_names(node, names)
@@ -757,11 +761,7 @@ function P.for_statement(ctx, stream)
   if stream.is(TOKEN.LET) or stream.is(TOKEN.VAR) or stream.is(TOKEN.CONST) then
     if stream.is(TOKEN.LET) and stream.peek_n(2).type == TOKEN.OF then
       local let_tok = stream.peek()
-      parse_error(
-        "for-of loop: 'let' is not a valid left-hand side",
-        let_tok.line,
-        let_tok.col
-      )
+      parse_error("for-of loop: 'let' is not a valid left-hand side", let_tok.line, let_tok.col)
     end
     local decl = P.variable_declaration(ctx, stream, true, true)
 
@@ -948,7 +948,7 @@ function P.try_statement(ctx, stream)
   if stream.is(TOKEN.CATCH) then
     local catch_kw = stream.advance()
     stream.consume(TOKEN.LPAREN)
-    local param_token = consume_identifier(stream)
+    local param_token = consume_identifier(stream, ctx)
     local param = ast.identifier(param_token.value, param_token)
     stream.consume(TOKEN.RPAREN)
     local catch_body = P.block_statement(ctx, stream)
@@ -972,7 +972,7 @@ end
 -- Always has a name (unlike function expressions which can be anonymous).
 function P.function_declaration(ctx, stream)
   local kw = stream.consume(TOKEN.FUNCTION)
-  local name_token = consume_identifier(stream)
+  local name_token = consume_identifier(stream, ctx)
   local name = name_token.value
 
   stream.consume(TOKEN.LPAREN)
@@ -1056,7 +1056,7 @@ end
 -- @return table ClassDeclaration AST node
 function P.class_declaration(ctx, stream)
   local kw = stream.consume(TOKEN.CLASS)
-  local name_token = consume_identifier(stream)
+  local name_token = consume_identifier(stream, ctx)
   local name = name_token.value
   local superClass = nil
   if stream.is(TOKEN.EXTENDS) then
@@ -1257,7 +1257,7 @@ end
 local function parse_param_item(ctx, s)
   if s.is(TOKEN.ELLIPSIS) then
     local ellipsis = s.advance()
-    local id_token = consume_identifier(s)
+    local id_token = consume_identifier(s, ctx)
     return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
   end
   local param
@@ -1266,7 +1266,7 @@ local function parse_param_item(ctx, s)
   elseif s.is(TOKEN.LBRACE) then
     param = P.object_pattern(ctx, s)
   else
-    local id_token = consume_identifier(s)
+    local id_token = consume_identifier(s, ctx)
     param = ast.identifier(id_token.value, id_token)
   end
   if s.is(TOKEN.ASSIGN) then
@@ -1503,9 +1503,7 @@ nuds[TOKEN.SUPER] = function(ctx, stream, tok)
 end
 
 nuds[TOKEN.IDENTIFIER] = function(ctx, stream, tok)
-  if tok.escaped and KEYWORDS[tok.value] then
-    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
-  end
+  check_escaped_reserved(tok, ctx)
 
   local expr = ast.identifier(tok.value, tok)
 
@@ -2007,13 +2005,14 @@ function P.object_literal(ctx, stream, tok)
 
   local function parse_property(ctx, s)
     local key
+    local key_token
     local key_is_identifier = false
     if s.is_property_name() then
-      local key_token = s.advance()
+      key_token = s.advance()
       key = ast.identifier(property_name_value(key_token), key_token)
       key_is_identifier = true
     elseif s.is(TOKEN.STRING) then
-      local key_token = s.advance()
+      key_token = s.advance()
       key = ast.string_literal(key_token.value, key_token)
     else
       parse_error("Expected property key", s.peek().line, s.peek().col)
@@ -2043,6 +2042,7 @@ function P.object_literal(ctx, stream, tok)
       fn.strict = saved_strict or has_directive
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
+      check_escaped_reserved(key_token, ctx)
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
     else
       parse_error("Expected ':', '(', ',', or '}' after property key", s.peek().line, s.peek().col)
@@ -2064,7 +2064,7 @@ function P.function_expression(ctx, stream, tok)
   if stream.is(TOKEN.IDENTIFIER) then
     local name_token = stream.peek_n(2)
     if name_token and name_token.type == TOKEN.LPAREN then
-      local id_token = consume_identifier(stream)
+      local id_token = consume_identifier(stream, ctx)
       name = id_token.value
     end
   end

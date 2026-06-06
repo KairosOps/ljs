@@ -317,3 +317,15 @@ end)
 test("escaped reserved word in nested shorthand destructuring is SyntaxError (#717)", function()
   assert_parse_fail("var {a: {\\u0069f}} = {};", "escaped")
 end)
+
+test("assignment destructuring with escaped \\u0069f shorthand is SyntaxError (#757)", function()
+  assert_parse_fail("({\\u0069f} = {});", "escaped")
+end)
+
+test("assignment destructuring with escaped \\u0064ebugger shorthand is SyntaxError (#757)", function()
+  assert_parse_fail("({\\u0064ebugger} = {});", "escaped")
+end)
+
+test("assignment destructuring with escaped \\u0065num shorthand is SyntaxError (#757)", function()
+  assert_parse_fail("({\\u0065num} = {});", "escaped")
+end)
