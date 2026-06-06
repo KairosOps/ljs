@@ -432,3 +432,11 @@ test("object shorthand with escaped non-keyword \\u0066oo is ok (#757)", functio
     A.let("o", A.obj({ A.prop(A.id("foo"), A.id("foo"), true) })),
   })
 end)
+
+-- ============================================================================
+-- Duplicate __proto__ data property (B.3.1) (#761)
+-- ============================================================================
+
+test("duplicate __proto__ data property is SyntaxError (#761)", function()
+  assert_parse_fail("({ __proto__: null, __proto__: null })", "__proto__")
+end)

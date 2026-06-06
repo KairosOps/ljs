@@ -2002,6 +2002,7 @@ end
 -- Empty objects {} are valid.
 function P.object_literal(ctx, stream, tok)
   local lbrace = tok or stream.consume(TOKEN.LBRACE)
+  local proto_data_count = 0
 
   local function parse_property(ctx, s)
     local key
@@ -2021,6 +2022,17 @@ function P.object_literal(ctx, stream, tok)
     if s.is(TOKEN.COLON) then
       s.advance()
       local value = P.assignment_expression(ctx, s)
+      local key_name = key.name or key.value
+      if key_name == "__proto__" then
+        proto_data_count = proto_data_count + 1
+        if proto_data_count > 1 then
+          parse_error(
+            "Duplicate __proto__ fields are not allowed in object literals",
+            key_token.line,
+            key_token.col
+          )
+        end
+      end
       return ast.property(key, value, false, key)
     elseif key_is_identifier and s.is(TOKEN.LPAREN) then
       s.consume(TOKEN.LPAREN)
