@@ -1048,5 +1048,120 @@ describe(
     it("tokenize octal: 0o10 -> 8", function()
       assert_tok("0o10", 1, "Number", 8)
     end)
+
+    it("tokenize octal: 0O10 -> 8", function()
+      assert_tok("0O10", 1, "Number", 8)
+    end)
+
+    it("tokenize octal: 0o0 -> 0", function()
+      assert_tok("0o0", 1, "Number", 0)
+    end)
+
+    it("tokenize octal: 0o7 -> 7", function()
+      assert_tok("0o7", 1, "Number", 7)
+    end)
+
+    it("tokenize octal: 0o777 -> 511", function()
+      assert_tok("0o777", 1, "Number", 511)
+    end)
+
+    it("tokenize octal in expression: x + 0o10", function()
+      assert_tok("x + 0o10", 1, "Identifier", "x")
+      assert_tok("x + 0o10", 2, "+")
+      assert_tok("x + 0o10", 3, "Number", 8)
+    end)
+
+    it("tokenize octal error: 0o (no digits)", function()
+      assert_tokenize_fail("0o", "octal")
+    end)
+
+    it("tokenize octal error: 0o89 (invalid octal digit)", function()
+      assert_tokenize_fail("0o89", "octal")
+    end)
+
+    it("tokenize octal error: 0o8 (invalid octal digit)", function()
+      assert_tokenize_fail("0o8", "octal")
+    end)
+  end
+)
+
+describe(
+  "BINARY INTEGER LITERALS (0b/0B) ECMA-262 §12.9 BinaryIntegerLiteral :: 0b BinaryDigits | 0B BinaryDigits",
+  function()
+    it("tokenize binary: 0b10 -> 2", function()
+      assert_tok("0b10", 1, "Number", 2)
+    end)
+
+    it("tokenize binary: 0B10 -> 2", function()
+      assert_tok("0B10", 1, "Number", 2)
+    end)
+
+    it("tokenize binary: 0b0 -> 0", function()
+      assert_tok("0b0", 1, "Number", 0)
+    end)
+
+    it("tokenize binary: 0b1 -> 1", function()
+      assert_tok("0b1", 1, "Number", 1)
+    end)
+
+    it("tokenize binary: 0b11111111 -> 255", function()
+      assert_tok("0b11111111", 1, "Number", 255)
+    end)
+
+    it("tokenize binary in expression: x + 0b10", function()
+      assert_tok("x + 0b10", 1, "Identifier", "x")
+      assert_tok("x + 0b10", 2, "+")
+      assert_tok("x + 0b10", 3, "Number", 2)
+    end)
+
+    it("tokenize binary error: 0b (no digits)", function()
+      assert_tokenize_fail("0b", "binary")
+    end)
+
+    it("tokenize binary error: 0b2 (invalid binary digit)", function()
+      assert_tokenize_fail("0b2", "binary")
+    end)
+  end
+)
+
+describe(
+  "LEGACY OCTAL INTEGER LITERALS ECMA-262 §12.9 LegacyOctalIntegerLiteral :: 0 OctalDigit | LegacyOctalIntegerLiteral OctalDigit",
+  function()
+    it("tokenize legacy octal: 010 -> 8", function()
+      assert_tok("010", 1, "Number", 8)
+    end)
+
+    it("tokenize legacy octal: 07 -> 7", function()
+      assert_tok("07", 1, "Number", 7)
+    end)
+
+    it("tokenize legacy octal: 0123 -> 83", function()
+      assert_tok("0123", 1, "Number", 83)
+    end)
+
+    it("tokenize legacy octal: 00 -> 0", function()
+      assert_tok("00", 1, "Number", 0)
+    end)
+
+    it("tokenize legacy octal: 0007 -> 7", function()
+      assert_tok("0007", 1, "Number", 7)
+    end)
+  end
+)
+
+describe(
+  "NON-OCTAL DECIMAL (0 followed by 8/9) ECMA-262 §12.9 NonOctalDecimalIntegerLiteral",
+  function()
+    it("tokenize non-octal decimal: 09 -> 9", function()
+      assert_tok("09", 1, "Number", 9)
+    end)
+
+    it("tokenize non-octal decimal: 089 -> 89", function()
+      assert_tok("089", 1, "Number", 89)
+    end)
+
+    it("tokenize non-octal decimal: 08 -> 8", function()
+      assert_tok("08", 1, "Number", 8)
+    end)
   end
 )

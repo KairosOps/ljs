@@ -742,22 +742,33 @@ local function tokenize(source)
         while current() and is_digit(current()) do
           advance()
         end
-        if current() == "." and is_digit(lookahead(2)) then
-          advance()
-          while current() and is_digit(current()) do
+        local text_so_far = source:sub(start_pos, pos - 1)
+        if
+          c == "0"
+          and #text_so_far > 1
+          and text_so_far:match("^0[0-7]+$")
+          and not (current() == "." or (current() and (current() == "e" or current() == "E")))
+        then
+          local digits = source:sub(start_pos + 1, pos - 1)
+          num_value = tonumber(digits, 8)
+        else
+          if current() == "." and is_digit(lookahead(2)) then
             advance()
+            while current() and is_digit(current()) do
+              advance()
+            end
           end
-        end
-        if current() and (current() == "e" or current() == "E") then
-          advance()
-          if current() == "+" or current() == "-" then
+          if current() and (current() == "e" or current() == "E") then
             advance()
-          end
-          if not current() or not is_digit(current()) then
-            return nil, make_parse_error("Invalid number literal", line, start_col)
-          end
-          while current() and is_digit(current()) do
-            advance()
+            if current() == "+" or current() == "-" then
+              advance()
+            end
+            if not current() or not is_digit(current()) then
+              return nil, make_parse_error("Invalid number literal", line, start_col)
+            end
+            while current() and is_digit(current()) do
+              advance()
+            end
           end
         end
       end
