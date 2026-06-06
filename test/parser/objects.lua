@@ -432,3 +432,120 @@ test("object shorthand with escaped non-keyword \\u0066oo is ok (#757)", functio
     A.let("o", A.obj({ A.prop(A.id("foo"), A.id("foo"), true) })),
   })
 end)
+
+-- ============================================================================
+-- Duplicate __proto__ data property (B.3.1) (#761)
+-- ============================================================================
+
+test("duplicate __proto__ data property is SyntaxError (#761)", function()
+  assert_parse_fail("({ __proto__: null, __proto__: null })", "__proto__")
+end)
+
+test("duplicate __proto__ with string key is SyntaxError (#761)", function()
+  assert_parse_fail('({ __proto__: null, "__proto__": null })', "__proto__")
+end)
+
+test("single __proto__ data property is OK (#761)", function()
+  assert_parse_ok("let o = { __proto__: null };", {
+    A.let("o", A.obj({ A.prop(A.id("__proto__"), A.null()) })),
+  })
+end)
+
+test("__proto__ data + method is OK (#761)", function()
+  assert_parse_ok("let o = { __proto__: null, __proto__() {} };", {
+    A.let("o", A.obj({
+      A.prop(A.id("__proto__"), A.null()),
+      A.prop(A.id("__proto__"), A.method_expr("__proto__", {}, A.block({}))),
+    })),
+  })
+end)
+
+test("__proto__ methods only, no data props, is OK (#761)", function()
+  assert_parse_ok("let o = { __proto__() {}, __proto__() {} };", {
+    A.let("o", A.obj({
+      A.prop(A.id("__proto__"), A.method_expr("__proto__", {}, A.block({}))),
+      A.prop(A.id("__proto__"), A.method_expr("__proto__", {}, A.block({}))),
+    })),
+  })
+end)
+
+test("__proto__ data + shorthand is OK (#761)", function()
+  assert_parse_ok("var __proto__ = 1; let o = { __proto__: null, __proto__ };", {
+    A.var_decl("var", { A.declarator(A.id("__proto__"), A.num(1)) }),
+    A.let("o", A.obj({
+      A.prop(A.id("__proto__"), A.null()),
+      A.prop(A.id("__proto__"), A.id("__proto__"), true),
+    })),
+  })
+end)
+
+-- ============================================================================
+-- Strict-mode reserved word shorthand properties (13.1) (#761)
+-- ============================================================================
+
+test("strict mode: implements shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ implements })', "strict mode reserved word")
+end)
+
+test("strict mode: interface shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ interface })', "strict mode reserved word")
+end)
+
+test("strict mode: package shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ package })', "strict mode reserved word")
+end)
+
+test("strict mode: private shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ private })', "strict mode reserved word")
+end)
+
+test("strict mode: protected shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ protected })', "strict mode reserved word")
+end)
+
+test("strict mode: public shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ public })', "strict mode reserved word")
+end)
+
+test("strict mode: static shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ static })', "strict mode reserved word")
+end)
+
+test("strict mode: let shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ let })', nil)
+end)
+
+test("strict mode: yield shorthand is SyntaxError (#761)", function()
+  assert_parse_fail('"use strict"; ({ yield })', "strict mode reserved word")
+end)
+
+test("sloppy mode: implements shorthand is OK (#761)", function()
+  assert_parse_ok("let implements = 1; let o = { implements };", {
+    A.let("implements", A.num(1)),
+    A.let("o", A.obj({ A.prop(A.id("implements"), A.id("implements"), true) })),
+  })
+end)
+
+test("strict mode: implements as key:value is OK (#761)", function()
+  assert_parse_ok('"use strict"; let o = { implements: 1 };', {
+    A.expr_stmt(A.str("use strict")),
+    A.let("o", A.obj({ A.prop(A.id("implements"), A.num(1)) })),
+  })
+end)
+
+test("strict mode: implements as method name is OK (#761)", function()
+  assert_parse_ok('"use strict"; let o = { implements() {} };', {
+    A.expr_stmt(A.str("use strict")),
+    A.let("o", A.obj({
+      A.prop(A.id("implements"), A.method_expr("implements", {}, A.block({}))),
+    })),
+  })
+end)
+
+test("break as shorthand is SyntaxError even in sloppy mode (#761)", function()
+  assert_parse_fail("({ break })", nil)
+end)
+
+test("for as shorthand is SyntaxError even in sloppy mode (#761)", function()
+  assert_parse_fail("({ for })", nil)
+end)
