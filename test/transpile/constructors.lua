@@ -7,17 +7,17 @@ local expr_code, run_js, emit_ok = H.expr_code, H.run_js, H.emit_ok
 -- Unit tests — helpers emitted
 -- ============================================================================
 
-test("_ljs_ctor helper emitted", function()
+it("_ljs_ctor helper emitted", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("local function _ljs_ctor", nil, true), "expected _ljs_ctor helper")
 end)
 
-test("_ljs_new helper emitted", function()
+it("_ljs_new helper emitted", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("local function _ljs_new", nil, true), "expected _ljs_new helper")
 end)
 
-test("_ljs_instanceof helper emitted", function()
+it("_ljs_instanceof helper emitted", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("local function _ljs_instanceof", nil, true), "expected _ljs_instanceof helper")
 end)
@@ -26,17 +26,17 @@ end)
 -- Unit tests — new expression
 -- ============================================================================
 
-test("new Foo() emits _ljs_new", function()
+it("new Foo() emits _ljs_new", function()
   local code = expr_code("new Foo()")
   assert_eq(code, "_ljs_new(Foo)")
 end)
 
-test("new Foo(a, b) emits _ljs_new with args", function()
+it("new Foo(a, b) emits _ljs_new with args", function()
   local code = expr_code("new Foo(a, b)")
   assert_eq(code, "_ljs_new(Foo, a, b)")
 end)
 
-test("new Foo.bar() emits _ljs_new with member callee", function()
+it("new Foo.bar() emits _ljs_new with member callee", function()
   local code = expr_code("new Foo.bar()")
   assert_eq(code, "_ljs_new(_ljs_to_object(Foo).bar)")
 end)
@@ -45,7 +45,7 @@ end)
 -- Unit tests — instanceof
 -- ============================================================================
 
-test("x instanceof Foo emits _ljs_instanceof", function()
+it("x instanceof Foo emits _ljs_instanceof", function()
   local code = expr_code("x instanceof Foo")
   assert_eq(code, "_ljs_instanceof(x, Foo)")
 end)
@@ -54,7 +54,7 @@ end)
 -- Unit tests — FunctionDeclaration wrapping
 -- ============================================================================
 
-test("function declaration wrapped in _ljs_ctor", function()
+it("function declaration wrapped in _ljs_ctor", function()
   local code = H.transpile_ok("function foo(a) { return a; }")
   assert(
     code:find("local foo\nfoo = _ljs_ctor(function", nil, true),
@@ -62,12 +62,12 @@ test("function declaration wrapped in _ljs_ctor", function()
   )
 end)
 
-test("function expression wrapped in _ljs_ctor", function()
+it("function expression wrapped in _ljs_ctor", function()
   local code = H.transpile_ok("let f = function(x) { return x; };")
   assert(code:find("_ljs_ctor(function", nil, true), "expected _ljs_ctor wrapping")
 end)
 
-test("method shorthand wrapped in _ljs_fn not _ljs_ctor", function()
+it("method shorthand wrapped in _ljs_fn not _ljs_ctor", function()
   local code = H.transpile_ok("let o = { m() { return 1; } };")
   assert(
     code:find("m = _ljs_fn(function(_ljs_this)", nil, true),
@@ -77,7 +77,7 @@ test("method shorthand wrapped in _ljs_fn not _ljs_ctor", function()
   assert(not ecode:find("m = _ljs_ctor("), "should NOT be _ljs_ctor wrapped")
 end)
 
-test("arrow function wrapped in _ljs_arrow_fn not _ljs_ctor", function()
+it("arrow function wrapped in _ljs_arrow_fn not _ljs_ctor", function()
   local code = H.transpile_ok("let f = (x) => x + 1;")
   assert(
     code:find("local f\nf = _ljs_arrow_fn(", nil, true),
@@ -89,7 +89,7 @@ end)
 -- Unit tests — typeof for constructors
 -- ============================================================================
 
-test("typeof on constructor in expression", function()
+it("typeof on constructor in expression", function()
   local code = expr_code('typeof Foo === "function"')
   assert(code:find("_ljs_typeof", nil, true), "expected _ljs_typeof call")
 end)
@@ -98,7 +98,7 @@ end)
 -- Integration tests — constructors
 -- ============================================================================
 
-test("basic constructor — this assignment", function()
+it("basic constructor — this assignment", function()
   local out = run_js([[
     function Foo(x) { this.x = x; }
     let f = new Foo(42);
@@ -107,7 +107,7 @@ test("basic constructor — this assignment", function()
   assert_eq(out, "42\n")
 end)
 
-test("constructor prototype method", function()
+it("constructor prototype method", function()
   local out = run_js([[
     function Animal(name) { this.name = name; }
     Animal.prototype.getName = function() { return this.name; };
@@ -117,7 +117,7 @@ test("constructor prototype method", function()
   assert_eq(out, "Rex\n")
 end)
 
-test("Foo.prototype.constructor === Foo", function()
+it("Foo.prototype.constructor === Foo", function()
   local out = run_js([[
     function Foo() {}
     console.log(Foo.prototype.constructor === Foo);
@@ -125,7 +125,7 @@ test("Foo.prototype.constructor === Foo", function()
   assert_eq(out, "true\n")
 end)
 
-test("own property shadows prototype", function()
+it("own property shadows prototype", function()
   local out = run_js([[
     function Foo() { this.x = 1; }
     Foo.prototype.x = 10;
@@ -135,7 +135,7 @@ test("own property shadows prototype", function()
   assert_eq(out, "1\n")
 end)
 
-test("delete own property reveals prototype", function()
+it("delete own property reveals prototype", function()
   local out = run_js([[
     function Foo() { this.x = 1; }
     Foo.prototype.x = 10;
@@ -146,7 +146,7 @@ test("delete own property reveals prototype", function()
   assert_eq(out, "10\n")
 end)
 
-test("constructor returns object — overrides instance", function()
+it("constructor returns object — overrides instance", function()
   local out = run_js([[
     function Foo() { return { x: 99 }; }
     let f = new Foo();
@@ -155,7 +155,7 @@ test("constructor returns object — overrides instance", function()
   assert_eq(out, "99\n")
 end)
 
-test("constructor returns primitive — instance returned", function()
+it("constructor returns primitive — instance returned", function()
   local out = run_js([[
     function Foo() { return 42; }
     let f = new Foo();
@@ -164,7 +164,7 @@ test("constructor returns primitive — instance returned", function()
   assert_eq(out, "object\n")
 end)
 
-test("new without parens", function()
+it("new without parens", function()
   local out = run_js([[
     function Foo() { this.x = 1; }
     let f = new Foo;
@@ -177,7 +177,7 @@ end)
 -- Integration tests — instanceof
 -- ============================================================================
 
-test("instanceof true", function()
+it("instanceof true", function()
   local out = run_js([[
     function Foo() {}
     let f = new Foo();
@@ -186,7 +186,7 @@ test("instanceof true", function()
   assert_eq(out, "true\n")
 end)
 
-test("instanceof false — different constructor", function()
+it("instanceof false — different constructor", function()
   local out = run_js([[
     function Foo() {}
     function Bar() {}
@@ -196,7 +196,7 @@ test("instanceof false — different constructor", function()
   assert_eq(out, "false\n")
 end)
 
-test("instanceof with prototype chain", function()
+it("instanceof with prototype chain", function()
   local out = run_js([[
     function Animal() {}
     function Dog() {}
@@ -209,7 +209,7 @@ test("instanceof with prototype chain", function()
   assert_eq(out, "true\ntrue\n")
 end)
 
-test("null instanceof Foo — false", function()
+it("null instanceof Foo — false", function()
   local out = run_js([[
     function Foo() {}
     console.log(null instanceof Foo);
@@ -217,7 +217,7 @@ test("null instanceof Foo — false", function()
   assert_eq(out, "false\n")
 end)
 
-test("42 instanceof Foo — false", function()
+it("42 instanceof Foo — false", function()
   local out = run_js([[
     function Foo() {}
     console.log(42 instanceof Foo);
@@ -225,7 +225,7 @@ test("42 instanceof Foo — false", function()
   assert_eq(out, "false\n")
 end)
 
-test("instanceof throws TypeError when RHS is non-callable object", function()
+it("instanceof throws TypeError when RHS is non-callable object", function()
   local out = run_js([[
     let obj = {};
     let rhs = {};
@@ -234,7 +234,7 @@ test("instanceof throws TypeError when RHS is non-callable object", function()
   assert(out:find("not callable", nil, true), "expected 'not callable' error, got: " .. out)
 end)
 
-test("instanceof throws TypeError when RHS is number", function()
+it("instanceof throws TypeError when RHS is number", function()
   local out = run_js([[
     let obj = {};
     try { obj instanceof 42; } catch(e) { console.log(e.message); }
@@ -242,7 +242,7 @@ test("instanceof throws TypeError when RHS is number", function()
   assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
 end)
 
-test("instanceof throws TypeError when RHS is string", function()
+it("instanceof throws TypeError when RHS is string", function()
   local out = run_js([[
     let obj = {};
     try { obj instanceof "str"; } catch(e) { console.log(e.message); }
@@ -250,7 +250,7 @@ test("instanceof throws TypeError when RHS is string", function()
   assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
 end)
 
-test("instanceof throws TypeError when RHS is null", function()
+it("instanceof throws TypeError when RHS is null", function()
   local out = run_js([[
     let obj = {};
     try { obj instanceof null; } catch(e) { console.log(e.message); }
@@ -258,7 +258,7 @@ test("instanceof throws TypeError when RHS is null", function()
   assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
 end)
 
-test("instanceof throws TypeError when RHS is undefined", function()
+it("instanceof throws TypeError when RHS is undefined", function()
   local out = run_js([[
     let obj = {};
     try { obj instanceof undefined; } catch(e) { console.log(e.message); }
@@ -266,7 +266,7 @@ test("instanceof throws TypeError when RHS is undefined", function()
   assert(out:find("not an object", nil, true), "expected 'not an object' error, got: " .. out)
 end)
 
-test("instanceof false with primitive LHS and valid RHS (#603)", function()
+it("instanceof false with primitive LHS and valid RHS (#603)", function()
   local out = run_js([[
     console.log(1 instanceof Number);
   ]])
@@ -277,7 +277,7 @@ end)
 -- Integration tests — typeof
 -- ============================================================================
 
-test("typeof constructor is function", function()
+it("typeof constructor is function", function()
   local out = run_js([[
     function Foo() {}
     console.log(typeof Foo);
@@ -285,12 +285,12 @@ test("typeof constructor is function", function()
   assert_eq(out, "function\n")
 end)
 
-test("typeof Object is function", function()
+it("typeof Object is function", function()
   local out = run_js([[console.log(typeof Object);]])
   assert_eq(out, "function\n")
 end)
 
-test("typeof instance is object", function()
+it("typeof instance is object", function()
   local out = run_js([[
     function Foo() {}
     let f = new Foo();
@@ -299,7 +299,7 @@ test("typeof instance is object", function()
   assert_eq(out, "object\n")
 end)
 
-test("typeof plain object is object", function()
+it("typeof plain object is object", function()
   local out = run_js([[console.log(typeof {a: 1});]])
   assert_eq(out, "object\n")
 end)
@@ -308,7 +308,7 @@ end)
 -- Integration tests — runtime Object constructor
 -- ============================================================================
 
-test("new Object() creates empty object", function()
+it("new Object() creates empty object", function()
   local out = run_js([[
     let o = new Object();
     console.log(typeof o);
@@ -316,7 +316,7 @@ test("new Object() creates empty object", function()
   assert_eq(out, "object\n")
 end)
 
-test("Object.create still works after ctor wrapping", function()
+it("Object.create still works after ctor wrapping", function()
   local out = run_js([[
     let proto = { x: 1 };
     let o = Object.create(proto);
@@ -329,7 +329,7 @@ end)
 -- Integration tests — 'in' operator with prototypes
 -- ============================================================================
 
-test("'in' operator walks prototype chain from constructor", function()
+it("'in' operator walks prototype chain from constructor", function()
   local out = run_js([[
     function Foo() {}
     Foo.prototype.method = function() {};
@@ -339,7 +339,7 @@ test("'in' operator walks prototype chain from constructor", function()
   assert_eq(out, "true\n")
 end)
 
-test("new-expression dot access with boolean key (#593)", function()
+it("new-expression dot access with boolean key (#593)", function()
   local out = run_js([[
     function Foo() {}
     Foo.true = function() { this.x = 42; };

@@ -5,7 +5,7 @@ local test, assert_eq, assert_table_eq = T.test, T.assert_eq, T.assert_table_eq
 local assert_parse_ok, assert_parse_fail = P.assert_parse_ok, P.assert_parse_fail
 local parser = P.parser
 
-test("parse labelled statement wrapping for loop", function()
+it("parse labelled statement wrapping for loop", function()
   assert_parse_ok("outer: for (;;) { break outer; }", {
     A.labelled(
       "outer",
@@ -21,7 +21,7 @@ test("parse labelled statement wrapping for loop", function()
   })
 end)
 
-test("parse labelled break with label field", function()
+it("parse labelled break with label field", function()
   local ast = parser.parse("outer: for (;;) { break outer; }")
   assert(ast)
   local labelled = ast.body[1]
@@ -32,7 +32,7 @@ test("parse labelled break with label field", function()
   assert_eq(brk.label, "outer")
 end)
 
-test("parse labelled continue", function()
+it("parse labelled continue", function()
   assert_parse_ok("outer: for (;;) { continue outer; }", {
     A.labelled(
       "outer",
@@ -48,7 +48,7 @@ test("parse labelled continue", function()
   })
 end)
 
-test("parse nested labels", function()
+it("parse nested labels", function()
   assert_parse_ok("a: b: for (;;) { break a; }", {
     A.labelled(
       "a",
@@ -67,7 +67,7 @@ test("parse nested labels", function()
   })
 end)
 
-test("parse labelled while loop", function()
+it("parse labelled while loop", function()
   assert_parse_ok("loop: while (x) { break loop; }", {
     A.labelled(
       "loop",
@@ -81,7 +81,7 @@ test("parse labelled while loop", function()
   })
 end)
 
-test("unlabeled break/continue have nil label", function()
+it("unlabeled break/continue have nil label", function()
   local ast = parser.parse("for (;;) { break; continue; }")
   assert(ast)
   local brk = ast.body[1].body.body[1]
@@ -92,27 +92,27 @@ test("unlabeled break/continue have nil label", function()
   assert_eq(cont.label, nil)
 end)
 
-test("error: break nonexistent label", function()
+it("error: break nonexistent label", function()
   assert_parse_fail("outer: for (;;) { break nonexistent; }", "undefined label")
 end)
 
-test("error: continue label not on iteration statement", function()
+it("error: continue label not on iteration statement", function()
   assert_parse_fail("outer: for (;;) { inner: { continue inner; } }", "iteration")
 end)
 
-test("error: duplicate label", function()
+it("error: duplicate label", function()
   assert_parse_fail("a: a: for (;;) { break a; }", "duplicate")
 end)
 
-test("label scope: labels don't leak across function boundary", function()
+it("label scope: labels don't leak across function boundary", function()
   assert_parse_fail("function f() { outer: for (;;) { } } break outer;", "undefined label")
 end)
 
-test("label scope: labels don't leak across function boundary (break inside)", function()
+it("label scope: labels don't leak across function boundary (break inside)", function()
   assert_parse_fail("outer: for (;;) { function f() { break outer; } }", "undefined label")
 end)
 
-test("break label from plain block is valid", function()
+it("break label from plain block is valid", function()
   assert_parse_ok("lbl: { break lbl; }", {
     A.labelled(
       "lbl",
@@ -123,7 +123,7 @@ test("break label from plain block is valid", function()
   })
 end)
 
-test("parse labelled do-while", function()
+it("parse labelled do-while", function()
   assert_parse_ok("loop: do { break loop; } while (x);", {
     A.labelled(
       "loop",
@@ -137,7 +137,7 @@ test("parse labelled do-while", function()
   })
 end)
 
-test("parse labelled switch with break", function()
+it("parse labelled switch with break", function()
   assert_parse_ok("s: switch (x) { case 1: break s; }", {
     A.labelled(
       "s",
@@ -148,7 +148,7 @@ test("parse labelled switch with break", function()
   })
 end)
 
-test("parse labelled for-of", function()
+it("parse labelled for-of", function()
   assert_parse_ok("loop: for (let x of arr) { break loop; }", {
     A.labelled(
       "loop",
@@ -163,7 +163,7 @@ test("parse labelled for-of", function()
   })
 end)
 
-test("parse labelled for-in", function()
+it("parse labelled for-in", function()
   assert_parse_ok("loop: for (let k in obj) { break loop; }", {
     A.labelled(
       "loop",
@@ -178,7 +178,7 @@ test("parse labelled for-in", function()
   })
 end)
 
-test("continue on labelled iteration from nested loop", function()
+it("continue on labelled iteration from nested loop", function()
   assert_parse_ok("outer: for (;;) { for (;;) { continue outer; } }", {
     A.labelled(
       "outer",
@@ -201,6 +201,6 @@ test("continue on labelled iteration from nested loop", function()
   })
 end)
 
-test("error: unlabeled break at top level", function()
+it("error: unlabeled break at top level", function()
   assert_parse_fail("break;", "break")
 end)

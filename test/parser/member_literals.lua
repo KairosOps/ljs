@@ -10,31 +10,31 @@ local parser = P.parser
 -- DOT MEMBER ACCESS
 -- ============================================================================
 
-test("parse true.prop (dot member on boolean)", function()
+it("parse true.prop (dot member on boolean)", function()
   assert_parse_ok("true.toString;", {
     A.expr_stmt(A.member(A.bool(true), A.id("toString"))),
   })
 end)
 
-test("parse false.prop (dot member on boolean)", function()
+it("parse false.prop (dot member on boolean)", function()
   assert_parse_ok("false.toString;", {
     A.expr_stmt(A.member(A.bool(false), A.id("toString"))),
   })
 end)
 
-test('parse "hello".prop (dot member on string)', function()
+it('parse "hello".prop (dot member on string)', function()
   assert_parse_ok('"hello".length;', {
     A.expr_stmt(A.member(A.str("hello"), A.id("length"))),
   })
 end)
 
-test("parse null.prop (dot member on null)", function()
+it("parse null.prop (dot member on null)", function()
   assert_parse_ok("null.foo;", {
     A.expr_stmt(A.member(A.null(), A.id("foo"))),
   })
 end)
 
-test("parse undefined.prop (dot member on undefined)", function()
+it("parse undefined.prop (dot member on undefined)", function()
   assert_parse_ok("undefined.bar;", {
     A.expr_stmt(A.member(A.undef(), A.id("bar"))),
   })
@@ -44,31 +44,31 @@ end)
 -- DOT MEMBER + CALL
 -- ============================================================================
 
-test("parse true.toString() (call on boolean member)", function()
+it("parse true.toString() (call on boolean member)", function()
   assert_parse_ok("true.toString();", {
     A.expr_stmt(A.call(A.member(A.bool(true), A.id("toString")), {})),
   })
 end)
 
-test("parse false.toString() (call on boolean member)", function()
+it("parse false.toString() (call on boolean member)", function()
   assert_parse_ok("false.toString();", {
     A.expr_stmt(A.call(A.member(A.bool(false), A.id("toString")), {})),
   })
 end)
 
-test('parse "hello".toString() (call on string member)', function()
+it('parse "hello".toString() (call on string member)', function()
   assert_parse_ok('"hello".toString();', {
     A.expr_stmt(A.call(A.member(A.str("hello"), A.id("toString")), {})),
   })
 end)
 
-test("parse null.toString() (call on null member)", function()
+it("parse null.toString() (call on null member)", function()
   assert_parse_ok("null.toString();", {
     A.expr_stmt(A.call(A.member(A.null(), A.id("toString")), {})),
   })
 end)
 
-test("parse undefined.toString() (call on undefined member)", function()
+it("parse undefined.toString() (call on undefined member)", function()
   assert_parse_ok("undefined.toString();", {
     A.expr_stmt(A.call(A.member(A.undef(), A.id("toString")), {})),
   })
@@ -78,31 +78,31 @@ end)
 -- COMPUTED MEMBER ACCESS
 -- ============================================================================
 
-test('parse true["toString"] (computed member on boolean)', function()
+it('parse true["toString"] (computed member on boolean)', function()
   assert_parse_ok('true["toString"];', {
     A.expr_stmt(A.member_c(A.bool(true), A.str("toString"))),
   })
 end)
 
-test('parse false["toString"] (computed member on boolean)', function()
+it('parse false["toString"] (computed member on boolean)', function()
   assert_parse_ok('false["toString"];', {
     A.expr_stmt(A.member_c(A.bool(false), A.str("toString"))),
   })
 end)
 
-test('parse "hello"["length"] (computed member on string)', function()
+it('parse "hello"["length"] (computed member on string)', function()
   assert_parse_ok('"hello"["length"];', {
     A.expr_stmt(A.member_c(A.str("hello"), A.str("length"))),
   })
 end)
 
-test('parse null["foo"] (computed member on null)', function()
+it('parse null["foo"] (computed member on null)', function()
   assert_parse_ok('null["foo"];', {
     A.expr_stmt(A.member_c(A.null(), A.str("foo"))),
   })
 end)
 
-test('parse undefined["bar"] (computed member on undefined)', function()
+it('parse undefined["bar"] (computed member on undefined)', function()
   assert_parse_ok('undefined["bar"];', {
     A.expr_stmt(A.member_c(A.undef(), A.str("bar"))),
   })
@@ -112,13 +112,13 @@ end)
 -- COMPUTED MEMBER + CALL
 -- ============================================================================
 
-test('parse true["toString"]() (computed call on boolean)', function()
+it('parse true["toString"]() (computed call on boolean)', function()
   assert_parse_ok('true["toString"]();', {
     A.expr_stmt(A.call(A.member_c(A.bool(true), A.str("toString")), {})),
   })
 end)
 
-test('parse "hello"["toString"]() (computed call on string)', function()
+it('parse "hello"["toString"]() (computed call on string)', function()
   assert_parse_ok('"hello"["toString"]();', {
     A.expr_stmt(A.call(A.member_c(A.str("hello"), A.str("toString")), {})),
   })
@@ -128,19 +128,19 @@ end)
 -- CHAINED MEMBER / CALL
 -- ============================================================================
 
-test("parse true.toString().length (chained on boolean)", function()
+it("parse true.toString().length (chained on boolean)", function()
   assert_parse_ok("true.toString().length;", {
     A.expr_stmt(A.member(A.call(A.member(A.bool(true), A.id("toString")), {}), A.id("length"))),
   })
 end)
 
-test('parse "hello".toString().length (chained on string)', function()
+it('parse "hello".toString().length (chained on string)', function()
   assert_parse_ok('"hello".toString().length;', {
     A.expr_stmt(A.member(A.call(A.member(A.str("hello"), A.id("toString")), {}), A.id("length"))),
   })
 end)
 
-test("parse true.valueOf().toString() (double chained call on boolean)", function()
+it("parse true.valueOf().toString() (double chained call on boolean)", function()
   assert_parse_ok("true.valueOf().toString();", {
     A.expr_stmt(
       A.call(A.member(A.call(A.member(A.bool(true), A.id("valueOf")), {}), A.id("toString")), {})
@@ -152,19 +152,19 @@ end)
 -- IN ASSIGNMENT / VARIABLE DECLARATIONS
 -- ============================================================================
 
-test('parse let s = "hello".toString() (in var decl)', function()
+it('parse let s = "hello".toString() (in var decl)', function()
   assert_parse_ok('let s = "hello".toString();', {
     A.let("s", A.call(A.member(A.str("hello"), A.id("toString")), {})),
   })
 end)
 
-test('parse const n = "hello".length (in const decl)', function()
+it('parse const n = "hello".length (in const decl)', function()
   assert_parse_ok('const n = "hello".length;', {
     A.const("n", A.member(A.str("hello"), A.id("length"))),
   })
 end)
 
-test("parse let b = true.toString() (boolean in var decl)", function()
+it("parse let b = true.toString() (boolean in var decl)", function()
   assert_parse_ok("let b = true.toString();", {
     A.let("b", A.call(A.member(A.bool(true), A.id("toString")), {})),
   })
@@ -174,13 +174,13 @@ end)
 -- IN EXPRESSIONS (binary, ternary, unary)
 -- ============================================================================
 
-test('parse "a" < "b".toString() (in binary expression)', function()
+it('parse "a" < "b".toString() (in binary expression)', function()
   assert_parse_ok('"a" < "b".toString();', {
     A.expr_stmt(A.bin("<", A.str("a"), A.call(A.member(A.str("b"), A.id("toString")), {}))),
   })
 end)
 
-test('parse true ? "yes" : "no".toString() (in ternary)', function()
+it('parse true ? "yes" : "no".toString() (in ternary)', function()
   assert_parse_ok('true ? "yes" : "no".toString();', {
     A.expr_stmt(
       A.ternary(A.bool(true), A.str("yes"), A.call(A.member(A.str("no"), A.id("toString")), {}))
@@ -188,7 +188,7 @@ test('parse true ? "yes" : "no".toString() (in ternary)', function()
   })
 end)
 
-test("parse typeof true.toString() (typeof on member)", function()
+it("parse typeof true.toString() (typeof on member)", function()
   assert_parse_ok("typeof true.toString();", {
     A.expr_stmt(A.typeof_(A.call(A.member(A.bool(true), A.id("toString")), {}))),
   })
@@ -198,7 +198,7 @@ end)
 -- IN FUNCTION ARGUMENTS / RETURNS
 -- ============================================================================
 
-test('parse f("hello".toString()) (in function arg)', function()
+it('parse f("hello".toString()) (in function arg)', function()
   assert_parse_ok('f("hello".toString());', {
     A.expr_stmt(A.call(A.id("f"), {
       A.call(A.member(A.str("hello"), A.id("toString")), {}),
@@ -206,7 +206,7 @@ test('parse f("hello".toString()) (in function arg)', function()
   })
 end)
 
-test('parse function f() { return "hello".length; } (in return)', function()
+it('parse function f() { return "hello".length; } (in return)', function()
   assert_parse_ok('function f() { return "hello".length; }', {
     A.func(
       "f",
@@ -222,7 +222,7 @@ end)
 -- IN ARRAY / OBJECT LITERALS
 -- ============================================================================
 
-test('parse ["hello".toString()] (literal member in array)', function()
+it('parse ["hello".toString()] (literal member in array)', function()
   assert_parse_ok('["hello".toString()];', {
     A.expr_stmt(A.arr({
       A.call(A.member(A.str("hello"), A.id("toString")), {}),
@@ -230,7 +230,7 @@ test('parse ["hello".toString()] (literal member in array)', function()
   })
 end)
 
-test('parse {k: "hello".toString()} (literal member in object)', function()
+it('parse {k: "hello".toString()} (literal member in object)', function()
   assert_parse_ok('let o = {k: "hello".toString()};', {
     A.let(
       "o",
@@ -245,19 +245,19 @@ end)
 -- IN CONTROL FLOW
 -- ============================================================================
 
-test('parse if ("hello".length) {} (in if condition)', function()
+it('parse if ("hello".length) {} (in if condition)', function()
   assert_parse_ok('if ("hello".length) {}', {
     A.if_(A.member(A.str("hello"), A.id("length")), A.block({})),
   })
 end)
 
-test('parse while ("hello".length) {} (in while condition)', function()
+it('parse while ("hello".length) {} (in while condition)', function()
   assert_parse_ok('while ("hello".length) {}', {
     A.while_(A.member(A.str("hello"), A.id("length")), A.block({})),
   })
 end)
 
-test('parse for ("hello".length;;) {} (in for init)', function()
+it('parse for ("hello".length;;) {} (in for init)', function()
   local ast = parser.parse('for ("hello".length;;) {}')
   assert(ast, "expected parse to succeed")
   local f = ast.body[1]
@@ -270,31 +270,31 @@ end)
 -- POSTFIX ++/-- ON LITERALS (valid JS syntax, runtime error)
 -- ============================================================================
 
-test('error: "hello"++ is invalid (postfix on string literal)', function()
+it('error: "hello"++ is invalid (postfix on string literal)', function()
   assert_parse_fail('"hello"++;', nil)
 end)
 
-test("error: true++ is invalid (postfix on boolean literal)", function()
+it("error: true++ is invalid (postfix on boolean literal)", function()
   assert_parse_fail("true++;", nil)
 end)
 
-test("error: null++ is invalid (postfix on null literal)", function()
+it("error: null++ is invalid (postfix on null literal)", function()
   assert_parse_fail("null++;", nil)
 end)
 
-test("error: undefined++ is invalid (postfix increment on undefined literal)", function()
+it("error: undefined++ is invalid (postfix increment on undefined literal)", function()
   assert_parse_fail("undefined++;", "update")
 end)
 
-test("error: true-- is invalid (postfix decrement on boolean literal)", function()
+it("error: true-- is invalid (postfix decrement on boolean literal)", function()
   assert_parse_fail("true--;", nil)
 end)
 
-test('error: "x"-- is invalid (postfix decrement on string literal)', function()
+it('error: "x"-- is invalid (postfix decrement on string literal)', function()
   assert_parse_fail('"x"--;', nil)
 end)
 
-test("error: null-- is invalid (postfix decrement on null literal)", function()
+it("error: null-- is invalid (postfix decrement on null literal)", function()
   assert_parse_fail("null--;", nil)
 end)
 
@@ -304,49 +304,49 @@ end)
 -- member/call operator transforms the literal into a MemberExpression.)
 -- ============================================================================
 
-test("parse true.x++ (postfix on boolean member)", function()
+it("parse true.x++ (postfix on boolean member)", function()
   assert_parse_ok("true.x++;", {
     A.expr_stmt(A.update("++", A.member(A.bool(true), A.id("x")), false)),
   })
 end)
 
-test("parse false.y-- (postfix decrement on boolean member)", function()
+it("parse false.y-- (postfix decrement on boolean member)", function()
   assert_parse_ok("false.y--;", {
     A.expr_stmt(A.update("--", A.member(A.bool(false), A.id("y")), false)),
   })
 end)
 
-test('parse "hello".length++ (postfix on string member)', function()
+it('parse "hello".length++ (postfix on string member)', function()
   assert_parse_ok('"hello".length++;', {
     A.expr_stmt(A.update("++", A.member(A.str("hello"), A.id("length")), false)),
   })
 end)
 
-test("parse null.foo++ (postfix on null member)", function()
+it("parse null.foo++ (postfix on null member)", function()
   assert_parse_ok("null.foo++;", {
     A.expr_stmt(A.update("++", A.member(A.null(), A.id("foo")), false)),
   })
 end)
 
-test("parse null.bar-- (postfix decrement on null member)", function()
+it("parse null.bar-- (postfix decrement on null member)", function()
   assert_parse_ok("null.bar--;", {
     A.expr_stmt(A.update("--", A.member(A.null(), A.id("bar")), false)),
   })
 end)
 
-test('parse true["x"]++ (postfix on computed boolean member)', function()
+it('parse true["x"]++ (postfix on computed boolean member)', function()
   assert_parse_ok('true["x"]++;', {
     A.expr_stmt(A.update("++", A.member_c(A.bool(true), A.str("x")), false)),
   })
 end)
 
-test('parse "s"[0]-- (postfix decrement on computed string member)', function()
+it('parse "s"[0]-- (postfix decrement on computed string member)', function()
   assert_parse_ok('"s"[0]--;', {
     A.expr_stmt(A.update("--", A.member_c(A.str("s"), A.num(0)), false)),
   })
 end)
 
-test("parse true.toString()++", function()
+it("parse true.toString()++", function()
   local ast = parser.parse("true.toString()++;")
   assert(ast, "expected parse to succeed")
 end)
@@ -355,13 +355,13 @@ end)
 -- KEYWORDS AS PROPERTY NAMES ON LITERALS
 -- ============================================================================
 
-test('parse "test".typeof (keyword prop on string)', function()
+it('parse "test".typeof (keyword prop on string)', function()
   assert_parse_ok('"test".typeof;', {
     A.expr_stmt(A.member(A.str("test"), A.id("typeof"))),
   })
 end)
 
-test("parse true.new (keyword prop on boolean)", function()
+it("parse true.new (keyword prop on boolean)", function()
   assert_parse_ok("true.new;", {
     A.expr_stmt(A.member(A.bool(true), A.id("new"))),
   })
@@ -371,25 +371,25 @@ end)
 -- PARENTHESIZED FORMS STILL WORK
 -- ============================================================================
 
-test("parse (true).toString() (parenthesized boolean)", function()
+it("parse (true).toString() (parenthesized boolean)", function()
   assert_parse_ok("(true).toString();", {
     A.expr_stmt(A.call(A.member(A.bool(true), A.id("toString")), {})),
   })
 end)
 
-test('parse ("hello").toString() (parenthesized string)', function()
+it('parse ("hello").toString() (parenthesized string)', function()
   assert_parse_ok('("hello").toString();', {
     A.expr_stmt(A.call(A.member(A.str("hello"), A.id("toString")), {})),
   })
 end)
 
-test("parse (null).foo (parenthesized null)", function()
+it("parse (null).foo (parenthesized null)", function()
   assert_parse_ok("(null).foo;", {
     A.expr_stmt(A.member(A.null(), A.id("foo"))),
   })
 end)
 
-test("parse (undefined).bar (parenthesized undefined)", function()
+it("parse (undefined).bar (parenthesized undefined)", function()
   assert_parse_ok("(undefined).bar;", {
     A.expr_stmt(A.member(A.undef(), A.id("bar"))),
   })
@@ -399,59 +399,59 @@ end)
 -- NEGATIVE / EDGE CASES
 -- ============================================================================
 
-test("parse empty string member", function()
+it("parse empty string member", function()
   assert_parse_ok('"".length;', {
     A.expr_stmt(A.member(A.str(""), A.id("length"))),
   })
 end)
 
-test("parse string with special chars member", function()
+it("parse string with special chars member", function()
   assert_parse_ok('"hello\\nworld".length;', {
     A.expr_stmt(A.member(A.str("hello\nworld"), A.id("length"))),
   })
 end)
 
-test("parse boolean member with no semicolon", function()
+it("parse boolean member with no semicolon", function()
   assert_parse_ok("true.toString()", {
     A.expr_stmt(A.call(A.member(A.bool(true), A.id("toString")), {})),
   })
 end)
 
-test("parse string member in expression statement", function()
+it("parse string member in expression statement", function()
   assert_parse_ok('"hello".toString()', {
     A.expr_stmt(A.call(A.member(A.str("hello"), A.id("toString")), {})),
   })
 end)
 
-test("parse double-dot number method call (42..toString())", function()
+it("parse double-dot number method call (42..toString())", function()
   assert_parse_ok("42..toString();", {
     A.expr_stmt(A.call(A.member(A.num(42), A.id("toString")), {})),
   })
 end)
 
-test("parse double-dot number method call with args (42..toFixed(2))", function()
+it("parse double-dot number method call with args (42..toFixed(2))", function()
   assert_parse_ok("42..toFixed(2);", {
     A.expr_stmt(A.call(A.member(A.num(42), A.id("toFixed")), { A.num(2) })),
   })
 end)
 
-test("parse double-dot on zero (0..toString())", function()
+it("parse double-dot on zero (0..toString())", function()
   assert_parse_ok("0..toString();", {
     A.expr_stmt(A.call(A.member(A.num(0), A.id("toString")), {})),
   })
 end)
 
-test("parse chained double-dot (42..toString().length)", function()
+it("parse chained double-dot (42..toString().length)", function()
   assert_parse_ok("42..toString().length;", {
     A.expr_stmt(A.member(A.call(A.member(A.num(42), A.id("toString")), {}), A.id("length"))),
   })
 end)
 
-test("error: number literal member access fails (5.toString is invalid JS)", function()
+it("error: number literal member access fails (5.toString is invalid JS)", function()
   assert_parse_fail("5.toString();", nil)
 end)
 
-test("error: number literal postfix fails (5++ is invalid JS)", function()
+it("error: number literal postfix fails (5++ is invalid JS)", function()
   assert_parse_fail("5++;", nil)
 end)
 
@@ -459,7 +459,7 @@ end)
 -- INVARIANT: all AST nodes have type field
 -- ============================================================================
 
-test("all literal member expressions have type field in AST", function()
+it("all literal member expressions have type field in AST", function()
   local sources = {
     "true.toString();",
     "false.toString();",
@@ -489,19 +489,19 @@ end)
 -- ECMA-262: MemberExpression . IdentifierName — dot access uses IdentifierName
 -- ============================================================================
 
-test("dot access with escaped property: obj.\\u0066oo", function()
+it("dot access with escaped property: obj.\\u0066oo", function()
   assert_parse_ok("obj.\\u0066oo;", {
     A.expr_stmt(A.member(A.id("obj"), A.id("foo"))),
   })
 end)
 
-test("dot access with escaped reserved word: obj.\\u0069n", function()
+it("dot access with escaped reserved word: obj.\\u0069n", function()
   assert_parse_ok("obj.\\u0069n;", {
     A.expr_stmt(A.member(A.id("obj"), A.id("in"))),
   })
 end)
 
-test("dot call with escaped method: obj.\\u0069nstanceof()", function()
+it("dot call with escaped method: obj.\\u0069nstanceof()", function()
   assert_parse_ok("obj.\\u0069nstanceof();", {
     A.expr_stmt(A.call(A.member(A.id("obj"), A.id("instanceof")), {})),
   })

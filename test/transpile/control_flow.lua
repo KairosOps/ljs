@@ -7,7 +7,7 @@ local transpile_ok, emit_ok, run_js = H.transpile_ok, H.emit_ok, H.run_js
 -- Unit tests — functions
 -- ============================================================================
 
-test("function declaration", function()
+it("function declaration", function()
   local code = transpile_ok("function foo(a, b) { return a; }")
   assert(
     code:find("local foo\nfoo = _ljs_ctor(function(_ljs_this, a, b)", 1, true),
@@ -20,7 +20,7 @@ test("function declaration", function()
   assert(code:find("return a", 1, true), "expected return a")
 end)
 
-test("arrow function in variable", function()
+it("arrow function in variable", function()
   local code = transpile_ok("const f = (x) => { return x; };")
   assert(
     code:find("local f\nf = _ljs_arrow_fn(function(_ljs_this, x)", 1, true),
@@ -32,7 +32,7 @@ test("arrow function in variable", function()
   )
 end)
 
-test("arrow expression body", function()
+it("arrow expression body", function()
   local code = transpile_ok("const f = (x) => x + 1;")
   assert(code:find("local f\nf = _ljs_arrow_fn(", 1, true), "expected _ljs_arrow_fn wrapping")
 end)
@@ -41,7 +41,7 @@ end)
 -- Unit tests — control flow
 -- ============================================================================
 
-test("if statement", function()
+it("if statement", function()
   local code = transpile_ok("if (x) { y; }")
   assert(
     code:find("if _ljs_to_boolean(x) then\n  local _ = y\nend\n", 1, true),
@@ -49,7 +49,7 @@ test("if statement", function()
   )
 end)
 
-test("if/else", function()
+it("if/else", function()
   local code = transpile_ok("if (x) { a; } else { b; }")
   assert(
     code:find("if _ljs_to_boolean(x) then\n  local _ = a\nelse\n  local _ = b\nend\n", 1, true),
@@ -57,7 +57,7 @@ test("if/else", function()
   )
 end)
 
-test("else if flattens to elseif", function()
+it("else if flattens to elseif", function()
   local code = transpile_ok("if (x) { a; } else if (y) { b; }")
   assert(
     code:find(
@@ -69,7 +69,7 @@ test("else if flattens to elseif", function()
   )
 end)
 
-test("nested else-if chain from blocks", function()
+it("nested else-if chain from blocks", function()
   local code = transpile_ok("if (a) { 1; } else { if (b) { 2; } else { 3; } }")
   assert(
     code:find(
@@ -81,7 +81,7 @@ test("nested else-if chain from blocks", function()
   )
 end)
 
-test("while loop", function()
+it("while loop", function()
   local code = transpile_ok("while (x) { y; }")
   assert(
     code:find("while _ljs_to_boolean(x) do\n  local _ = y\nend\n", 1, true),
@@ -89,18 +89,18 @@ test("while loop", function()
   )
 end)
 
-test("for...of", function()
+it("for...of", function()
   local code = transpile_ok("for (const x of arr) { console.log(x); }")
   assert(code:find("for _ljs_d"), "expected numeric for loop")
   assert(code:find("%.length"), "expected .length bound")
 end)
 
-test("for...of wraps iterable with _ljs_iter_string", function()
+it("for...of wraps iterable with _ljs_iter_string", function()
   local code = emit_ok("for (const x of arr) { x; }")
   assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string wrapping of iterable")
 end)
 
-test("for...of on string iterates characters", function()
+it("for...of on string iterates characters", function()
   local out = run_js([[
     let r = "";
     for (let c of "abc") { r += c; }
@@ -109,21 +109,21 @@ test("for...of on string iterates characters", function()
   assert_eq(out, "abc\n")
 end)
 
-test("for...of on multi-byte UTF-8 string iterates code points", function()
+it("for...of on multi-byte UTF-8 string iterates code points", function()
   local out = run_js(
     'let n = 0; for (let c of "caf' .. string.char(195, 169) .. '") { n++; } console.log(n);'
   )
   assert_eq(out, "4\n")
 end)
 
-test("for...of on emoji string iterates code points", function()
+it("for...of on emoji string iterates code points", function()
   local out = run_js(
     'let n = 0; for (let c of "' .. string.char(240, 159, 152, 128) .. '") { n++; } console.log(n);'
   )
   assert_eq(out, "1\n")
 end)
 
-test("for...of on mixed ASCII/multi-byte/emoji iterates code points", function()
+it("for...of on mixed ASCII/multi-byte/emoji iterates code points", function()
   local out = run_js(
     'let r = ""; for (let c of "a'
       .. string.char(195, 169) -- é (2-byte)
@@ -137,40 +137,40 @@ end)
 -- for...in transpile tests
 -- ============================================================================
 
-test("for...in with let transpiles to _ljs_for_in_keys", function()
+it("for...in with let transpiles to _ljs_for_in_keys", function()
   local code = transpile_ok("for (let key in obj) { console.log(key); }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for...in with const transpiles to _ljs_for_in_keys", function()
+it("for...in with const transpiles to _ljs_for_in_keys", function()
   local code = transpile_ok("for (const k in obj) { k; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for...in with expression left transpiles to _ljs_for_in_keys (no local)", function()
+it("for...in with expression left transpiles to _ljs_for_in_keys (no local)", function()
   local code = transpile_ok("for (key in obj) { key; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for...in with object literal right transpiles correctly", function()
+it("for...in with object literal right transpiles correctly", function()
   local code = transpile_ok("for (let k in {a: 1}) { k; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
   assert(code:find("{a = 1}"), "expected object literal")
 end)
 
-test("for...in nested with for...of transpiles correctly", function()
+it("for...in nested with for...of transpiles correctly", function()
   local code = transpile_ok("for (let k in obj) { for (const x of arr) { k; } }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
   assert(code:find("%.length"), "expected numeric for loop for for..of")
 end)
 
-test("for...in with console.log uses _ljs_console_log", function()
+it("for...in with console.log uses _ljs_console_log", function()
   local code = transpile_ok("for (let k in obj) { console.log(k); }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
   assert(code:find("_ljs_console_log"), "expected _ljs_console_log for console.log")
 end)
 
-test("for-of still transpiles correctly after for-in (regression)", function()
+it("for-of still transpiles correctly after for-in (regression)", function()
   local code = transpile_ok("for (const x of arr) { console.log(x); }")
   assert(code:find("%.length"), "expected numeric for loop for for..of")
 end)
@@ -179,12 +179,12 @@ end)
 -- C-style for(;;) transpile tests
 -- ============================================================================
 
-test("for(;;) transpiles to while true", function()
+it("for(;;) transpiles to while true", function()
   local code = transpile_ok("for (;;) { x; }")
   assert(code:find("while true do"), "expected 'while true do'")
 end)
 
-test("full for with let init transpiles correctly", function()
+it("full for with let init transpiles correctly", function()
   local code = transpile_ok("for (let i = 0; i < 10; i = i + 1) { console.log(i); }")
   assert(code:find("local i = 0"), "expected 'local i = 0'")
   assert(
@@ -194,7 +194,7 @@ test("full for with let init transpiles correctly", function()
   assert(code:find("i = _ljs_add%(i, 1%)"), "expected update 'i = _ljs_add(i, 1)'")
 end)
 
-test("for with expression init transpiles correctly", function()
+it("for with expression init transpiles correctly", function()
   local code = transpile_ok("for (i = 0; i < 5; i = i + 1) { x; }")
   assert(code:find("i = 0"), "expected 'i = 0' (no local)")
   local ecode = emit_ok("for (i = 0; i < 5; i = i + 1) { x; }")
@@ -205,7 +205,7 @@ test("for with expression init transpiles correctly", function()
   )
 end)
 
-test("for with nil update transpiles correctly", function()
+it("for with nil update transpiles correctly", function()
   local code = transpile_ok("for (let x = 1; x < 5; ) { x; }")
   assert(code:find("local x = 1"), "expected 'local x = 1'")
   assert(
@@ -217,19 +217,19 @@ test("for with nil update transpiles correctly", function()
   assert(not ecode:find("x = x %- 1"), "no decrement update in codegen")
 end)
 
-test("for with nil init+nil test transpiles correctly", function()
+it("for with nil init+nil test transpiles correctly", function()
   local code = transpile_ok("for (;; x = x + 1) { y; }")
   assert(code:find("while true do"), "expected 'while true do'")
   assert(code:find("_ljs_add%(x, 1%)"), "expected update before end")
 end)
 
-test("for with nil test transpiles to while true", function()
+it("for with nil test transpiles to while true", function()
   local code = transpile_ok("for (let x = 1; ; ) { x; }")
   assert(code:find("local x = 1"), "expected init")
   assert(code:find("while true do"), "expected 'while true do'")
 end)
 
-test("for with nil init transpiles correctly", function()
+it("for with nil init transpiles correctly", function()
   local code = emit_ok("for (; x < 10; x = x + 1) { y; }")
   assert(not code:find("local x"), "no init")
   assert(
@@ -239,19 +239,19 @@ test("for with nil init transpiles correctly", function()
   assert(code:find("_ljs_add%(x, 1%)"), "expected update")
 end)
 
-test("nested for loops transpile with correct indentation", function()
+it("nested for loops transpile with correct indentation", function()
   local code = transpile_ok("for (;;) { for (let j = 0; j < 3; j = j + 1) { x; } }")
   assert(code:find("while true do"), "outer while true")
   assert(code:find("local j = 0"), "inner init")
   assert(code:find("while _ljs_to_boolean%(_ljs_lt%(j, 3%)%) do"), "inner while")
 end)
 
-test("for-of still transpiles correctly (regression)", function()
+it("for-of still transpiles correctly (regression)", function()
   local code = transpile_ok("for (const x of arr) { console.log(x); }")
   assert(code:find("%.length"), "expected numeric for loop for for..of")
 end)
 
-test("for update placed at end of body", function()
+it("for update placed at end of body", function()
   local code = transpile_ok("for (let i = 0; i < 2; i = i + 1) { f(i); }")
   local body_start = code:find("do\n")
   local update_pos = code:find("i = _ljs_add")
@@ -261,24 +261,24 @@ test("for update placed at end of body", function()
   assert(update_pos < end_pos, "update should come before end")
 end)
 
-test("for with no semicolons in Lua output", function()
+it("for with no semicolons in Lua output", function()
   local code = emit_ok("for (let i = 0; i < 3; i = i + 1) { x; }")
   assert(not code:find(";"), "no semicolons in Lua output")
 end)
 
-test("for(;;) scoping: let init uses local", function()
+it("for(;;) scoping: let init uses local", function()
   local code = transpile_ok("for (let i = 0; i < 1; i = i + 1) { x; }")
   assert(code:find("local i = 0"), "expected 'local i = 0'")
 end)
 
-test("for(;;) scoping: expression init does not use local", function()
+it("for(;;) scoping: expression init does not use local", function()
   local code = transpile_ok("for (i = 0; i < 1; i = i + 1) { x; }")
   local ecode = emit_ok("for (i = 0; i < 1; i = i + 1) { x; }")
   assert(not ecode:find("local i ="), "no local for expression init")
   assert(code:find("i = 0"), "expected bare 'i = 0'")
 end)
 
-test("for(;;) var init transpiles same as let", function()
+it("for(;;) var init transpiles same as let", function()
   local code = transpile_ok("for (var i = 0; i < 3; i = i + 1) { x; }")
   assert(code:find("local i = 0"), "var normalized to local")
   assert(code:find("while _ljs_to_boolean%(_ljs_lt%(i, 3%)%) do"), "expected while condition")
@@ -288,33 +288,33 @@ end)
 -- Expression-only bodies — bare expressions wrapped in local _ = <expr>
 -- ============================================================================
 
-test("bare number in if body is wrapped", function()
+it("bare number in if body is wrapped", function()
   local code = transpile_ok("if (true) { 42; }")
   assert(code:find("local _ = 42", 1, true), "expected 'local _ = 42'")
 end)
 
-test("bare number in if/else is wrapped", function()
+it("bare number in if/else is wrapped", function()
   local code = transpile_ok("if (true) { 42; } else { 0; }")
   assert(code:find("local _ = 42", 1, true), "expected 'local _ = 42' in then")
   assert(code:find("local _ = 0", 1, true), "expected 'local _ = 0' in else")
 end)
 
-test("bare string in if body is wrapped", function()
+it("bare string in if body is wrapped", function()
   local code = transpile_ok('if (true) { "hello"; }')
   assert(code:find('local _ = "hello"', 1, true), 'expected local _ = "hello"')
 end)
 
-test("bare identifier in while body is wrapped", function()
+it("bare identifier in while body is wrapped", function()
   local code = transpile_ok("while (false) { x; }")
   assert(code:find("local _ = x", 1, true), "expected 'local _ = x'")
 end)
 
-test("bare member expression in if body is wrapped", function()
+it("bare member expression in if body is wrapped", function()
   local code = transpile_ok("if (true) { obj.prop; }")
   assert(code:find("local _ = _ljs_to_object(obj).prop", 1, true), "expected local _ = member")
 end)
 
-test("strict equality in body is wrapped", function()
+it("strict equality in body is wrapped", function()
   local code = transpile_ok("if (true) { x === 1; }")
   assert(
     code:find("local _ = _ljs_strict_eq(x, 1)", 1, true),
@@ -322,32 +322,32 @@ test("strict equality in body is wrapped", function()
   )
 end)
 
-test("logical NOT in body is wrapped", function()
+it("logical NOT in body is wrapped", function()
   local code = transpile_ok("if (true) { !x; }")
   assert(code:find("local _ = not _ljs_to_boolean(x)", 1, true), "expected local _ = not ...")
 end)
 
-test("unary minus in body is wrapped", function()
+it("unary minus in body is wrapped", function()
   local code = transpile_ok("if (true) { -x; }")
   assert(code:find("local _ = _ljs_neg(x)", 1, true), "expected local _ = _ljs_neg...")
 end)
 
-test("call expression in body is NOT wrapped", function()
+it("call expression in body is NOT wrapped", function()
   local code = transpile_ok("if (true) { foo(); }")
   assert(not code:find("local _ ="), "call expression should not be wrapped")
 end)
 
-test("assignment expression in body is NOT wrapped", function()
+it("assignment expression in body is NOT wrapped", function()
   local code = transpile_ok("if (true) { x = 1; }")
   assert(not code:find("local _ ="), "assignment should not be wrapped")
 end)
 
-test("bare expr in if body produces valid Lua (integration)", function()
+it("bare expr in if body produces valid Lua (integration)", function()
   local output = run_js("if (true) { 42; } else { 0; }")
   assert_eq(output, "")
 end)
 
-test("bare expr in while body produces valid Lua (integration)", function()
+it("bare expr in while body produces valid Lua (integration)", function()
   local output = run_js("let x = 0; while (x < 1) { x; x = x + 1; }")
   assert_eq(output, "")
 end)
@@ -356,7 +356,7 @@ end)
 -- for...of on arguments (#293)
 -- ============================================================================
 
-test("for...of on arguments iterates values", function()
+it("for...of on arguments iterates values", function()
   local out = run_js([[
     function f() {
       let r = "";
@@ -368,7 +368,7 @@ test("for...of on arguments iterates values", function()
   assert_eq(out, "123\n")
 end)
 
-test("arguments has length and indexed access", function()
+it("arguments has length and indexed access", function()
   local out = run_js([[
     function f() {
       console.log(arguments.length);
@@ -383,7 +383,7 @@ end)
 -- arguments bugs: arrow inheritance, property false positives, param shadowing
 -- ============================================================================
 
-test("arrow function inherits arguments from enclosing function (#356)", function()
+it("arrow function inherits arguments from enclosing function (#356)", function()
   local out = run_js([[
     function f() {
       const g = () => { return arguments[0]; };
@@ -394,12 +394,12 @@ test("arrow function inherits arguments from enclosing function (#356)", functio
   assert_eq(out, "42\n")
 end)
 
-test("arrow function body does not emit local arguments preamble (#356)", function()
+it("arrow function body does not emit local arguments preamble (#356)", function()
   local code = transpile_ok("const f = () => { return arguments[0]; };")
   assert(not code:find("local arguments"), "arrow should not emit 'local arguments' preamble")
 end)
 
-test("obj.arguments does not trigger arguments binding (#357)", function()
+it("obj.arguments does not trigger arguments binding (#357)", function()
   local code = transpile_ok([[
     function f() {
       return obj.arguments;
@@ -411,7 +411,7 @@ test("obj.arguments does not trigger arguments binding (#357)", function()
   )
 end)
 
-test("{arguments: x} property key does not trigger arguments binding (#357)", function()
+it("{arguments: x} property key does not trigger arguments binding (#357)", function()
   local code = transpile_ok([[
     function f() {
       const {arguments: a} = obj;
@@ -424,7 +424,7 @@ test("{arguments: x} property key does not trigger arguments binding (#357)", fu
   )
 end)
 
-test("obj[arguments] computed does trigger arguments binding (#357)", function()
+it("obj[arguments] computed does trigger arguments binding (#357)", function()
   local code = transpile_ok([[
     function f() {
       return obj[arguments];
@@ -436,7 +436,7 @@ test("obj[arguments] computed does trigger arguments binding (#357)", function()
   )
 end)
 
-test("parameter named arguments shadows arguments object (#358)", function()
+it("parameter named arguments shadows arguments object (#358)", function()
   local out = run_js([[
     function f(arguments) {
       return arguments;
@@ -446,7 +446,7 @@ test("parameter named arguments shadows arguments object (#358)", function()
   assert_eq(out, "99\n")
 end)
 
-test("parameter named arguments does not emit arguments binding (#358)", function()
+it("parameter named arguments does not emit arguments binding (#358)", function()
   local code = transpile_ok("function f(arguments) { return arguments; }")
   assert(
     not code:find("local arguments = _ljs_arguments"),
@@ -458,7 +458,7 @@ end)
 -- arguments in parameter defaults (#680)
 -- ============================================================================
 
-test("arguments in default param triggers arguments binding (#680)", function()
+it("arguments in default param triggers arguments binding (#680)", function()
   local out = run_js([[
     function f(x = arguments[0]) { return x; }
     console.log(f(42));
@@ -466,7 +466,7 @@ test("arguments in default param triggers arguments binding (#680)", function()
   assert_eq(out, "42\n")
 end)
 
-test("arguments in default param: declaration precedes defaults in output (#680)", function()
+it("arguments in default param: declaration precedes defaults in output (#680)", function()
   local code = transpile_ok("function f(x = arguments[0]) { return x; }")
   local fn_pos = code:find("f = _ljs_ctor")
   assert(fn_pos, "expected function definition")
@@ -478,7 +478,7 @@ test("arguments in default param: declaration precedes defaults in output (#680)
   assert(decl_pos < default_pos, "arguments declaration must precede default-value guards")
 end)
 
-test("arguments in destructuring default triggers arguments binding (#680)", function()
+it("arguments in destructuring default triggers arguments binding (#680)", function()
   local out = run_js([[
     function f({ x = arguments[0] }) { return x; }
     console.log(f({}));
@@ -490,7 +490,7 @@ end)
 -- arguments with destructuring params (#684)
 -- ============================================================================
 
-test("arguments[0] with destructuring param contains actual arg (#684)", function()
+it("arguments[0] with destructuring param contains actual arg (#684)", function()
   local out = run_js([[
     function f({ x }) { return arguments[0]; }
     console.log(typeof f({}));
@@ -498,7 +498,7 @@ test("arguments[0] with destructuring param contains actual arg (#684)", functio
   assert_eq(out, "object\n")
 end)
 
-test("arguments.length with destructuring param (#684)", function()
+it("arguments.length with destructuring param (#684)", function()
   local out = run_js([[
     function f({ x }) { return arguments.length; }
     console.log(f({}));
@@ -506,7 +506,7 @@ test("arguments.length with destructuring param (#684)", function()
   assert_eq(out, "1\n")
 end)
 
-test("arguments[1] with destructuring and extra args (#684)", function()
+it("arguments[1] with destructuring and extra args (#684)", function()
   local out = run_js([[
     function f({ x }, y) { return arguments[1]; }
     console.log(f({}, 42));
@@ -514,7 +514,7 @@ test("arguments[1] with destructuring and extra args (#684)", function()
   assert_eq(out, "42\n")
 end)
 
-test("arguments default value sees correct arg with destructuring (#684)", function()
+it("arguments default value sees correct arg with destructuring (#684)", function()
   local out = run_js([[
     function f({ x = arguments[0] }) { return x; }
     console.log(f(42));
@@ -526,28 +526,28 @@ end)
 -- for-of/for-in with bare destructuring left-hand side (#440)
 -- ============================================================================
 
-test("for-of with bare array destructuring does not crash (#440)", function()
+it("for-of with bare array destructuring does not crash (#440)", function()
   local code = transpile_ok("for ([a, b] of arr) { a; }")
   assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
   assert(code:find("_ljs_d"), "expected temp variable for destructuring")
 end)
 
-test("for-of with bare object destructuring does not crash (#440)", function()
+it("for-of with bare object destructuring does not crash (#440)", function()
   local code = transpile_ok("for ({x, y} of arr) { x; }")
   assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
 end)
 
-test("for-in with bare array destructuring does not crash (#440)", function()
+it("for-in with bare array destructuring does not crash (#440)", function()
   local code = transpile_ok("for ([a, b] in obj) { a; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for-in with bare object destructuring does not crash (#440)", function()
+it("for-in with bare object destructuring does not crash (#440)", function()
   local code = transpile_ok("for ({x, y} in obj) { x; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for-of bare array destructuring runtime (#440)", function()
+it("for-of bare array destructuring runtime (#440)", function()
   local out = run_js([=[
     let a = 0, b = 0;
     for ([a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
@@ -555,7 +555,7 @@ test("for-of bare array destructuring runtime (#440)", function()
   assert_eq(out, "1 2\n3 4\n")
 end)
 
-test("for-of bare object destructuring runtime (#440)", function()
+it("for-of bare object destructuring runtime (#440)", function()
   local out = run_js([=[
     let x = 0, y = 0;
     for ({x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
@@ -567,61 +567,61 @@ end)
 -- for-of/for-in with destructuring + var/let/const (#449)
 -- ============================================================================
 
-test("for-of with let array destructuring transpiles (#449)", function()
+it("for-of with let array destructuring transpiles (#449)", function()
   local code = transpile_ok("for (let [a, b] of arr) { a; }")
   assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
   assert(code:find("_ljs_d"), "expected temp variable for destructuring")
 end)
 
-test("for-of with const object destructuring transpiles (#449)", function()
+it("for-of with const object destructuring transpiles (#449)", function()
   local code = transpile_ok("for (const {x, y} of arr) { x; }")
   assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
 end)
 
-test("for-of with var array destructuring transpiles (#449)", function()
+it("for-of with var array destructuring transpiles (#449)", function()
   local code = transpile_ok("for (var [a, b] of arr) { a; }")
   assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
 end)
 
-test("for-in with let array destructuring transpiles (#449)", function()
+it("for-in with let array destructuring transpiles (#449)", function()
   local code = transpile_ok("for (let [a] in obj) { a; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for-in with let object destructuring transpiles (#449)", function()
+it("for-in with let object destructuring transpiles (#449)", function()
   local code = transpile_ok("for (let {x} in obj) { x; }")
   assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
 end)
 
-test("for-of let array destructuring runtime (#449)", function()
+it("for-of let array destructuring runtime (#449)", function()
   local out = run_js([=[
     for (let [a, b] of [[1, 2], [3, 4]]) { console.log(a, b); }
   ]=])
   assert_eq(out, "1 2\n3 4\n")
 end)
 
-test("for-of const object destructuring runtime (#449)", function()
+it("for-of const object destructuring runtime (#449)", function()
   local out = run_js([=[
     for (const {x, y} of [{x: 1, y: 2}, {x: 3, y: 4}]) { console.log(x, y); }
   ]=])
   assert_eq(out, "1 2\n3 4\n")
 end)
 
-test("for-of var array destructuring runtime (#449)", function()
+it("for-of var array destructuring runtime (#449)", function()
   local out = run_js([=[
     for (var [a, b] of [[5, 6], [7, 8]]) { console.log(a, b); }
   ]=])
   assert_eq(out, "5 6\n7 8\n")
 end)
 
-test("for-in let object destructuring runtime (#449)", function()
+it("for-in let object destructuring runtime (#449)", function()
   local out = run_js([=[
     for (let {length} in {ab: 1, cd: 2}) { console.log(length); }
   ]=])
   assert_eq(out, "2\n2\n")
 end)
 
-test("for-in let array destructuring runtime (#449)", function()
+it("for-in let array destructuring runtime (#449)", function()
   local out = run_js([=[
     for (let [a] in {x: 1}) { console.log(a); }
   ]=])
@@ -632,37 +632,37 @@ end)
 -- for-loop update after break/return/throw (#562)
 -- ============================================================================
 
-test("for(false;false;false){break;} produces valid Lua (#562)", function()
+it("for(false;false;false){break;} produces valid Lua (#562)", function()
   local code = emit_ok("for (false; false; false) { break; }")
   assert(not code:find("\n  false\n"), "update should not appear after break")
 end)
 
-test("for(;;false){break;} omits update (#562)", function()
+it("for(;;false){break;} omits update (#562)", function()
   local code = emit_ok("for (;; false) { break; }")
   assert(not code:find("false"), "no update after break with nil init/test")
 end)
 
-test("for with return at end omits update (#562)", function()
+it("for with return at end omits update (#562)", function()
   local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { return i; }")
   assert(not code:find("_ljs_add"), "update should not appear after return")
 end)
 
-test("for with throw at end omits update (#562)", function()
+it("for with throw at end omits update (#562)", function()
   local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { throw 1; }")
   assert(not code:find("_ljs_add"), "update should not appear after throw")
 end)
 
-test("for with conditional break still emits update (#562)", function()
+it("for with conditional break still emits update (#562)", function()
   local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { if (i > 5) break; }")
   assert(code:find("_ljs_add"), "update needed when break is conditional")
 end)
 
-test("for with continue+break emits update (#562)", function()
+it("for with continue+break emits update (#562)", function()
   local code = emit_ok("for (var i = 0; i < 10; i = i + 1) { if (x) continue; break; }")
   assert(code:find("_ljs_add"), "update needed for continue path even when body ends with break")
 end)
 
-test("for with conditional break integration (#562)", function()
+it("for with conditional break integration (#562)", function()
   local out = run_js([[
     for (var i = 0; i < 10; i = i + 1) {
       if (i > 5) break;
@@ -677,7 +677,7 @@ end)
 -- Per Annex B.3.3, bare fn decls are wrapped in a synthetic BlockStatement.
 -- ============================================================================
 
-test("bare fn decl in if consequent is block-scoped (#701)", function()
+it("bare fn decl in if consequent is block-scoped (#701)", function()
   local out = run_js([[
     function outer() {
       if (true) function foo() { return 42; }
@@ -688,7 +688,7 @@ test("bare fn decl in if consequent is block-scoped (#701)", function()
   assert_eq(out, "42\n")
 end)
 
-test("bare fn decl in if alternate is block-scoped (#701)", function()
+it("bare fn decl in if alternate is block-scoped (#701)", function()
   local out = run_js([[
     function outer() {
       if (false) x(); else function bar() { return 7; }
@@ -699,7 +699,7 @@ test("bare fn decl in if alternate is block-scoped (#701)", function()
   assert_eq(out, "7\n")
 end)
 
-test("bare fn decl in both consequent and alternate (#701)", function()
+it("bare fn decl in both consequent and alternate (#701)", function()
   local out = run_js([[
     function outer() {
       if (true) function foo() { return 1; } else function bar() { return 2; }
@@ -710,7 +710,7 @@ test("bare fn decl in both consequent and alternate (#701)", function()
   assert_eq(out, "1\n")
 end)
 
-test("bare fn decl in if consequent does not leak hoist to outer scope (#701)", function()
+it("bare fn decl in if consequent does not leak hoist to outer scope (#701)", function()
   local code = transpile_ok([[
     function outer() {
       if (true) function inner() { return 1; }
@@ -720,7 +720,7 @@ test("bare fn decl in if consequent does not leak hoist to outer scope (#701)", 
   assert(code:find("local inner", 1, true), "expected local inner in function scope")
 end)
 
-test("bare fn decl in if(false) alternate is accessible (#701)", function()
+it("bare fn decl in if(false) alternate is accessible (#701)", function()
   local out = run_js([[
     function outer() {
       if (false) function foo() { return 1; } else function bar() { return 99; }

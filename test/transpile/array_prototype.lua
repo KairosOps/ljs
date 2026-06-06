@@ -7,27 +7,27 @@ local run_js, expr_code = H.run_js, H.expr_code
 -- Unit tests — Array
 -- ============================================================================
 
-test("Array constructor emitted in runtime init", function()
+it("Array constructor emitted in runtime init", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("Array = _ljs_ctor", 1, true), "expected Array constructor")
 end)
 
-test("Array.prototype.push emitted", function()
+it("Array.prototype.push emitted", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("Array.prototype.push", 1, true), "expected Array.prototype.push")
 end)
 
-test("Array.prototype.pop emitted", function()
+it("Array.prototype.pop emitted", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("Array.prototype.pop", 1, true), "expected Array.prototype.pop")
 end)
 
-test("array literal emits _ljs_arr_lit(...)", function()
+it("array literal emits _ljs_arr_lit(...)", function()
   local code = expr_code("[1, 2, 3]")
   assert_eq(code, "_ljs_arr_lit(1, 2, 3)")
 end)
 
-test("empty array literal emits _ljs_arr_lit()", function()
+it("empty array literal emits _ljs_arr_lit()", function()
   local code = expr_code("[]")
   assert_eq(code, "_ljs_arr_lit()")
 end)
@@ -36,7 +36,7 @@ end)
 -- Integration tests — Array behavior
 -- ============================================================================
 
-test("array literal stores elements", function()
+it("array literal stores elements", function()
   local out = run_js([[
     let arr = [10, 20, 30];
     console.log(arr[0]);
@@ -46,7 +46,7 @@ test("array literal stores elements", function()
   assert_eq(out, "10\n20\n30\n")
 end)
 
-test("array has length property", function()
+it("array has length property", function()
   local out = run_js([[
     let arr = [1, 2, 3];
     console.log(arr.length);
@@ -54,7 +54,7 @@ test("array has length property", function()
   assert_eq(out, "3\n")
 end)
 
-test("array push adds elements and returns length", function()
+it("array push adds elements and returns length", function()
   local out = run_js([[
     let arr = [1, 2];
     let len = arr.push(3, 4);
@@ -66,7 +66,7 @@ test("array push adds elements and returns length", function()
   assert_eq(out, "4\n4\n3\n4\n")
 end)
 
-test("array pop removes last element and returns it", function()
+it("array pop removes last element and returns it", function()
   local out = run_js([[
     let arr = [1, 2, 3];
     let val = arr.pop();
@@ -78,7 +78,7 @@ test("array pop removes last element and returns it", function()
   assert_eq(out, "3\n2\n1\n2\n")
 end)
 
-test("array pop on empty returns undefined", function()
+it("array pop on empty returns undefined", function()
   local out = run_js([[
     let arr = [];
     let val = arr.pop();
@@ -87,7 +87,7 @@ test("array pop on empty returns undefined", function()
   assert_eq(out, "true\n")
 end)
 
-test("for...of iterates array elements", function()
+it("for...of iterates array elements", function()
   local out = run_js([[
     let arr = [10, 20, 30];
     for (let x of arr) {
@@ -97,7 +97,7 @@ test("for...of iterates array elements", function()
   assert_eq(out, "10\n20\n30\n")
 end)
 
-test("array inherits Object.prototype methods", function()
+it("array inherits Object.prototype methods", function()
   local out = run_js([[
     let arr = [1, 2];
     console.log(arr.hasOwnProperty("length"));
@@ -105,7 +105,7 @@ test("array inherits Object.prototype methods", function()
   assert_eq(out, "true\n")
 end)
 
-test("array toString calls join", function()
+it("array toString calls join", function()
   local out = run_js([[
     console.log([1, 2, 3].toString());
   ]])

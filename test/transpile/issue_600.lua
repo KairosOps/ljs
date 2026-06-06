@@ -3,7 +3,7 @@ local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
 local run_js = H.run_js
 
-test("for-in arguments should not enumerate length (#600)", function()
+it("for-in arguments should not enumerate length (#600)", function()
   local out = run_js([[
     function f() {
       for (var x in arguments) {
@@ -19,7 +19,7 @@ test("for-in arguments should not enumerate length (#600)", function()
   assert_eq(out, "OK\n")
 end)
 
-test("for-in arguments should not enumerate callee (#600)", function()
+it("for-in arguments should not enumerate callee (#600)", function()
   local out = run_js([[
     function f() {
       for (var x in arguments) {
@@ -35,7 +35,7 @@ test("for-in arguments should not enumerate callee (#600)", function()
   assert_eq(out, "OK\n")
 end)
 
-test("Object.keys(arguments) should not include length or callee (#600)", function()
+it("Object.keys(arguments) should not include length or callee (#600)", function()
   local out = run_js([[
     function f() {
       console.log(Object.keys(arguments).join(","));
@@ -45,7 +45,7 @@ test("Object.keys(arguments) should not include length or callee (#600)", functi
   assert_eq(out, "0,1,2\n")
 end)
 
-test("arguments.length should still be readable (#600)", function()
+it("arguments.length should still be readable (#600)", function()
   local out = run_js([[
     function f() {
       console.log(arguments.length);
@@ -55,7 +55,7 @@ test("arguments.length should still be readable (#600)", function()
   assert_eq(out, "3\n")
 end)
 
-test("arguments.callee should still be readable (#600)", function()
+it("arguments.callee should still be readable (#600)", function()
   local out = run_js([[
     function f() {
       console.log(arguments.callee === f);

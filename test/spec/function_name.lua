@@ -3,7 +3,7 @@ local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
 local run_js = H.run_js
 
-test("function declaration has .name", function()
+it("function declaration has .name", function()
   local out = run_js([[
     function foo() {}
     console.log(foo.name);
@@ -11,7 +11,7 @@ test("function declaration has .name", function()
   assert_eq(out, "foo\n")
 end)
 
-test("named function expression has .name", function()
+it("named function expression has .name", function()
   local out = run_js([[
     var fn = function bar() {};
     console.log(fn.name);
@@ -19,7 +19,7 @@ test("named function expression has .name", function()
   assert_eq(out, "bar\n")
 end)
 
-test("anonymous function expression gets inferred name from var", function()
+it("anonymous function expression gets inferred name from var", function()
   local out = run_js([[
     var baz = function() {};
     console.log(baz.name);
@@ -27,7 +27,7 @@ test("anonymous function expression gets inferred name from var", function()
   assert_eq(out, "baz\n")
 end)
 
-test("arrow function gets inferred name from var", function()
+it("arrow function gets inferred name from var", function()
   local out = run_js([[
     var arrow = () => {};
     console.log(arrow.name);
@@ -35,21 +35,21 @@ test("arrow function gets inferred name from var", function()
   assert_eq(out, "arrow\n")
 end)
 
-test("anonymous function expression without assignment has empty name", function()
+it("anonymous function expression without assignment has empty name", function()
   local out = run_js([[
     console.log((function() {}).name === "");
   ]])
   assert_eq(out, "true\n")
 end)
 
-test("anonymous arrow without assignment has empty name", function()
+it("anonymous arrow without assignment has empty name", function()
   local out = run_js([[
     console.log((() => {}).name === "");
   ]])
   assert_eq(out, "true\n")
 end)
 
-test("function.name is non-writable: assignment silently fails", function()
+it("function.name is non-writable: assignment silently fails", function()
   local out = run_js([[
     function foo() {}
     foo.name = "bar"
@@ -58,7 +58,7 @@ test("function.name is non-writable: assignment silently fails", function()
   assert_eq(out, "foo\n")
 end)
 
-test("named function expression .name is non-writable", function()
+it("named function expression .name is non-writable", function()
   local out = run_js([[
     var fn = function bar() {};
     fn.name = "baz";
@@ -67,7 +67,7 @@ test("named function expression .name is non-writable", function()
   assert_eq(out, "bar\n")
 end)
 
-test("arrow function .name is non-writable", function()
+it("arrow function .name is non-writable", function()
   local out = run_js([[
     var arrow = () => {};
     arrow.name = "other";
@@ -76,7 +76,7 @@ test("arrow function .name is non-writable", function()
   assert_eq(out, "arrow\n")
 end)
 
-test("Function.prototype.name is non-writable", function()
+it("Function.prototype.name is non-writable", function()
   local out = run_js([[
     var orig = Function.prototype.name;
     Function.prototype.name = "hacked";
@@ -87,7 +87,7 @@ end)
 
 -- Regression tests: function-based __index must not break instanceof/prototype chain
 
-test("function Foo() {}; Foo instanceof Function", function()
+it("function Foo() {}; Foo instanceof Function", function()
   local out = run_js([[
     function Foo() {}
     console.log(Foo instanceof Function);
@@ -95,14 +95,14 @@ test("function Foo() {}; Foo instanceof Function", function()
   assert_eq(out, "true\n")
 end)
 
-test("Object.getPrototypeOf(Function.prototype) === Object.prototype", function()
+it("Object.getPrototypeOf(Function.prototype) === Object.prototype", function()
   local out = run_js([[
     console.log(Object.getPrototypeOf(Function.prototype) === Object.prototype);
   ]])
   assert_eq(out, "true\n")
 end)
 
-test("Object.getPrototypeOf(fn) on user functions", function()
+it("Object.getPrototypeOf(fn) on user functions", function()
   local out = run_js([[
     function foo() {}
     console.log(Object.getPrototypeOf(foo) === Function.prototype);
@@ -112,7 +112,7 @@ test("Object.getPrototypeOf(fn) on user functions", function()
   assert_eq(out, "true\ntrue\n")
 end)
 
-test("fn.__proto__ access", function()
+it("fn.__proto__ access", function()
   local out = run_js([[
     function foo() {}
     console.log(foo.__proto__ === Function.prototype);
@@ -120,7 +120,7 @@ test("fn.__proto__ access", function()
   assert_eq(out, "true\n")
 end)
 
-test("custom properties still work on functions", function()
+it("custom properties still work on functions", function()
   local out = run_js([[
     function fn() {}
     fn.x = 1;
@@ -129,7 +129,7 @@ test("custom properties still work on functions", function()
   assert_eq(out, "1\n")
 end)
 
-test('"name" in fn (in operator on function properties)', function()
+it('"name" in fn (in operator on function properties)', function()
   local out = run_js([[
     function foo() {}
     console.log("name" in foo);
@@ -137,14 +137,14 @@ test('"name" in fn (in operator on function properties)', function()
   assert_eq(out, "true\n")
 end)
 
-test("named function expression self-reference returns the function", function()
+it("named function expression self-reference returns the function", function()
   local out = run_js([[
     console.log(typeof (function myFunc() { return myFunc; })());
   ]])
   assert_eq(out, "function\n")
 end)
 
-test("named function expression self-reference equals the function object", function()
+it("named function expression self-reference equals the function object", function()
   local out = run_js([[
     var fn = function bar() { return bar; };
     console.log(fn() === fn);
@@ -152,7 +152,7 @@ test("named function expression self-reference equals the function object", func
   assert_eq(out, "true\n")
 end)
 
-test("named function expression name does not leak to outer scope", function()
+it("named function expression name does not leak to outer scope", function()
   local out = run_js([[
     var f = "outer";
     var g = (function f() { return f; })();
@@ -162,28 +162,28 @@ test("named function expression name does not leak to outer scope", function()
   assert_eq(out, "outer\nfunction\n")
 end)
 
-test("named function expression self-reference with arguments", function()
+it("named function expression self-reference with arguments", function()
   local out = run_js([[
     console.log((function f() { return arguments.callee === f; })());
   ]])
   assert_eq(out, "true\n")
 end)
 
-test("param shadows function name binding", function()
+it("param shadows function name binding", function()
   local out = run_js([[
     console.log((function f(f) { return typeof f; })(42));
   ]])
   assert_eq(out, "number\n")
 end)
 
-test("named function expression recursion via name", function()
+it("named function expression recursion via name", function()
   local out = run_js([[
     console.log((function f(n) { return n > 0 ? f(n-1) + 1 : 0; })(5));
   ]])
   assert_eq(out, "5\n")
 end)
 
-test("nested named function expressions", function()
+it("nested named function expressions", function()
   local out = run_js([[
     var result = (function outer(a) {
       return (function inner(b) {
@@ -195,42 +195,42 @@ test("nested named function expressions", function()
   assert_eq(out, "6\n")
 end)
 
-test("named fn expr: assignment to name silently fails (sloppy)", function()
+it("named fn expr: assignment to name silently fails (sloppy)", function()
   local out = run_js([[
     console.log((function f() { f = 123; return typeof f; })());
   ]])
   assert_eq(out, "function\n")
 end)
 
-test("named fn expr: assignment returns RHS even though binding unchanged", function()
+it("named fn expr: assignment returns RHS even though binding unchanged", function()
   local out = run_js([[
     console.log((function f() { return f = 123; })());
   ]])
   assert_eq(out, "123\n")
 end)
 
-test("named fn expr: multiple assignments all fail", function()
+it("named fn expr: multiple assignments all fail", function()
   local out = run_js([[
     console.log((function f() { f = 1; f = 2; return typeof f; })());
   ]])
   assert_eq(out, "function\n")
 end)
 
-test("named fn expr: compound assignment silently fails", function()
+it("named fn expr: compound assignment silently fails", function()
   local out = run_js([[
     console.log((function f() { f += 1; return typeof f; })());
   ]])
   assert_eq(out, "function\n")
 end)
 
-test("named fn expr: postfix update silently fails", function()
+it("named fn expr: postfix update silently fails", function()
   local out = run_js([[
     console.log((function f() { f++; return typeof f; })());
   ]])
   assert_eq(out, "function\n")
 end)
 
-test("named fn expr: prefix update silently fails", function()
+it("named fn expr: prefix update silently fails", function()
   local out = run_js([[
     console.log((function f() { ++f; return typeof f; })());
   ]])

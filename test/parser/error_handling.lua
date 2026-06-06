@@ -34,13 +34,13 @@ end
 -- TOKENIZER ERRORS: message + position
 -- ============================================================================
 
-test("tokenizer: == accepted as loose equality", function()
+it("tokenizer: == accepted as loose equality", function()
   local tokens = parser.tokenize("x == y")
   assert(tokens, "expected successful tokenization")
   assert_eq(tokens[2].type, "==")
 end)
 
-test("tokenizer: == on second line tokenizes correctly", function()
+it("tokenizer: == on second line tokenizes correctly", function()
   local tokens = parser.tokenize("let x = 1;\nx == y")
   assert(tokens, "expected successful tokenization")
   assert_eq(tokens[7].type, "==")
@@ -48,59 +48,59 @@ test("tokenizer: == on second line tokenizes correctly", function()
   assert_eq(tokens[7].col, 3)
 end)
 
-test("tokenizer: unexpected character with message and position", function()
+it("tokenizer: unexpected character with message and position", function()
   check_tokenize_err("let x = @;", "Unexpected character", 1, 9, "@ character")
 end)
 
-test("tokenizer: invalid hex literal", function()
+it("tokenizer: invalid hex literal", function()
   check_tokenize_err("0xG", "Invalid hex", 1, 1, "hex literal")
 end)
 
-test("tokenizer: invalid escape sequence", function()
+it("tokenizer: invalid escape sequence", function()
   check_tokenize_err('"a\\qb"', "Invalid escape", 1, 4, "bad escape")
 end)
 
-test("tokenizer: unterminated double-quoted string", function()
+it("tokenizer: unterminated double-quoted string", function()
   check_tokenize_err('"hello', "Unterminated string", 1, 1, "unterminated string")
 end)
 
-test("tokenizer: unterminated single-quoted string", function()
+it("tokenizer: unterminated single-quoted string", function()
   check_tokenize_err("'hello", "Unterminated string", 1, 1, "unterminated single-quoted string")
 end)
 
-test("tokenizer: invalid escape in single-quoted string", function()
+it("tokenizer: invalid escape in single-quoted string", function()
   check_tokenize_err("'a\\qb'", "Invalid escape", 1, 4, "bad escape single-quoted")
 end)
 
-test("tokenizer: invalid hex escape \\x with no digits", function()
+it("tokenizer: invalid hex escape \\x with no digits", function()
   check_tokenize_err('"\\x"', "Invalid hex escape", 1, 4, "hex escape no digits")
 end)
 
-test("tokenizer: invalid hex escape \\x with one digit", function()
+it("tokenizer: invalid hex escape \\x with one digit", function()
   check_tokenize_err('"\\xA"', "Invalid hex escape", 1, 5, "hex escape one digit")
 end)
 
-test("tokenizer: invalid unicode escape \\u with no digits", function()
+it("tokenizer: invalid unicode escape \\u with no digits", function()
   check_tokenize_err('"\\u"', "Invalid unicode escape", 1, 4, "unicode escape no digits")
 end)
 
-test("tokenizer: invalid unicode escape \\u with short digits", function()
+it("tokenizer: invalid unicode escape \\u with short digits", function()
   check_tokenize_err('"\\u004"', "Invalid unicode escape", 1, 7, "unicode escape short")
 end)
 
-test("tokenizer: invalid unicode escape \\u{} empty braces", function()
+it("tokenizer: invalid unicode escape \\u{} empty braces", function()
   check_tokenize_err('"\\u{}"', "Invalid unicode escape", 1, 5, "unicode empty braces")
 end)
 
-test("tokenizer: invalid hex escape in template literal", function()
+it("tokenizer: invalid hex escape in template literal", function()
   check_tokenize_err("`\\x`", "Invalid hex escape", 1, 4, "template hex escape no digits")
 end)
 
-test("tokenizer: invalid unicode escape in template literal", function()
+it("tokenizer: invalid unicode escape in template literal", function()
   check_tokenize_err("`\\u`", "Invalid unicode escape", 1, 4, "template unicode escape no digits")
 end)
 
-test("tokenizer: unexpected char on third line has correct position", function()
+it("tokenizer: unexpected char on third line has correct position", function()
   check_tokenize_err(
     "let a = 1;\nlet b = 2;\nlet c = @;",
     "Unexpected character",
@@ -110,7 +110,7 @@ test("tokenizer: unexpected char on third line has correct position", function()
   )
 end)
 
-test("tokenizer: unterminated multi-line comment", function()
+it("tokenizer: unterminated multi-line comment", function()
   check_tokenize_err("/* never ends", "Unterminated", 1, 14, "unterminated comment")
 end)
 
@@ -118,31 +118,31 @@ end)
 -- PARSER ERRORS: message + position
 -- ============================================================================
 
-test("parser: unexpected token identifies the token type", function()
+it("parser: unexpected token identifies the token type", function()
   check_parse_err("let x = ;", "Unexpected token", 1, 9, "bare semicolon")
 end)
 
-test("parser: error on second line has correct line number", function()
+it("parser: error on second line has correct line number", function()
   check_parse_err("let x = 1;\nlet y = ;", "Unexpected token", 2, 9, "line 2 error")
 end)
 
-test("parser: banned async keyword", function()
+it("parser: banned async keyword", function()
   check_parse_err("async", "not supported", 1, 1, "async")
 end)
 
-test("parser: banned await keyword", function()
+it("parser: banned await keyword", function()
   check_parse_err("await x", "not supported", 1, 1, "await")
 end)
 
-test("parser: try without catch or finally", function()
+it("parser: try without catch or finally", function()
   check_parse_err("try {}", "Expected catch or finally", 1, 7, "try alone")
 end)
 
-test("parser: for-in with multiple variables", function()
+it("parser: for-in with multiple variables", function()
   check_parse_err("for (let x, y in obj) {}", "for-in loop requires", 1, 15, "multi var for-in")
 end)
 
-test("parser: for-in variable cannot have initializer", function()
+it("parser: for-in variable cannot have initializer", function()
   check_parse_err(
     "for (let x = 1 in obj) {}",
     "cannot have an initializer",
@@ -152,7 +152,7 @@ test("parser: for-in variable cannot have initializer", function()
   )
 end)
 
-test("parser: duplicate default in switch", function()
+it("parser: duplicate default in switch", function()
   check_parse_err(
     "switch(1) { default: break; default: break; }",
     "Duplicate default",
@@ -162,41 +162,41 @@ test("parser: duplicate default in switch", function()
   )
 end)
 
-test("parser: expected case or default in switch", function()
+it("parser: expected case or default in switch", function()
   check_parse_err("switch(1) { if", "Expected case or default", 1, 13, "bad switch body")
 end)
 
-test("parser: arrow function with non-identifier param", function()
+it("parser: arrow function with non-identifier param", function()
   check_parse_err("(a, 1) => x", "Expected Identifier", 1, 5, "arrow non-ident")
 end)
 
-test("parser: bare arrow token", function()
+it("parser: bare arrow token", function()
   check_parse_err("=> x", "Unexpected arrow", 1, 1, "bare arrow")
 end)
 
-test("parser: number as object property key", function()
+it("parser: number as object property key", function()
   check_parse_err("let o = {123: 1}", "Expected property key", 1, 10, "number key")
 end)
 
-test("parser: missing colon after object key", function()
+it("parser: missing colon after object key", function()
   check_parse_err("let o = {a 1}", "Expected ':'", 1, 12, "missing colon")
 end)
 
-test("parser: invalid method name in class body", function()
+it("parser: invalid method name in class body", function()
   check_parse_err("class C { 1() {} }", "Expected method name", 1, 11, "bad class method")
 end)
 
-test("parser: consume mismatch shows expected and actual", function()
+it("parser: consume mismatch shows expected and actual", function()
   check_parse_err("function f( { }", "Expected ), got EOF", 1, 16, "missing param name")
 end)
 
-test("parser: != accepted as loose inequality", function()
+it("parser: != accepted as loose inequality", function()
   local ast, err = parser.parse("x != y")
   assert(ast ~= nil, "expected successful parse for !=")
   assert_eq(ast.body[1].expression.operator, "!=")
 end)
 
-test("parser: error on third line has correct line number", function()
+it("parser: error on third line has correct line number", function()
   check_parse_err("let a = 1;\nlet b = 2;\nlet c = ;", "Unexpected token", 3, 9, "line 3 error")
 end)
 
@@ -204,7 +204,7 @@ end)
 -- PROPERTY: all error paths return well-formed ParseError
 -- ============================================================================
 
-test("all parse errors have line >= 1, col >= 1, non-empty message", function()
+it("all parse errors have line >= 1, col >= 1, non-empty message", function()
   local sources = {
     "==;",
     "let = 3;",
@@ -243,7 +243,7 @@ test("all parse errors have line >= 1, col >= 1, non-empty message", function()
   end
 end)
 
-test("all tokenize errors have line >= 1, col >= 1, non-empty message", function()
+it("all tokenize errors have line >= 1, col >= 1, non-empty message", function()
   local sources = {
     "@",
     "0xG",
@@ -268,7 +268,7 @@ end)
 -- PROPERTY: is_parse_error is a precise type guard
 -- ============================================================================
 
-test("is_parse_error returns false for non-ParseError values", function()
+it("is_parse_error returns false for non-ParseError values", function()
   assert(not parser.is_parse_error(nil), "nil should not be ParseError")
   assert(
     not parser.is_parse_error({ message = "x", line = 1, col = 1 }),
@@ -282,7 +282,7 @@ end)
 -- PROPERTY: valid input never returns errors
 -- ============================================================================
 
-test("parse returns ast with no error for valid source", function()
+it("parse returns ast with no error for valid source", function()
   local valid = {
     "",
     "let x = 1;",
@@ -306,7 +306,7 @@ test("parse returns ast with no error for valid source", function()
   end
 end)
 
-test("tokenize returns tokens with no error for valid source", function()
+it("tokenize returns tokens with no error for valid source", function()
   local valid = {
     "",
     "let x = 1;",
@@ -324,7 +324,7 @@ end)
 -- PROPERTY: error column points at or past the offending token
 -- ============================================================================
 
-test("error col points at or after the bad construct", function()
+it("error col points at or after the bad construct", function()
   local cases = {
     { src = "let x = @;", min_col = 9 },
     { src = "0xG", min_col = 1 },
@@ -348,7 +348,7 @@ end)
 -- offending source line with a caret pointing at the error column.
 -- Catches: broken source-context display, wrong line extraction, misaligned caret.
 
-test("format_error with source shows message and source line with caret", function()
+it("format_error with source shows message and source line with caret", function()
   local _, err = parser.parse("let x = ;")
   assert(err)
   ---@diagnostic disable-next-line: need-check-nil
@@ -362,7 +362,7 @@ test("format_error with source shows message and source line with caret", functi
   assert(string.find(formatted, "^", 1, true), "formatted output should contain caret")
 end)
 
-test("format_error without source returns message only", function()
+it("format_error without source returns message only", function()
   local _, err = parser.parse("let x = ;")
   assert(err)
   ---@diagnostic disable-next-line: need-check-nil
@@ -371,20 +371,20 @@ test("format_error without source returns message only", function()
   assert_eq(formatted, err.message)
 end)
 
-test("format_error with line beyond source length shows message and empty context", function()
+it("format_error with line beyond source length shows message and empty context", function()
   local err = parser.make_parse_error("test error", 99, 1)
   local formatted = parser.format_error(err, "one line")
   assert(string.find(formatted, "test error", 1, true), "should contain message")
   assert(string.find(formatted, "|", 1, true), "should show context separator")
 end)
 
-test("format_error with line 0 returns message only (no source context)", function()
+it("format_error with line 0 returns message only (no source context)", function()
   local err = parser.make_parse_error("test error", 0, 1)
   local formatted = parser.format_error(err, "some source")
   assert_eq(formatted, "test error")
 end)
 
-test("format_error with multi-line source shows correct line", function()
+it("format_error with multi-line source shows correct line", function()
   local src = "let a = 1;\nlet b = @;"
   local _, err = parser.parse(src)
   assert(err)
@@ -410,7 +410,7 @@ end)
 -- A LineTerminator between the keyword and its expression triggers ASI.
 -- ============================================================================
 
-test("return with newline is bare return (ASI)", function()
+it("return with newline is bare return (ASI)", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return\n1; }")
   local fn = ast.body[1]
@@ -420,7 +420,7 @@ test("return with newline is bare return (ASI)", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("return with newline produces expression statement after", function()
+it("return with newline produces expression statement after", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return\n1; }")
   local fn = ast.body[1]
@@ -429,7 +429,7 @@ test("return with newline produces expression statement after", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("return same line still works normally", function()
+it("return same line still works normally", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return 1; }")
   local fn = ast.body[1]
@@ -441,7 +441,7 @@ test("return same line still works normally", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("return with newline and expression still works", function()
+it("return with newline and expression still works", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return\n1 + 2; }")
   local fn = ast.body[1]
@@ -451,7 +451,7 @@ test("return with newline and expression still works", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("throw with newline is parse error", function()
+it("throw with newline is parse error", function()
   check_parse_err(
     "function f() { throw\nnew Error(); }",
     "Illegal newline after throw",
@@ -461,12 +461,12 @@ test("throw with newline is parse error", function()
   )
 end)
 
-test("throw same line still works normally", function()
+it("throw same line still works normally", function()
   local ast = parser.parse("try { throw new Error(); } catch (e) {}")
   assert(ast ~= nil, "throw on same line should parse")
 end)
 
-test("return at end of function with newline before rbrace", function()
+it("return at end of function with newline before rbrace", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return\n}")
   local fn = ast.body[1]
@@ -476,7 +476,7 @@ test("return at end of function with newline before rbrace", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("return with multiline comment containing newline is bare return", function()
+it("return with multiline comment containing newline is bare return", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("function f() { return/*\n*/1; }")
   local fn = ast.body[1]
@@ -486,7 +486,7 @@ test("return with multiline comment containing newline is bare return", function
   ---@diagnostic enable: need-check-nil
 end)
 
-test("all AST nodes have a type field for diverse programs", function()
+it("all AST nodes have a type field for diverse programs", function()
   local function check_types(node, path)
     if type(node) ~= "table" then
       return
@@ -542,7 +542,7 @@ end)
 -- A LineTerminator between the keyword and label triggers ASI.
 -- ============================================================================
 
-test("break\\nlabel is bare break (ASI restricted production)", function()
+it("break\\nlabel is bare break (ASI restricted production)", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: while(true) { break\nlabel1 }")
   local block = ast.body[1].body.body.body
@@ -553,7 +553,7 @@ test("break\\nlabel is bare break (ASI restricted production)", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("continue\\nlabel is bare continue (ASI restricted production)", function()
+it("continue\\nlabel is bare continue (ASI restricted production)", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: for(;;) { continue\nlabel1 }")
   local block = ast.body[1].body.body.body
@@ -564,7 +564,7 @@ test("continue\\nlabel is bare continue (ASI restricted production)", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("break label on same line still consumes label", function()
+it("break label on same line still consumes label", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: while(true) { break label1 }")
   local block = ast.body[1].body.body.body
@@ -574,7 +574,7 @@ test("break label on same line still consumes label", function()
   ---@diagnostic enable: need-check-nil
 end)
 
-test("continue label on same line still consumes label", function()
+it("continue label on same line still consumes label", function()
   ---@diagnostic disable: need-check-nil
   local ast = parser.parse("label1: for(;;) { continue label1 }")
   local block = ast.body[1].body.body.body
@@ -590,33 +590,33 @@ end)
 -- token is on the same line as the previous token (and is not } or EOF).
 -- ============================================================================
 
-test("expression statement missing semicolons on same line is error: {1 2} 3", function()
+it("expression statement missing semicolons on same line is error: {1 2} 3", function()
   check_parse_err("{1 2} 3", "Unexpected", 1, 4, "{1 2} 3")
 end)
 
-test("expression statement missing semicolon on same line is error: 1 2", function()
+it("expression statement missing semicolon on same line is error: 1 2", function()
   check_parse_err("1 2", "Unexpected", 1, 3, "1 2")
 end)
 
-test("return expression missing semicolon on same line is error", function()
+it("return expression missing semicolon on same line is error", function()
   check_parse_err("function f() { return 1 2 }", "Unexpected", 1, 25, "return 1 2")
 end)
 
-test("throw expression missing semicolon on same line is error", function()
+it("throw expression missing semicolon on same line is error", function()
   check_parse_err("{ throw 1 2 }", "Unexpected", 1, 11, "throw 1 2")
 end)
 
-test("expression statement with newline between tokens is valid ASI", function()
+it("expression statement with newline between tokens is valid ASI", function()
   local ast = parser.parse("{1\n2} 3")
   assert(ast ~= nil, "{1\\n2} 3 should parse via ASI")
 end)
 
-test("expression statement before closing brace is valid ASI", function()
+it("expression statement before closing brace is valid ASI", function()
   local ast = parser.parse("{1}")
   assert(ast ~= nil, "{1} should parse via ASI (rule 1: offending token is })")
 end)
 
-test("expression statement at EOF is valid ASI", function()
+it("expression statement at EOF is valid ASI", function()
   local ast = parser.parse("1")
   assert(ast ~= nil, "1 should parse via ASI (rule 2: end of input)")
 end)
@@ -627,14 +627,14 @@ end)
 -- must be a SyntaxError per ECMA-262 §12.10.1.
 -- ============================================================================
 
-test("break followed by token on same line is SyntaxError", function()
+it("break followed by token on same line is SyntaxError", function()
   check_parse_err("while(1) { break 1 }", "Unexpected", 1, 18, "break 1")
 end)
 
-test("continue followed by token on same line is SyntaxError", function()
+it("continue followed by token on same line is SyntaxError", function()
   check_parse_err("while(1) { continue 1 }", "Unexpected", 1, 21, "continue 1")
 end)
 
-test("do-while followed by token on same line after closing paren is SyntaxError", function()
+it("do-while followed by token on same line after closing paren is SyntaxError", function()
   check_parse_err("do {} while(0) 1", "Unexpected", 1, 16, "do-while trailing token")
 end)

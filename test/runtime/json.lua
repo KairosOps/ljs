@@ -13,35 +13,35 @@ local eval_js, exec_js, transpile_js = R.eval_js, R.exec_js, R.transpile_js
 -- JSON.parse — numbers (ported: rxi "numbers")
 -- ============================================================================
 
-test("parse number: 123.456", function()
+it("parse number: 123.456", function()
   assert_eq(exec_js("return JSON.parse('123.456');"), 123.456)
 end)
 
-test("parse number: -123", function()
+it("parse number: -123", function()
   assert_eq(exec_js("return JSON.parse('-123');"), -123)
 end)
 
-test("parse number: -567.765", function()
+it("parse number: -567.765", function()
   assert_eq(exec_js("return JSON.parse('-567.765');"), -567.765)
 end)
 
-test("parse number: 0", function()
+it("parse number: 0", function()
   assert_eq(exec_js("return JSON.parse('0');"), 0)
 end)
 
-test("parse number: 12.3", function()
+it("parse number: 12.3", function()
   assert_eq(exec_js("return JSON.parse('12.3');"), 12.3)
 end)
 
-test("parse number: scientific notation 13e2", function()
+it("parse number: scientific notation 13e2", function()
   assert_eq(exec_js("return JSON.parse('13e2');"), 13e2)
 end)
 
-test("parse number: scientific notation 13E+2", function()
+it("parse number: scientific notation 13E+2", function()
   assert_eq(exec_js("return JSON.parse('13E+2');"), 13e2)
 end)
 
-test("parse number: scientific notation 13e-2", function()
+it("parse number: scientific notation 13e-2", function()
   assert_eq(exec_js("return JSON.parse('13e-2');"), 13e-2)
 end)
 
@@ -49,15 +49,15 @@ end)
 -- JSON.parse — literals (ported: rxi "literals")
 -- ============================================================================
 
-test("parse literal: true", function()
+it("parse literal: true", function()
   assert_eq(exec_js("return JSON.parse('true');"), true)
 end)
 
-test("parse literal: false", function()
+it("parse literal: false", function()
   assert_eq(exec_js("return JSON.parse('false');"), false)
 end)
 
-test("parse literal: null → JSON.null", function()
+it("parse literal: null → JSON.null", function()
   assert_eq(exec_js("return JSON.parse('null') === JSON['null'];"), true)
 end)
 
@@ -65,15 +65,15 @@ end)
 -- JSON.stringify — literals (ported: rxi "literals")
 -- ============================================================================
 
-test("stringify true", function()
+it("stringify true", function()
   assert_eq(exec_js("return JSON.stringify(true);"), "true")
 end)
 
-test("stringify false", function()
+it("stringify false", function()
   assert_eq(exec_js("return JSON.stringify(false);"), "false")
 end)
 
-test("stringify null", function()
+it("stringify null", function()
   assert_eq(exec_js("return JSON.stringify(null);"), "null")
 end)
 
@@ -81,15 +81,15 @@ end)
 -- JSON.parse + JSON.stringify — string round-trips (ported: rxi "strings")
 -- ============================================================================
 
-test("string round-trip: empty string", function()
+it("string round-trip: empty string", function()
   assert_eq(exec_js("return JSON.stringify(JSON.parse('\"\"'));"), '""')
 end)
 
-test("string round-trip: backslash", function()
+it("string round-trip: backslash", function()
   assert_eq(exec_js([[return JSON.stringify(JSON.parse('"\\\\"'));]]), [["\\"]])
 end)
 
-test("string round-trip: Hello world", function()
+it("string round-trip: Hello world", function()
   assert_eq(exec_js([[return JSON.stringify(JSON.parse('"Hello world"'));]]), '"Hello world"')
 end)
 
@@ -97,7 +97,7 @@ end)
 -- JSON.parse — unicode (ported: rxi "unicode")
 -- ============================================================================
 
-test("parse unicode: Japanese", function()
+it("parse unicode: Japanese", function()
   assert_eq(
     exec_js([[return JSON.parse('"\\u3053\\u3093\\u306b\\u3061\\u306f\\u4e16\\u754c"');]]),
     "こんにちは世界"
@@ -108,19 +108,19 @@ end)
 -- JSON.parse — escape sequences (ported: rxi "decode escape")
 -- ============================================================================
 
-test("parse escape: unicode smiley ☺", function()
+it("parse escape: unicode smiley ☺", function()
   assert_eq(exec_js([[return JSON.parse('"\\u263a"');]]), "☺")
 end)
 
-test("parse escape: surrogate pair 😂", function()
+it("parse escape: surrogate pair 😂", function()
   assert_eq(exec_js([[return JSON.parse('"\\ud83d\\ude02"');]]), "😂")
 end)
 
-test('parse escape: \\r\\n\\t\\\\\\"', function()
+it('parse escape: \\r\\n\\t\\\\\\"', function()
   assert_eq(exec_js([[return JSON.parse('"\\r\\n\\t\\\\\\""');]]), '\r\n\t\\"')
 end)
 
-test("parse escape: forward slash", function()
+it("parse escape: forward slash", function()
   assert_eq(exec_js([[return JSON.parse('"\\/"');]]), "/")
 end)
 
@@ -128,19 +128,19 @@ end)
 -- JSON.stringify — escape sequences (ported: rxi "encode escape")
 -- ============================================================================
 
-test("stringify escape: quotes", function()
+it("stringify escape: quotes", function()
   assert_eq(exec_js([[return JSON.stringify("\"x\"");]]), [["\"x\""]])
 end)
 
-test("stringify escape: newline", function()
+it("stringify escape: newline", function()
   assert_eq(exec_js("return JSON.stringify('x\\ny');"), [["x\ny"]])
 end)
 
-test("stringify escape: control characters", function()
+it("stringify escape: control characters", function()
   assert_eq(exec_js([[return JSON.stringify(JSON.parse('"x\\u0000y"'))]]), [["x\u0000y"]])
 end)
 
-test('stringify escape: \\r\\n\\t\\\\\\"', function()
+it('stringify escape: \\r\\n\\t\\\\\\"', function()
   assert_eq(exec_js("return JSON.stringify('\\r\\n\\t\\\\\\\"');"), [["\r\n\t\\\""]])
 end)
 
@@ -148,7 +148,7 @@ end)
 -- JSON.parse — arrays (ported: rxi "arrays")
 -- ============================================================================
 
-test("parse array: simple", function()
+it("parse array: simple", function()
   local arr = exec_js('return JSON.parse(\'["cat","dog","owl"]\');')
   assert_eq(arr[1], "cat")
   assert_eq(arr[2], "dog")
@@ -156,7 +156,7 @@ test("parse array: simple", function()
   assert_eq(arr.length, 3)
 end)
 
-test("parse array: numbers", function()
+it("parse array: numbers", function()
   local arr = exec_js("return JSON.parse('[1, 2, 3, 4, 5, 6]');")
   assert_eq(arr.length, 6)
   for i = 1, 6 do
@@ -164,7 +164,7 @@ test("parse array: numbers", function()
   end
 end)
 
-test("parse array: mixed", function()
+it("parse array: mixed", function()
   local arr = exec_js([[return JSON.parse('[1, 2, 3, "hello"]');]])
   assert_eq(arr.length, 4)
   assert_eq(arr[4], "hello")
@@ -174,13 +174,13 @@ end)
 -- JSON.parse — objects (ported: rxi "objects")
 -- ============================================================================
 
-test("parse object: simple", function()
+it("parse object: simple", function()
   local obj = exec_js([[return JSON.parse('{ "name": "test", "id": 231 }');]])
   assert_eq(obj.name, "test")
   assert_eq(obj.id, 231)
 end)
 
-test("parse object: nested", function()
+it("parse object: nested", function()
   local obj = exec_js([[return JSON.parse('{"x":1,"y":2,"z":[1,2,3]}');]])
   assert_eq(obj.x, 1)
   assert_eq(obj.y, 2)
@@ -194,17 +194,17 @@ end)
 -- JSON.parse — empty values (ported: rxi "decode empty")
 -- ============================================================================
 
-test("parse empty array", function()
+it("parse empty array", function()
   local arr = exec_js("return JSON.parse('[]');")
   assert_eq(arr.length, 0)
 end)
 
-test("parse empty object", function()
+it("parse empty object", function()
   local obj = exec_js("return JSON.parse('{}');")
   assert_eq(next(obj), nil)
 end)
 
-test("parse empty string", function()
+it("parse empty string", function()
   assert_eq(exec_js([[return JSON.parse('""');]]), "")
 end)
 
@@ -231,7 +231,7 @@ local invalid_inputs = {
 }
 
 for _, input in ipairs(invalid_inputs) do
-  test("parse invalid: " .. ("%q"):format(input), function()
+  it("parse invalid: " .. ("%q"):format(input), function()
     local ok = pcall(exec_js, ("return JSON.parse(%q);"):format(input))
     assert(not ok, "expected parse error for: " .. input)
   end)
@@ -249,7 +249,7 @@ local invalid_strings = {
 }
 
 for _, input in ipairs(invalid_strings) do
-  test("parse invalid string: " .. input, function()
+  it("parse invalid string: " .. input, function()
     local ok = pcall(exec_js, ("return JSON.parse('%s');"):format(input))
     assert(not ok, "expected parse error for: " .. input)
   end)
@@ -259,11 +259,11 @@ end
 -- JSON.stringify — arrays (ported: rxi "arrays")
 -- ============================================================================
 
-test("stringify array", function()
+it("stringify array", function()
   assert_eq(exec_js("return JSON.stringify([1, 2, 3]);"), "[1,2,3]")
 end)
 
-test("stringify empty array", function()
+it("stringify empty array", function()
   assert_eq(exec_js("return JSON.stringify([]);"), "[]")
 end)
 
@@ -271,21 +271,21 @@ end)
 -- JSON.stringify — objects (ported: rxi "objects")
 -- ============================================================================
 
-test("stringify object", function()
+it("stringify object", function()
   local result = exec_js([[return JSON.stringify({a:1, b:2});]])
   assert(result:find('"a":1'), "expected a:1 in " .. result)
   assert(result:find('"b":2'), "expected b:2 in " .. result)
 end)
 
-test("stringify empty object", function()
+it("stringify empty object", function()
   assert_eq(exec_js("return JSON.stringify({});"), "{}")
 end)
 
-test("stringify nested", function()
+it("stringify nested", function()
   assert_eq(exec_js("return JSON.stringify({x:[1]});"), '{"x":[1]}')
 end)
 
-test("stringify object with numeric .length is serialized as object", function()
+it("stringify object with numeric .length is serialized as object", function()
   local result = exec_js([[return JSON.stringify({a:1, length:2});]])
   assert(result:find('"a":1'), "expected a:1 in " .. result)
   assert(result:find('"length":2'), "expected length:2 in " .. result)
@@ -296,11 +296,11 @@ end)
 -- JSON.stringify — numbers (ported: rxi "numbers")
 -- ============================================================================
 
-test("stringify number: 123.456", function()
+it("stringify number: 123.456", function()
   assert_eq(exec_js("return JSON.stringify(123.456);"), "123.456")
 end)
 
-test("stringify number: 0", function()
+it("stringify number: 0", function()
   assert_eq(exec_js("return JSON.stringify(0);"), "0")
 end)
 
@@ -312,15 +312,15 @@ end)
 -- "null" to match JS behaviour.
 -- ============================================================================
 
-test("stringify NaN → null", function()
+it("stringify NaN → null", function()
   assert_eq(exec_js("return JSON.stringify(0/0);"), "null")
 end)
 
-test("stringify Infinity → null", function()
+it("stringify Infinity → null", function()
   assert_eq(exec_js("return JSON.stringify(1/0);"), "null")
 end)
 
-test("stringify -Infinity → null", function()
+it("stringify -Infinity → null", function()
   assert_eq(exec_js("return JSON.stringify(-1/0);"), "null")
 end)
 
@@ -328,11 +328,11 @@ end)
 -- Round-trip (ported: rxi round-trip patterns)
 -- ============================================================================
 
-test("round-trip array", function()
+it("round-trip array", function()
   assert_eq(exec_js("return JSON.stringify(JSON.parse('[10,20]'));"), "[10,20]")
 end)
 
-test("round-trip object", function()
+it("round-trip object", function()
   assert_eq(exec_js([[return JSON.stringify(JSON.parse('{"k":"v"}'));]]), '{"k":"v"}')
 end)
 
@@ -344,26 +344,26 @@ end)
 -- wrapping, arrays get a .length property matching JS Array semantics.
 -- ============================================================================
 
-test("parse array gets .length", function()
+it("parse array gets .length", function()
   local arr = exec_js("return JSON.parse('[10, 20, 30]');")
   assert_eq(arr.length, 3)
   assert_eq(arr[1], 10)
   assert_eq(arr[3], 30)
 end)
 
-test("parse empty array gets .length = 0", function()
+it("parse empty array gets .length = 0", function()
   local arr = exec_js("return JSON.parse('[]');")
   assert_eq(arr.length, 0)
 end)
 
-test("parse nested arrays get .length", function()
+it("parse nested arrays get .length", function()
   local obj = exec_js("return JSON.parse('{\"a\":[[1]]}');")
   assert_eq(obj.a.length, 1)
   assert_eq(obj.a[1].length, 1)
   assert_eq(obj.a[1][1], 1)
 end)
 
-test("parse array has Array.prototype methods", function()
+it("parse array has Array.prototype methods", function()
   local arr = exec_js([[var a = JSON.parse('[1,2]'); a.push(3); return a;]])
   assert_eq(arr.length, 3)
   assert_eq(arr[3], 3)
@@ -376,12 +376,12 @@ end)
 -- property access (including prototype methods like hasOwnProperty).
 -- ============================================================================
 
-test("parse object is _ljs_object (has prototype methods)", function()
+it("parse object is _ljs_object (has prototype methods)", function()
   assert_eq(exec_js([[return JSON.parse('{"a":1}').hasOwnProperty('a');]]), true)
   assert_eq(exec_js([[return JSON.parse('{"a":1}').hasOwnProperty('b');]]), false)
 end)
 
-test("parse nested object values are wrapped", function()
+it("parse nested object values are wrapped", function()
   assert_eq(exec_js([[return JSON.parse('{"inner":{"x":42}}').inner.hasOwnProperty('x');]]), true)
   assert_eq(exec_js([[return JSON.parse('{"inner":{"x":42}}').inner.x;]]), 42)
 end)
@@ -394,11 +394,11 @@ end)
 -- elements 1..length.
 -- ============================================================================
 
-test("stringify JS array literal", function()
+it("stringify JS array literal", function()
   assert_eq(exec_js("return JSON.stringify([10, 20, 30]);"), "[10,20,30]")
 end)
 
-test("stringify JS array with null element → null", function()
+it("stringify JS array with null element → null", function()
   assert_eq(exec_js("return JSON.stringify([null]);"), "[null]")
 end)
 
@@ -413,30 +413,30 @@ end)
 -- JSON.stringify({a: undefined}) → "{}".
 -- ============================================================================
 
-test("stringify skips nil/undefined values in objects", function()
+it("stringify skips nil/undefined values in objects", function()
   assert_eq(exec_js("return JSON.stringify({a: undefined});"), "{}")
 end)
 
-test("parse object with null value preserves key", function()
+it("parse object with null value preserves key", function()
   assert_eq(exec_js([[return JSON.parse('{"a":null}').hasOwnProperty('a');]]), true)
 end)
 
-test("parse object with null value round-trips", function()
+it("parse object with null value round-trips", function()
   assert_eq(exec_js([[return JSON.stringify(JSON.parse('{"a":null}'));]]), '{"a":null}')
 end)
 
-test("parse array with null element round-trips", function()
+it("parse array with null element round-trips", function()
   assert_eq(exec_js("return JSON.stringify(JSON.parse('[1,null,3]'));"), "[1,null,3]")
 end)
 
-test("parse nested object with null round-trips", function()
+it("parse nested object with null round-trips", function()
   assert_eq(
     exec_js([[return JSON.stringify(JSON.parse('{"a":{"b":null},"c":null}'));]]),
     '{"a":{"b":null},"c":null}'
   )
 end)
 
-test("JSON.null round-trips through stringify", function()
+it("JSON.null round-trips through stringify", function()
   assert_eq(exec_js("return JSON.stringify(JSON['null']);"), "null")
 end)
 
@@ -448,7 +448,7 @@ end)
 -- returns nil, which means they're omitted from object properties.
 -- ============================================================================
 
-test("stringify skips function values in objects", function()
+it("stringify skips function values in objects", function()
   assert_eq(exec_js("return JSON.stringify({a: function(){}});"), "{}")
 end)
 
@@ -456,12 +456,12 @@ end)
 -- Code generation checks
 -- ============================================================================
 
-test("JSON.parse emits _ljs_call_member", function()
+it("JSON.parse emits _ljs_call_member", function()
   local code = transpile_js("JSON.parse('1');")
   assert(code:find("_ljs_call_member"), "expected _ljs_call_member in output")
 end)
 
-test("JSON.stringify emits _ljs_call_member", function()
+it("JSON.stringify emits _ljs_call_member", function()
   local code = transpile_js("JSON.stringify(1);")
   assert(code:find("_ljs_call_member"), "expected _ljs_call_member in output")
 end)

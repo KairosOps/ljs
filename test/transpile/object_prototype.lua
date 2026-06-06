@@ -7,7 +7,7 @@ local run_js, expr_code = H.run_js, H.expr_code
 -- Unit tests — _ljs_object_prototype
 -- ============================================================================
 
-test("_ljs_object_prototype declared before helpers", function()
+it("_ljs_object_prototype declared before helpers", function()
   local code = H.transpile_ok("let x = 1;")
   local obj_proto_pos = code:find("local _ljs_object_prototype", 1, true)
   local ctor_pos = code:find("local function _ljs_ctor", 1, true)
@@ -16,7 +16,7 @@ test("_ljs_object_prototype declared before helpers", function()
   assert(obj_proto_pos < ctor_pos, "_ljs_object_prototype must come before _ljs_ctor")
 end)
 
-test("Object.prototype is _ljs_object_prototype", function()
+it("Object.prototype is _ljs_object_prototype", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Object.prototype = _ljs_object_prototype", 1, true),
@@ -24,12 +24,12 @@ test("Object.prototype is _ljs_object_prototype", function()
   )
 end)
 
-test("_ljs_object_prototype has toString", function()
+it("_ljs_object_prototype has toString", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("_ljs_object_prototype.toString", 1, true), "expected toString method")
 end)
 
-test("_ljs_object_prototype has hasOwnProperty", function()
+it("_ljs_object_prototype has hasOwnProperty", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("_ljs_object_prototype.hasOwnProperty", 1, true),
@@ -41,7 +41,7 @@ end)
 -- Integration tests — Object.prototype methods
 -- ============================================================================
 
-test("toString returns [object Object]", function()
+it("toString returns [object Object]", function()
   local out = run_js([[
     let o = {};
     console.log(o.toString());
@@ -49,7 +49,7 @@ test("toString returns [object Object]", function()
   assert_eq(out, "[object Object]\n")
 end)
 
-test("hasOwnProperty returns true for own property", function()
+it("hasOwnProperty returns true for own property", function()
   local out = run_js([[
     let o = { x: 1 };
     console.log(o.hasOwnProperty("x"));
@@ -58,7 +58,7 @@ test("hasOwnProperty returns true for own property", function()
   assert_eq(out, "true\nfalse\n")
 end)
 
-test("valueOf returns the object itself", function()
+it("valueOf returns the object itself", function()
   local out = run_js([[
     let o = { x: 1 };
     let v = o.valueOf();
@@ -67,7 +67,7 @@ test("valueOf returns the object itself", function()
   assert_eq(out, "true\n")
 end)
 
-test("constructor instances inherit Object.prototype methods", function()
+it("constructor instances inherit Object.prototype methods", function()
   local out = run_js([[
     function Foo(x) { this.x = x; }
     let f = new Foo(5);
@@ -77,7 +77,7 @@ test("constructor instances inherit Object.prototype methods", function()
   assert_eq(out, "true\n[object Object]\n")
 end)
 
-test("class instances inherit Object.prototype methods", function()
+it("class instances inherit Object.prototype methods", function()
   local out = run_js([[
     class Foo {
       constructor(x) { this.x = x; }
@@ -89,7 +89,7 @@ test("class instances inherit Object.prototype methods", function()
   assert_eq(out, "true\n[object Object]\n")
 end)
 
-test("Object.create(null) has no toString", function()
+it("Object.create(null) has no toString", function()
   local out = run_js([[
     let o = Object.create(null);
     console.log(o.toString === undefined);
@@ -97,7 +97,7 @@ test("Object.create(null) has no toString", function()
   assert_eq(out, "true\n")
 end)
 
-test("prototype chain: instance -> class proto -> Object.prototype", function()
+it("prototype chain: instance -> class proto -> Object.prototype", function()
   local out = run_js([[
     class Animal {
       constructor(name) { this.name = name; }
@@ -110,28 +110,28 @@ test("prototype chain: instance -> class proto -> Object.prototype", function()
   assert_eq(out, "true\n[object Object]\ntrue\n")
 end)
 
-test("Object.prototype.constructor === Object", function()
+it("Object.prototype.constructor === Object", function()
   local out = run_js([[
     console.log(Object.prototype.constructor === Object);
   ]])
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ getter: ({}).__proto__ === Object.prototype", function()
+it("__proto__ getter: ({}).__proto__ === Object.prototype", function()
   local out = run_js([[
     console.log(({}).__proto__ === Object.prototype);
   ]])
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ getter: Object.prototype.__proto__ is null", function()
+it("__proto__ getter: Object.prototype.__proto__ is null", function()
   local out = run_js([[
     console.log(Object.prototype.__proto__);
   ]])
   assert_eq(out, "null\n")
 end)
 
-test("__proto__ setter: reassign prototype and inherit", function()
+it("__proto__ setter: reassign prototype and inherit", function()
   local out = run_js([[
     let parent = { x: 42 };
     let obj = {};
@@ -141,7 +141,7 @@ test("__proto__ setter: reassign prototype and inherit", function()
   assert_eq(out, "42\n")
 end)
 
-test("__proto__ setter: set to null breaks prototype chain", function()
+it("__proto__ setter: set to null breaks prototype chain", function()
   local out = run_js([[
     let obj = {};
     obj.__proto__ = null;
@@ -150,7 +150,7 @@ test("__proto__ setter: set to null breaks prototype chain", function()
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ setter: non-object value is no-op", function()
+it("__proto__ setter: non-object value is no-op", function()
   local out = run_js([[
     let obj = {};
     obj.__proto__ = 42;
@@ -159,7 +159,7 @@ test("__proto__ setter: non-object value is no-op", function()
   assert_eq(out, "false\n")
 end)
 
-test("__proto__ computed access returns prototype", function()
+it("__proto__ computed access returns prototype", function()
   local out = run_js([[
     let obj = {};
     console.log(obj["__proto__"] === Object.prototype);
@@ -167,7 +167,7 @@ test("__proto__ computed access returns prototype", function()
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ on constructor instance", function()
+it("__proto__ on constructor instance", function()
   local out = run_js([[
     function Foo() {}
     let f = new Foo();
@@ -176,7 +176,7 @@ test("__proto__ on constructor instance", function()
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ getter on function returns Function.prototype", function()
+it("__proto__ getter on function returns Function.prototype", function()
   local out = run_js([[
     function foo() {}
     console.log(foo.__proto__ === Function.prototype);
@@ -184,7 +184,7 @@ test("__proto__ getter on function returns Function.prototype", function()
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ computed setter: obj[\"__proto__\"] = parent", function()
+it('__proto__ computed setter: obj["__proto__"] = parent', function()
   local out = run_js([[
     let parent = { x: 99 };
     let obj = {};
@@ -194,7 +194,7 @@ test("__proto__ computed setter: obj[\"__proto__\"] = parent", function()
   assert_eq(out, "99\n")
 end)
 
-test("__proto__ assignment expression returns value", function()
+it("__proto__ assignment expression returns value", function()
   local out = run_js([[
     let parent = { x: 7 };
     let obj = {};
@@ -204,7 +204,7 @@ test("__proto__ assignment expression returns value", function()
   assert_eq(out, "true\n")
 end)
 
-test("__proto__ destructuring target", function()
+it("__proto__ destructuring target", function()
   local out = run_js([[
     let parent = { x: 55 };
     let obj = {};
@@ -214,7 +214,7 @@ test("__proto__ destructuring target", function()
   assert_eq(out, "true\n")
 end)
 
-test("string primitive __proto__ returns String.prototype", function()
+it("string primitive __proto__ returns String.prototype", function()
   local out = run_js([[
     console.log("hello".__proto__ === String.prototype);
   ]])

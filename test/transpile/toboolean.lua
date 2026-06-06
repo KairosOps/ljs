@@ -8,20 +8,17 @@ local transpile_ok, emit_ok, run_js, run_lua_source =
 -- Unit tests — _ljs_to_boolean wrapping in codegen
 -- ============================================================================
 
-test("if statement wraps test in _ljs_to_boolean", function()
+it("if statement wraps test in _ljs_to_boolean", function()
   local code = emit_ok("if (x) { y; }")
   assert(code:find("if _ljs_to_boolean(x) then", 1, true), "expected _ljs_to_boolean(x) in if")
 end)
 
-test("if/else wraps test in _ljs_to_boolean", function()
+it("if/else wraps test in _ljs_to_boolean", function()
   local code = emit_ok("if (x) { a; } else { b; }")
-  assert(
-    code:find("if _ljs_to_boolean(x) then", 1, true),
-    "expected _ljs_to_boolean(x) in if/else"
-  )
+  assert(code:find("if _ljs_to_boolean(x) then", 1, true), "expected _ljs_to_boolean(x) in if/else")
 end)
 
-test("else-if chain wraps each test in _ljs_to_boolean", function()
+it("else-if chain wraps each test in _ljs_to_boolean", function()
   local code = emit_ok("if (x) { a; } else if (y) { b; }")
   assert(
     code:find(
@@ -33,15 +30,12 @@ test("else-if chain wraps each test in _ljs_to_boolean", function()
   )
 end)
 
-test("while loop wraps test in _ljs_to_boolean", function()
+it("while loop wraps test in _ljs_to_boolean", function()
   local code = emit_ok("while (x) { y; }")
-  assert(
-    code:find("while _ljs_to_boolean(x) do", 1, true),
-    "expected _ljs_to_boolean(x) in while"
-  )
+  assert(code:find("while _ljs_to_boolean(x) do", 1, true), "expected _ljs_to_boolean(x) in while")
 end)
 
-test("do-while wraps test in _ljs_to_boolean", function()
+it("do-while wraps test in _ljs_to_boolean", function()
   local code = emit_ok("do { x; } while (done);")
   assert(
     code:find("until not _ljs_to_boolean(done)", 1, true),
@@ -49,7 +43,7 @@ test("do-while wraps test in _ljs_to_boolean", function()
   )
 end)
 
-test("for(;;) wraps test in _ljs_to_boolean", function()
+it("for(;;) wraps test in _ljs_to_boolean", function()
   local code = emit_ok("for (let i = 0; i < 10; i = i + 1) { x; }")
   assert(
     code:find("while _ljs_to_boolean(_ljs_lt(i, 10)) do", 1, true),
@@ -57,12 +51,12 @@ test("for(;;) wraps test in _ljs_to_boolean", function()
   )
 end)
 
-test("!x emits not _ljs_to_boolean(x)", function()
+it("!x emits not _ljs_to_boolean(x)", function()
   local code = emit_ok("!x;")
   assert(code:find("not _ljs_to_boolean(x)", 1, true), "expected not _ljs_to_boolean(x)")
 end)
 
-test("ternary wraps test in _ljs_to_boolean", function()
+it("ternary wraps test in _ljs_to_boolean", function()
   local code = emit_ok("x ? 1 : 0")
   assert(
     code:find("if _ljs_to_boolean(x) then", 1, true),
@@ -74,47 +68,47 @@ end)
 -- Integration tests — ToBoolean falsy values in conditions
 -- ============================================================================
 
-test("if(0) skips block", function()
+it("if(0) skips block", function()
   local out = run_js('if (0) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test('if("") skips block', function()
+it('if("") skips block', function()
   local out = run_js('if ("") { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test("if(null) skips block", function()
+it("if(null) skips block", function()
   local out = run_js('if (null) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test("if(NaN) skips block", function()
+it("if(NaN) skips block", function()
   local out = run_js('if (NaN) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test("if(false) skips block", function()
+it("if(false) skips block", function()
   local out = run_js('if (false) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test("if(undefined) skips block", function()
+it("if(undefined) skips block", function()
   local out = run_js('if (undefined) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test("if(1) enters block", function()
+it("if(1) enters block", function()
   local out = run_js('if (1) { console.log("OK"); }')
   assert_eq(out:gsub("%s+", ""), "OK")
 end)
 
-test('if("hello") enters block', function()
+it('if("hello") enters block', function()
   local out = run_js('if ("hello") { console.log("OK"); }')
   assert_eq(out:gsub("%s+", ""), "OK")
 end)
 
-test("if({}) enters block", function()
+it("if({}) enters block", function()
   local out = run_js('if ({}) { console.log("OK"); }')
   assert_eq(out:gsub("%s+", ""), "OK")
 end)
@@ -123,37 +117,37 @@ end)
 -- Integration tests — ! operator with falsy values
 -- ============================================================================
 
-test("!0 is true", function()
+it("!0 is true", function()
   local out = run_js("console.log(!0);")
   assert_eq(out:gsub("%s+", ""), "true")
 end)
 
-test("!null is true", function()
+it("!null is true", function()
   local out = run_js("console.log(!null);")
   assert_eq(out:gsub("%s+", ""), "true")
 end)
 
-test('!"" is true', function()
+it('!"" is true', function()
   local out = run_js('console.log(!"");')
   assert_eq(out:gsub("%s+", ""), "true")
 end)
 
-test("!NaN is true", function()
+it("!NaN is true", function()
   local out = run_js("console.log(!NaN);")
   assert_eq(out:gsub("%s+", ""), "true")
 end)
 
-test("!false is true", function()
+it("!false is true", function()
   local out = run_js("console.log(!false);")
   assert_eq(out:gsub("%s+", ""), "true")
 end)
 
-test("!1 is false", function()
+it("!1 is false", function()
   local out = run_js("console.log(!1);")
   assert_eq(out:gsub("%s+", ""), "false")
 end)
 
-test('!"hello" is false', function()
+it('!"hello" is false', function()
   local out = run_js('console.log(!"hello");')
   assert_eq(out:gsub("%s+", ""), "false")
 end)
@@ -162,17 +156,17 @@ end)
 -- Integration tests — while/do-while/for with falsy values
 -- ============================================================================
 
-test("while(0) never enters loop", function()
+it("while(0) never enters loop", function()
   local out = run_js('while (0) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
 
-test("do-while(0) exits after one iteration", function()
+it("do-while(0) exits after one iteration", function()
   local out = run_js("let x = 1; do { x = 0; } while (0); console.log(x);")
   assert_eq(out:gsub("%s+", ""), "0")
 end)
 
-test("for with falsy init test never enters loop", function()
+it("for with falsy init test never enters loop", function()
   local out = run_js('for (let i = 0; 0; i = i + 1) { console.log("BUG"); }')
   assert_eq(out:gsub("%s+", ""), "")
 end)
@@ -181,17 +175,17 @@ end)
 -- Integration tests — ternary with falsy values
 -- ============================================================================
 
-test("0 ? 1 : 2 returns 2", function()
+it("0 ? 1 : 2 returns 2", function()
   local out = run_js("console.log(0 ? 1 : 2);")
   assert_eq(out:gsub("%s+", ""), "2")
 end)
 
-test("null ? 1 : 2 returns 2", function()
+it("null ? 1 : 2 returns 2", function()
   local out = run_js("console.log(null ? 1 : 2);")
   assert_eq(out:gsub("%s+", ""), "2")
 end)
 
-test('"" ? 1 : 2 returns 2', function()
+it('"" ? 1 : 2 returns 2', function()
   local out = run_js('console.log("" ? 1 : 2);')
   assert_eq(out:gsub("%s+", ""), "2")
 end)

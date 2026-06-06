@@ -3,7 +3,7 @@ local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
 local run_js = H.run_js
 
-test("sloppy: fn decl in if block is accessible outside", function()
+it("sloppy: fn decl in if block is accessible outside", function()
   local out = run_js([[
     function outer() {
       if (true) {
@@ -16,7 +16,7 @@ test("sloppy: fn decl in if block is accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in if(false) block — typeof is undefined outside", function()
+it("sloppy: fn decl in if(false) block — typeof is undefined outside", function()
   local out = run_js([[
     function outer() {
       if (false) {
@@ -29,7 +29,7 @@ test("sloppy: fn decl in if(false) block — typeof is undefined outside", funct
   assert_eq(out, "undefined\n")
 end)
 
-test("sloppy: fn decl in for loop body — accessible outside", function()
+it("sloppy: fn decl in for loop body — accessible outside", function()
   local out = run_js([[
     function outer() {
       for (var i = 0; i < 1; i++) {
@@ -42,7 +42,7 @@ test("sloppy: fn decl in for loop body — accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in while loop — accessible outside", function()
+it("sloppy: fn decl in while loop — accessible outside", function()
   local out = run_js([[
     function outer() {
       var x = 0;
@@ -57,7 +57,7 @@ test("sloppy: fn decl in while loop — accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in switch case — accessible outside", function()
+it("sloppy: fn decl in switch case — accessible outside", function()
   local out = run_js([[
     function outer() {
       var x = 1;
@@ -71,7 +71,7 @@ test("sloppy: fn decl in switch case — accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in try block — accessible outside", function()
+it("sloppy: fn decl in try block — accessible outside", function()
   local out = run_js([[
     function outer() {
       try { function tr() { return "try"; } } catch(e) {}
@@ -82,7 +82,7 @@ test("sloppy: fn decl in try block — accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in catch block — accessible outside", function()
+it("sloppy: fn decl in catch block — accessible outside", function()
   local out = run_js([[
     function outer() {
       try { throw new Error("x"); } catch(e) { function ch() { return "catch"; } }
@@ -93,7 +93,7 @@ test("sloppy: fn decl in catch block — accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in labeled block — accessible outside", function()
+it("sloppy: fn decl in labeled block — accessible outside", function()
   local out = run_js([[
     function outer() {
       lbl: { function lb() { return "label"; } }
@@ -104,7 +104,7 @@ test("sloppy: fn decl in labeled block — accessible outside", function()
   assert_eq(out, "function\n")
 end)
 
-test("strict: fn decl in if block — typeof undefined outside", function()
+it("strict: fn decl in if block — typeof undefined outside", function()
   local out = run_js([[
     function outer() {
       "use strict";
@@ -118,7 +118,7 @@ test("strict: fn decl in if block — typeof undefined outside", function()
   assert_eq(out, "undefined\n")
 end)
 
-test("strict: fn decl in if block — accessible inside the block", function()
+it("strict: fn decl in if block — accessible inside the block", function()
   local out = run_js([[
     function outer() {
       "use strict";
@@ -134,7 +134,7 @@ test("strict: fn decl in if block — accessible inside the block", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: same fn name in different blocks — last wins", function()
+it("sloppy: same fn name in different blocks — last wins", function()
   local out = run_js([[
     function outer() {
       if (true) { function foo() { return 1; } }
@@ -146,7 +146,7 @@ test("sloppy: same fn name in different blocks — last wins", function()
   assert_eq(out, "2\n")
 end)
 
-test("sloppy: var + block fn decl of same name", function()
+it("sloppy: var + block fn decl of same name", function()
   local out = run_js([[
     function outer() {
       var foo = "original";
@@ -158,7 +158,7 @@ test("sloppy: var + block fn decl of same name", function()
   assert_eq(out, "function\n")
 end)
 
-test("sloppy: fn decl in nested blocks — accessible at function level", function()
+it("sloppy: fn decl in nested blocks — accessible at function level", function()
   local out = run_js([[
     function outer() {
       if (true) {

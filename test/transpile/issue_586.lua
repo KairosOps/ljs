@@ -3,7 +3,7 @@ local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
 local run_js = H.run_js
 
-test("break inside finally overrides normal completion", function()
+it("break inside finally overrides normal completion", function()
   local output = run_js([[
     let result = "";
     for (let i = 0; i < 3; i++) {
@@ -24,7 +24,7 @@ test("break inside finally overrides normal completion", function()
   assert_eq(output, "T0F0\n")
 end)
 
-test("break inside finally overrides throw", function()
+it("break inside finally overrides throw", function()
   local output = run_js([[
     let result = "";
     for (let i = 0; i < 3; i++) {
@@ -43,7 +43,7 @@ test("break inside finally overrides throw", function()
   assert_eq(output, "T0F0\n")
 end)
 
-test("continue inside finally overrides throw", function()
+it("continue inside finally overrides throw", function()
   local output = run_js([[
     let result = "";
     for (let i = 0; i < 2; i++) {
@@ -61,7 +61,7 @@ test("continue inside finally overrides throw", function()
   assert_eq(output, "T0F0T1F1\n")
 end)
 
-test("nested try-finally with break in inner finally", function()
+it("nested try-finally with break in inner finally", function()
   local output = run_js([[
     let result = "";
     for (let i = 0; i < 2; i++) {

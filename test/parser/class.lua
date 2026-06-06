@@ -28,13 +28,13 @@ local function method_fn(params, body)
   return { type = "FunctionExpression", params = params, body = body, is_method = true }
 end
 
-test("class Foo {} — empty class", function()
+it("class Foo {} — empty class", function()
   assert_parse_ok("class Foo {}", {
     class_decl("Foo", nil, {}),
   })
 end)
 
-test("class Foo { constructor() {} } — constructor method", function()
+it("class Foo { constructor() {} } — constructor method", function()
   assert_parse_ok("class Foo { constructor() {} }", {
     class_decl("Foo", nil, {
       method_def("constructor", A.id("constructor"), ctor_fn({}, A.block({})), false),
@@ -42,7 +42,7 @@ test("class Foo { constructor() {} } — constructor method", function()
   })
 end)
 
-test("class Foo { method() { return 1; } } — method definition", function()
+it("class Foo { method() { return 1; } } — method definition", function()
   assert_parse_ok("class Foo { method() { return 1; } }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("method"), method_fn({}, A.block({ A.ret(A.num(1)) })), false),
@@ -50,7 +50,7 @@ test("class Foo { method() { return 1; } } — method definition", function()
   })
 end)
 
-test(
+it(
   "class Foo { constructor(x) { this.x = x; } method() { return this.x; } } — constructor + method",
   function()
     assert_parse_ok("class Foo { constructor(x) { this.x = x; } method() { return this.x; } }", {
@@ -82,7 +82,7 @@ test(
   end
 )
 
-test("class Foo { a() {} b() {} } — multiple methods", function()
+it("class Foo { a() {} b() {} } — multiple methods", function()
   assert_parse_ok("class Foo { a() {} b() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("a"), method_fn({}, A.block({})), false),
@@ -91,19 +91,19 @@ test("class Foo { a() {} b() {} } — multiple methods", function()
   })
 end)
 
-test("class Dog extends Animal {} — extends with identifier", function()
+it("class Dog extends Animal {} — extends with identifier", function()
   assert_parse_ok("class Dog extends Animal {}", {
     class_decl("Dog", A.id("Animal"), {}),
   })
 end)
 
-test("class Foo extends a.B {} — extends with member expression", function()
+it("class Foo extends a.B {} — extends with member expression", function()
   assert_parse_ok("class Foo extends a.B {}", {
     class_decl("Foo", A.member(A.id("a"), A.id("B")), {}),
   })
 end)
 
-test("class Foo { static method() { return 1; } } — static method", function()
+it("class Foo { static method() { return 1; } } — static method", function()
   assert_parse_ok("class Foo { static method() { return 1; } }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("method"), method_fn({}, A.block({ A.ret(A.num(1)) })), true),
@@ -111,7 +111,7 @@ test("class Foo { static method() { return 1; } } — static method", function()
   })
 end)
 
-test("class Foo { static a() {} b() {} } — static and non-static mixed", function()
+it("class Foo { static a() {} b() {} } — static and non-static mixed", function()
   assert_parse_ok("class Foo { static a() {} b() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("a"), method_fn({}, A.block({})), true),
@@ -120,7 +120,7 @@ test("class Foo { static a() {} b() {} } — static and non-static mixed", funct
   })
 end)
 
-test(
+it(
   "class Foo { constructor() {} static create() { return 1; } method() {} } — all three types",
   function()
     assert_parse_ok("class Foo { constructor() {} static create() { return 1; } method() {} }", {
@@ -133,25 +133,25 @@ test(
   end
 )
 
-test("super() — SuperExpression as callee of CallExpression", function()
+it("super() — SuperExpression as callee of CallExpression", function()
   assert_parse_ok("super();", {
     A.expr_stmt(A.call(super_expr(), {})),
   })
 end)
 
-test("super.method() — MemberExpression with SuperExpression, then call", function()
+it("super.method() — MemberExpression with SuperExpression, then call", function()
   assert_parse_ok("super.method();", {
     A.expr_stmt(A.call(A.member(super_expr(), A.id("method")), {})),
   })
 end)
 
-test("super.method — MemberExpression with SuperExpression (no call)", function()
+it("super.method — MemberExpression with SuperExpression (no call)", function()
   assert_parse_ok("super.method;", {
     A.expr_stmt(A.member(super_expr(), A.id("method"))),
   })
 end)
 
-test("super.method().another() — chained calls on super", function()
+it("super.method().another() — chained calls on super", function()
   assert_parse_ok("super.method().another();", {
     A.expr_stmt(
       A.call(A.member(A.call(A.member(super_expr(), A.id("method")), {}), A.id("another")), {})
@@ -159,25 +159,25 @@ test("super.method().another() — chained calls on super", function()
   })
 end)
 
-test("let F = class {} — anonymous ClassExpression", function()
+it("let F = class {} — anonymous ClassExpression", function()
   assert_parse_ok("let F = class {};", {
     A.let("F", class_expr(nil, nil, {})),
   })
 end)
 
-test("let F = class Foo {} — named ClassExpression", function()
+it("let F = class Foo {} — named ClassExpression", function()
   assert_parse_ok("let F = class Foo {};", {
     A.let("F", class_expr("Foo", nil, {})),
   })
 end)
 
-test("let F = class extends Bar {} — anonymous class expression with extends", function()
+it("let F = class extends Bar {} — anonymous class expression with extends", function()
   assert_parse_ok("let F = class extends Bar {};", {
     A.let("F", class_expr(nil, A.id("Bar"), {})),
   })
 end)
 
-test('class Foo { "my method"() {} } — method with string key', function()
+it('class Foo { "my method"() {} } — method with string key', function()
   assert_parse_ok('class Foo { "my method"() {} }', {
     class_decl("Foo", nil, {
       method_def("method", A.str("my method"), method_fn({}, A.block({})), false),
@@ -185,7 +185,7 @@ test('class Foo { "my method"() {} } — method with string key', function()
   })
 end)
 
-test("class Foo { method() {} } — no constructor, only method", function()
+it("class Foo { method() {} } — no constructor, only method", function()
   assert_parse_ok("class Foo { method() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("method"), method_fn({}, A.block({})), false),
@@ -193,11 +193,11 @@ test("class Foo { method() {} } — no constructor, only method", function()
   })
 end)
 
-test("class {} — missing name in class declaration — error", function()
+it("class {} — missing name in class declaration — error", function()
   assert_parse_fail("class {}", "Expected Identifier")
 end)
 
-test("class Foo { 42 } — invalid method name — error", function()
+it("class Foo { 42 } — invalid method name — error", function()
   assert_parse_fail("class Foo { 42 }", "Expected method name")
 end)
 
@@ -205,7 +205,7 @@ end)
 -- Keywords as class method names (IdentifierName vs Identifier)
 -- ============================================================================
 
-test("keyword 'of' as class method name", function()
+it("keyword 'of' as class method name", function()
   assert_parse_ok("class Foo { of() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("of"), method_fn({}, A.block({})), false),
@@ -213,7 +213,7 @@ test("keyword 'of' as class method name", function()
   })
 end)
 
-test("keyword 'in' as class method name", function()
+it("keyword 'in' as class method name", function()
   assert_parse_ok("class Foo { in() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("in"), method_fn({}, A.block({})), false),
@@ -221,7 +221,7 @@ test("keyword 'in' as class method name", function()
   })
 end)
 
-test("keyword 'return' as class method name", function()
+it("keyword 'return' as class method name", function()
   assert_parse_ok("class Foo { return() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("return"), method_fn({}, A.block({})), false),
@@ -229,7 +229,7 @@ test("keyword 'return' as class method name", function()
   })
 end)
 
-test("keyword 'throw' as class method name", function()
+it("keyword 'throw' as class method name", function()
   assert_parse_ok("class Foo { throw() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("throw"), method_fn({}, A.block({})), false),
@@ -237,7 +237,7 @@ test("keyword 'throw' as class method name", function()
   })
 end)
 
-test("keyword 'delete' as class method name", function()
+it("keyword 'delete' as class method name", function()
   assert_parse_ok("class Foo { delete() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("delete"), method_fn({}, A.block({})), false),
@@ -245,7 +245,7 @@ test("keyword 'delete' as class method name", function()
   })
 end)
 
-test("keyword 'typeof' as class method name", function()
+it("keyword 'typeof' as class method name", function()
   assert_parse_ok("class Foo { typeof() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("typeof"), method_fn({}, A.block({})), false),
@@ -253,7 +253,7 @@ test("keyword 'typeof' as class method name", function()
   })
 end)
 
-test("keyword 'new' as class method name", function()
+it("keyword 'new' as class method name", function()
   assert_parse_ok("class Foo { new() {} }", {
     class_decl("Foo", nil, {
       method_def("method", A.id("new"), method_fn({}, A.block({})), false),

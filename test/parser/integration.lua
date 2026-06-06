@@ -11,17 +11,17 @@ local TK = parser.TOKEN
 -- PARSER TESTS - ERROR CASES
 -- ============================================================================
 
-test("this keyword is now supported", function()
+it("this keyword is now supported", function()
   assert_parse_ok("this.x;", {
     A.expr_stmt(A.member(A.this_(), A.id("x"))),
   })
 end)
 
-test("error: async is not supported", function()
+it("error: async is not supported", function()
   assert_parse_fail("async function f() {}", "'async'")
 end)
 
-test("parse: == produces BinaryExpression with operator ==", function()
+it("parse: == produces BinaryExpression with operator ==", function()
   local ast, err = parser.parse("1 == 2")
   assert(ast ~= nil, "expected successful parse: " .. tostring(err))
   assert_eq(ast.body[1].expression.operator, "==")
@@ -29,128 +29,128 @@ test("parse: == produces BinaryExpression with operator ==", function()
   assert_eq(ast.body[1].expression.right.value, 2)
 end)
 
-test("error: ++ with no operand", function()
+it("error: ++ with no operand", function()
   assert_parse_fail("++;", nil)
 end)
 
-test("error: -- with no operand", function()
+it("error: -- with no operand", function()
   assert_parse_fail("--;", nil)
 end)
 
-test("error: ++ at end of input", function()
+it("error: ++ at end of input", function()
   assert_parse_fail("let x = ++", nil)
 end)
 
-test("error: postfix on number literal", function()
+it("error: postfix on number literal", function()
   assert_parse_fail("5++;", nil)
 end)
 
-test("error: postfix on string literal", function()
+it("error: postfix on string literal", function()
   assert_parse_fail('"hello"++;', nil)
 end)
 
-test("error: postfix on boolean literal", function()
+it("error: postfix on boolean literal", function()
   assert_parse_fail("true++;", nil)
 end)
 
-test("error: postfix on null literal", function()
+it("error: postfix on null literal", function()
   assert_parse_fail("null++;", nil)
 end)
 
-test("error: postfix on undefined literal", function()
+it("error: postfix on undefined literal", function()
   assert_parse_fail("undefined++;", "update")
 end)
 
-test("error: postfix on parenthesized number literal", function()
+it("error: postfix on parenthesized number literal", function()
   assert_parse_fail("(5)++;", nil)
 end)
 
-test("error: postfix on parenthesized boolean literal", function()
+it("error: postfix on parenthesized boolean literal", function()
   assert_parse_fail("(true)++;", nil)
 end)
 
-test("error: postfix on parenthesized null literal", function()
+it("error: postfix on parenthesized null literal", function()
   assert_parse_fail("(null)++;", nil)
 end)
 
-test("error: postfix on parenthesized string literal", function()
+it("error: postfix on parenthesized string literal", function()
   assert_parse_fail('("hello")++;', nil)
 end)
 
-test("error: postfix on parenthesized undefined literal", function()
+it("error: postfix on parenthesized undefined literal", function()
   assert_parse_fail("(undefined)++;", nil)
 end)
 
-test("error: postfix -- on parenthesized number literal", function()
+it("error: postfix -- on parenthesized number literal", function()
   assert_parse_fail("(5)--;", nil)
 end)
 
-test("error: postfix -- on parenthesized boolean literal", function()
+it("error: postfix -- on parenthesized boolean literal", function()
   assert_parse_fail("(true)--;", nil)
 end)
 
-test("error: postfix -- on parenthesized null literal", function()
+it("error: postfix -- on parenthesized null literal", function()
   assert_parse_fail("(null)--;", nil)
 end)
 
-test("parse postfix on parenthesized expression", function()
+it("parse postfix on parenthesized expression", function()
   local ast = parser.parse("(x)++;")
   assert(ast, "expected parse to succeed")
 end)
 
-test("error: postfix on array literal", function()
+it("error: postfix on array literal", function()
   assert_parse_fail("[1, 2]++;", "update")
 end)
 
-test("error: double postfix x++ ++", function()
+it("error: double postfix x++ ++", function()
   assert_parse_fail("x++ ++;", nil)
 end)
 
-test("error: postfix followed by member access x++.y", function()
+it("error: postfix followed by member access x++.y", function()
   assert_parse_fail("x++.y;", nil)
 end)
 
-test("error: += without right operand", function()
+it("error: += without right operand", function()
   assert_parse_fail("x += ;", nil)
 end)
 
-test("error: += without left operand", function()
+it("error: += without left operand", function()
   assert_parse_fail("+= 1;", nil)
 end)
 
-test("error: += at end of input", function()
+it("error: += at end of input", function()
   assert_parse_fail("x +=", nil)
 end)
 
-test("error: ** without left operand", function()
+it("error: ** without left operand", function()
   assert_parse_fail("** 3;", nil)
 end)
 
-test("error: ** without right operand", function()
+it("error: ** without right operand", function()
   assert_parse_fail("2 **;", nil)
 end)
 
-test("error: ** at end of input", function()
+it("error: ** at end of input", function()
   assert_parse_fail("2 **", nil)
 end)
 
-test("error: **= without left operand", function()
+it("error: **= without left operand", function()
   assert_parse_fail("**= 2;", nil)
 end)
 
-test("error: **= without right operand", function()
+it("error: **= without right operand", function()
   assert_parse_fail("x **= ;", nil)
 end)
 
-test("error: **= at end of input", function()
+it("error: **= at end of input", function()
   assert_parse_fail("x **=", nil)
 end)
 
-test("error: * * 3 (two separate stars is not **)", function()
+it("error: * * 3 (two separate stars is not **)", function()
   assert_parse_fail("2 * * 3;", nil)
 end)
 
-test("operator precedence: 1 + 2 * 3", function()
+it("operator precedence: 1 + 2 * 3", function()
   assert_parse_ok("1 + 2 * 3;", {
     A.expr_stmt(A.bin("+", A.num(1), A.bin("*", A.num(2), A.num(3)))),
   })
@@ -160,7 +160,7 @@ end)
 -- INTEGRATION TESTS
 -- ============================================================================
 
-test("integration: full program with multiple statements", function()
+it("integration: full program with multiple statements", function()
   assert_parse_ok("let x = 10;\nlet y = 20;\nconsole.log(x + y);", {
     A.let("x", A.num(10)),
     A.let("y", A.num(20)),
@@ -170,7 +170,7 @@ test("integration: full program with multiple statements", function()
   })
 end)
 
-test("integration: function with control flow", function()
+it("integration: function with control flow", function()
   assert_parse_ok("function abs(n) { if (n < 0) { return -n; } else { return n; } }", {
     A.func(
       "abs",
@@ -186,14 +186,14 @@ test("integration: function with control flow", function()
   })
 end)
 
-test("integration: object methods and calls", function()
+it("integration: object methods and calls", function()
   assert_parse_ok("let obj = {a: 1}; obj.a;", {
     A.let("obj", A.obj({ A.prop(A.id("a"), A.num(1)) })),
     A.expr_stmt(A.member(A.id("obj"), A.id("a"))),
   })
 end)
 
-test("integration: complex chained expression with arrow functions", function()
+it("integration: complex chained expression with arrow functions", function()
   assert_parse_ok("let result = arr.filter(x => x > 0).map(x => x * 2);", {
     A.let(
       "result",
@@ -235,7 +235,7 @@ local function tok(type, value, line, col)
   return { type = type, value = value, line = line or 1, col = col or 1 }
 end
 
-test("parse_tokens: let declaration", function()
+it("parse_tokens: let declaration", function()
   local tokens = {
     tok(TK.LET, "let"),
     tok(TK.IDENTIFIER, "x"),
@@ -253,7 +253,7 @@ test("parse_tokens: let declaration", function()
   )
 end)
 
-test("parse_tokens: if/else", function()
+it("parse_tokens: if/else", function()
   local tokens = {
     tok(TK.IF, "if"),
     tok(TK.LPAREN),
@@ -279,7 +279,7 @@ test("parse_tokens: if/else", function()
   )
 end)
 
-test("parse_tokens: binary expression with precedence", function()
+it("parse_tokens: binary expression with precedence", function()
   local tokens = {
     tok(TK.NUMBER, 1),
     tok(TK.PLUS),
@@ -298,7 +298,7 @@ test("parse_tokens: binary expression with precedence", function()
   )
 end)
 
-test("parse_tokens: error on unexpected token", function()
+it("parse_tokens: error on unexpected token", function()
   local tokens = {
     tok(TK.RPAREN),
     tok(TK.EOF),
@@ -308,12 +308,12 @@ test("parse_tokens: error on unexpected token", function()
   assert(err ~= nil, "expected error message")
 end)
 
-test("parse_tokens: empty program", function()
+it("parse_tokens: empty program", function()
   local ast = parser.parse_tokens({ tok(TK.EOF) })
   assert_table_eq(ast, A.program({}))
 end)
 
-test("parse_tokens: compound assignment x += 1", function()
+it("parse_tokens: compound assignment x += 1", function()
   local tokens = {
     tok(TK.IDENTIFIER, "x"),
     tok(TK.PLUS_ASSIGN),
@@ -330,7 +330,7 @@ test("parse_tokens: compound assignment x += 1", function()
   )
 end)
 
-test("parse_tokens: ternary x ? 1 : 0", function()
+it("parse_tokens: ternary x ? 1 : 0", function()
   local tokens = {
     tok(TK.IDENTIFIER, "x"),
     tok(TK.QUESTION),
@@ -349,7 +349,7 @@ test("parse_tokens: ternary x ? 1 : 0", function()
   )
 end)
 
-test("parse_tokens: do...while with braces", function()
+it("parse_tokens: do...while with braces", function()
   local tokens = {
     tok(TK.DO, "do"),
     tok(TK.LBRACE),
@@ -372,7 +372,7 @@ test("parse_tokens: do...while with braces", function()
   )
 end)
 
-test("parse_tokens: do...while without braces", function()
+it("parse_tokens: do...while without braces", function()
   local tokens = {
     tok(TK.DO, "do"),
     tok(TK.IDENTIFIER, "x"),
@@ -395,7 +395,7 @@ end)
 -- ============================================================================
 -- INVARIANT: parse errors return nil, err where err is a ParseError table
 -- Contract: callers check parser.is_parse_error(err) to identify parse errors
-test("error return convention: nil + ParseError", function()
+it("error return convention: nil + ParseError", function()
   local cases = {
     "==;",
     "let = 3;",

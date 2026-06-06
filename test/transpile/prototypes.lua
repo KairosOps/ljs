@@ -7,19 +7,19 @@ local expr_code, run_js, emit_expr_code = H.expr_code, H.run_js, H.emit_expr_cod
 -- Unit tests
 -- ============================================================================
 
-test("Object.create emits _ljs_call_member", function()
+it("Object.create emits _ljs_call_member", function()
   local code = expr_code("Object.create(null)")
   assert(code:find("_ljs_call_member"))
 end)
 
-test("console.log emits _ljs_console_log, not _ljs_log", function()
+it("console.log emits _ljs_console_log, not _ljs_log", function()
   local code = expr_code('console.log("x")')
   assert(code:find("_ljs_console_log"))
   local ecode = emit_expr_code('console.log("x")')
   assert(not ecode:find("_ljs_log"), "should not emit _ljs_log")
 end)
 
-test("Object and console helpers always emitted", function()
+it("Object and console helpers always emitted", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("local Object = _ljs_ctor"), "expected Object init")
   assert(code:find("local console = _ljs_object"), "expected console init")
@@ -29,7 +29,7 @@ end)
 -- Integration tests: basic prototype
 -- ============================================================================
 
-test("inherited data property", function()
+it("inherited data property", function()
   local out = run_js([[
     let proto = { x: 1 };
     let o = Object.create(proto);
@@ -38,7 +38,7 @@ test("inherited data property", function()
   assert_eq(out, "1\n")
 end)
 
-test("inherited method with correct this", function()
+it("inherited method with correct this", function()
   local out = run_js([[
     let proto = { getX() { return this.x; } };
     let o = Object.create(proto);
@@ -48,7 +48,7 @@ test("inherited method with correct this", function()
   assert_eq(out, "2\n")
 end)
 
-test("own property shadows prototype", function()
+it("own property shadows prototype", function()
   local out = run_js([[
     let proto = { x: 1 };
     let o = Object.create(proto);
@@ -59,7 +59,7 @@ test("own property shadows prototype", function()
   assert_eq(out, "2\n1\n")
 end)
 
-test("Object.create(null) creates null-prototype object", function()
+it("Object.create(null) creates null-prototype object", function()
   local out = run_js([[
     let o = Object.create(null);
     o.x = 5;
@@ -68,7 +68,7 @@ test("Object.create(null) creates null-prototype object", function()
   assert_eq(out, "5\n")
 end)
 
-test("delete own shadow reveals prototype", function()
+it("delete own shadow reveals prototype", function()
   local out = run_js([[
     let proto = { x: 1 };
     let o = Object.create(proto);
@@ -79,7 +79,7 @@ test("delete own shadow reveals prototype", function()
   assert_eq(out, "1\n")
 end)
 
-test("'in' walks prototype chain", function()
+it("'in' walks prototype chain", function()
   local out = run_js([[
     let proto = { x: 1 };
     let o = Object.create(proto);
@@ -88,7 +88,7 @@ test("'in' walks prototype chain", function()
   assert_eq(out, "true\n")
 end)
 
-test("multi-level prototype chain", function()
+it("multi-level prototype chain", function()
   local out = run_js([[
     let a = { x: 1 };
     let b = Object.create(a);
@@ -98,7 +98,7 @@ test("multi-level prototype chain", function()
   assert_eq(out, "1\n")
 end)
 
-test("dynamic method addition to proto visible to children", function()
+it("dynamic method addition to proto visible to children", function()
   local out = run_js([[
     let proto = { x: 1 };
     let o = Object.create(proto);
@@ -108,12 +108,12 @@ test("dynamic method addition to proto visible to children", function()
   assert_eq(out, "1\n")
 end)
 
-test("console.log works as runtime object", function()
+it("console.log works as runtime object", function()
   local out = run_js('console.log("works");')
   assert_eq(out, "works\n")
 end)
 
-test("console.log extraction works", function()
+it("console.log extraction works", function()
   local out = run_js([[
     let log = console.log;
     log("extracted");
@@ -121,7 +121,7 @@ test("console.log extraction works", function()
   assert_eq(out, "extracted\n")
 end)
 
-test("console.log with multiple args", function()
+it("console.log with multiple args", function()
   local out = run_js('console.log("a", "b");')
   assert(out:find("a") and out:find("b"))
 end)

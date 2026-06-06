@@ -3,7 +3,7 @@ local R = require("test.helpers.runtime")
 local test, assert_eq = R.test, R.assert_eq
 local eval_js, exec_js = R.eval_js, R.exec_js
 
-test("mapped arguments: setting param updates arguments", function()
+it("mapped arguments: setting param updates arguments", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -16,7 +16,7 @@ test("mapped arguments: setting param updates arguments", function()
   )
 end)
 
-test("mapped arguments: setting arguments updates param", function()
+it("mapped arguments: setting arguments updates param", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -28,7 +28,7 @@ test("mapped arguments: setting arguments updates param", function()
   )
 end)
 
-test("mapped arguments: defineProperty nonconfigurable nonwritable removes mapping", function()
+it("mapped arguments: defineProperty nonconfigurable nonwritable removes mapping", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -42,7 +42,7 @@ test("mapped arguments: defineProperty nonconfigurable nonwritable removes mappi
   )
 end)
 
-test("mapped arguments: defineProperty with value updates param", function()
+it("mapped arguments: defineProperty with value updates param", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -54,7 +54,7 @@ test("mapped arguments: defineProperty with value updates param", function()
   )
 end)
 
-test("mapped arguments: defineProperty accessor removes mapping", function()
+it("mapped arguments: defineProperty accessor removes mapping", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -72,7 +72,7 @@ test("mapped arguments: defineProperty accessor removes mapping", function()
   )
 end)
 
-test("mapped arguments: delete removes mapping", function()
+it("mapped arguments: delete removes mapping", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -85,7 +85,7 @@ test("mapped arguments: delete removes mapping", function()
   )
 end)
 
-test("mapped arguments: multiple params", function()
+it("mapped arguments: multiple params", function()
   assert_eq(
     exec_js([[
       return (function(a, b) {
@@ -98,7 +98,7 @@ test("mapped arguments: multiple params", function()
   )
 end)
 
-test("mapped arguments: fewer args than params — unmapped params not linked", function()
+it("mapped arguments: fewer args than params — unmapped params not linked", function()
   assert_eq(
     exec_js([[
       return (function(a, b) {
@@ -110,7 +110,7 @@ test("mapped arguments: fewer args than params — unmapped params not linked", 
   )
 end)
 
-test("mapped arguments: defineProperty nonconfigurable keeps value", function()
+it("mapped arguments: defineProperty nonconfigurable keeps value", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -123,7 +123,7 @@ test("mapped arguments: defineProperty nonconfigurable keeps value", function()
   )
 end)
 
-test("arguments.callee equals the function (declaration)", function()
+it("arguments.callee equals the function (declaration)", function()
   assert_eq(
     exec_js([[
       function f() { return arguments.callee === f; }
@@ -133,7 +133,7 @@ test("arguments.callee equals the function (declaration)", function()
   )
 end)
 
-test("arguments.callee equals the function (var expr)", function()
+it("arguments.callee equals the function (var expr)", function()
   assert_eq(
     exec_js([[
       var f = function() { return arguments.callee === f; };
@@ -143,7 +143,7 @@ test("arguments.callee equals the function (var expr)", function()
   )
 end)
 
-test("arguments.hasOwnProperty('callee') for anonymous IIFE", function()
+it("arguments.hasOwnProperty('callee') for anonymous IIFE", function()
   assert_eq(
     exec_js([[
       return (function() { return arguments.hasOwnProperty("callee"); })()
@@ -152,7 +152,7 @@ test("arguments.hasOwnProperty('callee') for anonymous IIFE", function()
   )
 end)
 
-test("arguments.callee is writable", function()
+it("arguments.callee is writable", function()
   assert_eq(
     exec_js([[
       return (function() { arguments.callee = 42; return arguments.callee; })()
@@ -161,21 +161,21 @@ test("arguments.callee is writable", function()
   )
 end)
 
-test("arguments.callee for shorthand method", function()
+it("arguments.callee for shorthand method", function()
   assert_eq(
     exec_js([[ var o = { m() { return typeof arguments.callee; } }; return o.m(); ]]),
     "function"
   )
 end)
 
-test("arguments.callee === shorthand method itself", function()
+it("arguments.callee === shorthand method itself", function()
   assert_eq(
     exec_js([[ var fn; var o = { m() { fn = arguments.callee; } }; o.m(); return fn === o.m; ]]),
     true
   )
 end)
 
-test("mapped arguments: non-mapped property unaffected", function()
+it("mapped arguments: non-mapped property unaffected", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -187,7 +187,7 @@ test("mapped arguments: non-mapped property unaffected", function()
   )
 end)
 
-test("mapped arguments: getOwnPropertyDescriptor returns data descriptor", function()
+it("mapped arguments: getOwnPropertyDescriptor returns data descriptor", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -199,7 +199,7 @@ test("mapped arguments: getOwnPropertyDescriptor returns data descriptor", funct
   )
 end)
 
-test("mapped arguments: successive defineProperty generic then data preserves mapping", function()
+it("mapped arguments: successive defineProperty generic then data preserves mapping", function()
   assert_eq(
     exec_js([[
       return (function(a) {
@@ -212,7 +212,7 @@ test("mapped arguments: successive defineProperty generic then data preserves ma
   )
 end)
 
-test("mapped arguments: generic descriptor preserves mapping", function()
+it("mapped arguments: generic descriptor preserves mapping", function()
   assert_eq(
     exec_js([[
       return (function(a) {

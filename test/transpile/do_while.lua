@@ -7,7 +7,7 @@ local transpile_ok, run_js, emit_ok = H.transpile_ok, H.run_js, H.emit_ok
 -- Unit tests — do...while transpile
 -- ============================================================================
 
-test("do-while basic with braces", function()
+it("do-while basic with braces", function()
   local code = transpile_ok("do { x = x + 1; } while (x < 10);")
   assert(code:find("repeat"), "expected repeat")
   assert(
@@ -16,7 +16,7 @@ test("do-while basic with braces", function()
   )
 end)
 
-test("do-while without braces", function()
+it("do-while without braces", function()
   local code = transpile_ok("do x = x + 1; while (x < 10);")
   assert(code:find("repeat"), "expected repeat")
   assert(
@@ -25,13 +25,13 @@ test("do-while without braces", function()
   )
 end)
 
-test("do-while with true condition", function()
+it("do-while with true condition", function()
   local code = transpile_ok("do { x; } while (true);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%(true%)"), "expected until not _ljs_to_boolean(true)")
 end)
 
-test("do-while with false condition", function()
+it("do-while with false condition", function()
   local code = transpile_ok("do { x; } while (false);")
   assert(code:find("repeat"), "expected repeat")
   assert(
@@ -40,25 +40,25 @@ test("do-while with false condition", function()
   )
 end)
 
-test("do-while with number as condition", function()
+it("do-while with number as condition", function()
   local code = transpile_ok("do { x; } while (1);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%(1%)"), "expected until not _ljs_to_boolean(1)")
 end)
 
-test("do-while with identifier condition", function()
+it("do-while with identifier condition", function()
   local code = transpile_ok("do { x; } while (done);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%(done%)"), "expected until not _ljs_to_boolean(done)")
 end)
 
-test("do-while with logical condition (parens essential)", function()
+it("do-while with logical condition (parens essential)", function()
   local code = transpile_ok("do { y; } while (a && b);")
   assert(code:find("until not"), "expected until not")
   assert(code:find("_ljs_to_boolean"), "expected _ljs_to_boolean in condition")
 end)
 
-test("do-while with unary negation condition", function()
+it("do-while with unary negation condition", function()
   local code = transpile_ok("do { y; } while (!done);")
   assert(
     code:find("until not _ljs_to_boolean%(not _ljs_to_boolean%(done%)%)"),
@@ -66,12 +66,12 @@ test("do-while with unary negation condition", function()
   )
 end)
 
-test("do-while with comparison condition", function()
+it("do-while with comparison condition", function()
   local code = transpile_ok("do { y; } while (a + b > 0);")
   assert(code:find("until not _ljs_to_boolean%("), "expected until not _ljs_to_boolean(...)")
 end)
 
-test("do-while with strict inequality condition", function()
+it("do-while with strict inequality condition", function()
   local code = transpile_ok("do { y; } while (x !== 0);")
   assert(
     code:find("until not _ljs_to_boolean%(not _ljs_strict_eq%(x, 0%)%)"),
@@ -79,7 +79,7 @@ test("do-while with strict inequality condition", function()
   )
 end)
 
-test("do-while with call expression condition", function()
+it("do-while with call expression condition", function()
   local code = transpile_ok("do { y; } while (shouldContinue());")
   assert(
     code:find("until not _ljs_to_boolean%(_ljs_call%(shouldContinue%)%)"),
@@ -87,7 +87,7 @@ test("do-while with call expression condition", function()
   )
 end)
 
-test("do-while with member expression condition", function()
+it("do-while with member expression condition", function()
   local code = transpile_ok("do { y; } while (obj.active);")
   assert(
     code:find("until not _ljs_to_boolean%(_ljs_to_object%(obj%)%.active%)"),
@@ -95,19 +95,19 @@ test("do-while with member expression condition", function()
   )
 end)
 
-test("do-while with ternary condition", function()
+it("do-while with ternary condition", function()
   local code = transpile_ok("do { y; } while (flag ? true : false);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%("), "expected until not _ljs_to_boolean(...)")
 end)
 
-test("do-while empty body", function()
+it("do-while empty body", function()
   local code = transpile_ok("do {} while (cond);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%(cond%)"), "expected until not _ljs_to_boolean(cond)")
 end)
 
-test("do-while body with multiple statements", function()
+it("do-while body with multiple statements", function()
   local code = transpile_ok("do { x = x + 1; y = y + 1; } while (x < 10);")
   assert(code:find("repeat"), "expected repeat")
   assert(
@@ -120,12 +120,12 @@ end)
 -- do-while break tests
 -- ============================================================================
 
-test("break inside do-while", function()
+it("break inside do-while", function()
   local code = transpile_ok("do { break; } while (true);")
   assert(code:find("break\n"), "expected Lua break")
 end)
 
-test("conditional break inside do-while", function()
+it("conditional break inside do-while", function()
   local code = transpile_ok("do { if (x > 5) { break; } x = x + 1; } while (x < 10);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("break"), "expected break")
@@ -135,19 +135,19 @@ end)
 -- do-while continue tests
 -- ============================================================================
 
-test("continue in do-while emits goto _continue with label", function()
+it("continue in do-while emits goto _continue with label", function()
   local code = transpile_ok("do { continue; } while (x);")
   assert(code:find("goto _continue"), "expected goto _continue")
   assert(code:find("::_continue::"), "expected ::_continue:: label")
 end)
 
-test("do-while without continue has no label", function()
+it("do-while without continue has no label", function()
   local code = emit_ok("do { x; } while (y);")
   assert(not code:find("::_continue::"), "unexpected ::_continue:: label")
   assert(not code:find("goto _continue"), "unexpected goto _continue")
 end)
 
-test("multiple continues in do-while produce one label", function()
+it("multiple continues in do-while produce one label", function()
   local code = transpile_ok("do { if (a) { continue; } if (b) { continue; } c; } while (x);")
   local _, goto_count = code:gsub("goto _continue", "")
   assert_eq(goto_count, 2, "expected 2 goto _continue")
@@ -155,7 +155,7 @@ test("multiple continues in do-while produce one label", function()
   assert_eq(label_count, 1, "expected exactly 1 ::_continue:: label")
 end)
 
-test("continue and break together in do-while", function()
+it("continue and break together in do-while", function()
   local code = transpile_ok("do { if (a) { continue; } if (b) { break; } c; } while (x);")
   assert(code:find("goto _continue"), "expected goto _continue")
   assert(code:find("::_continue::"), "expected ::_continue:: label")
@@ -166,45 +166,45 @@ end)
 -- do-while nesting tests
 -- ============================================================================
 
-test("nested do-while loops", function()
+it("nested do-while loops", function()
   local code = emit_ok("do do { x; } while (a); while (b);")
   local _, count = code:gsub("repeat", "")
   assert_eq(count, 2, "expected 2 repeat")
 end)
 
-test("do-while inside while", function()
+it("do-while inside while", function()
   local code = transpile_ok("while (a) { do { x; } while (b); }")
   assert(code:find("while _ljs_to_boolean%(a%) do"), "expected while _ljs_to_boolean(a) do")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%(b%)"), "expected until not _ljs_to_boolean(b)")
 end)
 
-test("while inside do-while", function()
+it("while inside do-while", function()
   local code = transpile_ok("do while (a) { x; } while (b);")
   assert(code:find("repeat"), "expected outer repeat")
   assert(code:find("while _ljs_to_boolean%(a%) do"), "expected inner while _ljs_to_boolean(a) do")
   assert(code:find("until not _ljs_to_boolean%(b%)"), "expected until not _ljs_to_boolean(b)")
 end)
 
-test("do-while inside for loop", function()
+it("do-while inside for loop", function()
   local code = transpile_ok("for (;;) { do { x; } while (b); }")
   assert(code:find("while true do"), "expected outer while true do")
   assert(code:find("repeat"), "expected inner repeat")
 end)
 
-test("do-while inside if", function()
+it("do-while inside if", function()
   local code = transpile_ok("if (a) { do { x; } while (b); }")
   assert(code:find("if _ljs_to_boolean%(a%) then"), "expected if _ljs_to_boolean(a) then")
   assert(code:find("repeat"), "expected repeat")
 end)
 
-test("do-while inside function", function()
+it("do-while inside function", function()
   local code = transpile_ok("function f() { do { x; } while (b); }")
   assert(code:find("local f\nf = _ljs_ctor"), "expected two-step _ljs_ctor")
   assert(code:find("repeat"), "expected repeat")
 end)
 
-test("multiple do-while in sequence", function()
+it("multiple do-while in sequence", function()
   local code = emit_ok("do { a; } while (x); do { b; } while (y);")
   local _, count = code:gsub("repeat", "")
   assert_eq(count, 2, "expected 2 repeat")
@@ -216,42 +216,42 @@ end)
 -- do-while edge cases / weird bodies
 -- ============================================================================
 
-test("do-while body is throw", function()
+it("do-while body is throw", function()
   local code = transpile_ok("do throw e; while (false);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("error"), "expected error for throw")
 end)
 
-test("do-while body is return", function()
+it("do-while body is return", function()
   local code = transpile_ok("function f() { do return x; while (b); }")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("return"), "expected return")
 end)
 
-test("do-while body is if statement", function()
+it("do-while body is if statement", function()
   local code = transpile_ok("do if (a) { x; } while (b);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("until not _ljs_to_boolean%(b%)"), "expected until not _ljs_to_boolean(b)")
 end)
 
-test("do-while body is while loop", function()
+it("do-while body is while loop", function()
   local code = transpile_ok("do while (a) { x; } while (b);")
   assert(code:find("repeat"), "expected outer repeat")
   assert(code:find("while _ljs_to_boolean%(a%) do"), "expected inner while _ljs_to_boolean(a) do")
 end)
 
-test("do-while body is variable declaration", function()
+it("do-while body is variable declaration", function()
   local code = transpile_ok("do let x = 1; while (b);")
   assert(code:find("repeat"), "expected repeat")
   assert(code:find("local x"), "expected local x")
 end)
 
-test("do-while body is update expression", function()
+it("do-while body is update expression", function()
   local code = transpile_ok("do x++; while (y < 10);")
   assert(code:find("repeat"), "expected repeat")
 end)
 
-test("do-while with no semicolons in Lua output", function()
+it("do-while with no semicolons in Lua output", function()
   local code = emit_ok("do { x = x + 1; } while (x < 10);")
   assert(not code:find(";"), "no semicolons in Lua output")
 end)
@@ -260,13 +260,13 @@ end)
 -- do-while indentation tests
 -- ============================================================================
 
-test("do-while indented inside function", function()
+it("do-while indented inside function", function()
   local code = transpile_ok("function f() { do { x; } while (b); }")
   assert(code:find("  repeat"), "expected repeat indented")
   assert(code:find("  until"), "expected until indented")
 end)
 
-test("nested do-while indentation", function()
+it("nested do-while indentation", function()
   local code = transpile_ok("do do { x; } while (a); while (b);")
   local inner = code:find("repeat")
   local outer = code:find("repeat", inner + 1)
@@ -278,7 +278,7 @@ end)
 -- Integration tests — do-while
 -- ============================================================================
 
-test("do-while integration: body runs once with false condition", function()
+it("do-while integration: body runs once with false condition", function()
   local output = run_js([[
     let x = 0;
     do { x = x + 1; } while (false);
@@ -287,7 +287,7 @@ test("do-while integration: body runs once with false condition", function()
   assert_eq(output:gsub("%s+", ""), "1")
 end)
 
-test("do-while integration: basic counting", function()
+it("do-while integration: basic counting", function()
   local output = run_js([[
     let i = 0;
     do { i = i + 1; } while (i < 3);
@@ -296,7 +296,7 @@ test("do-while integration: basic counting", function()
   assert_eq(output:gsub("%s+", ""), "3")
 end)
 
-test("do-while integration: break exits loop", function()
+it("do-while integration: break exits loop", function()
   local output = run_js([[
     let i = 0;
     do {
@@ -308,7 +308,7 @@ test("do-while integration: break exits loop", function()
   assert_eq(output:gsub("%s+", ""), "2")
 end)
 
-test("do-while integration: continue skips to condition", function()
+it("do-while integration: continue skips to condition", function()
   local output = run_js([[
     let i = 0;
     let result = "";
@@ -322,7 +322,7 @@ test("do-while integration: continue skips to condition", function()
   assert_eq(output:gsub("%s+", ""), "1245")
 end)
 
-test("do-while integration: accumulator pattern", function()
+it("do-while integration: accumulator pattern", function()
   local output = run_js([[
     let sum = 0;
     let i = 1;
@@ -335,7 +335,7 @@ test("do-while integration: accumulator pattern", function()
   assert_eq(output:gsub("%s+", ""), "15")
 end)
 
-test("do-while integration: nested do-while", function()
+it("do-while integration: nested do-while", function()
   local output = run_js([[
     let result = "";
     let i = 0;
@@ -355,7 +355,7 @@ test("do-while integration: nested do-while", function()
   assert(output:find("1:1"), "expected 1:1")
 end)
 
-test("do-while integration: while(false) vs do-while(false)", function()
+it("do-while integration: while(false) vs do-while(false)", function()
   local output = run_js([[
     let x = 0;
     while (false) { x = 1; }
@@ -366,7 +366,7 @@ test("do-while integration: while(false) vs do-while(false)", function()
   assert_eq(output:gsub("%s+", ""), "0,1")
 end)
 
-test("do-while integration: continue inside switch inside do-while", function()
+it("do-while integration: continue inside switch inside do-while", function()
   local output = run_js([[
     let i = 0;
     let result = "";
@@ -382,7 +382,7 @@ test("do-while integration: continue inside switch inside do-while", function()
   assert_eq(output:gsub("%s+", ""), "134")
 end)
 
-test("do-while integration: break and continue together", function()
+it("do-while integration: break and continue together", function()
   local output = run_js([[
     let i = 0;
     let result = "";

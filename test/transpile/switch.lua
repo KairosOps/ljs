@@ -7,7 +7,7 @@ local transpile_ok, run_js = H.transpile_ok, H.run_js
 -- Unit tests — switch/case/break
 -- ============================================================================
 
-test("switch basic with break", function()
+it("switch basic with break", function()
   local code = transpile_ok("switch (x) { case 1: a; break; }")
   assert(code:find("local _ljs_sw = x"), "expected _ljs_sw local")
   assert(code:find("for _ = 1, 1 do"), "expected for loop wrapper")
@@ -16,41 +16,41 @@ test("switch basic with break", function()
   assert(code:find("break"), "expected break")
 end)
 
-test("switch with default", function()
+it("switch with default", function()
   local code = transpile_ok("switch (x) { case 1: a; break; default: b; break; }")
   assert(code:find("_ljs_sw == 1"), "expected case 1 guard")
   assert(code:find("if true then"), "expected default wrapped in if true")
 end)
 
-test("switch with fallthrough", function()
+it("switch with fallthrough", function()
   local code = transpile_ok("switch (x) { case 1: case 2: a; break; }")
   local _, n = code:gsub("_ljs_matched = true", "")
   assert_eq(n, 2, "both cases should set matched flag")
 end)
 
-test("empty switch", function()
+it("empty switch", function()
   local code = transpile_ok("switch (x) {}")
   assert(code:find("local _ljs_sw = x"), "expected _ljs_sw local")
   assert(code:find("for _ = 1, 1 do"), "expected for loop wrapper")
 end)
 
-test("switch default only", function()
+it("switch default only", function()
   local code = transpile_ok("switch (x) { default: y; }")
   assert(code:find("if true then"), "expected default wrapped in if true")
   assert(code:find("y"), "expected default body")
 end)
 
-test("break statement emits Lua break", function()
+it("break statement emits Lua break", function()
   local code = transpile_ok("switch (x) { case 1: break; }")
   assert(code:find("break\n"), "expected Lua break")
 end)
 
-test("break inside while loop (not switch)", function()
+it("break inside while loop (not switch)", function()
   local code = transpile_ok("while (true) { break; }")
   assert(code:find("break\n"), "expected Lua break in while")
 end)
 
-test("nested switch uses same variable names (shadowing)", function()
+it("nested switch uses same variable names (shadowing)", function()
   local code = transpile_ok("switch (a) { case 1: switch (b) { case 2: break; } break; }")
   local _, n = code:gsub("local _ljs_sw", "")
   assert_eq(n, 2, "expected two _ljs_sw declarations (shadowing)")
@@ -60,7 +60,7 @@ end)
 -- Integration tests — switch/case
 -- ============================================================================
 
-test("switch integration: matches correct case", function()
+it("switch integration: matches correct case", function()
   local output = run_js([[
     let x = 2;
     switch (x) {
@@ -72,7 +72,7 @@ test("switch integration: matches correct case", function()
   assert_eq(output:gsub("%s+", ""), "two")
 end)
 
-test("switch integration: default runs when no match", function()
+it("switch integration: default runs when no match", function()
   local output = run_js([[
     let x = 99;
     switch (x) {
@@ -83,7 +83,7 @@ test("switch integration: default runs when no match", function()
   assert_eq(output:gsub("%s+", ""), "other")
 end)
 
-test("switch integration: fallthrough", function()
+it("switch integration: fallthrough", function()
   local output = run_js([[
     let x = 1;
     let result = "";
@@ -97,7 +97,7 @@ test("switch integration: fallthrough", function()
   assert_eq(output:gsub("%s+", ""), "ab")
 end)
 
-test("switch integration: no fallthrough when break present", function()
+it("switch integration: no fallthrough when break present", function()
   local output = run_js([[
     let x = 2;
     let result = "";
@@ -111,7 +111,7 @@ test("switch integration: no fallthrough when break present", function()
   assert_eq(output:gsub("%s+", ""), "b")
 end)
 
-test("switch integration: string cases", function()
+it("switch integration: string cases", function()
   local output = run_js([[
     let x = "hello";
     switch (x) {
@@ -122,7 +122,7 @@ test("switch integration: string cases", function()
   assert_eq(output:gsub("%s+", ""), "hi")
 end)
 
-test("switch integration: nested switch", function()
+it("switch integration: nested switch", function()
   local output = run_js([[
     let a = 1;
     let b = 2;
@@ -139,7 +139,7 @@ test("switch integration: nested switch", function()
   assert_eq(output:gsub("%s+", ""), "1-2")
 end)
 
-test("switch integration: default in middle", function()
+it("switch integration: default in middle", function()
   local output = run_js([[
     let x = 5;
     switch (x) {
@@ -151,7 +151,7 @@ test("switch integration: default in middle", function()
   assert_eq(output:gsub("%s+", ""), "other")
 end)
 
-test("switch integration: switch inside while with break", function()
+it("switch integration: switch inside while with break", function()
   local output = run_js([[
     let i = 0;
     while (i < 3) {
@@ -166,7 +166,7 @@ test("switch integration: switch inside while with break", function()
   assert(output:find("one"), "expected one for i=1")
 end)
 
-test("switch scope isolation: let inside and outside switch", function()
+it("switch scope isolation: let inside and outside switch", function()
   local output = run_js([[
     switch (1) { case 1: let x = 2; console.log(x); break; }
     let x = 1;
@@ -175,7 +175,7 @@ test("switch scope isolation: let inside and outside switch", function()
   assert_eq(output:gsub("%s+", ""), "21")
 end)
 
-test("switch scope isolation: const inside and outside switch", function()
+it("switch scope isolation: const inside and outside switch", function()
   local output = run_js([[
     switch (1) { case 1: const x = 2; console.log(x); break; }
     const x = 1;

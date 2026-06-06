@@ -3,7 +3,7 @@ local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
 local expr_code, run_js, emit_ok = H.expr_code, H.run_js, H.emit_ok
 
-test("_ljs_ctor wrapping for class", function()
+it("_ljs_ctor wrapping for class", function()
   local code = H.transpile_ok("class Foo {}")
   assert(
     code:find("local Foo = _ljs_ctor(function(_ljs_this)", nil, true),
@@ -11,7 +11,7 @@ test("_ljs_ctor wrapping for class", function()
   )
 end)
 
-test("constructor body emitted", function()
+it("constructor body emitted", function()
   local code = H.transpile_ok("class Foo { constructor(x) { this.x = x; } }")
   assert(
     code:find("local Foo = _ljs_ctor(function(_ljs_this, x)", nil, true),
@@ -20,19 +20,19 @@ test("constructor body emitted", function()
   assert(code:find("_ljs_to_object%(_ljs_arrow_this%)%.x"), "expected this.x assignment")
 end)
 
-test("method assigned to prototype", function()
+it("method assigned to prototype", function()
   local code = H.transpile_ok("class Foo { method() { return 1; } }")
   assert(code:find('Foo%.prototype%["method"%]'), "expected prototype assignment")
 end)
 
-test("static method assigned to constructor", function()
+it("static method assigned to constructor", function()
   local code = H.transpile_ok("class Foo { static create() { return 1; } }")
   assert(code:find('Foo%["create"%]'), "expected static on constructor")
   local ecode = emit_ok("class Foo { static create() { return 1; } }")
   assert(not ecode:find('Foo%.prototype%["create"%]'), "static should NOT be on prototype")
 end)
 
-test("extends sets up prototype chain", function()
+it("extends sets up prototype chain", function()
   local code = H.transpile_ok("class Dog extends Animal {}")
   assert(
     code:find("Dog%.prototype = _ljs_object_create%(nil, Animal%.prototype%)"),
@@ -40,12 +40,12 @@ test("extends sets up prototype chain", function()
   )
 end)
 
-test("extends restores constructor", function()
+it("extends restores constructor", function()
   local code = H.transpile_ok("class Dog extends Animal {}")
   assert(code:find("Dog%.prototype%.constructor = Dog"), "expected constructor restore")
 end)
 
-test("default ctor with extends forwards args", function()
+it("default ctor with extends forwards args", function()
   local code = H.transpile_ok("class Dog extends Animal {}")
   assert(code:find("function%(_ljs_this, %.%.%.%)"), "expected vararg params")
   assert(
@@ -54,7 +54,7 @@ test("default ctor with extends forwards args", function()
   )
 end)
 
-test("super() in constructor", function()
+it("super() in constructor", function()
   local code = H.transpile_ok('class Dog extends Animal { constructor() { super("Rex"); } }')
   assert(
     code:find('_ljs_call_this%(Animal, _ljs_arrow_this, "Rex"%)'),
@@ -62,18 +62,18 @@ test("super() in constructor", function()
   )
 end)
 
-test("super.method() uses _ljs_super_call", function()
+it("super.method() uses _ljs_super_call", function()
   local code = H.transpile_ok("class Dog extends Animal { speak() { return super.speak(); } }")
   assert(code:find("_ljs_super_call"), "expected _ljs_super_call")
   assert(code:find("Animal%.prototype"), "expected parent prototype reference")
 end)
 
-test("super.prop property access", function()
+it("super.prop property access", function()
   local code = H.transpile_ok("class Dog extends Animal { get() { return super.x; } }")
   assert(code:find("_ljs_to_object%(Animal%.prototype%)%.x"), "expected super property access")
 end)
 
-test("basic class construct + method call", function()
+it("basic class construct + method call", function()
   local out = run_js([[
     class Foo {
       constructor(x) { this.x = x; }
@@ -85,7 +85,7 @@ test("basic class construct + method call", function()
   assert_eq(out, "42\n")
 end)
 
-test("typeof class is function", function()
+it("typeof class is function", function()
   local out = run_js([[
     class Foo {}
     console.log(typeof Foo);
@@ -93,7 +93,7 @@ test("typeof class is function", function()
   assert_eq(out, "function\n")
 end)
 
-test("Foo.prototype.constructor === Foo", function()
+it("Foo.prototype.constructor === Foo", function()
   local out = run_js([[
     class Foo {}
     console.log(Foo.prototype.constructor === Foo);
@@ -101,7 +101,7 @@ test("Foo.prototype.constructor === Foo", function()
   assert_eq(out, "true\n")
 end)
 
-test("instanceof own class", function()
+it("instanceof own class", function()
   local out = run_js([[
     class Foo {}
     let f = new Foo();
@@ -110,7 +110,7 @@ test("instanceof own class", function()
   assert_eq(out, "true\n")
 end)
 
-test("class expression works", function()
+it("class expression works", function()
   local out = run_js([[
     let Foo = class { constructor(x) { this.x = x; } };
     let f = new Foo(5);
@@ -119,7 +119,7 @@ test("class expression works", function()
   assert_eq(out, "5\n")
 end)
 
-test("named class expression", function()
+it("named class expression", function()
   local out = run_js([[
     let F = class Foo { constructor() { this.name = "test"; } };
     let f = new F();
@@ -128,7 +128,7 @@ test("named class expression", function()
   assert_eq(out, "test\n")
 end)
 
-test("extends inherits methods", function()
+it("extends inherits methods", function()
   local out = run_js([[
     class Animal {
       constructor(name) { this.name = name; }
@@ -141,7 +141,7 @@ test("extends inherits methods", function()
   assert_eq(out, "Rex speaks\n")
 end)
 
-test("instanceof parent class", function()
+it("instanceof parent class", function()
   local out = run_js([[
     class Animal {}
     class Dog extends Animal {}
@@ -151,7 +151,7 @@ test("instanceof parent class", function()
   assert_eq(out, "true\n")
 end)
 
-test("instanceof own class with extends", function()
+it("instanceof own class with extends", function()
   local out = run_js([[
     class Animal {}
     class Dog extends Animal {}
@@ -161,7 +161,7 @@ test("instanceof own class with extends", function()
   assert_eq(out, "true\n")
 end)
 
-test("override method", function()
+it("override method", function()
   local out = run_js([[
     class Animal {
       constructor(name) { this.name = name; }
@@ -176,7 +176,7 @@ test("override method", function()
   assert_eq(out, "Rex barks\n")
 end)
 
-test("super.method() in override", function()
+it("super.method() in override", function()
   local out = run_js([[
     class Animal {
       constructor(name) { this.name = name; }
@@ -191,7 +191,7 @@ test("super.method() in override", function()
   assert_eq(out, "Rex speaks loudly\n")
 end)
 
-test("static method call", function()
+it("static method call", function()
   local out = run_js([[
     class Foo {
       static hello() { return "world"; }
@@ -201,7 +201,7 @@ test("static method call", function()
   assert_eq(out, "world\n")
 end)
 
-test("static method this is class", function()
+it("static method this is class", function()
   local out = run_js([[
     class Foo {
       static identity() { return this; }
@@ -211,7 +211,7 @@ test("static method this is class", function()
   assert_eq(out, "true\n")
 end)
 
-test("three levels of inheritance", function()
+it("three levels of inheritance", function()
   local out = run_js([[
     class Animal {
       constructor(name) { this.name = name; }
@@ -229,7 +229,7 @@ test("three levels of inheritance", function()
   assert_eq(out, "Tiny speaks (dog) (puppy)\n")
 end)
 
-test("class with no methods — instance is object", function()
+it("class with no methods — instance is object", function()
   local out = run_js([[
     class Foo {}
     let f = new Foo();
@@ -238,7 +238,7 @@ test("class with no methods — instance is object", function()
   assert_eq(out, "object\n")
 end)
 
-test("explicit super() in constructor sets properties", function()
+it("explicit super() in constructor sets properties", function()
   local out = run_js([[
     class A {
       constructor() { this.x = 1; }
@@ -252,7 +252,7 @@ test("explicit super() in constructor sets properties", function()
   assert_eq(out, "1\n")
 end)
 
-test("explicit super() with args forwards them", function()
+it("explicit super() with args forwards them", function()
   local out = run_js([[
     class A {
       constructor(x) { this.x = x; }
@@ -266,7 +266,7 @@ test("explicit super() with args forwards them", function()
   assert_eq(out, "42\n")
 end)
 
-test("super() as expression returns this", function()
+it("super() as expression returns this", function()
   local out = run_js([[
     class A { constructor() { this.x = 1; } }
     class B extends A {
@@ -280,13 +280,13 @@ test("super() as expression returns this", function()
   assert_eq(out, "true\n")
 end)
 
-test("super() with spread args in constructor", function()
+it("super() with spread args in constructor", function()
   local code = H.transpile_ok("class B extends A { constructor() { super(...args); } }")
   assert(code:find("_ljs_call_this"), "expected _ljs_call_this for super call")
   assert(code:find("_ljs_spread_build"), "expected _ljs_spread_build for spread args")
 end)
 
-test("super() with spread args forwards correctly", function()
+it("super() with spread args forwards correctly", function()
   local out = run_js([[
     class A { constructor(x, y) { this.sum = x + y; } }
     class B extends A { constructor() { super(...[3, 7]); } }
@@ -296,7 +296,7 @@ test("super() with spread args forwards correctly", function()
   assert_eq(out, "10\n")
 end)
 
-test("super() with mixed literal and spread args", function()
+it("super() with mixed literal and spread args", function()
   local out = run_js([[
     class A { constructor(x, y, z) { this.total = x + y + z; } }
     class B extends A { constructor(a) { super(1, ...a); } }
@@ -306,7 +306,7 @@ test("super() with mixed literal and spread args", function()
   assert_eq(out, "6\n")
 end)
 
-test("super() with spread and instanceof check", function()
+it("super() with spread and instanceof check", function()
   local out = run_js([[
     class A { constructor(x, y) { this.x = x; this.y = y; } }
     class B extends A { constructor(...args) { super(...args); } }
@@ -316,7 +316,7 @@ test("super() with spread and instanceof check", function()
   assert_eq(out, "10 20 true true\n")
 end)
 
-test("class with $ name has correct .name property", function()
+it("class with $ name has correct .name property", function()
   local out = run_js([[
     class $Foo {}
     console.log($Foo.name);
@@ -324,7 +324,7 @@ test("class with $ name has correct .name property", function()
   assert_eq(out, "$Foo\n")
 end)
 
-test("class expression with $ name works at runtime", function()
+it("class expression with $ name works at runtime", function()
   local out = run_js([[
     let C = class $Bar { constructor(x) { this.x = x; } };
     let c = new C(7);
@@ -333,7 +333,7 @@ test("class expression with $ name works at runtime", function()
   assert_eq(out, "7\n")
 end)
 
-test("class method with boolean key 'true' (#593)", function()
+it("class method with boolean key 'true' (#593)", function()
   local out = run_js([[
     class C { true() { return 42; } }
     let c = new C();

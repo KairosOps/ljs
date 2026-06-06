@@ -7,7 +7,7 @@ local run_js = H.run_js
 -- Unit tests — runtime methods are wrapped in _ljs_fn
 -- ============================================================================
 
-test("_ljs_function_prototype.call is wrapped in _ljs_fn", function()
+it("_ljs_function_prototype.call is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("_ljs_function_prototype.call = _ljs_fn(function", 1, true),
@@ -15,7 +15,7 @@ test("_ljs_function_prototype.call is wrapped in _ljs_fn", function()
   )
 end)
 
-test("_ljs_function_prototype.apply is wrapped in _ljs_fn", function()
+it("_ljs_function_prototype.apply is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("_ljs_function_prototype.apply = _ljs_fn(function", 1, true),
@@ -23,7 +23,7 @@ test("_ljs_function_prototype.apply is wrapped in _ljs_fn", function()
   )
 end)
 
-test("_ljs_object_prototype.toString is wrapped in _ljs_fn", function()
+it("_ljs_object_prototype.toString is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("_ljs_object_prototype.toString = _ljs_fn(function", 1, true),
@@ -31,7 +31,7 @@ test("_ljs_object_prototype.toString is wrapped in _ljs_fn", function()
   )
 end)
 
-test("_ljs_object_prototype.hasOwnProperty is wrapped in _ljs_fn", function()
+it("_ljs_object_prototype.hasOwnProperty is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("_ljs_object_prototype.hasOwnProperty = _ljs_fn(function", 1, true),
@@ -39,7 +39,7 @@ test("_ljs_object_prototype.hasOwnProperty is wrapped in _ljs_fn", function()
   )
 end)
 
-test("_ljs_object_prototype.valueOf is wrapped in _ljs_fn", function()
+it("_ljs_object_prototype.valueOf is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("_ljs_object_prototype.valueOf = _ljs_fn(function", 1, true),
@@ -47,12 +47,12 @@ test("_ljs_object_prototype.valueOf is wrapped in _ljs_fn", function()
   )
 end)
 
-test("Object.create is wrapped in _ljs_fn", function()
+it("Object.create is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(code:find("Object.create = _ljs_fn(", 1, true), "expected _ljs_fn-wrapped Object.create")
 end)
 
-test("Array.prototype.push is wrapped in _ljs_fn", function()
+it("Array.prototype.push is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Array.prototype.push = _ljs_fn(function", 1, true),
@@ -60,7 +60,7 @@ test("Array.prototype.push is wrapped in _ljs_fn", function()
   )
 end)
 
-test("Array.prototype.pop is wrapped in _ljs_fn", function()
+it("Array.prototype.pop is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Array.prototype.pop = _ljs_fn(function", 1, true),
@@ -68,7 +68,7 @@ test("Array.prototype.pop is wrapped in _ljs_fn", function()
   )
 end)
 
-test("Array.prototype.join is wrapped in _ljs_fn", function()
+it("Array.prototype.join is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Array.prototype.join = _ljs_fn(function", 1, true),
@@ -76,7 +76,7 @@ test("Array.prototype.join is wrapped in _ljs_fn", function()
   )
 end)
 
-test("Array.prototype.toString is wrapped in _ljs_fn", function()
+it("Array.prototype.toString is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Array.prototype.toString = _ljs_fn(function", 1, true),
@@ -84,7 +84,7 @@ test("Array.prototype.toString is wrapped in _ljs_fn", function()
   )
 end)
 
-test("Array.prototype.map is wrapped in _ljs_fn", function()
+it("Array.prototype.map is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Array.prototype.map = _ljs_fn(function", 1, true),
@@ -92,7 +92,7 @@ test("Array.prototype.map is wrapped in _ljs_fn", function()
   )
 end)
 
-test("Error.prototype.toString is wrapped in _ljs_fn", function()
+it("Error.prototype.toString is wrapped in _ljs_fn", function()
   local code = H.transpile_ok("let x = 1;")
   assert(
     code:find("Error.prototype.toString = _ljs_fn(function", 1, true),
@@ -106,7 +106,7 @@ end)
 
 -- Object.prototype methods extracted and called with .call()
 
-test("extracted hasOwnProperty.call works", function()
+it("extracted hasOwnProperty.call works", function()
   local out = run_js([[
     let o = { x: 1 };
     let fn = o.hasOwnProperty;
@@ -116,7 +116,7 @@ test("extracted hasOwnProperty.call works", function()
   assert_eq(out, "true\nfalse\n")
 end)
 
-test("extracted toString.call works", function()
+it("extracted toString.call works", function()
   local out = run_js([[
     let o = { a: 1 };
     let fn = o.toString;
@@ -125,7 +125,7 @@ test("extracted toString.call works", function()
   assert_eq(out, "[object Object]\n")
 end)
 
-test("extracted valueOf.call works", function()
+it("extracted valueOf.call works", function()
   local out = run_js([[
     let o = { a: 1 };
     let fn = o.valueOf;
@@ -136,7 +136,7 @@ end)
 
 -- Function.prototype methods extracted and called with .call()
 
-test("extracted Function.prototype.call.call works", function()
+it("extracted Function.prototype.call.call works", function()
   local out = run_js([[
     function greet() { return "Hello, " + this.name; }
     let callFn = greet.call;
@@ -145,7 +145,7 @@ test("extracted Function.prototype.call.call works", function()
   assert_eq(out, "Hello, World\n")
 end)
 
-test("extracted Function.prototype.apply.call works", function()
+it("extracted Function.prototype.apply.call works", function()
   local out = run_js([[
     function add(a, b) { return a + b; }
     let applyFn = add.apply;
@@ -154,7 +154,7 @@ test("extracted Function.prototype.apply.call works", function()
   assert_eq(out, "7\n")
 end)
 
-test("extracted Function.prototype.call.apply works", function()
+it("extracted Function.prototype.call.apply works", function()
   local out = run_js([[
     function greet() { return "Hello, " + this.name; }
     let callFn = greet.call;
@@ -165,7 +165,7 @@ end)
 
 -- Array.prototype methods extracted and called with .call()
 
-test("extracted Array.prototype.push.call works", function()
+it("extracted Array.prototype.push.call works", function()
   local out = run_js([[
     let arr = [1, 2];
     let push = arr.push;
@@ -178,7 +178,7 @@ test("extracted Array.prototype.push.call works", function()
   assert_eq(out, "4\n4\n3\n4\n")
 end)
 
-test("extracted Array.prototype.pop.call works", function()
+it("extracted Array.prototype.pop.call works", function()
   local out = run_js([[
     let arr = [1, 2, 3];
     let pop = arr.pop;
@@ -189,7 +189,7 @@ test("extracted Array.prototype.pop.call works", function()
   assert_eq(out, "3\n2\n")
 end)
 
-test("extracted Array.prototype.join.call works", function()
+it("extracted Array.prototype.join.call works", function()
   local out = run_js([[
     let arr = [1, 2, 3];
     let join = arr.join;
@@ -198,7 +198,7 @@ test("extracted Array.prototype.join.call works", function()
   assert_eq(out, "1-2-3\n")
 end)
 
-test("extracted Array.prototype.toString.call works", function()
+it("extracted Array.prototype.toString.call works", function()
   local out = run_js([[
     let arr = [1, 2, 3];
     let toString = arr.toString;
@@ -207,7 +207,7 @@ test("extracted Array.prototype.toString.call works", function()
   assert_eq(out, "1,2,3\n")
 end)
 
-test("extracted Array.prototype.map.call works", function()
+it("extracted Array.prototype.map.call works", function()
   local out = run_js([[
     let arr = [1, 2, 3];
     let map = arr.map;
@@ -221,7 +221,7 @@ end)
 
 -- Error.prototype methods extracted and called
 
-test("extracted Error.prototype.toString.call works", function()
+it("extracted Error.prototype.toString.call works", function()
   local out = run_js([[
     let e = new Error("test error");
     let fn = e.toString;
@@ -230,7 +230,7 @@ test("extracted Error.prototype.toString.call works", function()
   assert_eq(out, "Error: test error\n")
 end)
 
-test("extracted TypeError.prototype.toString.call works", function()
+it("extracted TypeError.prototype.toString.call works", function()
   local out = run_js([[
     let e = new TypeError("bad type");
     let fn = e.toString;
@@ -241,7 +241,7 @@ end)
 
 -- Object.create extracted and called
 
-test("extracted Object.create.call works", function()
+it("extracted Object.create.call works", function()
   local out = run_js([[
     let create = Object.create;
     let proto = { greet: "hello" };
@@ -253,7 +253,7 @@ end)
 
 -- Direct prototype method calls (without extraction)
 
-test("Object.prototype.hasOwnProperty.call(obj, key) works", function()
+it("Object.prototype.hasOwnProperty.call(obj, key) works", function()
   local out = run_js([[
     let o = { x: 1 };
     console.log(Object.prototype.hasOwnProperty.call(o, "x"));
@@ -262,7 +262,7 @@ test("Object.prototype.hasOwnProperty.call(obj, key) works", function()
   assert_eq(out, "true\nfalse\n")
 end)
 
-test("Array.prototype.push.call(arr, val) works", function()
+it("Array.prototype.push.call(arr, val) works", function()
   local out = run_js([[
     let arr = [1];
     Array.prototype.push.call(arr, 2, 3);
@@ -273,7 +273,7 @@ test("Array.prototype.push.call(arr, val) works", function()
   assert_eq(out, "3\n2\n3\n")
 end)
 
-test("Array.prototype.pop.call(arr) works", function()
+it("Array.prototype.pop.call(arr) works", function()
   local out = run_js([[
     let arr = [10, 20];
     let val = Array.prototype.pop.call(arr);
@@ -285,7 +285,7 @@ end)
 
 -- Class methods extracted and called with .call()
 
-test("extracted class method .call works", function()
+it("extracted class method .call works", function()
   local out = run_js([[
     class Greeter {
       greet() { return "Hello, " + this.name; }
@@ -299,7 +299,7 @@ test("extracted class method .call works", function()
   assert_eq(out, "Hello, World\nHello, Other\n")
 end)
 
-test("extracted class static method .call works", function()
+it("extracted class static method .call works", function()
   local out = run_js([[
     class Foo {
       static identity(x) { return x; }
@@ -310,7 +310,7 @@ test("extracted class static method .call works", function()
   assert_eq(out, "42\n")
 end)
 
-test("class expression method .call works", function()
+it("class expression method .call works", function()
   local out = run_js([[
     let Foo = class {
       double(x) { return x * 2; }
@@ -322,7 +322,7 @@ test("class expression method .call works", function()
   assert_eq(out, "10\n")
 end)
 
-test("class with extends: extracted method .call works", function()
+it("class with extends: extracted method .call works", function()
   local out = run_js([[
     class Animal {
       speak() { return this.name + " speaks"; }
@@ -342,7 +342,7 @@ end)
 
 -- Method on extracted function still works (no regression)
 
-test("extracted method still works with .apply", function()
+it("extracted method still works with .apply", function()
   local out = run_js([[
     let arr = [1, 2];
     let push = arr.push;
@@ -356,7 +356,7 @@ end)
 
 -- Chained .call (call.call) — the ultimate edge case
 
-test("Function.prototype.call.call(fn, thisArg) works", function()
+it("Function.prototype.call.call(fn, thisArg) works", function()
   local out = run_js([[
     function greet() { return "hi " + this.name; }
     console.log(Function.prototype.call.call(greet, { name: "test" }));
@@ -364,7 +364,7 @@ test("Function.prototype.call.call(fn, thisArg) works", function()
   assert_eq(out, "hi test\n")
 end)
 
-test("Function.prototype.apply.call(fn, thisArg, args) works", function()
+it("Function.prototype.apply.call(fn, thisArg, args) works", function()
   local out = run_js([[
     function add(a, b) { return a + b; }
     console.log(Function.prototype.apply.call(add, null, [10, 20]));
@@ -374,7 +374,7 @@ end)
 
 -- hasOwnProperty on extracted method itself
 
-test("extracted method hasOwnProperty via Function.prototype chain", function()
+it("extracted method hasOwnProperty via Function.prototype chain", function()
   local out = run_js([[
     let arr = [1, 2];
     let push = arr.push;
@@ -386,7 +386,7 @@ end)
 
 -- console methods (already wrapped, verify they still work)
 
-test("console.log extraction and .call still works", function()
+it("console.log extraction and .call still works", function()
   local out = run_js([[
     let log = console.log;
     log.call(null, "extracted");
@@ -394,7 +394,7 @@ test("console.log extraction and .call still works", function()
   assert_eq(out, "extracted\n")
 end)
 
-test("console.error extraction and .call still works", function()
+it("console.error extraction and .call still works", function()
   local out = run_js([[
     let err = console.error;
     err.call(null, "err msg");
@@ -404,7 +404,7 @@ end)
 
 -- Math methods (already wrapped, verify they still work via .call)
 
-test("Math.max.call works", function()
+it("Math.max.call works", function()
   local out = run_js([[
     let m = Math.max;
     console.log(m.call(Math, 1, 5, 3));
@@ -412,7 +412,7 @@ test("Math.max.call works", function()
   assert_eq(out, "5\n")
 end)
 
-test("Math.floor.apply works", function()
+it("Math.floor.apply works", function()
   local out = run_js([[
     let f = Math.floor;
     console.log(f.apply(Math, [3.7]));
@@ -422,7 +422,7 @@ end)
 
 -- Array.isArray, Array.from, Array.of (already wrapped)
 
-test("Array.isArray.call works", function()
+it("Array.isArray.call works", function()
   local out = run_js([[
     let isArr = Array.isArray;
     console.log(isArr.call(Array, [1, 2]));
@@ -431,7 +431,7 @@ test("Array.isArray.call works", function()
   assert_eq(out, "true\nfalse\n")
 end)
 
-test("Array.of.call works", function()
+it("Array.of.call works", function()
   local out = run_js([[
     let makeArr = Array.of;
     let arr = makeArr.call(Array, 1, 2, 3);
@@ -443,7 +443,7 @@ end)
 
 -- JSON.parse and JSON.stringify (already wrapped)
 
-test("JSON.parse.call works", function()
+it("JSON.parse.call works", function()
   local out = run_js([[
     let parse = JSON.parse;
     let obj = parse.call(JSON, '{"a":1}');
@@ -452,7 +452,7 @@ test("JSON.parse.call works", function()
   assert_eq(out, "1\n")
 end)
 
-test("JSON.stringify.call works", function()
+it("JSON.stringify.call works", function()
   local out = run_js([[
     let stringify = JSON.stringify;
     let s = stringify.call(JSON, { x: 42 });
@@ -463,7 +463,7 @@ end)
 
 -- typeof on extracted methods
 
-test("typeof extracted method is function", function()
+it("typeof extracted method is function", function()
   local out = run_js([[
     let arr = [1];
     console.log(typeof arr.push);

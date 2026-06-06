@@ -10,7 +10,7 @@ local TK = parser.TOKEN
 -- SWITCH/CASE/BREAK TESTS
 -- ============================================================================
 
-test("tokenize switch/case/default/break keywords", function()
+it("tokenize switch/case/default/break keywords", function()
   local src = "switch case default break"
   assert_tok(src, 1, "switch", "switch")
   assert_tok(src, 2, "case", "case")
@@ -18,29 +18,29 @@ test("tokenize switch/case/default/break keywords", function()
   assert_tok(src, 4, "break", "break")
 end)
 
-test("tokenize 'switchboard' as Identifier (not keyword prefix)", function()
+it("tokenize 'switchboard' as Identifier (not keyword prefix)", function()
   assert_tok("switchboard", 1, "Identifier", "switchboard")
 end)
 
-test("tokenize 'caseInsensitive' as Identifier", function()
+it("tokenize 'caseInsensitive' as Identifier", function()
   assert_tok("caseInsensitive", 1, "Identifier", "caseInsensitive")
 end)
 
-test("tokenize 'breakdown' as Identifier", function()
+it("tokenize 'breakdown' as Identifier", function()
   assert_tok("breakdown", 1, "Identifier", "breakdown")
 end)
 
-test("tokenize 'continue' keyword", function()
+it("tokenize 'continue' keyword", function()
   assert_tok("continue", 1, "continue", "continue")
 end)
 
-test("tokenize 'continuation' as Identifier (not keyword prefix)", function()
+it("tokenize 'continuation' as Identifier (not keyword prefix)", function()
   assert_tok("continuation", 1, "Identifier", "continuation")
 end)
 
 -- SwitchStatement: basic structure
 
-test("parse minimal switch with one case + break", function()
+it("parse minimal switch with one case + break", function()
   assert_parse_ok("switch (x) { case 1: break; }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), {
@@ -50,7 +50,7 @@ test("parse minimal switch with one case + break", function()
   })
 end)
 
-test("parse switch with default only", function()
+it("parse switch with default only", function()
   assert_parse_ok("switch (x) { default: y; }", {
     A.switch(A.id("x"), {
       A.default({
@@ -60,13 +60,13 @@ test("parse switch with default only", function()
   })
 end)
 
-test("parse empty switch body", function()
+it("parse empty switch body", function()
   assert_parse_ok("switch (x) {}", {
     A.switch(A.id("x"), {}),
   })
 end)
 
-test("parse multiple cases with break", function()
+it("parse multiple cases with break", function()
   assert_parse_ok("switch (x) { case 1: a; break; case 2: b; break; }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), {
@@ -81,7 +81,7 @@ test("parse multiple cases with break", function()
   })
 end)
 
-test("parse case fallthrough (empty consequent)", function()
+it("parse case fallthrough (empty consequent)", function()
   assert_parse_ok("switch (x) { case 1: case 2: break; }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), {}),
@@ -92,7 +92,7 @@ test("parse case fallthrough (empty consequent)", function()
   })
 end)
 
-test("parse case + default + case (default in middle)", function()
+it("parse case + default + case (default in middle)", function()
   assert_parse_ok("switch (x) { case 1: a; break; default: b; break; case 2: c; break; }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), {
@@ -113,7 +113,7 @@ end)
 
 -- SwitchStatement: discriminant expressions
 
-test("parse switch discriminant is binary expression", function()
+it("parse switch discriminant is binary expression", function()
   local ast = parser.parse("switch (a + b) {}")
   assert(ast)
   local sw = ast.body[1]
@@ -122,7 +122,7 @@ test("parse switch discriminant is binary expression", function()
   assert_eq(sw.discriminant.operator, "+")
 end)
 
-test("parse switch discriminant is call expression", function()
+it("parse switch discriminant is call expression", function()
   local ast = parser.parse("switch (f()) {}")
   assert(ast)
   local sw = ast.body[1]
@@ -130,7 +130,7 @@ test("parse switch discriminant is call expression", function()
   assert_eq(sw.discriminant.callee.name, "f")
 end)
 
-test("parse switch discriminant is member expression", function()
+it("parse switch discriminant is member expression", function()
   local ast = parser.parse("switch (obj.prop) {}")
   assert(ast)
   local sw = ast.body[1]
@@ -139,7 +139,7 @@ test("parse switch discriminant is member expression", function()
   assert_eq(sw.discriminant.property.name, "prop")
 end)
 
-test("parse switch discriminant is ternary expression", function()
+it("parse switch discriminant is ternary expression", function()
   local ast = parser.parse("switch (a ? 1 : 2) {}")
   assert(ast)
   local sw = ast.body[1]
@@ -149,7 +149,7 @@ end)
 
 -- SwitchStatement: case test expressions
 
-test("parse case test is string literal", function()
+it("parse case test is string literal", function()
   local ast = parser.parse('switch (x) { case "hello": break; }')
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -157,7 +157,7 @@ test("parse case test is string literal", function()
   assert_eq(case.test.value, "hello")
 end)
 
-test("parse case test is identifier", function()
+it("parse case test is identifier", function()
   local ast = parser.parse("switch (x) { case myVar: break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -165,7 +165,7 @@ test("parse case test is identifier", function()
   assert_eq(case.test.name, "myVar")
 end)
 
-test("parse case test is boolean", function()
+it("parse case test is boolean", function()
   local ast = parser.parse("switch (x) { case true: break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -173,7 +173,7 @@ test("parse case test is boolean", function()
   assert_eq(case.test.value, true)
 end)
 
-test("parse case test is member expression", function()
+it("parse case test is member expression", function()
   local ast = parser.parse("switch (x) { case obj.key: break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -182,7 +182,7 @@ test("parse case test is member expression", function()
   assert_eq(case.test.property.name, "key")
 end)
 
-test("parse case test is computed member", function()
+it("parse case test is computed member", function()
   local ast = parser.parse("switch (x) { case arr[0]: break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -193,7 +193,7 @@ end)
 
 -- SwitchStatement: case body variations
 
-test("parse case body with multiple statements", function()
+it("parse case body with multiple statements", function()
   local ast = parser.parse("switch (x) { case 1: a; b; c; break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -204,7 +204,7 @@ test("parse case body with multiple statements", function()
   assert_eq(case.consequent[4].type, "BreakStatement")
 end)
 
-test("parse case body with variable declaration", function()
+it("parse case body with variable declaration", function()
   local ast = parser.parse("switch (x) { case 1: let y = 2; break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -213,7 +213,7 @@ test("parse case body with variable declaration", function()
   assert_eq(case.consequent[2].type, "BreakStatement")
 end)
 
-test("parse case body with if/else", function()
+it("parse case body with if/else", function()
   local ast = parser.parse("switch (x) { case 1: if (a) { b; } break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -222,7 +222,7 @@ test("parse case body with if/else", function()
   assert_eq(case.consequent[2].type, "BreakStatement")
 end)
 
-test("parse case body with return", function()
+it("parse case body with return", function()
   local ast = parser.parse("function f(x) { switch (x) { case 1: return x; } }")
   assert(ast)
   local case = ast.body[1].body.body[1].cases[1]
@@ -230,7 +230,7 @@ test("parse case body with return", function()
   assert_eq(case.consequent[1].argument.name, "x")
 end)
 
-test("parse case body with throw", function()
+it("parse case body with throw", function()
   local ast = parser.parse('switch (x) { case 1: throw "err"; }')
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -238,7 +238,7 @@ test("parse case body with throw", function()
   assert_eq(case.consequent[1].argument.value, "err")
 end)
 
-test("parse case with empty body at end of switch", function()
+it("parse case with empty body at end of switch", function()
   assert_parse_ok("switch (x) { case 1: }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), {}),
@@ -246,7 +246,7 @@ test("parse case with empty body at end of switch", function()
   })
 end)
 
-test("parse case with empty default at end", function()
+it("parse case with empty default at end", function()
   assert_parse_ok("switch (x) { default: }", {
     A.switch(A.id("x"), {
       A.default({}),
@@ -256,7 +256,7 @@ end)
 
 -- SwitchStatement: default position
 
-test("parse default first", function()
+it("parse default first", function()
   local ast = parser.parse("switch (x) { default: a; break; case 1: b; break; }")
   assert(ast)
   assert_eq(#ast.body[1].cases, 2)
@@ -264,7 +264,7 @@ test("parse default first", function()
   assert_eq(ast.body[1].cases[2].test.value, 1)
 end)
 
-test("parse default last", function()
+it("parse default last", function()
   local ast = parser.parse("switch (x) { case 1: a; break; default: b; break; }")
   assert(ast)
   assert_eq(#ast.body[1].cases, 2)
@@ -274,11 +274,11 @@ end)
 
 -- BreakStatement
 
-test("error: bare break at top level", function()
+it("error: bare break at top level", function()
   assert_parse_fail("break;", "break")
 end)
 
-test("parse break without semicolon before }", function()
+it("parse break without semicolon before }", function()
   assert_parse_ok("switch (x) { case 1: break }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), {
@@ -288,21 +288,21 @@ test("parse break without semicolon before }", function()
   })
 end)
 
-test("parse break inside while loop", function()
+it("parse break inside while loop", function()
   local ast = parser.parse("while (true) { break; }")
   assert(ast)
   local brk = ast.body[1].body.body[1]
   assert_eq(brk.type, "BreakStatement")
 end)
 
-test("parse break inside for loop", function()
+it("parse break inside for loop", function()
   local ast = parser.parse("for (;;) { break; }")
   assert(ast)
   local brk = ast.body[1].body.body[1]
   assert_eq(brk.type, "BreakStatement")
 end)
 
-test("parse break inside do...while", function()
+it("parse break inside do...while", function()
   local ast = parser.parse("do { break; } while (true);")
   assert(ast)
   local brk = ast.body[1].body.body[1]
@@ -311,11 +311,11 @@ end)
 
 -- ContinueStatement
 
-test("error: bare continue at top level", function()
+it("error: bare continue at top level", function()
   assert_parse_fail("continue;", "continue")
 end)
 
-test("parse continue without semicolon before }", function()
+it("parse continue without semicolon before }", function()
   assert_parse_ok("while (x) { continue }", {
     A.while_(
       A.id("x"),
@@ -326,42 +326,42 @@ test("parse continue without semicolon before }", function()
   })
 end)
 
-test("parse continue inside while loop", function()
+it("parse continue inside while loop", function()
   local ast = parser.parse("while (true) { continue; }")
   assert(ast)
   local cont = ast.body[1].body.body[1]
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue inside for-of loop", function()
+it("parse continue inside for-of loop", function()
   local ast = parser.parse("for (let x of arr) { continue; }")
   assert(ast)
   local cont = ast.body[1].body.body[1]
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue inside for-in loop", function()
+it("parse continue inside for-in loop", function()
   local ast = parser.parse("for (let k in obj) { continue; }")
   assert(ast)
   local cont = ast.body[1].body.body[1]
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue inside C-style for loop", function()
+it("parse continue inside C-style for loop", function()
   local ast = parser.parse("for (;;) { continue; }")
   assert(ast)
   local cont = ast.body[1].body.body[1]
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue inside do...while", function()
+it("parse continue inside do...while", function()
   local ast = parser.parse("do { continue; } while (true);")
   assert(ast)
   local cont = ast.body[1].body.body[1]
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue inside nested if within loop", function()
+it("parse continue inside nested if within loop", function()
   local ast = parser.parse("while (x) { if (a) { continue; } b; }")
   assert(ast)
   local if_stmt = ast.body[1].body.body[1]
@@ -370,7 +370,7 @@ test("parse continue inside nested if within loop", function()
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue inside switch within loop", function()
+it("parse continue inside switch within loop", function()
   local ast = parser.parse("while (x) { switch (a) { case 1: continue; } }")
   assert(ast)
   local sw = ast.body[1].body.body[1]
@@ -379,7 +379,7 @@ test("parse continue inside switch within loop", function()
   assert_eq(cont.type, "ContinueStatement")
 end)
 
-test("parse continue in nested loops (inner and outer)", function()
+it("parse continue in nested loops (inner and outer)", function()
   local ast = parser.parse("while (a) { while (b) { continue; } continue; }")
   assert(ast)
   local outer = ast.body[1]
@@ -390,7 +390,7 @@ test("parse continue in nested loops (inner and outer)", function()
   assert_eq(outer_cont.type, "ContinueStatement")
 end)
 
-test("parse continue mixed with break in switch inside loop", function()
+it("parse continue mixed with break in switch inside loop", function()
   local ast =
     parser.parse("while (x) { switch (a) { case 1: continue; case 2: break; default: continue; } }")
   assert(ast)
@@ -400,7 +400,7 @@ test("parse continue mixed with break in switch inside loop", function()
   assert_eq(sw.cases[3].consequent[1].type, "ContinueStatement")
 end)
 
-test("parse continue after other statements", function()
+it("parse continue after other statements", function()
   local ast = parser.parse("while (x) { a; b; continue; c; }")
   assert(ast)
   local body = ast.body[1].body.body
@@ -410,7 +410,7 @@ test("parse continue after other statements", function()
   assert_eq(body[4].type, "ExpressionStatement")
 end)
 
-test("parse multiple continues in same loop body", function()
+it("parse multiple continues in same loop body", function()
   local ast = parser.parse("while (x) { if (a) { continue; } if (b) { continue; } c; }")
   assert(ast)
   local body = ast.body[1].body.body
@@ -418,17 +418,17 @@ test("parse multiple continues in same loop body", function()
   assert_eq(body[2].consequent.body[1].type, "ContinueStatement")
 end)
 
-test("error: continue as expression operand", function()
+it("error: continue as expression operand", function()
   assert_parse_fail("let x = continue;", nil)
 end)
 
-test("error: labeled continue with undefined label", function()
+it("error: labeled continue with undefined label", function()
   assert_parse_fail("while (x) { continue foo; }", "undefined label")
 end)
 
 -- Integration
 
-test("integration: switch after variable declaration", function()
+it("integration: switch after variable declaration", function()
   local ast = parser.parse("let x = 1; switch (x) { case 1: break; }")
   assert(ast)
   assert_eq(#ast.body, 2)
@@ -436,7 +436,7 @@ test("integration: switch after variable declaration", function()
   assert_eq(ast.body[2].type, "SwitchStatement")
 end)
 
-test("integration: switch inside function body", function()
+it("integration: switch inside function body", function()
   local ast = parser.parse("function f(x) { switch (x) { case 1: return x; default: return 0; } }")
   assert(ast)
   local fn = ast.body[1]
@@ -448,14 +448,14 @@ test("integration: switch inside function body", function()
   assert_eq(sw.cases[2].test, nil)
 end)
 
-test("integration: switch inside while", function()
+it("integration: switch inside while", function()
   local ast = parser.parse("while (cond) { switch (x) { case 1: break; } }")
   assert(ast)
   local sw = ast.body[1].body.body[1]
   assert_eq(sw.type, "SwitchStatement")
 end)
 
-test("integration: nested switch statements", function()
+it("integration: nested switch statements", function()
   local ast = parser.parse("switch (a) { case 1: switch (b) { case 2: break; } break; }")
   assert(ast)
   local outer = ast.body[1]
@@ -468,7 +468,7 @@ test("integration: nested switch statements", function()
   assert_eq(brk.type, "BreakStatement")
 end)
 
-test("integration: switch inside for loop", function()
+it("integration: switch inside for loop", function()
   local ast = parser.parse("for (;;) { switch (x) { case 1: break; default: break; } }")
   assert(ast)
   local sw = ast.body[1].body.body[1]
@@ -476,7 +476,7 @@ test("integration: switch inside for loop", function()
   assert_eq(#sw.cases, 2)
 end)
 
-test("integration: switch with complex case body", function()
+it("integration: switch with complex case body", function()
   local ast = parser.parse("switch (x) { case 1: let y = 2; if (y > 0) { y; } break; }")
   assert(ast)
   local case = ast.body[1].cases[1]
@@ -486,79 +486,79 @@ test("integration: switch with complex case body", function()
   assert_eq(case.consequent[3].type, "BreakStatement")
 end)
 
-test("error: break inside if (not in loop or switch)", function()
+it("error: break inside if (not in loop or switch)", function()
   assert_parse_fail("if (x) { break; }", "break")
 end)
 
-test("error: continue inside if (not in loop)", function()
+it("error: continue inside if (not in loop)", function()
   assert_parse_fail("if (x) { continue; }", "continue")
 end)
 
-test("error: break inside function declaration", function()
+it("error: break inside function declaration", function()
   assert_parse_fail("function f() { break; }", "break")
 end)
 
-test("error: continue inside function declaration", function()
+it("error: continue inside function declaration", function()
   assert_parse_fail("function f() { continue; }", "continue")
 end)
 
-test("error: continue inside bare switch (not in loop)", function()
+it("error: continue inside bare switch (not in loop)", function()
   assert_parse_fail("switch (x) { case 1: continue; }", "continue")
 end)
 
-test("error: break inside function expression", function()
+it("error: break inside function expression", function()
   assert_parse_fail("let f = function() { break; };", "break")
 end)
 
-test("error: continue inside function expression", function()
+it("error: continue inside function expression", function()
   assert_parse_fail("let f = function() { continue; };", "continue")
 end)
 
-test("error: break inside arrow function", function()
+it("error: break inside arrow function", function()
   assert_parse_fail("let f = () => { break; };", "break")
 end)
 
-test("error: continue inside arrow function", function()
+it("error: continue inside arrow function", function()
   assert_parse_fail("let f = () => { continue; };", "continue")
 end)
 
-test("ok: break in while loop", function()
+it("ok: break in while loop", function()
   assert_parse_ok("while (true) { break; }", {
     A.while_(A.bool(true), A.block({ A.break_() })),
   })
 end)
 
-test("ok: continue in while loop", function()
+it("ok: continue in while loop", function()
   assert_parse_ok("while (true) { continue; }", {
     A.while_(A.bool(true), A.block({ A.continue_() })),
   })
 end)
 
-test("ok: break in for loop", function()
+it("ok: break in for loop", function()
   assert_parse_ok("for (;;) { break; }", {
     A.for_(nil, nil, nil, A.block({ A.break_() })),
   })
 end)
 
-test("ok: continue in for loop", function()
+it("ok: continue in for loop", function()
   assert_parse_ok("for (;;) { continue; }", {
     A.for_(nil, nil, nil, A.block({ A.continue_() })),
   })
 end)
 
-test("ok: break in do-while", function()
+it("ok: break in do-while", function()
   assert_parse_ok("do { break; } while (true);", {
     A.do_while(A.block({ A.break_() }), A.bool(true)),
   })
 end)
 
-test("ok: continue in do-while", function()
+it("ok: continue in do-while", function()
   assert_parse_ok("do { continue; } while (true);", {
     A.do_while(A.block({ A.continue_() }), A.bool(true)),
   })
 end)
 
-test("ok: break in switch (no loop)", function()
+it("ok: break in switch (no loop)", function()
   assert_parse_ok("switch (x) { case 1: break; }", {
     A.switch(A.id("x"), {
       A.case(A.num(1), { A.break_() }),
@@ -566,7 +566,7 @@ test("ok: break in switch (no loop)", function()
   })
 end)
 
-test("ok: continue in switch inside loop", function()
+it("ok: continue in switch inside loop", function()
   assert_parse_ok("while (x) { switch (a) { case 1: continue; } }", {
     A.while_(
       A.id("x"),
@@ -579,7 +579,7 @@ test("ok: continue in switch inside loop", function()
   })
 end)
 
-test("ok: break in nested loop", function()
+it("ok: break in nested loop", function()
   assert_parse_ok("while (a) { for (;;) { break; } }", {
     A.while_(
       A.id("a"),
@@ -590,7 +590,7 @@ test("ok: break in nested loop", function()
   })
 end)
 
-test("ok: break/continue inside if within loop", function()
+it("ok: break/continue inside if within loop", function()
   assert_parse_ok("while (x) { if (a) { break; } if (b) { continue; } }", {
     A.while_(
       A.id("x"),
@@ -602,7 +602,7 @@ test("ok: break/continue inside if within loop", function()
   })
 end)
 
-test("ok: break/continue reset across function boundary", function()
+it("ok: break/continue reset across function boundary", function()
   local ast = parser.parse("while (x) { function f() { } break; }")
   assert(ast)
   assert_eq(#ast.body, 1)
@@ -612,7 +612,7 @@ test("ok: break/continue reset across function boundary", function()
   assert_eq(ast.body[1].body.body[2].type, "BreakStatement")
 end)
 
-test("ok: break in switch inside loop (both valid)", function()
+it("ok: break in switch inside loop (both valid)", function()
   assert_parse_ok("while (x) { switch (a) { case 1: break; } }", {
     A.while_(
       A.id("x"),
@@ -625,11 +625,11 @@ test("ok: break in switch inside loop (both valid)", function()
   })
 end)
 
-test("error: break in nested function inside loop", function()
+it("error: break in nested function inside loop", function()
   assert_parse_fail("while (x) { function f() { break; } }", "break")
 end)
 
-test("error: continue in nested function inside loop", function()
+it("error: continue in nested function inside loop", function()
   assert_parse_fail("while (x) { function f() { continue; } }", "continue")
 end)
 
@@ -639,7 +639,7 @@ local function tok_constructor(type, value, line, col)
   return { type = type, value = value, line = line or 1, col = col or 1 }
 end
 
-test("parse_tokens: minimal switch", function()
+it("parse_tokens: minimal switch", function()
   local tokens = {
     tok_constructor(TK.SWITCH, "switch"),
     tok_constructor(TK.LPAREN),
@@ -667,7 +667,7 @@ test("parse_tokens: minimal switch", function()
   )
 end)
 
-test("parse_tokens: break statement at top level fails", function()
+it("parse_tokens: break statement at top level fails", function()
   local tokens = {
     tok_constructor(TK.BREAK, "break"),
     tok_constructor(TK.SEMICOLON),
@@ -678,7 +678,7 @@ test("parse_tokens: break statement at top level fails", function()
   assert(err ~= nil, "expected error for bare break")
 end)
 
-test("parse_tokens: continue statement at top level fails", function()
+it("parse_tokens: continue statement at top level fails", function()
   local tokens = {
     tok_constructor(TK.CONTINUE, "continue"),
     tok_constructor(TK.SEMICOLON),

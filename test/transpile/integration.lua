@@ -8,25 +8,25 @@ local transpile_ok, transpile, read_file, run_js =
 -- Unit tests — helpers emission
 -- ============================================================================
 
-test("all helpers always emitted", function()
+it("all helpers always emitted", function()
   local code = transpile_ok("let x = 1;")
   assert(code:find("_ljs_add"), "expected _ljs_add in preamble")
   assert(code:find("_ljs_call"), "expected _ljs_call in preamble")
   assert(code:find("_ljs_object"), "expected _ljs_object in preamble")
 end)
 
-test("_ljs_add present even when + unused", function()
+it("_ljs_add present even when + unused", function()
   local code = transpile_ok("let x = 1 * 2;")
   assert(code:find("_ljs_add"), "expected _ljs_add in preamble")
 end)
 
-test("helpers present in preamble", function()
+it("helpers present in preamble", function()
   local code = transpile_ok("let x = 1;")
   assert(code:find("local function _ljs_add"), "expected _ljs_add in preamble")
   assert(code:find("local function _ljs_object_create"), "expected _ljs_object_create in preamble")
 end)
 
-test("shadowed console.log routes through _ljs_call_member", function()
+it("shadowed console.log routes through _ljs_call_member", function()
   local code = transpile_ok("let console = {}; console.log(x);")
   assert(code:find("_ljs_call_member"), "should emit _ljs_call_member for shadowed member call")
 end)
@@ -35,7 +35,7 @@ end)
 -- Integration tests — example programs
 -- ============================================================================
 
-test("brainfuck produces correct output", function()
+it("brainfuck produces correct output", function()
   local js = read_file("examples/brainfuck.js")
   local output = run_js(js)
   assert(output:find("Hello World:"), "expected Hello World header")
@@ -45,14 +45,14 @@ test("brainfuck produces correct output", function()
   assert(output:find("Adder %(input '23'%):"), "expected Adder header")
 end)
 
-test("game_of_life produces correct output", function()
+it("game_of_life produces correct output", function()
   local js = read_file("examples/game_of_life.js")
   local output = run_js(js)
   assert(output:find("=== Generation 0 ==="), "expected Generation 0 header")
   assert(output:find("=== Generation 15 ==="), "expected Generation 15 header")
 end)
 
-test("rot13 produces correct output", function()
+it("rot13 produces correct output", function()
   local js = read_file("examples/rot13.js")
   local output = run_js(js)
   assert(output:find("PASS: roundtrip"), "expected PASS roundtrip")
@@ -66,7 +66,7 @@ end)
 -- If load() fails on the output, every downstream consumer breaks silently.
 -- This tests a representative sample of JS constructs end-to-end.
 
-test("invariant: transpile output is always loadable Lua", function()
+it("invariant: transpile output is always loadable Lua", function()
   local sources = {
     "let x = 1;",
     "let x = 1; let y = 2; let z = x + y;",
@@ -110,7 +110,7 @@ end)
 -- INVARIANT: transpile_source returns nil, err for invalid JS
 -- Contract: same error convention as the parser.
 
-test("invariant: transpile_source returns nil, err for invalid JS", function()
+it("invariant: transpile_source returns nil, err for invalid JS", function()
   local cases = {
     "async function f() {}",
   }
@@ -121,7 +121,7 @@ test("invariant: transpile_source returns nil, err for invalid JS", function()
   end
 end)
 
-test("this keyword is now supported", function()
+it("this keyword is now supported", function()
   local code = transpile_ok("this;")
   assert(code:find("_ljs_arrow_this"), "expected _ljs_arrow_this in output")
 end)

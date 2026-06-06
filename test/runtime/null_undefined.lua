@@ -19,11 +19,11 @@ end
 -- typeof null / typeof undefined (§13.5.3)
 -- ============================================================================
 
-test('typeof null === "object"', function()
+it('typeof null === "object"', function()
   assert_eq(eval_js("typeof null"), "object")
 end)
 
-test('typeof undefined === "undefined"', function()
+it('typeof undefined === "undefined"', function()
   assert_eq(eval_js("typeof undefined"), "undefined")
 end)
 
@@ -31,23 +31,23 @@ end)
 -- Strict equality (=== / !==)
 -- ============================================================================
 
-test("null === null → true", function()
+it("null === null → true", function()
   assert_eq(eval_js("null === null"), true)
 end)
 
-test("undefined === undefined → true", function()
+it("undefined === undefined → true", function()
   assert_eq(eval_js("undefined === undefined"), true)
 end)
 
-test("null === undefined → false", function()
+it("null === undefined → false", function()
   assert_eq(eval_js("null === undefined"), false)
 end)
 
-test("undefined === null → false", function()
+it("undefined === null → false", function()
   assert_eq(eval_js("undefined === null"), false)
 end)
 
-test("null !== undefined → true", function()
+it("null !== undefined → true", function()
   assert_eq(eval_js("null !== undefined"), true)
 end)
 
@@ -55,23 +55,23 @@ end)
 -- Loose equality (== / !=) — requires #68
 -- ============================================================================
 
-test("null == undefined → true", function()
+it("null == undefined → true", function()
   assert_eq(eval_js("null == undefined"), true)
 end)
 
-test("undefined == null → true", function()
+it("undefined == null → true", function()
   assert_eq(eval_js("undefined == null"), true)
 end)
 
-test("null == null → true", function()
+it("null == null → true", function()
   assert_eq(eval_js("null == null"), true)
 end)
 
-test("undefined == undefined → true", function()
+it("undefined == undefined → true", function()
   assert_eq(eval_js("undefined == undefined"), true)
 end)
 
-test("null != undefined → false", function()
+it("null != undefined → false", function()
   assert_eq(eval_js("null != undefined"), false)
 end)
 
@@ -79,20 +79,20 @@ end)
 -- ToNumber coercion via + (§7.1.4)
 -- ============================================================================
 
-test("null + 1 → 1 (null coerces to +0)", function()
+it("null + 1 → 1 (null coerces to +0)", function()
   assert_eq(eval_js("null + 1"), 1)
 end)
 
-test("undefined + 1 → NaN", function()
+it("undefined + 1 → NaN", function()
   local r = eval_js("undefined + 1")
   assert(r ~= r, "expected NaN")
 end)
 
-test("null + null → 0", function()
+it("null + null → 0", function()
   assert_eq(eval_js("null + null"), 0)
 end)
 
-test("null + undefined → NaN", function()
+it("null + undefined → NaN", function()
   local r = eval_js("null + undefined")
   assert(r ~= r, "expected NaN")
 end)
@@ -101,19 +101,19 @@ end)
 -- String coercion via + (§7.1.18)
 -- ============================================================================
 
-test('null + "" → "null"', function()
+it('null + "" → "null"', function()
   assert_eq(eval_js('null + ""'), "null")
 end)
 
-test('undefined + "" → "undefined"', function()
+it('undefined + "" → "undefined"', function()
   assert_eq(eval_js('undefined + ""'), "undefined")
 end)
 
-test('"x" + null → "xnull"', function()
+it('"x" + null → "xnull"', function()
   assert_eq(eval_js('"x" + null'), "xnull")
 end)
 
-test('"x" + undefined → "xundefined"', function()
+it('"x" + undefined → "xundefined"', function()
   assert_eq(eval_js('"x" + undefined'), "xundefined")
 end)
 
@@ -121,21 +121,21 @@ end)
 -- Console output
 -- ============================================================================
 
-test("console.log(null) prints 'null'", function()
+it("console.log(null) prints 'null'", function()
   local out = capture_stdout(function()
     exec_js("console.log(null);")
   end)
   assert_eq(out, "null\n")
 end)
 
-test("console.log(undefined) prints 'undefined'", function()
+it("console.log(undefined) prints 'undefined'", function()
   local out = capture_stdout(function()
     exec_js("console.log(undefined);")
   end)
   assert_eq(out, "undefined\n")
 end)
 
-test("console.log(null, undefined) prints 'null undefined'", function()
+it("console.log(null, undefined) prints 'null undefined'", function()
   local out = capture_stdout(function()
     exec_js("console.log(null, undefined);")
   end)
@@ -146,15 +146,15 @@ end)
 -- JSON.stringify (§25.5.4.2)
 -- ============================================================================
 
-test("JSON.stringify(null) → 'null'", function()
+it("JSON.stringify(null) → 'null'", function()
   assert_eq(eval_js("JSON.stringify(null)"), "null")
 end)
 
-test("JSON.stringify({a: undefined}) → '{}'", function()
+it("JSON.stringify({a: undefined}) → '{}'", function()
   assert_eq(exec_js("return JSON.stringify({a: undefined});"), "{}")
 end)
 
-test("JSON.stringify([null]) → '[null]'", function()
+it("JSON.stringify([null]) → '[null]'", function()
   assert_eq(eval_js("JSON.stringify([null])"), "[null]")
 end)
 
@@ -162,12 +162,12 @@ end)
 -- TypeError on member call (§7.2.1)
 -- ============================================================================
 
-test("null.toString() throws TypeError", function()
+it("null.toString() throws TypeError", function()
   local ok, _ = pcall(eval_js, "null.toString()")
   assert(not ok, "expected TypeError")
 end)
 
-test("undefined.toString() throws TypeError", function()
+it("undefined.toString() throws TypeError", function()
   local ok, _ = pcall(eval_js, "undefined.toString()")
   assert(not ok, "expected TypeError")
 end)
@@ -176,11 +176,11 @@ end)
 -- Identity: null and undefined are distinct
 -- ============================================================================
 
-test("null === null ? 'yes' : 'no' → 'yes'", function()
+it("null === null ? 'yes' : 'no' → 'yes'", function()
   assert_eq(eval_js("null === null ? 'yes' : 'no'"), "yes")
 end)
 
-test("undefined === undefined ? 'yes' : 'no' → 'yes'", function()
+it("undefined === undefined ? 'yes' : 'no' → 'yes'", function()
   assert_eq(eval_js("undefined === undefined ? 'yes' : 'no'"), "yes")
 end)
 
@@ -188,7 +188,7 @@ end)
 -- hasOwnProperty: null values preserved in tables
 -- ============================================================================
 
-test("{a: null}.hasOwnProperty('a') → true", function()
+it("{a: null}.hasOwnProperty('a') → true", function()
   assert_eq(exec_js("var o = {a: null}; return o.hasOwnProperty('a');"), true)
 end)
 
@@ -196,23 +196,23 @@ end)
 -- Storable undefined: _ljs_undefined sentinel is stored in tables
 -- ============================================================================
 
-test("{a: undefined}.hasOwnProperty('a') → true", function()
+it("{a: undefined}.hasOwnProperty('a') → true", function()
   assert_eq(exec_js("var o = {a: undefined}; return o.hasOwnProperty('a');"), true)
 end)
 
-test('"x" in {x: undefined} → true', function()
+it('"x" in {x: undefined} → true', function()
   assert_eq(exec_js('return "x" in {x: undefined};'), true)
 end)
 
-test('"x" in {x: undefined} works where missing key returns false', function()
+it('"x" in {x: undefined} works where missing key returns false', function()
   assert_eq(exec_js('return "y" in {x: undefined};'), false)
 end)
 
-test("0 in [undefined] → true (sentinel stored, not hole)", function()
+it("0 in [undefined] → true (sentinel stored, not hole)", function()
   assert_eq(exec_js("return 0 in [undefined];"), true)
 end)
 
-test("1 in [undefined, undefined] → true", function()
+it("1 in [undefined, undefined] → true", function()
   assert_eq(exec_js("return 1 in [undefined, undefined];"), true)
 end)
 
@@ -220,7 +220,7 @@ end)
 -- Conditional: undefined is falsy
 -- ============================================================================
 
-test("undefined is falsy", function()
+it("undefined is falsy", function()
   assert_eq(eval_js("undefined ? 'truthy' : 'falsy'"), "falsy")
 end)
 
@@ -228,19 +228,19 @@ end)
 -- Phase 3: Boundary Normalization — property reads return _ljs_undefined
 -- ============================================================================
 
-test("obj.nonexistent === undefined (property miss returns undefined)", function()
+it("obj.nonexistent === undefined (property miss returns undefined)", function()
   assert_eq(exec_js("var obj = {a: 1}; return obj.nonexistent === undefined;"), true)
 end)
 
-test("obj.nonexistent == null (undefined == null)", function()
+it("obj.nonexistent == null (undefined == null)", function()
   assert_eq(exec_js("var obj = {}; return obj.nonexistent == null;"), true)
 end)
 
-test("typeof obj.nonexistent === 'undefined'", function()
+it("typeof obj.nonexistent === 'undefined'", function()
   assert_eq(eval_js("typeof ({}).nonexistent"), "undefined")
 end)
 
-test("missing property stored in object creates present key", function()
+it("missing property stored in object creates present key", function()
   assert_eq(
     exec_js([[
     var obj1 = {a: 1};
@@ -252,15 +252,15 @@ test("missing property stored in object creates present key", function()
   )
 end)
 
-test("arr[999] === undefined for out-of-bounds", function()
+it("arr[999] === undefined for out-of-bounds", function()
   assert_eq(exec_js("var arr = [1, 2, 3]; return arr[10] === undefined;"), true)
 end)
 
-test("Object.create(null).nonexistent === undefined", function()
+it("Object.create(null).nonexistent === undefined", function()
   assert_eq(exec_js("var obj = Object.create(null); return obj.nonexistent === undefined;"), true)
 end)
 
-test("Object.create(null) still stores/retrieves own properties", function()
+it("Object.create(null) still stores/retrieves own properties", function()
   assert_eq(exec_js("var obj = Object.create(null); obj.x = 1; return obj.x;"), 1)
 end)
 
@@ -268,11 +268,11 @@ end)
 -- Phase 3: Missing function args normalized to _ljs_undefined
 -- ============================================================================
 
-test("missing arg === undefined (param normalization)", function()
+it("missing arg === undefined (param normalization)", function()
   assert_eq(exec_js("function f(a, b) { return b === undefined; } return f(1);"), true)
 end)
 
-test("missing arg stored in array doesn't create hole", function()
+it("missing arg stored in array doesn't create hole", function()
   assert_eq(
     exec_js([[
     var arr = [];
@@ -288,19 +288,19 @@ end)
 -- Phase 3: Default params work with undefined
 -- ============================================================================
 
-test("default param triggers for missing arg", function()
+it("default param triggers for missing arg", function()
   assert_eq(exec_js("function f(a = 42) { return a; } return f();"), 42)
 end)
 
-test("default param triggers for explicit undefined", function()
+it("default param triggers for explicit undefined", function()
   assert_eq(exec_js("function f(a = 42) { return a; } return f(undefined);"), 42)
 end)
 
-test("default param does NOT trigger for null", function()
+it("default param does NOT trigger for null", function()
   assert_eq(exec_js("function f(a = 42) { return a === null; } return f(null);"), true)
 end)
 
-test("default param with prior regular params", function()
+it("default param with prior regular params", function()
   assert_eq(exec_js("function f(a, b = 10) { return a + b; } return f(5);"), 15)
 end)
 
@@ -308,15 +308,15 @@ end)
 -- Phase 3: Uninitialized variable declarations
 -- ============================================================================
 
-test("var x; x === undefined", function()
+it("var x; x === undefined", function()
   assert_eq(exec_js("var x; return x === undefined;"), true)
 end)
 
-test("let y; y === undefined", function()
+it("let y; y === undefined", function()
   assert_eq(exec_js("let y; return y === undefined;"), true)
 end)
 
-test("uninitialized var stored in array creates present element", function()
+it("uninitialized var stored in array creates present element", function()
   assert_eq(
     exec_js([[
     var arr = [];
@@ -332,11 +332,11 @@ end)
 -- Phase 3: Bare return returns undefined
 -- ============================================================================
 
-test("bare return; returns undefined", function()
+it("bare return; returns undefined", function()
   assert_eq(exec_js("function f() { return; } return f() === undefined;"), true)
 end)
 
-test("bare return stored in array creates present element", function()
+it("bare return stored in array creates present element", function()
   assert_eq(
     exec_js([[
     function f() { return; }
@@ -352,11 +352,11 @@ end)
 -- Phase 4: Runtime Returns — undefined instead of nil
 -- ============================================================================
 
-test("[].pop() === undefined", function()
+it("[].pop() === undefined", function()
   assert_eq(exec_js("return [].pop() === undefined;"), true)
 end)
 
-test("[].pop() stored in array creates present element", function()
+it("[].pop() stored in array creates present element", function()
   assert_eq(
     exec_js([[
     var arr = [];
@@ -367,11 +367,11 @@ test("[].pop() stored in array creates present element", function()
   )
 end)
 
-test("[].shift() === undefined", function()
+it("[].shift() === undefined", function()
   assert_eq(exec_js("return [].shift() === undefined;"), true)
 end)
 
-test("[].shift() stored in array creates present element", function()
+it("[].shift() stored in array creates present element", function()
   assert_eq(
     exec_js([[
     var arr = [];
@@ -382,7 +382,7 @@ test("[].shift() stored in array creates present element", function()
   )
 end)
 
-test("forEach returns undefined (storable)", function()
+it("forEach returns undefined (storable)", function()
   assert_eq(
     exec_js([[
     var arr = [];
@@ -393,15 +393,15 @@ test("forEach returns undefined (storable)", function()
   )
 end)
 
-test("[1,2].at(5) === undefined (out of bounds)", function()
+it("[1,2].at(5) === undefined (out of bounds)", function()
   assert_eq(exec_js("return [1,2].at(5) === undefined;"), true)
 end)
 
-test("[1,2,3].find(x => x > 10) === undefined (not found)", function()
+it("[1,2,3].find(x => x > 10) === undefined (not found)", function()
   assert_eq(exec_js("return [1,2,3].find(x => x > 10) === undefined;"), true)
 end)
 
-test("find not found stored in array creates present element", function()
+it("find not found stored in array creates present element", function()
   assert_eq(
     exec_js([[
     var arr = [];
@@ -412,11 +412,11 @@ test("find not found stored in array creates present element", function()
   )
 end)
 
-test('"hello"[10] === undefined (string index OOB)', function()
+it('"hello"[10] === undefined (string index OOB)', function()
   assert_eq(exec_js('return "hello"[10] === undefined;'), true)
 end)
 
-test('"hello"["10"] === undefined (string string-key OOB)', function()
+it('"hello"["10"] === undefined (string string-key OOB)', function()
   assert_eq(exec_js('return "hello"["10"] === undefined;'), true)
 end)
 
@@ -424,7 +424,7 @@ end)
 -- Phase 4: Rawget normalization — holes → _ljs_undefined
 -- ============================================================================
 
-test("[1,,3].find(x => x === undefined) returns undefined (hole as undefined)", function()
+it("[1,,3].find(x => x === undefined) returns undefined (hole as undefined)", function()
   assert_eq(
     exec_js([[
     var arr = [1, , 3];
@@ -434,15 +434,15 @@ test("[1,,3].find(x => x === undefined) returns undefined (hole as undefined)", 
   )
 end)
 
-test("[1,,3].findIndex(x => x === undefined) returns 1 (hole as undefined)", function()
+it("[1,,3].findIndex(x => x === undefined) returns 1 (hole as undefined)", function()
   assert_eq(exec_js("return [1, , 3].findIndex(x => x === undefined);"), 1)
 end)
 
-test("[1,,3].at(1) === undefined (hole at index)", function()
+it("[1,,3].at(1) === undefined (hole at index)", function()
   assert_eq(exec_js("return [1, , 3].at(1) === undefined;"), true)
 end)
 
-test("[,2,3].shift() === undefined (hole at first position)", function()
+it("[,2,3].shift() === undefined (hole at first position)", function()
   assert_eq(
     exec_js([[
     var arr = [, 2, 3];
@@ -457,7 +457,7 @@ end)
 -- Phase 4: Iterator normalization
 -- ============================================================================
 
-test("iterator done value is undefined", function()
+it("iterator done value is undefined", function()
   assert_eq(
     exec_js([[
     var it = [1].values();
@@ -469,7 +469,7 @@ test("iterator done value is undefined", function()
   )
 end)
 
-test("iterator visits holes as undefined (values)", function()
+it("iterator visits holes as undefined (values)", function()
   assert_eq(
     exec_js([[
     var it = [1, , 3].values();
@@ -481,7 +481,7 @@ test("iterator visits holes as undefined (values)", function()
   )
 end)
 
-test("iterator visits holes as undefined (entries)", function()
+it("iterator visits holes as undefined (entries)", function()
   assert_eq(
     exec_js([[
     var it = [1, , 3].entries();
@@ -493,7 +493,7 @@ test("iterator visits holes as undefined (entries)", function()
   )
 end)
 
-test("iterator done on exhausted array", function()
+it("iterator done on exhausted array", function()
   assert_eq(
     exec_js([[
     var it = [].values();
@@ -508,23 +508,23 @@ end)
 -- Phase 4: Param normalization for runtime functions
 -- ============================================================================
 
-test("[undefined].indexOf() === 0 (missing searchElement = undefined)", function()
+it("[undefined].indexOf() === 0 (missing searchElement = undefined)", function()
   assert_eq(exec_js("return [undefined].indexOf();"), 0)
 end)
 
-test("[].indexOf() === -1 (missing searchElement, not in array)", function()
+it("[].indexOf() === -1 (missing searchElement, not in array)", function()
   assert_eq(exec_js("return [].indexOf();"), -1)
 end)
 
-test("[1, undefined].lastIndexOf() === 1 (missing searchElement = undefined)", function()
+it("[1, undefined].lastIndexOf() === 1 (missing searchElement = undefined)", function()
   assert_eq(exec_js("return [1, undefined].lastIndexOf();"), 1)
 end)
 
-test("[].lastIndexOf() === -1 (missing searchElement, not in array)", function()
+it("[].lastIndexOf() === -1 (missing searchElement, not in array)", function()
   assert_eq(exec_js("return [].lastIndexOf();"), -1)
 end)
 
-test("arr.fill() fills with undefined (present elements)", function()
+it("arr.fill() fills with undefined (present elements)", function()
   assert_eq(
     exec_js([[
     var arr = [1, 2, 3];
@@ -535,7 +535,7 @@ test("arr.fill() fills with undefined (present elements)", function()
   )
 end)
 
-test("arr.fill() creates present elements (not holes)", function()
+it("arr.fill() creates present elements (not holes)", function()
   assert_eq(
     exec_js([[
     var arr = [1, 2, 3];

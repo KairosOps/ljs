@@ -14,79 +14,79 @@ local function assert_plus_zero(val, msg)
   assert(1 / val > 0, msg .. " expected +0, got -0")
 end
 
-test("multiply: 0 * -1 produces -0", function()
+it("multiply: 0 * -1 produces -0", function()
   assert_minus_zero(eval_js("0 * -1"), "0 * -1")
 end)
 
-test("multiply: -1 * 0 produces -0", function()
+it("multiply: -1 * 0 produces -0", function()
   assert_minus_zero(eval_js("-1 * 0"), "-1 * 0")
 end)
 
-test("multiply: -0 * 1 produces -0", function()
+it("multiply: -0 * 1 produces -0", function()
   assert_minus_zero(eval_js("(-0) * 1"), "(-0) * 1")
 end)
 
-test("multiply: 0 * 0 produces +0", function()
+it("multiply: 0 * 0 produces +0", function()
   assert_plus_zero(eval_js("0 * 0"), "0 * 0")
 end)
 
-test("multiply: 2 * 3 = 6 (regression)", function()
+it("multiply: 2 * 3 = 6 (regression)", function()
   assert_eq(eval_js("2 * 3"), 6)
 end)
 
-test("subtract: -0 - 0 produces -0", function()
+it("subtract: -0 - 0 produces -0", function()
   assert_minus_zero(eval_js("(-0) - 0"), "(-0) - 0")
 end)
 
-test("subtract: 0 - 0 produces +0", function()
+it("subtract: 0 - 0 produces +0", function()
   assert_plus_zero(eval_js("0 - 0"), "0 - 0")
 end)
 
-test("subtract: 5 - 3 = 2 (regression)", function()
+it("subtract: 5 - 3 = 2 (regression)", function()
   assert_eq(eval_js("5 - 3"), 2)
 end)
 
-test("add: -0 + -0 produces -0", function()
+it("add: -0 + -0 produces -0", function()
   assert_minus_zero(eval_js("(-0) + (-0)"), "(-0) + (-0)")
 end)
 
-test("add: 0 + 0 produces +0", function()
+it("add: 0 + 0 produces +0", function()
   assert_plus_zero(eval_js("0 + 0"), "0 + 0")
 end)
 
-test("add: 2 + 3 = 5 (regression)", function()
+it("add: 2 + 3 = 5 (regression)", function()
   assert_eq(eval_js("2 + 3"), 5)
 end)
 
-test("unary minus: -0 produces -0", function()
+it("unary minus: -0 produces -0", function()
   assert_minus_zero(eval_js("-0"), "-0")
 end)
 
-test("unary minus: -x where x is integer 0 produces -0", function()
+it("unary minus: -x where x is integer 0 produces -0", function()
   assert_minus_zero(eval_js("(function() { var x = 0; return -x; })()"), "-(integer 0)")
 end)
 
-test("unary minus: -(-0) produces +0", function()
+it("unary minus: -(-0) produces +0", function()
   assert_plus_zero(eval_js("-(-0)"), "-(-0)")
 end)
 
-test("unary minus: -5 produces -5 (regression)", function()
+it("unary minus: -5 produces -5 (regression)", function()
   assert_eq(eval_js("-5"), -5)
 end)
 
-test("pow: (-0) ** 3 produces -0", function()
+it("pow: (-0) ** 3 produces -0", function()
   assert_minus_zero(eval_js("(-0) ** 3"), "(-0) ** 3")
 end)
 
-test("pow: (-0) ** 2 produces +0", function()
+it("pow: (-0) ** 2 produces +0", function()
   assert_plus_zero(eval_js("(-0) ** 2"), "(-0) ** 2")
 end)
 
-test("pow: 0 ** 3 produces +0", function()
+it("pow: 0 ** 3 produces +0", function()
   assert_plus_zero(eval_js("0 ** 3"), "0 ** 3")
 end)
 
-test("pow: 2 ** 3 = 8 (regression)", function()
+it("pow: 2 ** 3 = 8 (regression)", function()
   assert_eq(eval_js("2 ** 3"), 8)
 end)
 
@@ -106,14 +106,14 @@ local function capture_stdout(fn)
   return out
 end
 
-test("console.log(-0) displays '-0'", function()
+it("console.log(-0) displays '-0'", function()
   local out = capture_stdout(function()
     exec_js("console.log(-0);")
   end)
   assert_eq(out, "-0\n")
 end)
 
-test("console.log(0 * -1) displays '-0'", function()
+it("console.log(0 * -1) displays '-0'", function()
   local out = capture_stdout(function()
     exec_js("console.log(0 * -1);")
   end)
@@ -124,15 +124,15 @@ end)
 -- String/toString regression (spec: both +0 and -0 stringify to "0")
 -- ============================================================================
 
-test("String(-0) returns '0' (regression)", function()
+it("String(-0) returns '0' (regression)", function()
   assert_eq(eval_js("String(-0)"), "0")
 end)
 
-test("(-0).toString() returns '0' (regression)", function()
+it("(-0).toString() returns '0' (regression)", function()
   assert_eq(eval_js("(-0).toString()"), "0")
 end)
 
-test("String(0 * -1) returns '0'", function()
+it("String(0 * -1) returns '0'", function()
   assert_eq(eval_js("String(0 * -1)"), "0")
 end)
 
@@ -140,11 +140,11 @@ end)
 -- Object.is still distinguishes ±0
 -- ============================================================================
 
-test("Object.is(0, 0 * -1) returns false", function()
+it("Object.is(0, 0 * -1) returns false", function()
   assert_eq(eval_js("Object.is(0, 0 * -1)"), false)
 end)
 
-test("Object.is(-0, 0 * -1) returns true", function()
+it("Object.is(-0, 0 * -1) returns true", function()
   assert_eq(eval_js("Object.is(-0, 0 * -1)"), true)
 end)
 
@@ -152,10 +152,10 @@ end)
 -- Mixed operations (end-to-end)
 -- ============================================================================
 
-test("(0 * -1) % 5 produces -0", function()
+it("(0 * -1) % 5 produces -0", function()
   assert_minus_zero(eval_js("(0 * -1) % 5"), "(0 * -1) % 5")
 end)
 
-test("let x = 0; -x * 1 produces -0", function()
+it("let x = 0; -x * 1 produces -0", function()
   assert_minus_zero(eval_js("(function() { var x = 0; return -x * 1; })()"), "-x * 1")
 end)

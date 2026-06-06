@@ -3,13 +3,13 @@ local H = require("test.helpers.transpile")
 local test, assert_eq = T.test, T.assert_eq
 local transpile_ok, run_js, emit_ok = H.transpile_ok, H.run_js, H.emit_ok
 
-test("labelled break from for loop emits goto with label", function()
+it("labelled break from for loop emits goto with label", function()
   local code = emit_ok("outer: for (;;) { break outer; }")
   assert(code:find("goto "), "expected goto")
   assert(not code:find("break"), "should not use plain break")
 end)
 
-test("labelled break reaches code after loop", function()
+it("labelled break reaches code after loop", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 3; i++) {
@@ -22,7 +22,7 @@ test("labelled break reaches code after loop", function()
   assert_eq(output:gsub("%s+", ""), "0done")
 end)
 
-test("labelled continue from for loop", function()
+it("labelled continue from for loop", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 5; i++) {
@@ -34,7 +34,7 @@ test("labelled continue from for loop", function()
   assert_eq(output:gsub("%s+", ""), "0134")
 end)
 
-test("nested loops with labelled break outer", function()
+it("nested loops with labelled break outer", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 3; i++) {
@@ -52,7 +52,7 @@ test("nested loops with labelled break outer", function()
   assert(output:find("1:0"), "expected 1:0")
 end)
 
-test("multi-label: a: b: for(;;) { break a; }", function()
+it("multi-label: a: b: for(;;) { break a; }", function()
   local output = run_js([[
     let result = "";
     a: b: for (let i = 0; i < 5; i++) {
@@ -65,7 +65,7 @@ test("multi-label: a: b: for(;;) { break a; }", function()
   assert_eq(output:gsub("%s+", ""), "012done")
 end)
 
-test("labelled break from while loop", function()
+it("labelled break from while loop", function()
   local output = run_js([[
     let result = "";
     let i = 0;
@@ -80,7 +80,7 @@ test("labelled break from while loop", function()
   assert_eq(output:gsub("%s+", ""), "012done")
 end)
 
-test("labelled continue from while loop", function()
+it("labelled continue from while loop", function()
   local output = run_js([[
     let result = "";
     let i = 0;
@@ -94,7 +94,7 @@ test("labelled continue from while loop", function()
   assert_eq(output:gsub("%s+", ""), "1245")
 end)
 
-test("labelled break from switch", function()
+it("labelled break from switch", function()
   local output = run_js([[
     let result = "";
     s: switch (1) {
@@ -111,7 +111,7 @@ test("labelled break from switch", function()
   assert_eq(output:gsub("%s+", ""), "onedone")
 end)
 
-test("labelled break from plain block", function()
+it("labelled break from plain block", function()
   local output = run_js([[
     let result = "before";
     lbl: {
@@ -125,7 +125,7 @@ test("labelled break from plain block", function()
   assert_eq(output:gsub("%s+", ""), "insidedone")
 end)
 
-test("labelled for-of with break", function()
+it("labelled for-of with break", function()
   local output = run_js([[
     let result = "";
     loop: for (let x of [1, 2, 3, 4]) {
@@ -137,7 +137,7 @@ test("labelled for-of with break", function()
   assert_eq(output:gsub("%s+", ""), "12")
 end)
 
-test("labelled for-in with break", function()
+it("labelled for-in with break", function()
   local output = run_js([[
     let result = "";
     let all = "";
@@ -153,7 +153,7 @@ test("labelled for-in with break", function()
   assert(result_len < 3, "should break before visiting all keys")
 end)
 
-test("labelled do-while with break", function()
+it("labelled do-while with break", function()
   local output = run_js([[
     let result = "";
     let i = 0;
@@ -168,7 +168,7 @@ test("labelled do-while with break", function()
   assert_eq(output:gsub("%s+", ""), "012done")
 end)
 
-test("continue outer from nested loop", function()
+it("continue outer from nested loop", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 3; i++) {
@@ -186,7 +186,7 @@ test("continue outer from nested loop", function()
   assert(output:find("2:0"), "expected 2:0")
 end)
 
-test("generated Lua is loadable", function()
+it("generated Lua is loadable", function()
   local code = transpile_ok([[
     outer: for (let i = 0; i < 3; i++) {
       if (i === 1) { break outer; }
@@ -196,7 +196,7 @@ test("generated Lua is loadable", function()
   assert(ok, "generated Lua should load: " .. tostring(err))
 end)
 
-test("multiple labelled loops in sequence", function()
+it("multiple labelled loops in sequence", function()
   local output = run_js([[
     let result = "";
     a: for (let i = 0; i < 3; i++) {
@@ -212,7 +212,7 @@ test("multiple labelled loops in sequence", function()
   assert_eq(output:gsub("%s+", ""), "a0a1b0b1")
 end)
 
-test("labelled break inside try/catch exits outer loop", function()
+it("labelled break inside try/catch exits outer loop", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 3; i++) {
@@ -226,7 +226,7 @@ test("labelled break inside try/catch exits outer loop", function()
   assert_eq(output:gsub("%s+", ""), "done")
 end)
 
-test("labelled continue inside try/catch", function()
+it("labelled continue inside try/catch", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 5; i++) {
@@ -239,7 +239,7 @@ test("labelled continue inside try/catch", function()
   assert_eq(output:gsub("%s+", ""), "done")
 end)
 
-test("labelled break inside try/finally", function()
+it("labelled break inside try/finally", function()
   local output = run_js([[
     let result = "";
     let finallyRan = false;
@@ -252,7 +252,7 @@ test("labelled break inside try/finally", function()
   assert_eq(output:gsub("%s+", ""), "yesdone")
 end)
 
-test("unlabeled continue inside labeled for loop is loadable", function()
+it("unlabeled continue inside labeled for loop is loadable", function()
   local code = transpile_ok([[
     outer: for (;;) { continue; }
   ]])
@@ -260,7 +260,7 @@ test("unlabeled continue inside labeled for loop is loadable", function()
   assert(ok, "generated Lua should load: " .. tostring(err))
 end)
 
-test("unlabeled continue inside labeled while loop is loadable", function()
+it("unlabeled continue inside labeled while loop is loadable", function()
   local code = transpile_ok([[
     outer: while (true) { continue; }
   ]])
@@ -268,7 +268,7 @@ test("unlabeled continue inside labeled while loop is loadable", function()
   assert(ok, "generated Lua should load: " .. tostring(err))
 end)
 
-test("unlabeled continue inside labeled for loop skips correctly", function()
+it("unlabeled continue inside labeled for loop skips correctly", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 5; i++) {
@@ -280,7 +280,7 @@ test("unlabeled continue inside labeled for loop skips correctly", function()
   assert_eq(output:gsub("%s+", ""), "0124")
 end)
 
-test("unlabeled continue in nested labeled loops targets inner loop", function()
+it("unlabeled continue in nested labeled loops targets inner loop", function()
   local code = transpile_ok([[
     outer: for (;;) {
       inner: for (;;) {
@@ -292,7 +292,7 @@ test("unlabeled continue in nested labeled loops targets inner loop", function()
   assert(ok, "generated Lua should load: " .. tostring(err))
 end)
 
-test("labeled continue from nested loop still works with fix", function()
+it("labeled continue from nested loop still works with fix", function()
   local output = run_js([[
     let result = "";
     outer: for (let i = 0; i < 3; i++) {

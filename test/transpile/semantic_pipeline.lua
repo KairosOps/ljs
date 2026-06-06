@@ -7,33 +7,33 @@ local test, assert_eq = T.test, T.assert_eq
 -- Backward compatibility (semantic off by default)
 -- ============================================================================
 
-test("backward compat: transpile_source with no opts still works", function()
+it("backward compat: transpile_source with no opts still works", function()
   local code, err = transpile.transpile_source("let x = 1;")
   assert(code ~= nil, "expected code, got error: " .. tostring(err))
   assert_eq(err, nil)
 end)
 
-test("backward compat: transpile with no opts still works", function()
+it("backward compat: transpile with no opts still works", function()
   local ast = parser.parse("let x = 1;")
   local code = transpile.transpile(ast)
   assert(code ~= nil, "expected code")
   assert(type(code) == "string")
 end)
 
-test("backward compat: emit with no opts still works", function()
+it("backward compat: emit with no opts still works", function()
   local ast = parser.parse("let x = 1;")
   local code = transpile.emit(ast)
   assert(code ~= nil, "expected code")
   assert(type(code) == "string")
 end)
 
-test("semantic off: explicit semantic = false still works", function()
+it("semantic off: explicit semantic = false still works", function()
   local code, err = transpile.transpile_source("let x = 1;", { semantic = false })
   assert(code ~= nil, "expected code")
   assert_eq(err, nil)
 end)
 
-test("semantic off: semantic_config mode off still works", function()
+it("semantic off: semantic_config mode off still works", function()
   local code, err = transpile.transpile_source("let x = 1;", { semantic_config = { mode = "off" } })
   assert(code ~= nil, "expected code")
   assert_eq(err, nil)
@@ -43,7 +43,7 @@ end)
 -- Semantic on — mode: error
 -- ============================================================================
 
-test("semantic error: undeclared variable returns nil, error", function()
+it("semantic error: undeclared variable returns nil, error", function()
   local code, err = transpile.transpile_source("x = 1;", {
     semantic = true,
     semantic_config = { mode = "error" },
@@ -53,7 +53,7 @@ test("semantic error: undeclared variable returns nil, error", function()
   assert(err.message ~= nil, "error should have message")
 end)
 
-test("semantic error: declared variable passes", function()
+it("semantic error: declared variable passes", function()
   local code, err = transpile.transpile_source("let x; x;", {
     semantic = true,
     semantic_config = { mode = "error" },
@@ -62,7 +62,7 @@ test("semantic error: declared variable passes", function()
   assert_eq(err, nil)
 end)
 
-test("semantic error: console.log in DEFAULT_GLOBALS passes", function()
+it("semantic error: console.log in DEFAULT_GLOBALS passes", function()
   local code, err = transpile.transpile_source("console.log(1);", {
     semantic = true,
     semantic_config = { mode = "error" },
@@ -71,7 +71,7 @@ test("semantic error: console.log in DEFAULT_GLOBALS passes", function()
   assert_eq(err, nil)
 end)
 
-test("semantic error: custom globals pass", function()
+it("semantic error: custom globals pass", function()
   local code, err = transpile.transpile_source("myGlobal;", {
     semantic = true,
     semantic_config = { mode = "error", globals = { myGlobal = true } },
@@ -84,7 +84,7 @@ end)
 -- Semantic on — mode: warning
 -- ============================================================================
 
-test("semantic warning: undeclared variable returns code (not error)", function()
+it("semantic warning: undeclared variable returns code (not error)", function()
   local code, err = transpile.transpile_source("x = 1;", {
     semantic = true,
     semantic_config = { mode = "warning" },
@@ -93,7 +93,7 @@ test("semantic warning: undeclared variable returns code (not error)", function(
   assert_eq(err, nil)
 end)
 
-test("semantic warning: TDZ violation does not crash (skips inline TDZ)", function()
+it("semantic warning: TDZ violation does not crash (skips inline TDZ)", function()
   local code, err = transpile.transpile_source("let x = x;", {
     semantic = true,
     semantic_config = { mode = "warning" },
@@ -106,7 +106,7 @@ end)
 -- Semantic on — mode: runtime
 -- ============================================================================
 
-test("semantic runtime: returns code and populates _scope_tree", function()
+it("semantic runtime: returns code and populates _scope_tree", function()
   local opts = {
     semantic = true,
     semantic_config = { mode = "runtime" },
@@ -122,7 +122,7 @@ end)
 -- Semantic on — no config defaults
 -- ============================================================================
 
-test("semantic true with no config defaults to error mode", function()
+it("semantic true with no config defaults to error mode", function()
   local code, err = transpile.transpile_source("x = 1;", { semantic = true })
   assert_eq(code, nil)
   assert(err ~= nil, "expected error for undeclared x")
@@ -132,7 +132,7 @@ end)
 -- Parse error still returns before semantic pass
 -- ============================================================================
 
-test("parse error returns before semantic pass runs", function()
+it("parse error returns before semantic pass runs", function()
   local code, err = transpile.transpile_source("let x = ;", {
     semantic = true,
     semantic_config = { mode = "error" },
@@ -146,14 +146,14 @@ end)
 -- run_semantic unit tests
 -- ============================================================================
 
-test("run_semantic returns true when semantic is off", function()
+it("run_semantic returns true when semantic is off", function()
   local ast = parser.parse("let x = 1;")
   local ok, err = transpile.run_semantic(ast, {})
   assert_eq(ok, true)
   assert_eq(err, nil)
 end)
 
-test("run_semantic returns true when semantic is nil", function()
+it("run_semantic returns true when semantic is nil", function()
   local ast = parser.parse("let x = 1;")
   local ok, err = transpile.run_semantic(ast, nil)
   assert_eq(ok, true)
@@ -164,7 +164,7 @@ end)
 -- Public API forwarding (ljs module)
 -- ============================================================================
 
-test("ljs.transpile forwards semantic opts", function()
+it("ljs.transpile forwards semantic opts", function()
   local ljs = require("ljs")
   local code, err =
     ljs.transpile("let x = 1;", { semantic = true, semantic_config = { mode = "error" } })
@@ -172,7 +172,7 @@ test("ljs.transpile forwards semantic opts", function()
   assert_eq(err, nil)
 end)
 
-test("ljs.transpile rejects undeclared with semantic error", function()
+it("ljs.transpile rejects undeclared with semantic error", function()
   local ljs = require("ljs")
   local code, err =
     ljs.transpile("undeclaredVar;", { semantic = true, semantic_config = { mode = "error" } })
@@ -180,7 +180,7 @@ test("ljs.transpile rejects undeclared with semantic error", function()
   assert(err ~= nil, "expected error")
 end)
 
-test("ljs.transpile_ast forwards semantic opts", function()
+it("ljs.transpile_ast forwards semantic opts", function()
   local ljs = require("ljs")
   local ast = ljs.parse("let x = 1;")
   local code, err =
@@ -189,7 +189,7 @@ test("ljs.transpile_ast forwards semantic opts", function()
   assert_eq(err, nil)
 end)
 
-test("ljs.load forwards semantic opts", function()
+it("ljs.load forwards semantic opts", function()
   local ljs = require("ljs")
   local fn, err = ljs.load("1 + 2", { semantic = true, semantic_config = { mode = "error" } })
   assert(fn ~= nil, "expected function, got error: " .. tostring(err))
@@ -197,7 +197,7 @@ test("ljs.load forwards semantic opts", function()
   assert_eq(fn(), 3)
 end)
 
-test("ljs.transpile backward compat: no opts still works", function()
+it("ljs.transpile backward compat: no opts still works", function()
   local ljs = require("ljs")
   local code, err = ljs.transpile("let x = 1;")
   assert(code ~= nil, "expected code")
@@ -208,7 +208,7 @@ end)
 -- TDZ in semantic error mode
 -- ============================================================================
 
-test("semantic error: TDZ violation returns nil, error", function()
+it("semantic error: TDZ violation returns nil, error", function()
   local code, err = transpile.transpile_source("let x = x;", {
     semantic = true,
     semantic_config = { mode = "error" },
@@ -222,7 +222,7 @@ end)
 -- Scope tree structure verification
 -- ============================================================================
 
-test("scope tree: nested functions create function scopes", function()
+it("scope tree: nested functions create function scopes", function()
   local opts = {
     semantic = true,
     semantic_config = { mode = "runtime" },
@@ -242,7 +242,7 @@ test("scope tree: nested functions create function scopes", function()
   assert(found_fn, "expected a function scope child")
 end)
 
-test("scope tree: block scopes are created", function()
+it("scope tree: block scopes are created", function()
   local opts = {
     semantic = true,
     semantic_config = { mode = "runtime" },
@@ -255,7 +255,7 @@ test("scope tree: block scopes are created", function()
   assert(#root.children >= 1, "expected at least one child scope")
 end)
 
-test("scope tree: error message includes line info for undeclared", function()
+it("scope tree: error message includes line info for undeclared", function()
   local code, err = transpile.transpile_source("x;", {
     semantic = true,
     semantic_config = { mode = "error" },

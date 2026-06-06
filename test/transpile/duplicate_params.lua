@@ -31,28 +31,28 @@ end
 -- Duplicate params in non-strict mode with simple params — allowed
 -- ============================================================================
 
-test("duplicate simple params transpile without error", function()
+it("duplicate simple params transpile without error", function()
   transpile_ok("(function(a, a) {})")
 end)
 
-test("duplicate simple params in named function transpile without error", function()
+it("duplicate simple params in named function transpile without error", function()
   transpile_ok("function f(a, a) {}")
 end)
 
-test("duplicate simple params in named function expression transpile without error", function()
+it("duplicate simple params in named function expression transpile without error", function()
   transpile_ok("(function foo(a, a) {})")
 end)
 
-test("duplicate simple params — multiple pairs", function()
+it("duplicate simple params — multiple pairs", function()
   transpile_ok("(function(a, a, b, b) {})")
 end)
 
-test("duplicate simple params — last binding wins at runtime", function()
+it("duplicate simple params — last binding wins at runtime", function()
   local out = run_js("(function(a, a) { console.log(a); })(1, 2);")
   assert_eq(out, "2\n")
 end)
 
-test("duplicate simple params — return value uses last binding", function()
+it("duplicate simple params — return value uses last binding", function()
   local out = run_js("console.log((function(a, a) { return a; })(10, 20));")
   assert_eq(out, "20\n")
 end)
@@ -61,11 +61,11 @@ end)
 -- Duplicate params with non-simple param list — still errors
 -- ============================================================================
 
-test("duplicate params with default parameter errors", function()
+it("duplicate params with default parameter errors", function()
   assert_transpile_error("(function(a = 1, a) {})", "already been declared")
 end)
 
-test("duplicate params with rest parameter errors", function()
+it("duplicate params with rest parameter errors", function()
   assert_transpile_error("(function(a, ...a) {})", "already been declared")
 end)
 
@@ -73,11 +73,11 @@ end)
 -- Triple duplicate — still allowed for simple params
 -- ============================================================================
 
-test("triple duplicate simple param transpiles without error", function()
+it("triple duplicate simple param transpiles without error", function()
   transpile_ok("(function(a, a, a) {})")
 end)
 
-test("triple duplicate simple param — last binding wins", function()
+it("triple duplicate simple param — last binding wins", function()
   local out = run_js("console.log((function(a, a, a) { return a; })(1, 2, 3));")
   assert_eq(out, "3\n")
 end)
@@ -86,27 +86,27 @@ end)
 -- UniqueFormalParameters — always reject duplicates
 -- ============================================================================
 
-test("arrow function with duplicate params errors", function()
+it("arrow function with duplicate params errors", function()
   assert_transpile_error("((a, a) => {})", "already been declared")
 end)
 
-test("arrow function with duplicate params in expression body errors", function()
+it("arrow function with duplicate params in expression body errors", function()
   assert_transpile_error("((a, a) => a)", "already been declared")
 end)
 
-test("method shorthand with duplicate params errors", function()
+it("method shorthand with duplicate params errors", function()
   assert_transpile_error("({ foo(a, a) {} })", "already been declared")
 end)
 
-test("class method with duplicate params errors", function()
+it("class method with duplicate params errors", function()
   assert_transpile_error("class C { foo(a, a) {} }", "already been declared")
 end)
 
-test("class static method with duplicate params errors", function()
+it("class static method with duplicate params errors", function()
   assert_transpile_error("class C { static foo(a, a) {} }", "already been declared")
 end)
 
-test("class constructor with duplicate params errors", function()
+it("class constructor with duplicate params errors", function()
   assert_transpile_error("class C { constructor(a, a) {} }", "already been declared")
 end)
 
@@ -114,7 +114,7 @@ end)
 -- Duplicate params in strict mode — rejected
 -- ============================================================================
 
-test("strict function declaration with duplicate params errors", function()
+it("strict function declaration with duplicate params errors", function()
   local ast, err = parser.parse('"use strict"; function f(a, a) {}')
   if ast then
     error("expected parse error, but parse succeeded")
@@ -125,7 +125,7 @@ test("strict function declaration with duplicate params errors", function()
   )
 end)
 
-test("strict function expression with duplicate params errors", function()
+it("strict function expression with duplicate params errors", function()
   local ast, err = parser.parse('"use strict"; (function(a, a) {})')
   if ast then
     error("expected parse error, but parse succeeded")
@@ -136,7 +136,7 @@ test("strict function expression with duplicate params errors", function()
   )
 end)
 
-test("strict named function expression with duplicate params errors", function()
+it("strict named function expression with duplicate params errors", function()
   local ast, err = parser.parse('"use strict"; (function foo(a, a) {})')
   if ast then
     error("expected parse error, but parse succeeded")
@@ -147,7 +147,7 @@ test("strict named function expression with duplicate params errors", function()
   )
 end)
 
-test("function with use strict directive and duplicate params errors", function()
+it("function with use strict directive and duplicate params errors", function()
   local ast, err = parser.parse('function f(a, a) { "use strict"; }')
   if ast then
     error("expected parse error, but parse succeeded")
@@ -158,7 +158,7 @@ test("function with use strict directive and duplicate params errors", function(
   )
 end)
 
-test("strict method shorthand with duplicate params errors", function()
+it("strict method shorthand with duplicate params errors", function()
   local ast, err = parser.parse('"use strict"; ({ m(a, a) {} })')
   if ast then
     error("expected parse error, but parse succeeded")
@@ -169,7 +169,7 @@ test("strict method shorthand with duplicate params errors", function()
   )
 end)
 
-test("method shorthand with use strict and duplicate params errors", function()
+it("method shorthand with use strict and duplicate params errors", function()
   local ast, err = parser.parse('({ m(a, a) { "use strict"; } })')
   if ast then
     error("expected parse error, but parse succeeded")
@@ -180,7 +180,7 @@ test("method shorthand with use strict and duplicate params errors", function()
   )
 end)
 
-test("strict function declaration with triple duplicate params errors", function()
+it("strict function declaration with triple duplicate params errors", function()
   local ast, err = parser.parse('"use strict"; function f(a, a, a) {}')
   if ast then
     error("expected parse error, but parse succeeded")
