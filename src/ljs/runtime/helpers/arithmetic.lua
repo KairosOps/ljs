@@ -10,6 +10,9 @@ local function _ljs_neg(x)
 end
 
 local function _ljs_add(a, b)
+  if _ljs_is_symbol(a) or _ljs_is_symbol(b) then
+    _ljs_type_error("Cannot convert a Symbol value to a number")
+  end
   if type(a) == "table" and a ~= _ljs_null and not _ljs_is_undef(a) then
     a = _ljs_to_primitive(a)
   end

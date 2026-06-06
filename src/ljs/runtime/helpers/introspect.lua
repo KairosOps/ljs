@@ -51,6 +51,12 @@ local function _ljs_value_repr(x)
     return string.format("%q", x)
   elseif type(x) == "boolean" then
     return tostring(x)
+  elseif _ljs_is_symbol(x) then
+    local desc = rawget(x, "_ljs_symbol_desc")
+    if desc then
+      return "Symbol(" .. desc .. ")"
+    end
+    return "Symbol()"
   elseif type(x) == "table" then
     local raw = rawget(x, "_ljs_raw")
     if raw then

@@ -58,6 +58,7 @@ M.DEFAULT_GLOBALS = {
   Number = true,
   String = true,
   Boolean = true,
+  Symbol = true,
   require = true,
   print = true,
   tostring = true,
