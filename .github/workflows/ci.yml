@@ -18,10 +18,12 @@ jobs:
         run: luarocks install luafilesystem
 
       - name: Install busted
-        run: luarocks install busted
+        run: |
+          luarocks install busted
+          echo "$(luarocks path --lr-bin)" >> $GITHUB_PATH
 
       - name: Run tests
-        run: set -o pipefail && LUA_PATH="src/?.lua;;" busted test/ 2>&1 | tee test-output.txt
+        run: set -o pipefail && eval "$(luarocks path)" && LUA_PATH="src/?.lua;;" busted test/ 2>&1 | tee test-output.txt
 
       - name: Extract test results
         if: always()
