@@ -337,3 +337,26 @@ test("strict: escaped \\u0070rivate in object shorthand is SyntaxError (#757)", 
     "expected escaped error, got: " .. tostring(err)
   )
 end)
+
+test("strict: escaped \\u0069mplements as var name is SyntaxError (#757)", function()
+  local ast, err = parser.parse('"use strict"; var \\u0069mplements = 1;')
+  assert(ast == nil, "expected parse failure")
+  assert(
+    tostring(err):find("escaped"),
+    "expected escaped error, got: " .. tostring(err)
+  )
+end)
+
+test("strict: escaped \\u0070ackage as function name is SyntaxError (#757)", function()
+  local ast, err = parser.parse('"use strict"; function \\u0070ackage() {}')
+  assert(ast == nil, "expected parse failure")
+  assert(
+    tostring(err):find("escaped"),
+    "expected escaped error, got: " .. tostring(err)
+  )
+end)
+
+test("sloppy: escaped \\u0069mplements as var name is OK (#757)", function()
+  local ast = parser.parse("var \\u0069mplements = 1;")
+  assert_eq(ast ~= nil, true)
+end)
