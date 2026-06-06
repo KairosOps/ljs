@@ -115,7 +115,12 @@ local function _ljs_to_object(obj)
     return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
   end
   if _ljs_is_symbol(obj) then
-    return setmetatable({ _ljs_symbol_data = obj }, { __index = _ljs_symbol_prototype })
+    local box = { _ljs_symbol_data = obj }
+    local desc = rawget(obj, "_ljs_symbol_desc")
+    if desc ~= nil then
+      box.description = desc
+    end
+    return setmetatable(box, { __index = _ljs_symbol_prototype })
   end
   return obj
 end

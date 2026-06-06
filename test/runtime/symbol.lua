@@ -78,3 +78,46 @@ test("Symbol.prototype.valueOf returns the symbol", function()
     return s.valueOf() === s;
   ]]), true)
 end)
+
+test("Symbol.for coerces key to string", function()
+  assert_eq(eval_js("Symbol.for(1) === Symbol.for('1')"), true)
+end)
+
+test("Symbol.keyFor throws on non-symbol", function()
+  local ok, err = pcall(exec_js, "return Symbol.keyFor('not a symbol');")
+  assert_eq(ok, false)
+  assert_eq(err.name, "TypeError")
+end)
+
+test("Symbol + number throws TypeError", function()
+  local ok, err = pcall(exec_js, "return Symbol('a') + 1;")
+  assert_eq(ok, false)
+  assert_eq(err.name, "TypeError")
+end)
+
+test("Symbol description property", function()
+  assert_eq(eval_js("Symbol('x').description"), "x")
+end)
+
+test("Symbol() with no description has undefined description", function()
+  assert_eq(eval_js("Symbol().description === undefined"), true)
+end)
+
+test("Well-known symbols are unique", function()
+  assert_eq(eval_js("Symbol.iterator !== Symbol.toStringTag"), true)
+end)
+
+test("Symbol loose equality - symbols are not equal to strings", function()
+  assert_eq(eval_js("Symbol('a') == 'Symbol(a)'"), false)
+end)
+
+test("Symbol strict equality - same symbol is equal to itself", function()
+  assert_eq(exec_js([[
+    var s = Symbol('x');
+    return s === s;
+  ]]), true)
+end)
+
+test("Symbol.for and Symbol() create different symbols", function()
+  assert_eq(eval_js("Symbol('x') !== Symbol.for('x')"), true)
+end)
