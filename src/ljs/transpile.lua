@@ -2825,6 +2825,7 @@ gen.ObjectExpression = function(node, indent, ctx)
     obj_ctx[k] = v
   end
   obj_ctx.force_expr = true
+  ctx.super_stack[#ctx.super_stack + 1] = "Object"
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
@@ -2838,6 +2839,7 @@ gen.ObjectExpression = function(node, indent, ctx)
     end
     fields[#fields + 1] = { key = key, value = emit(prop.value, indent, obj_ctx) }
   end
+  ctx.super_stack[#ctx.super_stack] = nil
   return cg.call("_ljs_object", { cg.object(fields) })
 end
 
