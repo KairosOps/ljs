@@ -1,66 +1,63 @@
 local H = require("test.helpers.transpile")
 local transpile_ok, run_js = H.transpile_ok, H.run_js
 
--- ============================================================================
--- Unit tests — exception handling
--- ============================================================================
+describe("Unit tests — exception handling", function()
+  it("throw", function()
+    local code = transpile_ok('throw "error";')
+    assert(code:find('error("error", 0)', 1, true), "expected error call")
+  end)
 
-it("throw", function()
-  local code = transpile_ok('throw "error";')
-  assert(code:find('error("error", 0)', 1, true), "expected error call")
-end)
+  it("try/catch", function()
+    local code = transpile_ok("try { x; } catch (e) { y; }")
+    assert(code:find("pcall"), "expected pcall in output")
+    assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
+    assert(code:find("if not _ljs_ok then"), "expected if not _ljs_ok then")
+  end)
 
-it("try/catch", function()
-  local code = transpile_ok("try { x; } catch (e) { y; }")
-  assert(code:find("pcall"), "expected pcall in output")
-  assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
-  assert(code:find("if not _ljs_ok then"), "expected if not _ljs_ok then")
-end)
+  it("try/catch/finally", function()
+    local code = transpile_ok("try { x; } catch (e) { y; } finally { z; }")
+    assert(code:find("pcall"), "expected pcall in output")
+    assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
+    assert(code:find("z"), "expected finally body in output")
+  end)
 
-it("try/catch/finally", function()
-  local code = transpile_ok("try { x; } catch (e) { y; } finally { z; }")
-  assert(code:find("pcall"), "expected pcall in output")
-  assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
-  assert(code:find("z"), "expected finally body in output")
-end)
+  it("try/finally (no catch)", function()
+    local code = transpile_ok("try { x; } finally { cleanup; }")
+    assert(code:find("pcall"), "expected pcall in output")
+    assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
+    assert(code:find("cleanup"), "expected finally body in output")
+    assert(code:find("error%(_ljs_err, 0%)"), "expected error re-throw with level 0")
+  end)
 
-it("try/finally (no catch)", function()
-  local code = transpile_ok("try { x; } finally { cleanup; }")
-  assert(code:find("pcall"), "expected pcall in output")
-  assert(code:find("local _ljs_ok, _ljs_err"), "expected local _ljs_ok, _ljs_err")
-  assert(code:find("cleanup"), "expected finally body in output")
-  assert(code:find("error%(_ljs_err, 0%)"), "expected error re-throw with level 0")
-end)
-
-it("try/catch/finally integration: no error", function()
-  local output = run_js([[
+  it("try/catch/finally integration: no error", function()
+    local output = run_js([[
     let result = 0;
     try { result = 1; } catch (e) { result = 2; } finally { result = result + 10; }
     console.log(result);
   ]])
-  assert(output:find("11"), "expected 11 (try + finally)")
-end)
+    assert(output:find("11"), "expected 11 (try + finally)")
+  end)
 
-it("try/catch/finally integration: error caught", function()
-  local output = run_js([[
+  it("try/catch/finally integration: error caught", function()
+    local output = run_js([[
     let result = 0;
     try { throw 1; } catch (e) { result = e; } finally { result = result + 10; }
     console.log(result);
   ]])
-  assert(output:find("11"), "expected 11 (catch + finally)")
-end)
+    assert(output:find("11"), "expected 11 (catch + finally)")
+  end)
 
-it("try/finally integration: no error", function()
-  local output = run_js([[
+  it("try/finally integration: no error", function()
+    local output = run_js([[
     let result = 0;
     try { result = 5; } finally { result = result * 2; }
     console.log(result);
   ]])
-  assert(output:find("10"), "expected 10 (try body + finally)")
-end)
+    assert(output:find("10"), "expected 10 (try body + finally)")
+  end)
 
-it("try/finally integration: error re-thrown after finally", function()
-  local output = run_js([[
+  it("try/finally integration: error re-thrown after finally", function()
+    local output = run_js([[
     let cleaned = 0;
     try {
       try { throw 42; } finally { cleaned = 1; }
@@ -68,21 +65,21 @@ it("try/finally integration: error re-thrown after finally", function()
       console.log(cleaned, e);
     }
   ]])
-  assert(output:find("1"), "expected finally ran (cleaned=1)")
-  assert(output:find("42"), "expected error re-thrown")
-end)
+    assert(output:find("1"), "expected finally ran (cleaned=1)")
+    assert(output:find("42"), "expected error re-thrown")
+  end)
 
-it("try/catch/finally integration: catch uses error variable", function()
-  local output = run_js([[
+  it("try/catch/finally integration: catch uses error variable", function()
+    local output = run_js([[
     let result = "";
     try { throw "oops"; } catch (e) { result = e; } finally { result = result + "!"; }
     console.log(result);
   ]])
-  assert(output:find("oops!"), "expected oops!")
-end)
+    assert(output:find("oops!"), "expected oops!")
+  end)
 
-it("try/catch/finally integration: nested", function()
-  local output = run_js([[
+  it("try/catch/finally integration: nested", function()
+    local output = run_js([[
     let log = "";
     try {
       try { throw "X"; } catch (a) { log = log + a; } finally { log = log + "A"; }
@@ -93,20 +90,20 @@ it("try/catch/finally integration: nested", function()
     }
     console.log(log);
   ]])
-  assert(output:find("XAB"), "expected XAB")
-end)
+    assert(output:find("XAB"), "expected XAB")
+  end)
 
-it("try/catch/finally integration: empty finally block", function()
-  local output = run_js([[
+  it("try/catch/finally integration: empty finally block", function()
+    local output = run_js([[
     let result = 0;
     try { result = 1; } catch (e) { result = 2; } finally { }
     console.log(result);
   ]])
-  assert(output:find("1"), "expected 1")
-end)
+    assert(output:find("1"), "expected 1")
+  end)
 
-it("break inside try body", function()
-  local output = run_js([[
+  it("break inside try body", function()
+    local output = run_js([[
     let result = "";
     for (let i = 0; i < 5; i++) {
       try { if (i === 3) break; } catch(e) {}
@@ -114,11 +111,11 @@ it("break inside try body", function()
     }
     console.log(result);
   ]])
-  assert(output:find("012"), "expected 012")
-end)
+    assert(output:find("012"), "expected 012")
+  end)
 
-it("break inside try with catch", function()
-  local output = run_js([[
+  it("break inside try with catch", function()
+    local output = run_js([[
     let result = "";
     for (let i = 0; i < 5; i++) {
       try { if (i === 3) break; } catch(e) { result = result + "C"; }
@@ -126,11 +123,11 @@ it("break inside try with catch", function()
     }
     console.log(result);
   ]])
-  assert(output:find("012"), "expected 012")
-end)
+    assert(output:find("012"), "expected 012")
+  end)
 
-it("continue inside try body", function()
-  local output = run_js([[
+  it("continue inside try body", function()
+    local output = run_js([[
     let result = "";
     for (let i = 0; i < 5; i++) {
       try { if (i === 3) continue; } catch(e) {}
@@ -138,11 +135,11 @@ it("continue inside try body", function()
     }
     console.log(result);
   ]])
-  assert(output:find("0124"), "expected 0124")
-end)
+    assert(output:find("0124"), "expected 0124")
+  end)
 
-it("continue inside try with catch", function()
-  local output = run_js([[
+  it("continue inside try with catch", function()
+    local output = run_js([[
     let result = "";
     for (let i = 0; i < 5; i++) {
       try { if (i === 3) continue; } catch(e) { result = result + "C"; }
@@ -150,54 +147,54 @@ it("continue inside try with catch", function()
     }
     console.log(result);
   ]])
-  assert(output:find("0124"), "expected 0124")
-end)
+    assert(output:find("0124"), "expected 0124")
+  end)
 
-it("return inside try body", function()
-  local output = run_js([[
+  it("return inside try body", function()
+    local output = run_js([[
     function foo() {
       try { return 42; } catch(e) {}
     }
     console.log(foo());
   ]])
-  assert(output:find("42"), "expected 42")
-end)
+    assert(output:find("42"), "expected 42")
+  end)
 
-it("return inside try with catch", function()
-  local output = run_js([[
+  it("return inside try with catch", function()
+    local output = run_js([[
     function foo() {
       try { return 42; } catch(e) { return 0; }
       return -1;
     }
     console.log(foo());
   ]])
-  assert(output:find("42"), "expected 42")
-end)
+    assert(output:find("42"), "expected 42")
+  end)
 
-it("return inside try with finally", function()
-  local output = run_js([[
+  it("return inside try with finally", function()
+    local output = run_js([[
     function foo() {
       try { return 42; } finally {}
     }
     console.log(foo());
   ]])
-  assert(output:find("42"), "expected 42")
-end)
+    assert(output:find("42"), "expected 42")
+  end)
 
-it("rethrow preserves string error message", function()
-  local output = run_js([[
+  it("rethrow preserves string error message", function()
+    local output = run_js([[
     try {
       try { throw "hello"; } finally {}
     } catch(e) {
       console.log(e);
     }
   ]])
-  assert(output:find("hello"), "expected hello")
-  assert(not output:find("string"), "no file:line prefix in message")
-end)
+    assert(output:find("hello"), "expected hello")
+    assert(not output:find("string"), "no file:line prefix in message")
+  end)
 
-it("break and continue inside try body", function()
-  local output = run_js([[
+  it("break and continue inside try body", function()
+    local output = run_js([[
     let result = "";
     for (let i = 0; i < 10; i++) {
       try {
@@ -208,11 +205,11 @@ it("break and continue inside try body", function()
     }
     console.log(result);
   ]])
-  assert(output:find("012456"), "expected 012456")
-end)
+    assert(output:find("012456"), "expected 012456")
+  end)
 
-it("break inside switch inside try should NOT be sentinel", function()
-  local output = run_js([[
+  it("break inside switch inside try should NOT be sentinel", function()
+    local output = run_js([[
     var result = 0;
     for (var i = 0; i < 3; i++) {
       try {
@@ -225,33 +222,33 @@ it("break inside switch inside try should NOT be sentinel", function()
     }
     console.log(result);
   ]])
-  assert(output:find("30"), "expected 30 (10+20, break in switch exits switch not loop)")
-end)
+    assert(output:find("30"), "expected 30 (10+20, break in switch exits switch not loop)")
+  end)
 
-it("catch param shadows outer let binding (#706)", function()
-  local output = run_js([[
+  it("catch param shadows outer let binding (#706)", function()
+    local output = run_js([[
     {
       let a = 3;
       try { throw "x"; } catch(a) { a = 4; }
       console.log(a);
     }
   ]])
-  assert(output:find("3"), "expected 3 (outer let not modified)")
-end)
+    assert(output:find("3"), "expected 3 (outer let not modified)")
+  end)
 
-it("catch param shadows outer let with finally (#706)", function()
-  local output = run_js([[
+  it("catch param shadows outer let with finally (#706)", function()
+    local output = run_js([[
     {
       let a = 3;
       try { throw "x"; } catch(a) { a = 4; } finally { }
       console.log(a);
     }
   ]])
-  assert(output:find("3"), "expected 3 (outer let not modified)")
-end)
+    assert(output:find("3"), "expected 3 (outer let not modified)")
+  end)
 
-it("nested try with return in inner try", function()
-  local output = run_js([[
+  it("nested try with return in inner try", function()
+    local output = run_js([[
     function foo() {
       try {
         try { return 10; } catch(e) {}
@@ -260,5 +257,6 @@ it("nested try with return in inner try", function()
     }
     console.log(foo());
   ]])
-  assert(output:find("10"), "expected 10")
+    assert(output:find("10"), "expected 10")
+  end)
 end)

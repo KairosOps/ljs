@@ -199,62 +199,60 @@ it("class Foo { 42 } — invalid method name — error", function()
   assert_parse_fail("class Foo { 42 }", "Expected method name")
 end)
 
--- ============================================================================
--- Keywords as class method names (IdentifierName vs Identifier)
--- ============================================================================
+describe("Keywords as class method names (IdentifierName vs Identifier)", function()
+  it("keyword 'of' as class method name", function()
+    assert_parse_ok("class Foo { of() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("of"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 
-it("keyword 'of' as class method name", function()
-  assert_parse_ok("class Foo { of() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("of"), method_fn({}, A.block({})), false),
-    }),
-  })
-end)
+  it("keyword 'in' as class method name", function()
+    assert_parse_ok("class Foo { in() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("in"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 
-it("keyword 'in' as class method name", function()
-  assert_parse_ok("class Foo { in() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("in"), method_fn({}, A.block({})), false),
-    }),
-  })
-end)
+  it("keyword 'return' as class method name", function()
+    assert_parse_ok("class Foo { return() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("return"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 
-it("keyword 'return' as class method name", function()
-  assert_parse_ok("class Foo { return() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("return"), method_fn({}, A.block({})), false),
-    }),
-  })
-end)
+  it("keyword 'throw' as class method name", function()
+    assert_parse_ok("class Foo { throw() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("throw"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 
-it("keyword 'throw' as class method name", function()
-  assert_parse_ok("class Foo { throw() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("throw"), method_fn({}, A.block({})), false),
-    }),
-  })
-end)
+  it("keyword 'delete' as class method name", function()
+    assert_parse_ok("class Foo { delete() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("delete"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 
-it("keyword 'delete' as class method name", function()
-  assert_parse_ok("class Foo { delete() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("delete"), method_fn({}, A.block({})), false),
-    }),
-  })
-end)
+  it("keyword 'typeof' as class method name", function()
+    assert_parse_ok("class Foo { typeof() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("typeof"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 
-it("keyword 'typeof' as class method name", function()
-  assert_parse_ok("class Foo { typeof() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("typeof"), method_fn({}, A.block({})), false),
-    }),
-  })
-end)
-
-it("keyword 'new' as class method name", function()
-  assert_parse_ok("class Foo { new() {} }", {
-    class_decl("Foo", nil, {
-      method_def("method", A.id("new"), method_fn({}, A.block({})), false),
-    }),
-  })
+  it("keyword 'new' as class method name", function()
+    assert_parse_ok("class Foo { new() {} }", {
+      class_decl("Foo", nil, {
+        method_def("method", A.id("new"), method_fn({}, A.block({})), false),
+      }),
+    })
+  end)
 end)

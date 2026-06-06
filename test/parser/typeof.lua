@@ -4,7 +4,7 @@ local assert_parse_ok, assert_parse_fail = P.assert_parse_ok, P.assert_parse_fai
 local assert_tok = P.assert_tok
 
 -- TYPEOF EXPRESSION TESTS
--- ============================================================================
+--===========================================================================
 
 -- Tokenizer
 it("tokenize typeof", function()
@@ -519,58 +519,54 @@ it("parse typeof in switch discriminant", function()
   })
 end)
 
--- ============================================================================
--- NEGATIVE / ERROR TESTS
--- ============================================================================
+describe("NEGATIVE / ERROR TESTS", function()
+  it("error: typeof with no operand", function()
+    assert_parse_fail("typeof", nil)
+  end)
 
-it("error: typeof with no operand", function()
-  assert_parse_fail("typeof", nil)
+  it("error: typeof at end of program", function()
+    assert_parse_fail("typeof;", nil)
+  end)
+
+  it("error: typeof followed by semicolon", function()
+    assert_parse_fail("typeof ;", nil)
+  end)
+
+  it("error: typeof followed by closing paren", function()
+    assert_parse_fail("(typeof)", nil)
+  end)
+
+  it("error: typeof followed by closing bracket", function()
+    assert_parse_fail("[typeof]", nil)
+  end)
+
+  it("error: typeof followed by operator", function()
+    assert_parse_fail("typeof +;", nil)
+  end)
+
+  it("error: typeof followed by comma", function()
+    assert_parse_fail("typeof , x;", nil)
+  end)
+
+  it("typeof this (this is now a valid expression)", function()
+    assert_parse_ok("typeof this;", {
+      A.expr_stmt(A.typeof_(A.this_())),
+    })
+  end)
+
+  -- typeof async is still banned
+  it("error: typeof async x (async is banned)", function()
+    assert_parse_fail("typeof async x;", nil)
+  end)
+
+  -- typeof await is still banned
+  it("error: typeof await x (await is banned)", function()
+    assert_parse_fail("typeof await x;", nil)
+  end)
+
+  it("error: typeof instanceof x (instanceof needs left operand)", function()
+    assert_parse_fail("typeof instanceof x;", nil)
+  end)
 end)
 
-it("error: typeof at end of program", function()
-  assert_parse_fail("typeof;", nil)
-end)
-
-it("error: typeof followed by semicolon", function()
-  assert_parse_fail("typeof ;", nil)
-end)
-
-it("error: typeof followed by closing paren", function()
-  assert_parse_fail("(typeof)", nil)
-end)
-
-it("error: typeof followed by closing bracket", function()
-  assert_parse_fail("[typeof]", nil)
-end)
-
-it("error: typeof followed by operator", function()
-  assert_parse_fail("typeof +;", nil)
-end)
-
-it("error: typeof followed by comma", function()
-  assert_parse_fail("typeof , x;", nil)
-end)
-
-it("typeof this (this is now a valid expression)", function()
-  assert_parse_ok("typeof this;", {
-    A.expr_stmt(A.typeof_(A.this_())),
-  })
-end)
-
--- typeof async is still banned
-it("error: typeof async x (async is banned)", function()
-  assert_parse_fail("typeof async x;", nil)
-end)
-
--- typeof await is still banned
-it("error: typeof await x (await is banned)", function()
-  assert_parse_fail("typeof await x;", nil)
-end)
-
-it("error: typeof instanceof x (instanceof needs left operand)", function()
-  assert_parse_fail("typeof instanceof x;", nil)
-end)
-
--- ============================================================================
--- SUMMARY
--- ============================================================================
+describe("SUMMARY", function() end)

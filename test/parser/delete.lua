@@ -5,7 +5,7 @@ local tok, assert_tok, assert_tokenize_fail = P.tok, P.assert_tok, P.assert_toke
 local parser = P.parser
 
 -- DELETE EXPRESSION TESTS
--- ============================================================================
+--===========================================================================
 
 -- Tokenizer
 it("tokenize delete", function()
@@ -450,6 +450,4 @@ it("error: for-of with delete expression left (#758)", function()
   assert_parse_fail("for (delete x of arr) {}", "Invalid left-hand side")
 end)
 
--- ============================================================================
--- SUMMARY
--- ============================================================================
+describe("SUMMARY", function() end)

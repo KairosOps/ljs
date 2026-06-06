@@ -4,7 +4,7 @@ local assert_parse_ok, assert_parse_fail = P.assert_parse_ok, P.assert_parse_fai
 local assert_tok = P.assert_tok
 
 -- VOID EXPRESSION TESTS
--- ============================================================================
+--===========================================================================
 
 -- Tokenizer
 it("tokenize void", function()
@@ -237,6 +237,4 @@ it("error: void followed by operator", function()
   assert_parse_fail("void +;", nil)
 end)
 
--- ============================================================================
--- SUMMARY
--- ============================================================================
+describe("SUMMARY", function() end)

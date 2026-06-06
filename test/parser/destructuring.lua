@@ -248,79 +248,84 @@ it("bare object destructuring assignment: ({x, y} = obj) (#181)", function()
   })
 end)
 
--- ============================================================================
--- Rest element must be in final position (#716)
--- ============================================================================
+describe("Rest element must be in final position (#716)", function()
+  it("rest element not last in array pattern: var [...x, y] (#716)", function()
+    assert_parse_fail("var [...x, y] = [1, 2];", "Rest")
+  end)
 
-it("rest element not last in array pattern: var [...x, y] (#716)", function()
-  assert_parse_fail("var [...x, y] = [1, 2];", "Rest")
+  it("rest element not last in array pattern: var [a, ...x, y] (#716)", function()
+    assert_parse_fail("var [a, ...x, y] = [1, 2, 3];", "Rest")
+  end)
+
+  it("rest element not last in coerced array pattern: [...x, y] = (#716)", function()
+    assert_parse_fail("let x, y; [...x, y] = [1, 2];", "Rest")
+  end)
+
+  it("hole after rest in coerced array pattern: [...a, ,] = (#724)", function()
+    assert_parse_fail("let a; [...a, ,] = [1, 2, 3];", "Rest")
+  end)
+
+  it("rest property not last in object pattern: var { ...x, y } (#716)", function()
+    assert_parse_fail("var { ...x, y } = {};", "Rest")
+  end)
+
+  it("rest property not last in object pattern: var { a, ...x, y } (#716)", function()
+    assert_parse_fail("var { a, ...x, y } = {};", "Rest")
+  end)
 end)
 
-it("rest element not last in array pattern: var [a, ...x, y] (#716)", function()
-  assert_parse_fail("var [a, ...x, y] = [1, 2, 3];", "Rest")
-end)
-
-it("rest element not last in coerced array pattern: [...x, y] = (#716)", function()
-  assert_parse_fail("let x, y; [...x, y] = [1, 2];", "Rest")
-end)
-
-it("hole after rest in coerced array pattern: [...a, ,] = (#724)", function()
-  assert_parse_fail("let a; [...a, ,] = [1, 2, 3];", "Rest")
-end)
-
-it("rest property not last in object pattern: var { ...x, y } (#716)", function()
-  assert_parse_fail("var { ...x, y } = {};", "Rest")
-end)
-
-it("rest property not last in object pattern: var { a, ...x, y } (#716)", function()
-  assert_parse_fail("var { a, ...x, y } = {};", "Rest")
-end)
-
--- ============================================================================
--- ESCAPED RESERVED WORDS AS BINDING IDENTIFIERS (#717)
--- ECMA-262 13.1: Identifier : IdentifierName but not ReservedWord
--- The StringValue of IdentifierName normalizes Unicode escape sequences,
--- so escaped reserved words cannot be used as binding identifiers.
--- ============================================================================
-
-it("escaped \\u0069f as shorthand binding identifier is SyntaxError (#717)", function()
-  assert_parse_fail("var {\\u0069f} = {};", "escaped")
-end)
-
-it("fully escaped \\u0069\\u0066 as shorthand binding identifier is SyntaxError (#717)", function()
-  assert_parse_fail("var {\\u0069\\u0066} = {};", "escaped")
-end)
-
-it("escaped \\u0069f with default as shorthand binding identifier is SyntaxError (#717)", function()
-  assert_parse_fail("var {\\u0069f = 1} = {};", "escaped")
-end)
-
-it("escaped reserved word as property name with colon is ok (#717)", function()
-  assert_parse_ok("var {\\u0069f: x} = {if: 1};", {
-    A.var_decl("var", {
-      A.declarator(
-        obj_pattern({ prop(A.id("if"), A.id("x"), false) }),
-        A.obj({ A.prop(A.id("if"), A.num(1)) })
-      ),
-    }),
-  })
-end)
-
-it("escaped reserved word in nested shorthand destructuring is SyntaxError (#717)", function()
-  assert_parse_fail("var {a: {\\u0069f}} = {};", "escaped")
-end)
-
-it("assignment destructuring with escaped \\u0069f shorthand is SyntaxError (#757)", function()
-  assert_parse_fail("({\\u0069f} = {});", "escaped")
-end)
-
-it(
-  "assignment destructuring with escaped \\u0064ebugger shorthand is SyntaxError (#757)",
+describe(
+  "ESCAPED RESERVED WORDS AS BINDING IDENTIFIERS (#717) ECMA-262 13.1: Identifier : IdentifierName but not ReservedWord The StringValue of IdentifierName normalizes Unicode escape sequences, so escaped reserved words cannot be used as binding identifiers.",
   function()
-    assert_parse_fail("({\\u0064ebugger} = {});", "escaped")
+    it("escaped \\u0069f as shorthand binding identifier is SyntaxError (#717)", function()
+      assert_parse_fail("var {\\u0069f} = {};", "escaped")
+    end)
+
+    it(
+      "fully escaped \\u0069\\u0066 as shorthand binding identifier is SyntaxError (#717)",
+      function()
+        assert_parse_fail("var {\\u0069\\u0066} = {};", "escaped")
+      end
+    )
+
+    it(
+      "escaped \\u0069f with default as shorthand binding identifier is SyntaxError (#717)",
+      function()
+        assert_parse_fail("var {\\u0069f = 1} = {};", "escaped")
+      end
+    )
+
+    it("escaped reserved word as property name with colon is ok (#717)", function()
+      assert_parse_ok("var {\\u0069f: x} = {if: 1};", {
+        A.var_decl("var", {
+          A.declarator(
+            obj_pattern({ prop(A.id("if"), A.id("x"), false) }),
+            A.obj({ A.prop(A.id("if"), A.num(1)) })
+          ),
+        }),
+      })
+    end)
+
+    it("escaped reserved word in nested shorthand destructuring is SyntaxError (#717)", function()
+      assert_parse_fail("var {a: {\\u0069f}} = {};", "escaped")
+    end)
+
+    it("assignment destructuring with escaped \\u0069f shorthand is SyntaxError (#757)", function()
+      assert_parse_fail("({\\u0069f} = {});", "escaped")
+    end)
+
+    it(
+      "assignment destructuring with escaped \\u0064ebugger shorthand is SyntaxError (#757)",
+      function()
+        assert_parse_fail("({\\u0064ebugger} = {});", "escaped")
+      end
+    )
+
+    it(
+      "assignment destructuring with escaped \\u0065num shorthand is SyntaxError (#757)",
+      function()
+        assert_parse_fail("({\\u0065num} = {});", "escaped")
+      end
+    )
   end
 )
-
-it("assignment destructuring with escaped \\u0065num shorthand is SyntaxError (#757)", function()
-  assert_parse_fail("({\\u0065num} = {});", "escaped")
-end)

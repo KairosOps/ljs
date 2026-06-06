@@ -7,7 +7,7 @@ local parser = P.parser
 local TK = parser.TOKEN
 
 -- PARSER TESTS - ERROR CASES
--- ============================================================================
+--===========================================================================
 
 it("this keyword is now supported", function()
   assert_parse_ok("this.x;", {
@@ -154,244 +154,264 @@ it("operator precedence: 1 + 2 * 3", function()
   })
 end)
 
--- ============================================================================
--- INTEGRATION TESTS
--- ============================================================================
+describe("INTEGRATION TESTS", function()
+  it("integration: full program with multiple statements", function()
+    assert_parse_ok("let x = 10;\nlet y = 20;\nconsole.log(x + y);", {
+      A.let("x", A.num(10)),
+      A.let("y", A.num(20)),
+      A.expr_stmt(
+        A.call(A.member(A.id("console"), A.id("log")), { A.bin("+", A.id("x"), A.id("y")) })
+      ),
+    })
+  end)
 
-it("integration: full program with multiple statements", function()
-  assert_parse_ok("let x = 10;\nlet y = 20;\nconsole.log(x + y);", {
-    A.let("x", A.num(10)),
-    A.let("y", A.num(20)),
-    A.expr_stmt(
-      A.call(A.member(A.id("console"), A.id("log")), { A.bin("+", A.id("x"), A.id("y")) })
-    ),
-  })
-end)
+  it("integration: function with control flow", function()
+    assert_parse_ok("function abs(n) { if (n < 0) { return -n; } else { return n; } }", {
+      A.func(
+        "abs",
+        { A.id("n") },
+        A.block({
+          A.if_(
+            A.bin("<", A.id("n"), A.num(0)),
+            A.block({ A.ret(A.una("-", A.id("n"))) }),
+            A.block({ A.ret(A.id("n")) })
+          ),
+        })
+      ),
+    })
+  end)
 
-it("integration: function with control flow", function()
-  assert_parse_ok("function abs(n) { if (n < 0) { return -n; } else { return n; } }", {
-    A.func(
-      "abs",
-      { A.id("n") },
-      A.block({
-        A.if_(
-          A.bin("<", A.id("n"), A.num(0)),
-          A.block({ A.ret(A.una("-", A.id("n"))) }),
-          A.block({ A.ret(A.id("n")) })
-        ),
-      })
-    ),
-  })
-end)
+  it("integration: object methods and calls", function()
+    assert_parse_ok("let obj = {a: 1}; obj.a;", {
+      A.let("obj", A.obj({ A.prop(A.id("a"), A.num(1)) })),
+      A.expr_stmt(A.member(A.id("obj"), A.id("a"))),
+    })
+  end)
 
-it("integration: object methods and calls", function()
-  assert_parse_ok("let obj = {a: 1}; obj.a;", {
-    A.let("obj", A.obj({ A.prop(A.id("a"), A.num(1)) })),
-    A.expr_stmt(A.member(A.id("obj"), A.id("a"))),
-  })
-end)
-
-it("integration: complex chained expression with arrow functions", function()
-  assert_parse_ok("let result = arr.filter(x => x > 0).map(x => x * 2);", {
-    A.let(
-      "result",
-      A.call(
-        A.member(
-          A.call(A.member(A.id("arr"), A.id("filter")), {
+  it("integration: complex chained expression with arrow functions", function()
+    assert_parse_ok("let result = arr.filter(x => x > 0).map(x => x * 2);", {
+      A.let(
+        "result",
+        A.call(
+          A.member(
+            A.call(A.member(A.id("arr"), A.id("filter")), {
+              A.arrow(
+                { A.id("x") },
+                A.block({
+                  A.ret(A.bin(">", A.id("x"), A.num(0))),
+                })
+              ),
+            }),
+            A.id("map")
+          ),
+          {
             A.arrow(
               { A.id("x") },
               A.block({
-                A.ret(A.bin(">", A.id("x"), A.num(0))),
+                A.ret(A.bin("*", A.id("x"), A.num(2))),
               })
             ),
-          }),
-          A.id("map")
-        ),
-        {
-          A.arrow(
-            { A.id("x") },
-            A.block({
-              A.ret(A.bin("*", A.id("x"), A.num(2))),
-            })
-          ),
-        }
-      )
-    ),
-  })
+          }
+        )
+      ),
+    })
+  end)
 end)
 
--- ============================================================================
--- PARSER ISOLATION TESTS (via parse_tokens)
--- ============================================================================
--- These tests construct token arrays by hand and call parser.parse_tokens()
--- directly. If one of these fails, it is unambiguously a parser bug —
--- the tokenizer is not involved.
+describe("PARSER ISOLATION TESTS (via parse_tokens)", function()
+  -- These tests construct token arrays by hand and call parser.parse_tokens()
+  -- directly. If one of these fails, it is unambiguously a parser bug —
+  -- the tokenizer is not involved.
 
-local TK = parser.TOKEN
+  local TK = parser.TOKEN
 
-local function tok(type, value, line, col)
-  return { type = type, value = value, line = line or 1, col = col or 1 }
-end
-
-it("parse_tokens: let declaration", function()
-  local tokens = {
-    tok(TK.LET, "let"),
-    tok(TK.IDENTIFIER, "x"),
-    tok(TK.ASSIGN),
-    tok(TK.NUMBER, 42),
-    tok(TK.SEMICOLON),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.let("x", A.num(42)),
-  }))
-end)
-
-it("parse_tokens: if/else", function()
-  local tokens = {
-    tok(TK.IF, "if"),
-    tok(TK.LPAREN),
-    tok(TK.IDENTIFIER, "x"),
-    tok(TK.RPAREN),
-    tok(TK.LBRACE),
-    tok(TK.IDENTIFIER, "y"),
-    tok(TK.SEMICOLON),
-    tok(TK.RBRACE),
-    tok(TK.ELSE, "else"),
-    tok(TK.LBRACE),
-    tok(TK.IDENTIFIER, "z"),
-    tok(TK.SEMICOLON),
-    tok(TK.RBRACE),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.if_(A.id("x"), A.block({ A.expr_stmt(A.id("y")) }), A.block({ A.expr_stmt(A.id("z")) })),
-  }))
-end)
-
-it("parse_tokens: binary expression with precedence", function()
-  local tokens = {
-    tok(TK.NUMBER, 1),
-    tok(TK.PLUS),
-    tok(TK.NUMBER, 2),
-    tok(TK.STAR),
-    tok(TK.NUMBER, 3),
-    tok(TK.SEMICOLON),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.expr_stmt(A.bin("+", A.num(1), A.bin("*", A.num(2), A.num(3)))),
-  }))
-end)
-
-it("parse_tokens: error on unexpected token", function()
-  local tokens = {
-    tok(TK.RPAREN),
-    tok(TK.EOF),
-  }
-  local ast, err = parser.parse_tokens(tokens)
-  assert.are.equal(nil, ast, "expected nil ast")
-  assert(err ~= nil, "expected error message")
-end)
-
-it("parse_tokens: empty program", function()
-  local ast = parser.parse_tokens({ tok(TK.EOF) })
-  P.assert_contains(ast, A.program({}))
-end)
-
-it("parse_tokens: compound assignment x += 1", function()
-  local tokens = {
-    tok(TK.IDENTIFIER, "x"),
-    tok(TK.PLUS_ASSIGN),
-    tok(TK.NUMBER, 1),
-    tok(TK.SEMICOLON),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.expr_stmt(A.bin("+=", A.id("x"), A.num(1))),
-  }))
-end)
-
-it("parse_tokens: ternary x ? 1 : 0", function()
-  local tokens = {
-    tok(TK.IDENTIFIER, "x"),
-    tok(TK.QUESTION),
-    tok(TK.NUMBER, 1),
-    tok(TK.COLON),
-    tok(TK.NUMBER, 0),
-    tok(TK.SEMICOLON),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.expr_stmt(A.ternary(A.id("x"), A.num(1), A.num(0))),
-  }))
-end)
-
-it("parse_tokens: do...while with braces", function()
-  local tokens = {
-    tok(TK.DO, "do"),
-    tok(TK.LBRACE),
-    tok(TK.IDENTIFIER, "x"),
-    tok(TK.SEMICOLON),
-    tok(TK.RBRACE),
-    tok(TK.WHILE, "while"),
-    tok(TK.LPAREN),
-    tok(TK.IDENTIFIER, "y"),
-    tok(TK.RPAREN),
-    tok(TK.SEMICOLON),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.do_while(A.block({ A.expr_stmt(A.id("x")) }), A.id("y")),
-  }))
-end)
-
-it("parse_tokens: do...while without braces", function()
-  local tokens = {
-    tok(TK.DO, "do"),
-    tok(TK.IDENTIFIER, "x"),
-    tok(TK.SEMICOLON),
-    tok(TK.WHILE, "while"),
-    tok(TK.LPAREN),
-    tok(TK.IDENTIFIER, "y"),
-    tok(TK.RPAREN),
-    tok(TK.EOF),
-  }
-  local ast = parser.parse_tokens(tokens)
-  P.assert_contains(ast, A.program({
-    A.do_while(A.expr_stmt(A.id("x")), A.id("y")),
-  }))
-end)
-
--- ============================================================================
--- INVARIANT: parse errors return nil, err where err is a ParseError table
--- Contract: callers check parser.is_parse_error(err) to identify parse errors
-it("error return convention: nil + ParseError", function()
-  local cases = {
-    "==;",
-    "let = 3;",
-    "++;",
-    "5++;",
-    "x += ;",
-    "** 3;",
-    "2 * * 3;",
-  }
-  for _, src in ipairs(cases) do
-    local ast, err = parser.parse(src)
-    assert(ast == nil, "expected nil ast for: " .. src)
-    assert(err ~= nil, "expected error for: " .. src)
-    assert(
-      parser.is_parse_error(err),
-      "expected ParseError, got: " .. tostring(err) .. " for: " .. src
-    )
-    assert(err.message ~= nil, "ParseError missing message for: " .. src)
+  local function tok(type, value, line, col)
+    return { type = type, value = value, line = line or 1, col = col or 1 }
   end
+
+  it("parse_tokens: let declaration", function()
+    local tokens = {
+      tok(TK.LET, "let"),
+      tok(TK.IDENTIFIER, "x"),
+      tok(TK.ASSIGN),
+      tok(TK.NUMBER, 42),
+      tok(TK.SEMICOLON),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.let("x", A.num(42)),
+      })
+    )
+  end)
+
+  it("parse_tokens: if/else", function()
+    local tokens = {
+      tok(TK.IF, "if"),
+      tok(TK.LPAREN),
+      tok(TK.IDENTIFIER, "x"),
+      tok(TK.RPAREN),
+      tok(TK.LBRACE),
+      tok(TK.IDENTIFIER, "y"),
+      tok(TK.SEMICOLON),
+      tok(TK.RBRACE),
+      tok(TK.ELSE, "else"),
+      tok(TK.LBRACE),
+      tok(TK.IDENTIFIER, "z"),
+      tok(TK.SEMICOLON),
+      tok(TK.RBRACE),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.if_(A.id("x"), A.block({ A.expr_stmt(A.id("y")) }), A.block({ A.expr_stmt(A.id("z")) })),
+      })
+    )
+  end)
+
+  it("parse_tokens: binary expression with precedence", function()
+    local tokens = {
+      tok(TK.NUMBER, 1),
+      tok(TK.PLUS),
+      tok(TK.NUMBER, 2),
+      tok(TK.STAR),
+      tok(TK.NUMBER, 3),
+      tok(TK.SEMICOLON),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.expr_stmt(A.bin("+", A.num(1), A.bin("*", A.num(2), A.num(3)))),
+      })
+    )
+  end)
+
+  it("parse_tokens: error on unexpected token", function()
+    local tokens = {
+      tok(TK.RPAREN),
+      tok(TK.EOF),
+    }
+    local ast, err = parser.parse_tokens(tokens)
+    assert.are.equal(nil, ast, "expected nil ast")
+    assert(err ~= nil, "expected error message")
+  end)
+
+  it("parse_tokens: empty program", function()
+    local ast = parser.parse_tokens({ tok(TK.EOF) })
+    P.assert_contains(ast, A.program({}))
+  end)
+
+  it("parse_tokens: compound assignment x += 1", function()
+    local tokens = {
+      tok(TK.IDENTIFIER, "x"),
+      tok(TK.PLUS_ASSIGN),
+      tok(TK.NUMBER, 1),
+      tok(TK.SEMICOLON),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.expr_stmt(A.bin("+=", A.id("x"), A.num(1))),
+      })
+    )
+  end)
+
+  it("parse_tokens: ternary x ? 1 : 0", function()
+    local tokens = {
+      tok(TK.IDENTIFIER, "x"),
+      tok(TK.QUESTION),
+      tok(TK.NUMBER, 1),
+      tok(TK.COLON),
+      tok(TK.NUMBER, 0),
+      tok(TK.SEMICOLON),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.expr_stmt(A.ternary(A.id("x"), A.num(1), A.num(0))),
+      })
+    )
+  end)
+
+  it("parse_tokens: do...while with braces", function()
+    local tokens = {
+      tok(TK.DO, "do"),
+      tok(TK.LBRACE),
+      tok(TK.IDENTIFIER, "x"),
+      tok(TK.SEMICOLON),
+      tok(TK.RBRACE),
+      tok(TK.WHILE, "while"),
+      tok(TK.LPAREN),
+      tok(TK.IDENTIFIER, "y"),
+      tok(TK.RPAREN),
+      tok(TK.SEMICOLON),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.do_while(A.block({ A.expr_stmt(A.id("x")) }), A.id("y")),
+      })
+    )
+  end)
+
+  it("parse_tokens: do...while without braces", function()
+    local tokens = {
+      tok(TK.DO, "do"),
+      tok(TK.IDENTIFIER, "x"),
+      tok(TK.SEMICOLON),
+      tok(TK.WHILE, "while"),
+      tok(TK.LPAREN),
+      tok(TK.IDENTIFIER, "y"),
+      tok(TK.RPAREN),
+      tok(TK.EOF),
+    }
+    local ast = parser.parse_tokens(tokens)
+    P.assert_contains(
+      ast,
+      A.program({
+        A.do_while(A.expr_stmt(A.id("x")), A.id("y")),
+      })
+    )
+  end)
 end)
 
--- ============================================================================
+describe(
+  "INVARIANT: parse errors return nil, err where err is a ParseError table Contract: callers check parser.is_parse_error(err) to identify parse errors",
+  function()
+    it("error return convention: nil + ParseError", function()
+      local cases = {
+        "==;",
+        "let = 3;",
+        "++;",
+        "5++;",
+        "x += ;",
+        "** 3;",
+        "2 * * 3;",
+      }
+      for _, src in ipairs(cases) do
+        local ast, err = parser.parse(src)
+        assert(ast == nil, "expected nil ast for: " .. src)
+        assert(err ~= nil, "expected error for: " .. src)
+        assert(
+          parser.is_parse_error(err),
+          "expected ParseError, got: " .. tostring(err) .. " for: " .. src
+        )
+        assert(err.message ~= nil, "ParseError missing message for: " .. src)
+      end
+    end)
+
+    --===========================================================================
+  end
+)

@@ -1,40 +1,41 @@
 local H = require("test.helpers.transpile")
 local expr_code, run_js, emit_ok = H.expr_code, H.run_js, H.emit_ok
 
-it("super.prop in object literal method emits Object.prototype", function()
-  local code = H.transpile_ok([[var obj = { method() { return super.toString; } }]])
-  assert(
-    code:find("Object%.prototype"),
-    "expected Object.prototype reference for super in object literal"
-  )
-end)
+describe("Super Object tests", function()
+  it("super.prop in object literal method emits Object.prototype", function()
+    local code = H.transpile_ok([[var obj = { method() { return super.toString; } }]])
+    assert(
+      code:find("Object%.prototype"),
+      "expected Object.prototype reference for super in object literal"
+    )
+  end)
 
-it("super.prop in object method returns Object.prototype property", function()
-  local out = run_js([[
+  it("super.prop in object method returns Object.prototype property", function()
+    local out = run_js([[
     var obj = { method() { return super.toString; } };
     console.log(typeof obj.method());
   ]])
-  assert.are.equal("function\n", out)
-end)
+    assert.are.equal("function\n", out)
+  end)
 
-it("super.method() call in object literal method", function()
-  local out = run_js([[
+  it("super.method() call in object literal method", function()
+    local out = run_js([[
     var obj = { toString() { return "custom"; }, method() { return super.toString(); } };
     console.log(obj.method());
   ]])
-  assert.are.equal("[object Object]\n", out)
-end)
+    assert.are.equal("[object Object]\n", out)
+  end)
 
-it("super[expr] computed access in object literal method", function()
-  local code = H.transpile_ok([[var obj = { method() { return super["toString"]; } }]])
-  assert(
-    code:find("Object%.prototype"),
-    "expected Object.prototype reference for computed super in object literal"
-  )
-end)
+  it("super[expr] computed access in object literal method", function()
+    local code = H.transpile_ok([[var obj = { method() { return super["toString"]; } }]])
+    assert(
+      code:find("Object%.prototype"),
+      "expected Object.prototype reference for computed super in object literal"
+    )
+  end)
 
-it("nested object methods with super", function()
-  local out = run_js([[
+  it("nested object methods with super", function()
+    local out = run_js([[
     var obj = {
       a() { return super.toString(); },
       b() { return super.hasOwnProperty("a"); }
@@ -42,5 +43,6 @@ it("nested object methods with super", function()
     console.log(typeof obj.a());
     console.log(obj.b());
   ]])
-  assert.are.equal("string\ntrue\n", out)
+    assert.are.equal("string\ntrue\n", out)
+  end)
 end)

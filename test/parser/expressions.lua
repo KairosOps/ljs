@@ -237,18 +237,42 @@ it("precedence: equality (=== !== == !=) lower than relational (< > <= >= instan
       local ast_r = parser.parse(src_r)
       assert(ast_r, "expected parse for: " .. src_r)
       local expr_r = ast_r.body[1].expression
-      assert.are.same(eq_op, expr_r.operator, "outer operator should be " .. eq_op .. " for: " .. src_r)
-      assert.are.same("BinaryExpression", expr_r.right.type, "right child should be BinaryExpression for: " .. src_r)
-      assert.are.same(rel_op, expr_r.right.operator, "right child operator should be " .. rel_op .. " for: " .. src_r)
+      assert.are.same(
+        eq_op,
+        expr_r.operator,
+        "outer operator should be " .. eq_op .. " for: " .. src_r
+      )
+      assert.are.same(
+        "BinaryExpression",
+        expr_r.right.type,
+        "right child should be BinaryExpression for: " .. src_r
+      )
+      assert.are.same(
+        rel_op,
+        expr_r.right.operator,
+        "right child operator should be " .. rel_op .. " for: " .. src_r
+      )
 
       -- a REL b EQ c → (a REL b) EQ c
       local src_l = string.format("a %s b %s c;", rel_op, eq_op)
       local ast_l = parser.parse(src_l)
       assert(ast_l, "expected parse for: " .. src_l)
       local expr_l = ast_l.body[1].expression
-      assert.are.same(eq_op, expr_l.operator, "outer operator should be " .. eq_op .. " for: " .. src_l)
-      assert.are.same("BinaryExpression", expr_l.left.type, "left child should be BinaryExpression for: " .. src_l)
-      assert.are.same(rel_op, expr_l.left.operator, "left child operator should be " .. rel_op .. " for: " .. src_l)
+      assert.are.same(
+        eq_op,
+        expr_l.operator,
+        "outer operator should be " .. eq_op .. " for: " .. src_l
+      )
+      assert.are.same(
+        "BinaryExpression",
+        expr_l.left.type,
+        "left child should be BinaryExpression for: " .. src_l
+      )
+      assert.are.same(
+        rel_op,
+        expr_l.left.operator,
+        "left child operator should be " .. rel_op .. " for: " .. src_l
+      )
     end
   end
 end)
@@ -263,17 +287,37 @@ it("precedence: equality lower than 'in' operator", function()
     local ast_r = parser.parse(src_r)
     assert(ast_r, "expected parse for: " .. src_r)
     local expr_r = ast_r.body[1].expression
-    assert.are.same(eq_op, expr_r.operator, "outer operator should be " .. eq_op .. " for: " .. src_r)
-    assert.are.same("BinaryExpression", expr_r.right.type, "right child should be BinaryExpression for: " .. src_r)
-    assert.are.same("in", expr_r.right.operator, "right child operator should be 'in' for: " .. src_r)
+    assert.are.same(
+      eq_op,
+      expr_r.operator,
+      "outer operator should be " .. eq_op .. " for: " .. src_r
+    )
+    assert.are.same(
+      "BinaryExpression",
+      expr_r.right.type,
+      "right child should be BinaryExpression for: " .. src_r
+    )
+    assert.are.same(
+      "in",
+      expr_r.right.operator,
+      "right child operator should be 'in' for: " .. src_r
+    )
 
     -- a in b EQ c → (a in b) EQ c
     local src_l = string.format("a in b %s c;", eq_op)
     local ast_l = parser.parse(src_l)
     assert(ast_l, "expected parse for: " .. src_l)
     local expr_l = ast_l.body[1].expression
-    assert.are.same(eq_op, expr_l.operator, "outer operator should be " .. eq_op .. " for: " .. src_l)
-    assert.are.same("BinaryExpression", expr_l.left.type, "left child should be BinaryExpression for: " .. src_l)
+    assert.are.same(
+      eq_op,
+      expr_l.operator,
+      "outer operator should be " .. eq_op .. " for: " .. src_l
+    )
+    assert.are.same(
+      "BinaryExpression",
+      expr_l.left.type,
+      "left child should be BinaryExpression for: " .. src_l
+    )
     assert.are.same("in", expr_l.left.operator, "left child operator should be 'in' for: " .. src_l)
   end
 end)
@@ -580,447 +624,436 @@ it("parse -x++ (unary minus on postfix)", function()
   })
 end)
 
--- ============================================================================
--- POSTFIX ++/-- ON CALL EXPRESSIONS
--- Per ES spec §13, CallExpression has AssignmentTargetType ~web-compat~,
--- which produces a runtime ReferenceError, not a SyntaxError.
--- ============================================================================
+describe(
+  "POSTFIX ++/-- ON CALL EXPRESSIONS Per ES spec §13, CallExpression has AssignmentTargetType ~web-compat~, which produces a runtime ReferenceError, not a SyntaxError.",
+  function()
+    it("parse f()--", function()
+      assert_parse_ok("f()--;", {
+        A.expr_stmt(A.update("--", A.call(A.id("f"), {}), false)),
+      })
+    end)
 
-it("parse f()--", function()
-  assert_parse_ok("f()--;", {
-    A.expr_stmt(A.update("--", A.call(A.id("f"), {}), false)),
-  })
+    it("parse a.b.c()++", function()
+      assert_parse_ok("a.b.c()++;", {
+        A.expr_stmt(
+          A.update("++", A.call(A.member(A.member(A.id("a"), A.id("b")), A.id("c")), {}), false)
+        ),
+      })
+    end)
+
+    it("parse a[0]()++", function()
+      assert_parse_ok("a[0]++;", {
+        A.expr_stmt(A.update("++", A.member_c(A.id("a"), A.num(0)), false)),
+      })
+    end)
+
+    it("parse f(x, y)++", function()
+      assert_parse_ok("f(x, y)++;", {
+        A.expr_stmt(A.update("++", A.call(A.id("f"), { A.id("x"), A.id("y") }), false)),
+      })
+    end)
+
+    it("member access after call then postfix is accepted", function()
+      assert_parse_ok("f().x++;", {
+        A.expr_stmt(A.update("++", A.member(A.call(A.id("f"), {}), A.id("x")), false)),
+      })
+    end)
+
+    it("member access after call then postfix -- is accepted", function()
+      assert_parse_ok("obj.method().result--;", {
+        A.expr_stmt(
+          A.update(
+            "--",
+            A.member(A.call(A.member(A.id("obj"), A.id("method")), {}), A.id("result")),
+            false
+          )
+        ),
+      })
+    end)
+
+    it("computed member after call then postfix is accepted", function()
+      assert_parse_ok("f()[0]++;", {
+        A.expr_stmt(A.update("++", A.member_c(A.call(A.id("f"), {}), A.num(0)), false)),
+      })
+    end)
+  end
+)
+
+describe("Keywords as property names after dot (IdentifierName vs Identifier)", function()
+  it("keyword 'of' as property name after dot", function()
+    assert_parse_ok("Array.of;", {
+      A.expr_stmt(A.member(A.id("Array"), A.id("of"))),
+    })
+  end)
+
+  it("keyword 'of' as property name in call", function()
+    assert_parse_ok("Array.of(1, 2, 3);", {
+      A.expr_stmt(A.call(A.member(A.id("Array"), A.id("of")), { A.num(1), A.num(2), A.num(3) })),
+    })
+  end)
+
+  it("keyword 'in' as property name after dot", function()
+    assert_parse_ok("foo.in;", {
+      A.expr_stmt(A.member(A.id("foo"), A.id("in"))),
+    })
+  end)
+
+  it("keyword 'return' as property name after dot", function()
+    assert_parse_ok("obj.return;", {
+      A.expr_stmt(A.member(A.id("obj"), A.id("return"))),
+    })
+  end)
+
+  it("keyword 'throw' as property name after dot", function()
+    assert_parse_ok("x.throw;", {
+      A.expr_stmt(A.member(A.id("x"), A.id("throw"))),
+    })
+  end)
+
+  it("keyword 'delete' as property name after dot", function()
+    assert_parse_ok("a.delete;", {
+      A.expr_stmt(A.member(A.id("a"), A.id("delete"))),
+    })
+  end)
+
+  it("keyword 'typeof' as property name after dot", function()
+    assert_parse_ok("b.typeof;", {
+      A.expr_stmt(A.member(A.id("b"), A.id("typeof"))),
+    })
+  end)
+
+  it("keyword 'new' as property name after dot", function()
+    assert_parse_ok("c.new;", {
+      A.expr_stmt(A.member(A.id("c"), A.id("new"))),
+    })
+  end)
+
+  it("keyword 'class' as property name after dot", function()
+    assert_parse_ok("d.class;", {
+      A.expr_stmt(A.member(A.id("d"), A.id("class"))),
+    })
+  end)
+
+  it("keyword 'function' as property name after dot", function()
+    assert_parse_ok("e.function;", {
+      A.expr_stmt(A.member(A.id("e"), A.id("function"))),
+    })
+  end)
+
+  it("keyword chained: obj.if.else", function()
+    assert_parse_ok("obj.if.else;", {
+      A.expr_stmt(A.member(A.member(A.id("obj"), A.id("if")), A.id("else"))),
+    })
+  end)
 end)
 
-it("parse a.b.c()++", function()
-  assert_parse_ok("a.b.c()++;", {
-    A.expr_stmt(
-      A.update("++", A.call(A.member(A.member(A.id("a"), A.id("b")), A.id("c")), {}), false)
-    ),
-  })
+describe(
+  "INVALID UPDATE TARGETS (postfix ++/--) Per ECMA-262 §13.4 and §8.6.4, expressions with AssignmentTargetType ~invalid~ must produce a SyntaxError when used with ++/--.",
+  function()
+    it("reject this++ (postfix)", function()
+      assert_parse_fail("this++;", "update")
+    end)
+
+    it("reject this-- (postfix)", function()
+      assert_parse_fail("this--;", "update")
+    end)
+
+    it("reject super++ (postfix)", function()
+      assert_parse_fail("super++;", "update")
+    end)
+
+    it("reject super-- (postfix)", function()
+      assert_parse_fail("super--;", "update")
+    end)
+
+    it("reject undefined++ (postfix)", function()
+      assert_parse_fail("undefined++;", "update")
+    end)
+
+    it("reject undefined-- (postfix)", function()
+      assert_parse_fail("undefined--;", "update")
+    end)
+
+    it("reject []++ (array literal postfix)", function()
+      assert_parse_fail("[]++;", "update")
+    end)
+
+    it("reject []-- (array literal postfix)", function()
+      assert_parse_fail("[]--;", "update")
+    end)
+
+    it("reject {}++ (object literal postfix)", function()
+      assert_parse_fail("({})++;", "update")
+    end)
+
+    it("reject {}-- (object literal postfix)", function()
+      assert_parse_fail("({})--;", "update")
+    end)
+
+    it("reject function(){}++ (postfix)", function()
+      assert_parse_fail("(function(){})++;", "update")
+    end)
+
+    it("reject function(){}-- (postfix)", function()
+      assert_parse_fail("(function(){})--;", "update")
+    end)
+
+    it("reject new Foo()++ (postfix)", function()
+      assert_parse_fail("new Foo()++;", "update")
+    end)
+
+    it("reject new Foo()-- (postfix)", function()
+      assert_parse_fail("new Foo()--;", "update")
+    end)
+
+    it("reject (1+2)++ (parenthesized binary postfix)", function()
+      assert_parse_fail("(1 + 2)++;", "update")
+    end)
+
+    it("reject (this)++ (parenthesized this postfix)", function()
+      assert_parse_fail("(this)++;", "update")
+    end)
+
+    it("reject (super)++ (parenthesized super postfix)", function()
+      assert_parse_fail("(super)++;", "update")
+    end)
+
+    it("reject (new Foo())++ (parenthesized new postfix)", function()
+      assert_parse_fail("(new Foo())++;", "update")
+    end)
+
+    it("reject (null)++ (parenthesized null postfix)", function()
+      assert_parse_fail("(null)++;", "update")
+    end)
+
+    it("reject (true)++ (parenthesized boolean postfix)", function()
+      assert_parse_fail("(true)++;", "update")
+    end)
+
+    it("reject (42)++ (parenthesized number postfix)", function()
+      assert_parse_fail("(42)++;", "update")
+    end)
+
+    it("reject ('hello')++ (parenthesized string postfix)", function()
+      assert_parse_fail("('hello')++;", "update")
+    end)
+
+    it("reject ([] )++ (parenthesized array postfix)", function()
+      assert_parse_fail("([])++;", "update")
+    end)
+
+    it("reject ({})++ (parenthesized object postfix)", function()
+      assert_parse_fail("({})++;", "update")
+    end)
+  end
+)
+
+describe("INVALID UPDATE TARGETS (prefix ++/--)", function()
+  it("reject ++this (prefix)", function()
+    assert_parse_fail("++this;", "update")
+  end)
+
+  it("reject --this (prefix)", function()
+    assert_parse_fail("--this;", "update")
+  end)
+
+  it("reject ++undefined (prefix)", function()
+    assert_parse_fail("++undefined;", "update")
+  end)
+
+  it("reject --undefined (prefix)", function()
+    assert_parse_fail("--undefined;", "update")
+  end)
+
+  it("reject ++[] (prefix on array literal)", function()
+    assert_parse_fail("++[];", "update")
+  end)
+
+  it("reject --[] (prefix on array literal)", function()
+    assert_parse_fail("--[];", "update")
+  end)
+
+  it("reject ++{} (prefix on object literal)", function()
+    assert_parse_fail("++({});", "update")
+  end)
+
+  it("reject ++function(){} (prefix on function expr)", function()
+    assert_parse_fail("++(function(){});", "update")
+  end)
+
+  it("reject ++new Foo() (prefix on new expression)", function()
+    assert_parse_fail("++new Foo();", "update")
+  end)
+
+  it("reject ++(1+2) (prefix on parenthesized binary)", function()
+    assert_parse_fail("++(1 + 2);", "update")
+  end)
+
+  it("reject ++(null) (prefix on parenthesized null)", function()
+    assert_parse_fail("++(null);", "update")
+  end)
+
+  it("reject ++(42) (prefix on parenthesized number)", function()
+    assert_parse_fail("++(42);", "update")
+  end)
 end)
 
-it("parse a[0]()++", function()
-  assert_parse_ok("a[0]++;", {
-    A.expr_stmt(A.update("++", A.member_c(A.id("a"), A.num(0)), false)),
-  })
+describe(
+  "Parenthesized VALID targets must still be accepted Per spec, parens are transparent for AssignmentTargetType: (x)++ is valid, (a.b)++ is valid, (a[0])++ is valid — these are runtime errors, not parse errors.",
+  function()
+    it("(x)++ still accepted (parenthesized identifier)", function()
+      assert_parse_ok("(x)++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
+    end)
+
+    it("(a.b)++ still accepted (parenthesized member)", function()
+      assert_parse_ok("(a.b)++;", {
+        A.expr_stmt(A.update("++", A.member(A.id("a"), A.id("b")), false)),
+      })
+    end)
+
+    it("(a[0])++ still accepted (parenthesized computed member)", function()
+      assert_parse_ok("(a[0])++;", {
+        A.expr_stmt(A.update("++", A.member_c(A.id("a"), A.num(0)), false)),
+      })
+    end)
+  end
+)
+
+describe("Valid update targets still work (regression guard)", function()
+  it("x++ still accepted (identifier)", function()
+    assert_parse_ok("x++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
+  end)
+
+  it("a.b++ still accepted (member expression)", function()
+    assert_parse_ok("a.b++;", {
+      A.expr_stmt(A.update("++", A.member(A.id("a"), A.id("b")), false)),
+    })
+  end)
+
+  it("a[0]++ still accepted (computed member)", function()
+    assert_parse_ok("a[0]++;", {
+      A.expr_stmt(A.update("++", A.member_c(A.id("a"), A.num(0)), false)),
+    })
+  end)
+
+  it("++x still accepted (prefix on identifier)", function()
+    assert_parse_ok("++x;", { A.expr_stmt(A.update("++", A.id("x"), true)) })
+  end)
+
+  it("++a.b still accepted (prefix on member)", function()
+    assert_parse_ok("++a.b;", {
+      A.expr_stmt(A.update("++", A.member(A.id("a"), A.id("b")), true)),
+    })
+  end)
+
+  it("parse 4.2.toString()", function()
+    assert_parse_ok("4.2.toString();", {
+      A.expr_stmt(A.call(A.member(A.num(4.2), A.id("toString")), {})),
+    })
+  end)
+
+  it("parse 4.2.toFixed(2)", function()
+    assert_parse_ok("4.2.toFixed(2);", {
+      A.expr_stmt(A.call(A.member(A.num(4.2), A.id("toFixed")), { A.num(2) })),
+    })
+  end)
+
+  it("parse 0.5.valueOf()", function()
+    assert_parse_ok("0.5.valueOf();", {
+      A.expr_stmt(A.call(A.member(A.num(0.5), A.id("valueOf")), {})),
+    })
+  end)
+
+  it("parse 4.2 without member access", function()
+    assert_parse_ok("4.2;", { A.expr_stmt(A.num(4.2)) })
+  end)
 end)
 
-it("parse f(x, y)++", function()
-  assert_parse_ok("f(x, y)++;", {
-    A.expr_stmt(A.update("++", A.call(A.id("f"), { A.id("x"), A.id("y") }), false)),
-  })
-end)
+describe(
+  "ESCAPED RESERVED WORDS IN EXPRESSION CONTEXT ECMA-262 13.1: Identifier : IdentifierName but not ReservedWord Escaped reserved words are rejected even in expression context.",
+  function()
+    it("escaped \\u0074rue in expression is SyntaxError", function()
+      assert_parse_fail("\\u0074rue + 1;", "escaped")
+    end)
 
-it("member access after call then postfix is accepted", function()
-  assert_parse_ok("f().x++;", {
-    A.expr_stmt(A.update("++", A.member(A.call(A.id("f"), {}), A.id("x")), false)),
-  })
-end)
+    it("escaped \\u0066alse in expression is SyntaxError", function()
+      assert_parse_fail("\\u0066alse + 1;", "escaped")
+    end)
 
-it("member access after call then postfix -- is accepted", function()
-  assert_parse_ok("obj.method().result--;", {
-    A.expr_stmt(
-      A.update(
-        "--",
-        A.member(A.call(A.member(A.id("obj"), A.id("method")), {}), A.id("result")),
-        false
+    it("escaped \\u0069f in expression is SyntaxError", function()
+      assert_parse_fail("\\u0069f;", "escaped")
+    end)
+
+    it("escaped \\u006eull in expression is SyntaxError", function()
+      assert_parse_fail("x = \\u006eull;", "escaped")
+    end)
+
+    it("escaped \\u0064ebugger in expression is SyntaxError (#757)", function()
+      assert_parse_fail("\\u0064ebugger;", "escaped")
+    end)
+
+    it("escaped \\u0065num in expression is SyntaxError (#757)", function()
+      assert_parse_fail("\\u0065num;", "escaped")
+    end)
+
+    it("escaped \\u0077ith in expression is SyntaxError (#757)", function()
+      assert_parse_fail("\\u0077ith;", "escaped")
+    end)
+
+    it("escaped \\u0065xport in expression is SyntaxError (#757)", function()
+      assert_parse_fail("\\u0065xport;", "escaped")
+    end)
+
+    it("escaped \\u0069mport in expression is SyntaxError (#757)", function()
+      assert_parse_fail("\\u0069mport;", "escaped")
+    end)
+
+    it("escaped \\u0079ield in sloppy mode is accepted", function()
+      assert_parse_ok(
+        "var \\u0079ield = 1;",
+        { A.var_decl("var", { A.declarator(A.id("yield"), A.num(1)) }) }
       )
-    ),
-  })
-end)
-
-it("computed member after call then postfix is accepted", function()
-  assert_parse_ok("f()[0]++;", {
-    A.expr_stmt(A.update("++", A.member_c(A.call(A.id("f"), {}), A.num(0)), false)),
-  })
-end)
-
--- ============================================================================
--- Keywords as property names after dot (IdentifierName vs Identifier)
--- ============================================================================
-
-it("keyword 'of' as property name after dot", function()
-  assert_parse_ok("Array.of;", {
-    A.expr_stmt(A.member(A.id("Array"), A.id("of"))),
-  })
-end)
-
-it("keyword 'of' as property name in call", function()
-  assert_parse_ok("Array.of(1, 2, 3);", {
-    A.expr_stmt(A.call(A.member(A.id("Array"), A.id("of")), { A.num(1), A.num(2), A.num(3) })),
-  })
-end)
-
-it("keyword 'in' as property name after dot", function()
-  assert_parse_ok("foo.in;", {
-    A.expr_stmt(A.member(A.id("foo"), A.id("in"))),
-  })
-end)
-
-it("keyword 'return' as property name after dot", function()
-  assert_parse_ok("obj.return;", {
-    A.expr_stmt(A.member(A.id("obj"), A.id("return"))),
-  })
-end)
-
-it("keyword 'throw' as property name after dot", function()
-  assert_parse_ok("x.throw;", {
-    A.expr_stmt(A.member(A.id("x"), A.id("throw"))),
-  })
-end)
-
-it("keyword 'delete' as property name after dot", function()
-  assert_parse_ok("a.delete;", {
-    A.expr_stmt(A.member(A.id("a"), A.id("delete"))),
-  })
-end)
-
-it("keyword 'typeof' as property name after dot", function()
-  assert_parse_ok("b.typeof;", {
-    A.expr_stmt(A.member(A.id("b"), A.id("typeof"))),
-  })
-end)
-
-it("keyword 'new' as property name after dot", function()
-  assert_parse_ok("c.new;", {
-    A.expr_stmt(A.member(A.id("c"), A.id("new"))),
-  })
-end)
-
-it("keyword 'class' as property name after dot", function()
-  assert_parse_ok("d.class;", {
-    A.expr_stmt(A.member(A.id("d"), A.id("class"))),
-  })
-end)
-
-it("keyword 'function' as property name after dot", function()
-  assert_parse_ok("e.function;", {
-    A.expr_stmt(A.member(A.id("e"), A.id("function"))),
-  })
-end)
-
-it("keyword chained: obj.if.else", function()
-  assert_parse_ok("obj.if.else;", {
-    A.expr_stmt(A.member(A.member(A.id("obj"), A.id("if")), A.id("else"))),
-  })
-end)
-
--- ============================================================================
--- INVALID UPDATE TARGETS (postfix ++/--)
--- Per ECMA-262 §13.4 and §8.6.4, expressions with AssignmentTargetType ~invalid~
--- must produce a SyntaxError when used with ++/--.
--- ============================================================================
-
-it("reject this++ (postfix)", function()
-  assert_parse_fail("this++;", "update")
-end)
-
-it("reject this-- (postfix)", function()
-  assert_parse_fail("this--;", "update")
-end)
-
-it("reject super++ (postfix)", function()
-  assert_parse_fail("super++;", "update")
-end)
-
-it("reject super-- (postfix)", function()
-  assert_parse_fail("super--;", "update")
-end)
-
-it("reject undefined++ (postfix)", function()
-  assert_parse_fail("undefined++;", "update")
-end)
-
-it("reject undefined-- (postfix)", function()
-  assert_parse_fail("undefined--;", "update")
-end)
-
-it("reject []++ (array literal postfix)", function()
-  assert_parse_fail("[]++;", "update")
-end)
-
-it("reject []-- (array literal postfix)", function()
-  assert_parse_fail("[]--;", "update")
-end)
-
-it("reject {}++ (object literal postfix)", function()
-  assert_parse_fail("({})++;", "update")
-end)
-
-it("reject {}-- (object literal postfix)", function()
-  assert_parse_fail("({})--;", "update")
-end)
-
-it("reject function(){}++ (postfix)", function()
-  assert_parse_fail("(function(){})++;", "update")
-end)
-
-it("reject function(){}-- (postfix)", function()
-  assert_parse_fail("(function(){})--;", "update")
-end)
-
-it("reject new Foo()++ (postfix)", function()
-  assert_parse_fail("new Foo()++;", "update")
-end)
-
-it("reject new Foo()-- (postfix)", function()
-  assert_parse_fail("new Foo()--;", "update")
-end)
-
-it("reject (1+2)++ (parenthesized binary postfix)", function()
-  assert_parse_fail("(1 + 2)++;", "update")
-end)
-
-it("reject (this)++ (parenthesized this postfix)", function()
-  assert_parse_fail("(this)++;", "update")
-end)
-
-it("reject (super)++ (parenthesized super postfix)", function()
-  assert_parse_fail("(super)++;", "update")
-end)
-
-it("reject (new Foo())++ (parenthesized new postfix)", function()
-  assert_parse_fail("(new Foo())++;", "update")
-end)
-
-it("reject (null)++ (parenthesized null postfix)", function()
-  assert_parse_fail("(null)++;", "update")
-end)
-
-it("reject (true)++ (parenthesized boolean postfix)", function()
-  assert_parse_fail("(true)++;", "update")
-end)
-
-it("reject (42)++ (parenthesized number postfix)", function()
-  assert_parse_fail("(42)++;", "update")
-end)
-
-it("reject ('hello')++ (parenthesized string postfix)", function()
-  assert_parse_fail("('hello')++;", "update")
-end)
-
-it("reject ([] )++ (parenthesized array postfix)", function()
-  assert_parse_fail("([])++;", "update")
-end)
-
-it("reject ({})++ (parenthesized object postfix)", function()
-  assert_parse_fail("({})++;", "update")
-end)
-
--- ============================================================================
--- INVALID UPDATE TARGETS (prefix ++/--)
--- ============================================================================
-
-it("reject ++this (prefix)", function()
-  assert_parse_fail("++this;", "update")
-end)
-
-it("reject --this (prefix)", function()
-  assert_parse_fail("--this;", "update")
-end)
-
-it("reject ++undefined (prefix)", function()
-  assert_parse_fail("++undefined;", "update")
-end)
-
-it("reject --undefined (prefix)", function()
-  assert_parse_fail("--undefined;", "update")
-end)
-
-it("reject ++[] (prefix on array literal)", function()
-  assert_parse_fail("++[];", "update")
-end)
-
-it("reject --[] (prefix on array literal)", function()
-  assert_parse_fail("--[];", "update")
-end)
-
-it("reject ++{} (prefix on object literal)", function()
-  assert_parse_fail("++({});", "update")
-end)
-
-it("reject ++function(){} (prefix on function expr)", function()
-  assert_parse_fail("++(function(){});", "update")
-end)
-
-it("reject ++new Foo() (prefix on new expression)", function()
-  assert_parse_fail("++new Foo();", "update")
-end)
-
-it("reject ++(1+2) (prefix on parenthesized binary)", function()
-  assert_parse_fail("++(1 + 2);", "update")
-end)
-
-it("reject ++(null) (prefix on parenthesized null)", function()
-  assert_parse_fail("++(null);", "update")
-end)
-
-it("reject ++(42) (prefix on parenthesized number)", function()
-  assert_parse_fail("++(42);", "update")
-end)
-
--- ============================================================================
--- Parenthesized VALID targets must still be accepted
--- Per spec, parens are transparent for AssignmentTargetType: (x)++ is valid,
--- (a.b)++ is valid, (a[0])++ is valid — these are runtime errors, not parse errors.
--- ============================================================================
-
-it("(x)++ still accepted (parenthesized identifier)", function()
-  assert_parse_ok("(x)++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
-end)
-
-it("(a.b)++ still accepted (parenthesized member)", function()
-  assert_parse_ok("(a.b)++;", {
-    A.expr_stmt(A.update("++", A.member(A.id("a"), A.id("b")), false)),
-  })
-end)
-
-it("(a[0])++ still accepted (parenthesized computed member)", function()
-  assert_parse_ok("(a[0])++;", {
-    A.expr_stmt(A.update("++", A.member_c(A.id("a"), A.num(0)), false)),
-  })
-end)
-
--- ============================================================================
--- Valid update targets still work (regression guard)
--- ============================================================================
-
-it("x++ still accepted (identifier)", function()
-  assert_parse_ok("x++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
-end)
-
-it("a.b++ still accepted (member expression)", function()
-  assert_parse_ok("a.b++;", {
-    A.expr_stmt(A.update("++", A.member(A.id("a"), A.id("b")), false)),
-  })
-end)
-
-it("a[0]++ still accepted (computed member)", function()
-  assert_parse_ok("a[0]++;", {
-    A.expr_stmt(A.update("++", A.member_c(A.id("a"), A.num(0)), false)),
-  })
-end)
-
-it("++x still accepted (prefix on identifier)", function()
-  assert_parse_ok("++x;", { A.expr_stmt(A.update("++", A.id("x"), true)) })
-end)
-
-it("++a.b still accepted (prefix on member)", function()
-  assert_parse_ok("++a.b;", {
-    A.expr_stmt(A.update("++", A.member(A.id("a"), A.id("b")), true)),
-  })
-end)
-
-it("parse 4.2.toString()", function()
-  assert_parse_ok("4.2.toString();", {
-    A.expr_stmt(A.call(A.member(A.num(4.2), A.id("toString")), {})),
-  })
-end)
-
-it("parse 4.2.toFixed(2)", function()
-  assert_parse_ok("4.2.toFixed(2);", {
-    A.expr_stmt(A.call(A.member(A.num(4.2), A.id("toFixed")), { A.num(2) })),
-  })
-end)
-
-it("parse 0.5.valueOf()", function()
-  assert_parse_ok("0.5.valueOf();", {
-    A.expr_stmt(A.call(A.member(A.num(0.5), A.id("valueOf")), {})),
-  })
-end)
-
-it("parse 4.2 without member access", function()
-  assert_parse_ok("4.2;", { A.expr_stmt(A.num(4.2)) })
-end)
-
--- ============================================================================
--- ESCAPED RESERVED WORDS IN EXPRESSION CONTEXT
--- ECMA-262 13.1: Identifier : IdentifierName but not ReservedWord
--- Escaped reserved words are rejected even in expression context.
--- ============================================================================
-
-it("escaped \\u0074rue in expression is SyntaxError", function()
-  assert_parse_fail("\\u0074rue + 1;", "escaped")
-end)
-
-it("escaped \\u0066alse in expression is SyntaxError", function()
-  assert_parse_fail("\\u0066alse + 1;", "escaped")
-end)
-
-it("escaped \\u0069f in expression is SyntaxError", function()
-  assert_parse_fail("\\u0069f;", "escaped")
-end)
-
-it("escaped \\u006eull in expression is SyntaxError", function()
-  assert_parse_fail("x = \\u006eull;", "escaped")
-end)
-
-it("escaped \\u0064ebugger in expression is SyntaxError (#757)", function()
-  assert_parse_fail("\\u0064ebugger;", "escaped")
-end)
-
-it("escaped \\u0065num in expression is SyntaxError (#757)", function()
-  assert_parse_fail("\\u0065num;", "escaped")
-end)
-
-it("escaped \\u0077ith in expression is SyntaxError (#757)", function()
-  assert_parse_fail("\\u0077ith;", "escaped")
-end)
-
-it("escaped \\u0065xport in expression is SyntaxError (#757)", function()
-  assert_parse_fail("\\u0065xport;", "escaped")
-end)
-
-it("escaped \\u0069mport in expression is SyntaxError (#757)", function()
-  assert_parse_fail("\\u0069mport;", "escaped")
-end)
-
-it("escaped \\u0079ield in sloppy mode is accepted", function()
-  assert_parse_ok(
-    "var \\u0079ield = 1;",
-    { A.var_decl("var", { A.declarator(A.id("yield"), A.num(1)) }) }
-  )
-end)
-
--- ============================================================================
--- ASI RESTRICTED PRODUCTION: postfix ++/--
--- ECMA-262 §13.4: LeftHandSideExpression [no LineTerminator here] ++ / --
--- A LineTerminator before postfix ++/-- triggers ASI; ++ becomes prefix.
--- ============================================================================
-
-it("x\\n++x parses as two statements (ASI restricted production)", function()
-  assert_parse_ok("x\n++x", {
-    A.expr_stmt(A.id("x")),
-    A.expr_stmt(A.update("++", A.id("x"), true)),
-  })
-end)
-
-it("x\\n--x parses as two statements (ASI restricted production)", function()
-  assert_parse_ok("x\n--x", {
-    A.expr_stmt(A.id("x")),
-    A.expr_stmt(A.update("--", A.id("x"), true)),
-  })
-end)
-
-it("a = b\\n++c parses as two statements (ASI restricted production)", function()
-  assert_parse_ok("a = b\n++c", {
-    A.expr_stmt(A.bin("=", A.id("a"), A.id("b"))),
-    A.expr_stmt(A.update("++", A.id("c"), true)),
-  })
-end)
-
-it("x++ on same line still parses as postfix", function()
-  assert_parse_ok("x++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
-end)
-
-it("x-- on same line still parses as postfix", function()
-  assert_parse_ok("x--;", { A.expr_stmt(A.update("--", A.id("x"), false)) })
-end)
-
-it("a.b\\n++c: line terminator after member still triggers ASI", function()
-  assert_parse_ok("a.b\n++c", {
-    A.expr_stmt(A.member(A.id("a"), A.id("b"))),
-    A.expr_stmt(A.update("++", A.id("c"), true)),
-  })
-end)
+    end)
+  end
+)
+
+describe(
+  "ASI RESTRICTED PRODUCTION: postfix ++/-- ECMA-262 §13.4: LeftHandSideExpression [no LineTerminator here] ++ / -- A LineTerminator before postfix ++/-- triggers ASI; ++ becomes prefix.",
+  function()
+    it("x\\n++x parses as two statements (ASI restricted production)", function()
+      assert_parse_ok("x\n++x", {
+        A.expr_stmt(A.id("x")),
+        A.expr_stmt(A.update("++", A.id("x"), true)),
+      })
+    end)
+
+    it("x\\n--x parses as two statements (ASI restricted production)", function()
+      assert_parse_ok("x\n--x", {
+        A.expr_stmt(A.id("x")),
+        A.expr_stmt(A.update("--", A.id("x"), true)),
+      })
+    end)
+
+    it("a = b\\n++c parses as two statements (ASI restricted production)", function()
+      assert_parse_ok("a = b\n++c", {
+        A.expr_stmt(A.bin("=", A.id("a"), A.id("b"))),
+        A.expr_stmt(A.update("++", A.id("c"), true)),
+      })
+    end)
+
+    it("x++ on same line still parses as postfix", function()
+      assert_parse_ok("x++;", { A.expr_stmt(A.update("++", A.id("x"), false)) })
+    end)
+
+    it("x-- on same line still parses as postfix", function()
+      assert_parse_ok("x--;", { A.expr_stmt(A.update("--", A.id("x"), false)) })
+    end)
+
+    it("a.b\\n++c: line terminator after member still triggers ASI", function()
+      assert_parse_ok("a.b\n++c", {
+        A.expr_stmt(A.member(A.id("a"), A.id("b"))),
+        A.expr_stmt(A.update("++", A.id("c"), true)),
+      })
+    end)
+  end
+)

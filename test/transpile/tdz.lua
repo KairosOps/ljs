@@ -24,285 +24,279 @@ local function assert_transpile_error(src, expected_msg)
   )
 end
 
--- ============================================================================
--- TDZ self-reference errors
--- ============================================================================
+describe("TDZ self-reference errors", function()
+  it("let self-reference errors", function()
+    assert_transpile_error("let x = x;", "Cannot access 'x' before initialization")
+  end)
 
-it("let self-reference errors", function()
-  assert_transpile_error("let x = x;", "Cannot access 'x' before initialization")
+  it("let self-reference in expression errors", function()
+    assert_transpile_error("let x = x + 1;", "Cannot access 'x' before initialization")
+  end)
+
+  it("const self-reference errors", function()
+    assert_transpile_error("const x = x;", "Cannot access 'x' before initialization")
+  end)
+
+  it("cross-declarator TDZ errors (let y = x, x = 1)", function()
+    assert_transpile_error("let y = x, x = 1;", "Cannot access 'x' before initialization")
+  end)
+
+  it("cross-declarator TDZ errors (let a = b, b = 2)", function()
+    assert_transpile_error("let a = b, b = 2;", "Cannot access 'b' before initialization")
+  end)
+
+  it("destructured object self-reference errors", function()
+    assert_transpile_error("let {x} = x;", "Cannot access 'x' before initialization")
+  end)
+
+  it("destructured array self-reference errors", function()
+    assert_transpile_error("let [a] = a;", "Cannot access 'a' before initialization")
+  end)
+
+  it("typeof does not bypass TDZ", function()
+    assert_transpile_error("let x = typeof x;", "Cannot access 'x' before initialization")
+  end)
 end)
 
-it("let self-reference in expression errors", function()
-  assert_transpile_error("let x = x + 1;", "Cannot access 'x' before initialization")
+describe("Valid code that must still work", function()
+  it("let x = 1 is fine", function()
+    local code = transpile_ok("let x = 1;")
+    assert(code:find("local x = 1", 1, true), "expected local x = 1")
+  end)
+
+  it("let x = 1, y = x is fine (forward reference OK)", function()
+    local code = transpile_ok("let x = 1, y = x;")
+    assert(code:find("local x = 1", 1, true), "expected local x = 1")
+    assert(code:find("local y = x", 1, true), "expected local y = x")
+  end)
+
+  it("var x = x is fine (no TDZ for var)", function()
+    local code = transpile_ok("var x = x;")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let x = arrow function referencing x is fine (lazy)", function()
+    local code = transpile_ok("let x = () => x;")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let x = function expression referencing x is fine (lazy)", function()
+    local code = transpile_ok("let x = function() { return x; };")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let x = obj.x is fine (property access, not variable ref)", function()
+    local code = transpile_ok("let x = obj.x;")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let x = {x: 1} is fine (property key, not variable ref)", function()
+    local code = transpile_ok("let x = {x: 1};")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
 end)
 
-it("const self-reference errors", function()
-  assert_transpile_error("const x = x;", "Cannot access 'x' before initialization")
+describe("#376: Destructuring default values TDZ", function()
+  it("let {x = x} = {} errors (object default self-ref)", function()
+    assert_transpile_error("let {x = x} = {};", "Cannot access 'x' before initialization")
+  end)
+
+  it("let [x = x] = [] errors (array default self-ref)", function()
+    assert_transpile_error("let [x = x] = [];", "Cannot access 'x' before initialization")
+  end)
+
+  it("let {x = x} = {x: 1} errors (static, conservative)", function()
+    assert_transpile_error("let {x = x} = {x: 1};", "Cannot access 'x' before initialization")
+  end)
+
+  it("let {x: {y = y}} = {x: {}} errors (nested default self-ref)", function()
+    assert_transpile_error("let {x: {y = y}} = {x: {}};", "Cannot access 'y' before initialization")
+  end)
+
+  it("let {x = 1} = {} is fine (literal default)", function()
+    local code = transpile_ok("let {x = 1} = {};")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let {x = y} = {} is fine (default refs unrelated name)", function()
+    local code = transpile_ok("let {x = y} = {};")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let {x = y} = {x: 1} is fine (default refs unrelated name)", function()
+    local code = transpile_ok("let {x = y} = {x: 1};")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
 end)
 
-it("cross-declarator TDZ errors (let y = x, x = 1)", function()
-  assert_transpile_error("let y = x, x = 1;", "Cannot access 'x' before initialization")
+describe("#378: Sequential TDZ check for destructuring defaults", function()
+  it("let {y = 1, x = y} = {} OK (sequential obj defaults)", function()
+    transpile_ok("let {y = 1, x = y} = {};")
+  end)
+
+  it("let [y = 1, x = y] = [] OK (sequential array defaults)", function()
+    transpile_ok("let [y = 1, x = y] = [];")
+  end)
+
+  it("let x = 1, {y = x} = {} OK (plain then pattern)", function()
+    transpile_ok("let x = 1, {y = x} = {};")
+  end)
+
+  it("let {a = 1, b = a, c = b} = {} OK (chain sequential)", function()
+    transpile_ok("let {a = 1, b = a, c = b} = {};")
+  end)
+
+  it("let {c = 1, a: {b = c}} = {a: {}} OK (nested refs earlier)", function()
+    transpile_ok("let {c = 1, a: {b = c}} = {a: {}};")
+  end)
+
+  it("let {x = y, y = 1} = {} errors (refs later binding)", function()
+    assert_transpile_error("let {x = y, y = 1} = {};", "Cannot access 'y' before initialization")
+  end)
+
+  it("let {a: {b = c}, c = 1} = {a: {}} errors (nested refs later)", function()
+    assert_transpile_error(
+      "let {a: {b = c}, c = 1} = {a: {}};",
+      "Cannot access 'c' before initialization"
+    )
+  end)
+
+  it("let {y = x} = {}, x = 1 errors (multi-decl reverse)", function()
+    assert_transpile_error("let {y = x} = {}, x = 1;", "Cannot access 'x' before initialization")
+  end)
 end)
 
-it("cross-declarator TDZ errors (let a = b, b = 2)", function()
-  assert_transpile_error("let a = b, b = 2;", "Cannot access 'b' before initialization")
+describe("#372: Block-level use-before-declaration TDZ", function()
+  it("console.log(x); let x = 5; errors (use before decl)", function()
+    assert_transpile_error("console.log(x); let x = 5;", "Cannot access 'x' before initialization")
+  end)
+
+  it("x; let x = 5; errors (bare ref before decl)", function()
+    assert_transpile_error("x; let x = 5;", "Cannot access 'x' before initialization")
+  end)
+
+  it("typeof x; let x; errors (typeof does not bypass TDZ)", function()
+    assert_transpile_error("typeof x; let x;", "Cannot access 'x' before initialization")
+  end)
+
+  it("f(x); let x; errors (arg before decl)", function()
+    assert_transpile_error("f(x); let x;", "Cannot access 'x' before initialization")
+  end)
+
+  it("if (x) {} let x; errors (condition before decl)", function()
+    assert_transpile_error("if (x) {} let x;", "Cannot access 'x' before initialization")
+  end)
+
+  it("x = 3; let x; errors (assignment before decl)", function()
+    assert_transpile_error("x = 3; let x;", "Cannot access 'x' before initialization")
+  end)
+
+  it("console.log(x); const x = 5; errors (const TDZ)", function()
+    assert_transpile_error(
+      "console.log(x); const x = 5;",
+      "Cannot access 'x' before initialization"
+    )
+  end)
+
+  it("inner block TDZ: { console.log(x); let x = 2; } errors", function()
+    assert_transpile_error(
+      "{ console.log(x); let x = 2; }",
+      "Cannot access 'x' before initialization"
+    )
+  end)
+
+  it("let x = 5; console.log(x); is fine (decl before use)", function()
+    local code = transpile_ok("let x = 5; console.log(x);")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("console.log(x); var x = 5; is fine (var, no TDZ)", function()
+    local code = transpile_ok("console.log(x); var x = 5;")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("foo(); function foo() {} is fine (function hoisting)", function()
+    local code = transpile_ok("foo(); function foo() {}")
+    assert(code:find("foo", 1, true), "expected foo in output")
+  end)
+
+  it("inner shadows outer: { let x = 2; console.log(x); } let x = 1; OK", function()
+    local code = transpile_ok("{ let x = 2; console.log(x); } let x = 1;")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let x = 1; { let x = 2; console.log(x); } OK (inner shadows)", function()
+    local code = transpile_ok("let x = 1; { let x = 2; console.log(x); }")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("function boundary: function foo() { console.log(x); } let x = 1; OK", function()
+    local code = transpile_ok("function foo() { console.log(x); } let x = 1;")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
+
+  it("let x = 1; { console.log(x); } OK (inner refs outer, no inner let)", function()
+    local code = transpile_ok("let x = 1; { console.log(x); }")
+    assert(code:find("x", 1, true), "expected x in output")
+  end)
 end)
 
-it("destructured object self-reference errors", function()
-  assert_transpile_error("let {x} = x;", "Cannot access 'x' before initialization")
-end)
+describe("#708: Default parameter self/forward-reference TDZ", function()
+  it("function(a = a) self-reference errors", function()
+    assert_transpile_error("function f(a = a) {}", "Cannot access 'a' before initialization")
+  end)
 
-it("destructured array self-reference errors", function()
-  assert_transpile_error("let [a] = a;", "Cannot access 'a' before initialization")
-end)
+  it("function expression(a = a) self-reference errors", function()
+    assert_transpile_error("var f = function(a = a) {};", "Cannot access 'a' before initialization")
+  end)
 
-it("typeof does not bypass TDZ", function()
-  assert_transpile_error("let x = typeof x;", "Cannot access 'x' before initialization")
-end)
+  it("arrow(a = a) self-reference errors", function()
+    assert_transpile_error("var f = (a = a) => a;", "Cannot access 'a' before initialization")
+  end)
 
--- ============================================================================
--- Valid code that must still work
--- ============================================================================
+  it("function(a = b, b = 2) forward-reference errors", function()
+    assert_transpile_error("function f(a = b, b = 2) {}", "Cannot access 'b' before initialization")
+  end)
 
-it("let x = 1 is fine", function()
-  local code = transpile_ok("let x = 1;")
-  assert(code:find("local x = 1", 1, true), "expected local x = 1")
-end)
+  it("function(a = b, b) forward-reference errors", function()
+    assert_transpile_error("function f(a = b, b) {}", "Cannot access 'b' before initialization")
+  end)
 
-it("let x = 1, y = x is fine (forward reference OK)", function()
-  local code = transpile_ok("let x = 1, y = x;")
-  assert(code:find("local x = 1", 1, true), "expected local x = 1")
-  assert(code:find("local y = x", 1, true), "expected local y = x")
-end)
+  it("function(a = c, b, c) forward-reference errors", function()
+    assert_transpile_error("function f(a = c, b, c) {}", "Cannot access 'c' before initialization")
+  end)
 
-it("var x = x is fine (no TDZ for var)", function()
-  local code = transpile_ok("var x = x;")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
+  it("function(a = a + 1) self-reference in expression errors", function()
+    assert_transpile_error("function f(a = a + 1) {}", "Cannot access 'a' before initialization")
+  end)
 
-it("let x = arrow function referencing x is fine (lazy)", function()
-  local code = transpile_ok("let x = () => x;")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
+  it("function(a, b = a) backward-reference is fine", function()
+    transpile_ok("function f(a, b = a) {}")
+  end)
 
-it("let x = function expression referencing x is fine (lazy)", function()
-  local code = transpile_ok("let x = function() { return x; };")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
+  it("function(a = 1, b = a) sequential forward-reference is fine", function()
+    transpile_ok("function f(a = 1, b = a) {}")
+  end)
 
-it("let x = obj.x is fine (property access, not variable ref)", function()
-  local code = transpile_ok("let x = obj.x;")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
+  it("function(a = 1, b = 2) independent defaults are fine", function()
+    transpile_ok("function f(a = 1, b = 2) {}")
+  end)
 
-it("let x = {x: 1} is fine (property key, not variable ref)", function()
-  local code = transpile_ok("let x = {x: 1};")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
+  it("function(a = a) in function body self-reference errors", function()
+    assert_transpile_error(
+      "function outer() { function inner(a = a) {} }",
+      "Cannot access 'a' before initialization"
+    )
+  end)
 
--- ============================================================================
--- #376: Destructuring default values TDZ
--- ============================================================================
+  it("function(a = x) referencing outer var is fine", function()
+    transpile_ok("var x = 1; function f(a = x) {}")
+  end)
 
-it("let {x = x} = {} errors (object default self-ref)", function()
-  assert_transpile_error("let {x = x} = {};", "Cannot access 'x' before initialization")
-end)
-
-it("let [x = x] = [] errors (array default self-ref)", function()
-  assert_transpile_error("let [x = x] = [];", "Cannot access 'x' before initialization")
-end)
-
-it("let {x = x} = {x: 1} errors (static, conservative)", function()
-  assert_transpile_error("let {x = x} = {x: 1};", "Cannot access 'x' before initialization")
-end)
-
-it("let {x: {y = y}} = {x: {}} errors (nested default self-ref)", function()
-  assert_transpile_error("let {x: {y = y}} = {x: {}};", "Cannot access 'y' before initialization")
-end)
-
-it("let {x = 1} = {} is fine (literal default)", function()
-  local code = transpile_ok("let {x = 1} = {};")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("let {x = y} = {} is fine (default refs unrelated name)", function()
-  local code = transpile_ok("let {x = y} = {};")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("let {x = y} = {x: 1} is fine (default refs unrelated name)", function()
-  local code = transpile_ok("let {x = y} = {x: 1};")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
--- ============================================================================
--- #378: Sequential TDZ check for destructuring defaults
--- ============================================================================
-
-it("let {y = 1, x = y} = {} OK (sequential obj defaults)", function()
-  transpile_ok("let {y = 1, x = y} = {};")
-end)
-
-it("let [y = 1, x = y] = [] OK (sequential array defaults)", function()
-  transpile_ok("let [y = 1, x = y] = [];")
-end)
-
-it("let x = 1, {y = x} = {} OK (plain then pattern)", function()
-  transpile_ok("let x = 1, {y = x} = {};")
-end)
-
-it("let {a = 1, b = a, c = b} = {} OK (chain sequential)", function()
-  transpile_ok("let {a = 1, b = a, c = b} = {};")
-end)
-
-it("let {c = 1, a: {b = c}} = {a: {}} OK (nested refs earlier)", function()
-  transpile_ok("let {c = 1, a: {b = c}} = {a: {}};")
-end)
-
-it("let {x = y, y = 1} = {} errors (refs later binding)", function()
-  assert_transpile_error("let {x = y, y = 1} = {};", "Cannot access 'y' before initialization")
-end)
-
-it("let {a: {b = c}, c = 1} = {a: {}} errors (nested refs later)", function()
-  assert_transpile_error(
-    "let {a: {b = c}, c = 1} = {a: {}};",
-    "Cannot access 'c' before initialization"
-  )
-end)
-
-it("let {y = x} = {}, x = 1 errors (multi-decl reverse)", function()
-  assert_transpile_error("let {y = x} = {}, x = 1;", "Cannot access 'x' before initialization")
-end)
-
--- ============================================================================
--- #372: Block-level use-before-declaration TDZ
--- ============================================================================
-
-it("console.log(x); let x = 5; errors (use before decl)", function()
-  assert_transpile_error("console.log(x); let x = 5;", "Cannot access 'x' before initialization")
-end)
-
-it("x; let x = 5; errors (bare ref before decl)", function()
-  assert_transpile_error("x; let x = 5;", "Cannot access 'x' before initialization")
-end)
-
-it("typeof x; let x; errors (typeof does not bypass TDZ)", function()
-  assert_transpile_error("typeof x; let x;", "Cannot access 'x' before initialization")
-end)
-
-it("f(x); let x; errors (arg before decl)", function()
-  assert_transpile_error("f(x); let x;", "Cannot access 'x' before initialization")
-end)
-
-it("if (x) {} let x; errors (condition before decl)", function()
-  assert_transpile_error("if (x) {} let x;", "Cannot access 'x' before initialization")
-end)
-
-it("x = 3; let x; errors (assignment before decl)", function()
-  assert_transpile_error("x = 3; let x;", "Cannot access 'x' before initialization")
-end)
-
-it("console.log(x); const x = 5; errors (const TDZ)", function()
-  assert_transpile_error("console.log(x); const x = 5;", "Cannot access 'x' before initialization")
-end)
-
-it("inner block TDZ: { console.log(x); let x = 2; } errors", function()
-  assert_transpile_error(
-    "{ console.log(x); let x = 2; }",
-    "Cannot access 'x' before initialization"
-  )
-end)
-
-it("let x = 5; console.log(x); is fine (decl before use)", function()
-  local code = transpile_ok("let x = 5; console.log(x);")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("console.log(x); var x = 5; is fine (var, no TDZ)", function()
-  local code = transpile_ok("console.log(x); var x = 5;")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("foo(); function foo() {} is fine (function hoisting)", function()
-  local code = transpile_ok("foo(); function foo() {}")
-  assert(code:find("foo", 1, true), "expected foo in output")
-end)
-
-it("inner shadows outer: { let x = 2; console.log(x); } let x = 1; OK", function()
-  local code = transpile_ok("{ let x = 2; console.log(x); } let x = 1;")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("let x = 1; { let x = 2; console.log(x); } OK (inner shadows)", function()
-  local code = transpile_ok("let x = 1; { let x = 2; console.log(x); }")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("function boundary: function foo() { console.log(x); } let x = 1; OK", function()
-  local code = transpile_ok("function foo() { console.log(x); } let x = 1;")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
-it("let x = 1; { console.log(x); } OK (inner refs outer, no inner let)", function()
-  local code = transpile_ok("let x = 1; { console.log(x); }")
-  assert(code:find("x", 1, true), "expected x in output")
-end)
-
--- ============================================================================
--- #708: Default parameter self/forward-reference TDZ
--- ============================================================================
-
-it("function(a = a) self-reference errors", function()
-  assert_transpile_error("function f(a = a) {}", "Cannot access 'a' before initialization")
-end)
-
-it("function expression(a = a) self-reference errors", function()
-  assert_transpile_error("var f = function(a = a) {};", "Cannot access 'a' before initialization")
-end)
-
-it("arrow(a = a) self-reference errors", function()
-  assert_transpile_error("var f = (a = a) => a;", "Cannot access 'a' before initialization")
-end)
-
-it("function(a = b, b = 2) forward-reference errors", function()
-  assert_transpile_error("function f(a = b, b = 2) {}", "Cannot access 'b' before initialization")
-end)
-
-it("function(a = b, b) forward-reference errors", function()
-  assert_transpile_error("function f(a = b, b) {}", "Cannot access 'b' before initialization")
-end)
-
-it("function(a = c, b, c) forward-reference errors", function()
-  assert_transpile_error("function f(a = c, b, c) {}", "Cannot access 'c' before initialization")
-end)
-
-it("function(a = a + 1) self-reference in expression errors", function()
-  assert_transpile_error("function f(a = a + 1) {}", "Cannot access 'a' before initialization")
-end)
-
-it("function(a, b = a) backward-reference is fine", function()
-  transpile_ok("function f(a, b = a) {}")
-end)
-
-it("function(a = 1, b = a) sequential forward-reference is fine", function()
-  transpile_ok("function f(a = 1, b = a) {}")
-end)
-
-it("function(a = 1, b = 2) independent defaults are fine", function()
-  transpile_ok("function f(a = 1, b = 2) {}")
-end)
-
-it("function(a = a) in function body self-reference errors", function()
-  assert_transpile_error(
-    "function outer() { function inner(a = a) {} }",
-    "Cannot access 'a' before initialization"
-  )
-end)
-
-it("function(a = x) referencing outer var is fine", function()
-  transpile_ok("var x = 1; function f(a = x) {}")
-end)
-
-it("arrow function expression in default refs later param errors", function()
-  assert_transpile_error("var f = (a = b, b = 2) => a;", "Cannot access 'b' before initialization")
+  it("arrow function expression in default refs later param errors", function()
+    assert_transpile_error(
+      "var f = (a = b, b = 2) => a;",
+      "Cannot access 'b' before initialization"
+    )
+  end)
 end)

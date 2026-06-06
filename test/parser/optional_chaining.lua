@@ -3,202 +3,198 @@ local A = require("test.helpers.ast")
 local assert_parse_ok, assert_parse_fail = P.assert_parse_ok, P.assert_parse_fail
 local assert_tok = P.assert_tok
 
--- ============================================================================
--- TOKENIZER TESTS
--- ============================================================================
+describe("TOKENIZER TESTS", function()
+  it("tokenize ?. as OPTIONAL_CHAIN", function()
+    assert_tok("a?.b", 2, "?.")
+  end)
 
-it("tokenize ?. as OPTIONAL_CHAIN", function()
-  assert_tok("a?.b", 2, "?.")
+  it("tokenize a?.b produces correct token sequence", function()
+    assert_tok("a?.b", 1, "Identifier", "a")
+    assert_tok("a?.b", 2, "?.")
+    assert_tok("a?.b", 3, "Identifier", "b")
+  end)
+
+  it("tokenize ?? still produces NULLISH (not broken by ?.)", function()
+    assert_tok("a ?? b", 2, "??")
+  end)
+
+  it("tokenize ? alone still produces QUESTION", function()
+    assert_tok("a ? b : c", 2, "?")
+  end)
+
+  it("tokenize ?.5 produces QUESTION + DOT + NUMBER (disambiguation)", function()
+    assert_tok("?.5", 1, "?")
+    assert_tok("?.5", 2, ".")
+    assert_tok("?.5", 3, "Number", 5)
+  end)
+
+  it("tokenize a?.[0] produces correct sequence", function()
+    assert_tok("a?.[0]", 1, "Identifier", "a")
+    assert_tok("a?.[0]", 2, "?.")
+    assert_tok("a?.[0]", 3, "[")
+    assert_tok("a?.[0]", 4, "Number", 0)
+    assert_tok("a?.[0]", 5, "]")
+  end)
+
+  it("tokenize a?.() produces correct sequence", function()
+    assert_tok("a?.()", 1, "Identifier", "a")
+    assert_tok("a?.()", 2, "?.")
+    assert_tok("a?.()", 3, "(")
+    assert_tok("a?.()", 4, ")")
+  end)
 end)
 
-it("tokenize a?.b produces correct token sequence", function()
-  assert_tok("a?.b", 1, "Identifier", "a")
-  assert_tok("a?.b", 2, "?.")
-  assert_tok("a?.b", 3, "Identifier", "b")
-end)
+describe("PARSER TESTS", function()
+  it("parse a?.b as ChainExpression", function()
+    assert_parse_ok("a?.b;", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+        },
+      }),
+    })
+  end)
 
-it("tokenize ?? still produces NULLISH (not broken by ?.)", function()
-  assert_tok("a ?? b", 2, "??")
-end)
+  it("parse a?.[0] as ChainExpression with computed member", function()
+    assert_parse_ok("a?.[0];", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.num(0), computed = true },
+        },
+      }),
+    })
+  end)
 
-it("tokenize ? alone still produces QUESTION", function()
-  assert_tok("a ? b : c", 2, "?")
-end)
+  it("parse a?.() as ChainExpression with optional call", function()
+    assert_parse_ok("a?.();", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-call", arguments = {} },
+        },
+      }),
+    })
+  end)
 
-it("tokenize ?.5 produces QUESTION + DOT + NUMBER (disambiguation)", function()
-  assert_tok("?.5", 1, "?")
-  assert_tok("?.5", 2, ".")
-  assert_tok("?.5", 3, "Number", 5)
-end)
+  it("parse a?.b?.c as chained optional members", function()
+    assert_parse_ok("a?.b?.c;", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+          { kind = "optional-member", property = A.id("c"), computed = false },
+        },
+      }),
+    })
+  end)
 
-it("tokenize a?.[0] produces correct sequence", function()
-  assert_tok("a?.[0]", 1, "Identifier", "a")
-  assert_tok("a?.[0]", 2, "?.")
-  assert_tok("a?.[0]", 3, "[")
-  assert_tok("a?.[0]", 4, "Number", 0)
-  assert_tok("a?.[0]", 5, "]")
-end)
+  it("parse a?.b.c as optional then non-optional chain", function()
+    assert_parse_ok("a?.b.c;", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+          { kind = "member", property = A.id("c"), computed = false },
+        },
+      }),
+    })
+  end)
 
-it("tokenize a?.() produces correct sequence", function()
-  assert_tok("a?.()", 1, "Identifier", "a")
-  assert_tok("a?.()", 2, "?.")
-  assert_tok("a?.()", 3, "(")
-  assert_tok("a?.()", 4, ")")
-end)
+  it("parse a?.b() as optional member then call", function()
+    assert_parse_ok("a?.b();", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+          { kind = "call", arguments = {} },
+        },
+      }),
+    })
+  end)
 
--- ============================================================================
--- PARSER TESTS
--- ============================================================================
+  it("parse a?.b.c() as chain with trailing member call", function()
+    assert_parse_ok("a?.b.c();", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+          { kind = "member", property = A.id("c"), computed = false },
+          { kind = "call", arguments = {} },
+        },
+      }),
+    })
+  end)
 
-it("parse a?.b as ChainExpression", function()
-  assert_parse_ok("a?.b;", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-      },
-    }),
-  })
-end)
+  it("parse a?.b?.c.d() as complex mixed chain", function()
+    assert_parse_ok("a?.b?.c.d();", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+          { kind = "optional-member", property = A.id("c"), computed = false },
+          { kind = "member", property = A.id("d"), computed = false },
+          { kind = "call", arguments = {} },
+        },
+      }),
+    })
+  end)
 
-it("parse a?.[0] as ChainExpression with computed member", function()
-  assert_parse_ok("a?.[0];", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.num(0), computed = true },
-      },
-    }),
-  })
-end)
+  it("parse null?.x as ChainExpression with null base", function()
+    assert_parse_ok("null?.x;", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.null(),
+        chain = {
+          { kind = "optional-member", property = A.id("x"), computed = false },
+        },
+      }),
+    })
+  end)
 
-it("parse a?.() as ChainExpression with optional call", function()
-  assert_parse_ok("a?.();", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-call", arguments = {} },
-      },
-    }),
-  })
-end)
+  it("parse a?.b + c stops chain before +", function()
+    assert_parse_ok("a?.b + c;", {
+      A.expr_stmt(A.bin("+", {
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+        },
+      }, A.id("c"))),
+    })
+  end)
 
-it("parse a?.b?.c as chained optional members", function()
-  assert_parse_ok("a?.b?.c;", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-        { kind = "optional-member", property = A.id("c"), computed = false },
-      },
-    }),
-  })
-end)
+  it("parse a?.b(arg) as optional member with call args", function()
+    assert_parse_ok("a?.b(arg);", {
+      A.expr_stmt({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+          { kind = "call", arguments = { A.id("arg") } },
+        },
+      }),
+    })
+  end)
 
-it("parse a?.b.c as optional then non-optional chain", function()
-  assert_parse_ok("a?.b.c;", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-        { kind = "member", property = A.id("c"), computed = false },
-      },
-    }),
-  })
-end)
-
-it("parse a?.b() as optional member then call", function()
-  assert_parse_ok("a?.b();", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-        { kind = "call", arguments = {} },
-      },
-    }),
-  })
-end)
-
-it("parse a?.b.c() as chain with trailing member call", function()
-  assert_parse_ok("a?.b.c();", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-        { kind = "member", property = A.id("c"), computed = false },
-        { kind = "call", arguments = {} },
-      },
-    }),
-  })
-end)
-
-it("parse a?.b?.c.d() as complex mixed chain", function()
-  assert_parse_ok("a?.b?.c.d();", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-        { kind = "optional-member", property = A.id("c"), computed = false },
-        { kind = "member", property = A.id("d"), computed = false },
-        { kind = "call", arguments = {} },
-      },
-    }),
-  })
-end)
-
-it("parse null?.x as ChainExpression with null base", function()
-  assert_parse_ok("null?.x;", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.null(),
-      chain = {
-        { kind = "optional-member", property = A.id("x"), computed = false },
-      },
-    }),
-  })
-end)
-
-it("parse a?.b + c stops chain before +", function()
-  assert_parse_ok("a?.b + c;", {
-    A.expr_stmt(A.bin("+", {
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-      },
-    }, A.id("c"))),
-  })
-end)
-
-it("parse a?.b(arg) as optional member with call args", function()
-  assert_parse_ok("a?.b(arg);", {
-    A.expr_stmt({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-        { kind = "call", arguments = { A.id("arg") } },
-      },
-    }),
-  })
-end)
-
-it("parse (a?.b).c as ChainExpression inside MemberExpression", function()
-  assert_parse_ok("(a?.b).c;", {
-    A.expr_stmt(A.member({
-      type = "ChainExpression",
-      expression = A.id("a"),
-      chain = {
-        { kind = "optional-member", property = A.id("b"), computed = false },
-      },
-    }, A.id("c"))),
-  })
+  it("parse (a?.b).c as ChainExpression inside MemberExpression", function()
+    assert_parse_ok("(a?.b).c;", {
+      A.expr_stmt(A.member({
+        type = "ChainExpression",
+        expression = A.id("a"),
+        chain = {
+          { kind = "optional-member", property = A.id("b"), computed = false },
+        },
+      }, A.id("c"))),
+    })
+  end)
 end)
