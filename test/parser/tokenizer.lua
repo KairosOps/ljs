@@ -193,7 +193,7 @@ describe("TOKENIZER TESTS", function()
 
   it("line continuation does not affect line tracking", function()
     local tokens, err = parser.tokenize('"\\\nx" + y')
-    assert(tokens ~= nil, "expected tokenization to succeed: " .. tostring(err))
+    assert.is_not_nil(tokens)
     assert.are.equal("String", tokens[1].type, "first token type")
     assert.are.equal("x", tokens[1].value, "first token value")
     assert.are.equal(1, tokens[1].line, "string token line")

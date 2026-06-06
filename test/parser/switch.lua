@@ -676,7 +676,7 @@ describe("Switch tests", function()
     }
     local ast, err = parser.parse_tokens(tokens)
     assert(ast == nil, "expected parse failure for bare break")
-    assert(err ~= nil, "expected error for bare break")
+    assert.is_not_nil(err)
   end)
 
   it("parse_tokens: continue statement at top level fails", function()
@@ -687,6 +687,6 @@ describe("Switch tests", function()
     }
     local ast, err = parser.parse_tokens(tokens)
     assert(ast == nil, "expected parse failure for bare continue")
-    assert(err ~= nil, "expected error for bare continue")
+    assert.is_not_nil(err)
   end)
 end)

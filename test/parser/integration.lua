@@ -21,7 +21,7 @@ end)
 
 it("parse: == produces BinaryExpression with operator ==", function()
   local ast, err = parser.parse("1 == 2")
-  assert(ast ~= nil, "expected successful parse: " .. tostring(err))
+  assert.is_not_nil(ast)
   assert.are.equal("==", ast.body[1].expression.operator)
   assert.are.equal(1, ast.body[1].expression.left.value)
   assert.are.equal(2, ast.body[1].expression.right.value)
@@ -299,7 +299,7 @@ describe("PARSER ISOLATION TESTS (via parse_tokens)", function()
     }
     local ast, err = parser.parse_tokens(tokens)
     assert.are.equal(nil, ast, "expected nil ast")
-    assert(err ~= nil, "expected error message")
+    assert.is_not_nil(err)
   end)
 
   it("parse_tokens: empty program", function()
@@ -403,12 +403,12 @@ describe(
       for _, src in ipairs(cases) do
         local ast, err = parser.parse(src)
         assert(ast == nil, "expected nil ast for: " .. src)
-        assert(err ~= nil, "expected error for: " .. src)
+        assert.is_not_nil(err)
         assert(
           parser.is_parse_error(err),
           "expected ParseError, got: " .. tostring(err) .. " for: " .. src
         )
-        assert(err.message ~= nil, "ParseError missing message for: " .. src)
+        assert.is_not_nil(err.message)
       end
     end)
 

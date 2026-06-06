@@ -148,7 +148,7 @@ describe("Labelled Statements tests", function()
     console.log(result.length + ":" + all.length);
   ]])
     local result_len = tonumber(output:match("(%d+):"))
-    assert(result_len ~= nil, "expected number output")
+    assert.is_not_nil(result_len)
     assert(result_len < 3, "should break before visiting all keys")
   end)
 

@@ -112,7 +112,7 @@ describe(
       for _, src in ipairs(cases) do
         local code, err = transpile.transpile_source(src)
         assert(code == nil, "expected nil for: " .. src)
-        assert(err ~= nil, "expected error message for: " .. src)
+        assert.is_not_nil(err)
       end
     end)
 

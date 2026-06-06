@@ -185,7 +185,7 @@ describe("PARSER ERRORS: message + position", function()
 
   it("parser: != accepted as loose inequality", function()
     local ast, err = parser.parse("x != y")
-    assert(ast ~= nil, "expected successful parse for !=")
+    assert.is_not_nil(ast)
     assert.are.equal("!=", ast.body[1].expression.operator)
   end)
 
@@ -288,7 +288,7 @@ describe("PROPERTY: valid input never returns errors", function()
     }
     for _, src in ipairs(valid) do
       local ast, err = parser.parse(src)
-      assert(ast ~= nil, "expected non-nil ast for: " .. src)
+      assert.is_not_nil(ast)
       assert(err == nil, "expected nil error for: " .. src)
     end
   end)
@@ -302,7 +302,7 @@ describe("PROPERTY: valid input never returns errors", function()
     }
     for _, src in ipairs(valid) do
       local tokens, err = parser.tokenize(src)
-      assert(tokens ~= nil, "expected non-nil tokens for: " .. src)
+      assert.is_not_nil(tokens)
       assert(err == nil, "expected nil error for: " .. src)
     end
   end)
@@ -416,7 +416,7 @@ describe(
       local fn = ast.body[1]
       local ret = fn.body.body[1]
       assert.are.equal("ReturnStatement", ret.type)
-      assert(ret.argument ~= nil, "return 1 should have argument")
+      assert.is_not_nil(ret.argument)
       assert.are.equal("NumberLiteral", ret.argument.type)
       assert.are.equal(1, ret.argument.value)
       ---@diagnostic enable: need-check-nil
@@ -444,7 +444,7 @@ describe(
 
     it("throw same line still works normally", function()
       local ast = parser.parse("try { throw new Error(); } catch (e) {}")
-      assert(ast ~= nil, "throw on same line should parse")
+      assert.is_not_nil(ast)
     end)
 
     it("return at end of function with newline before rbrace", function()
@@ -489,7 +489,7 @@ describe(
       local function assert_all_nodes_typed(src)
         local ast = parser.parse(src)
         assert(ast, "expected parse for: " .. src)
-        assert(ast.type ~= nil, "Program root missing type for: " .. src)
+        assert.is_not_nil(ast.type)
         for i, stmt in ipairs(ast.body) do
           check_types(stmt, "body[" .. i .. "]")
         end
@@ -587,17 +587,17 @@ describe(
 
     it("expression statement with newline between tokens is valid ASI", function()
       local ast = parser.parse("{1\n2} 3")
-      assert(ast ~= nil, "{1\\n2} 3 should parse via ASI")
+      assert.is_not_nil(ast)
     end)
 
     it("expression statement before closing brace is valid ASI", function()
       local ast = parser.parse("{1}")
-      assert(ast ~= nil, "{1} should parse via ASI (rule 1: offending token is })")
+      assert.is_not_nil(ast)
     end)
 
     it("expression statement at EOF is valid ASI", function()
       local ast = parser.parse("1")
-      assert(ast ~= nil, "1 should parse via ASI (rule 2: end of input)")
+      assert.is_not_nil(ast)
     end)
   end
 )

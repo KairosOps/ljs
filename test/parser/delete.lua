@@ -336,7 +336,7 @@ end)
 
 it("delete is not banned (unlike typeof/this)", function()
   local ast, err = parser.parse("delete x;")
-  assert(ast ~= nil, "delete should parse successfully, got error: " .. tostring(err))
+  assert.is_not_nil(ast)
 end)
 
 -- delete in compound expression contexts
