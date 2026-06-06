@@ -417,3 +417,18 @@ test("fully escaped 'in' with \\u{...} syntax as property name", function()
     A.let("o", A.obj({ A.prop(A.id("in"), A.num(42)) })),
   })
 end)
+
+test("object shorthand with escaped \\u0069f is SyntaxError (#757)", function()
+  assert_parse_fail("x = {\\u0069f};", "escaped")
+end)
+
+test("object shorthand with escaped \\u0064ebugger is SyntaxError (#757)", function()
+  assert_parse_fail("x = {\\u0064ebugger};", "escaped")
+end)
+
+test("object shorthand with escaped non-keyword \\u0066oo is ok (#757)", function()
+  assert_parse_ok("let foo = 1; let o = {\\u0066oo};", {
+    A.let("foo", A.num(1)),
+    A.let("o", A.obj({ A.prop(A.id("foo"), A.id("foo"), true) })),
+  })
+end)
