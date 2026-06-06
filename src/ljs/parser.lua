@@ -714,6 +714,14 @@ function P.for_statement(ctx, stream)
   end
 
   if stream.is(TOKEN.LET) or stream.is(TOKEN.VAR) or stream.is(TOKEN.CONST) then
+    if stream.is(TOKEN.LET) and stream.peek_n(2).type == TOKEN.OF then
+      local let_tok = stream.peek()
+      parse_error(
+        "for-of loop: 'let' is not a valid left-hand side",
+        let_tok.line,
+        let_tok.col
+      )
+    end
     local decl = P.variable_declaration(ctx, stream, true, true)
 
     if stream.is(TOKEN.OF) then

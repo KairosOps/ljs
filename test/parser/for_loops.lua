@@ -513,6 +513,10 @@ test("error: for-in with function expression as LHS (#759)", function()
   assert_parse_fail("for (function f() {} in {}) {}", "Invalid left-hand side")
 end)
 
+test("error: for-of with let as LHS (#758)", function()
+  assert_parse_fail("for (let of [1]) {}", "for-of")
+end)
+
 test("error: C-style for with uninitialized array destructuring (#451)", function()
   assert_parse_fail("for (let [a, b]; ; ) {}", "Missing initializer in destructuring declaration")
 end)
