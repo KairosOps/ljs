@@ -2,6 +2,21 @@ local H = require("test.helpers.transpile")
 local transpile_ok, expr_code, run_lua_source, emit_ok =
   H.transpile_ok, H.expr_code, H.run_lua_source, H.emit_ok
 
+local transpile_mod = require("ljs.transpile")
+local parser_mod = require("ljs.parser")
+
+local function expr_code_ref(src)
+  local ast = parser_mod.parse(src)
+  if not ast then
+    error("parse failed")
+  end
+  local code = transpile_mod.emit(ast, { runtime_ref_check = true })
+  if not code then
+    error("emit failed")
+  end
+  return code:gsub("\n$", ""):match("([^\n]*)$")
+end
+
 describe("Statement context (gen_stmt — side-effect-free, emits nothing)", function()
   it("typeof x (statement — helper emitted, no body expr)", function()
     local code = transpile_ok("typeof x;")
@@ -387,5 +402,30 @@ if (typeof x === "number") {
     if not fn then
       error("load failed: " .. tostring(err) .. "\ncode:\n" .. code)
     end
+  end)
+end)
+
+describe("runtime_ref_check — no_ref_check only for bare identifiers", function()
+  it("typeof x (bare ident) — no _ljs_ref even with runtime_ref_check", function()
+    local code = expr_code_ref("let r = typeof x")
+    assert.are.equal("local r = _ljs_typeof(x)", code)
+  end)
+
+  it("typeof x.y — base gets _ljs_ref when undeclared", function()
+    local code = expr_code_ref("let r = typeof x.y")
+    assert.are.equal('local r = _ljs_typeof(_ljs_to_object(_ljs_ref("x", x)).y)', code)
+  end)
+
+  it("typeof x[k] — base gets _ljs_ref when undeclared", function()
+    local code = expr_code_ref("let r = typeof x[k]")
+    assert.are.equal(
+      'local r = _ljs_typeof(_ljs_to_object(_ljs_ref("x", x))[_ljs_index(_ljs_ref("k", k))])',
+      code
+    )
+  end)
+
+  it("typeof f() — callee gets _ljs_ref when undeclared", function()
+    local code = expr_code_ref("let r = typeof f()")
+    assert.are.equal('local r = _ljs_typeof(_ljs_call(_ljs_ref("f", f)))', code)
   end)
 end)
