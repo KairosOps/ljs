@@ -21,6 +21,11 @@ dependencies = {
   "lua >= 5.2",
 }
 
+test_dependencies = {
+  "busted >= 2.0",
+  "luassert",
+}
+
 build = {
   type = "builtin",
   modules = {
