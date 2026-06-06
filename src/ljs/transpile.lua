@@ -2473,7 +2473,9 @@ end
 
 gen.TypeofExpression = function(node, indent, ctx)
   local saved = ctx.no_ref_check
-  ctx.no_ref_check = true
+  if node.argument.type == ast.TYPE_IDENTIFIER then
+    ctx.no_ref_check = true
+  end
   local arg = emit(node.argument, indent, ctx)
   ctx.no_ref_check = saved
   return cg.call("_ljs_typeof", { arg })
