@@ -440,3 +440,41 @@ end)
 test("duplicate __proto__ data property is SyntaxError (#761)", function()
   assert_parse_fail("({ __proto__: null, __proto__: null })", "__proto__")
 end)
+
+test("duplicate __proto__ with string key is SyntaxError (#761)", function()
+  assert_parse_fail('({ __proto__: null, "__proto__": null })', "__proto__")
+end)
+
+test("single __proto__ data property is OK (#761)", function()
+  assert_parse_ok("let o = { __proto__: null };", {
+    A.let("o", A.obj({ A.prop(A.id("__proto__"), A.null()) })),
+  })
+end)
+
+test("__proto__ data + method is OK (#761)", function()
+  assert_parse_ok("let o = { __proto__: null, __proto__() {} };", {
+    A.let("o", A.obj({
+      A.prop(A.id("__proto__"), A.null()),
+      A.prop(A.id("__proto__"), A.method_expr("__proto__", {}, A.block({}))),
+    })),
+  })
+end)
+
+test("__proto__ methods only, no data props, is OK (#761)", function()
+  assert_parse_ok("let o = { __proto__() {}, __proto__() {} };", {
+    A.let("o", A.obj({
+      A.prop(A.id("__proto__"), A.method_expr("__proto__", {}, A.block({}))),
+      A.prop(A.id("__proto__"), A.method_expr("__proto__", {}, A.block({}))),
+    })),
+  })
+end)
+
+test("__proto__ data + shorthand is OK (#761)", function()
+  assert_parse_ok("var __proto__ = 1; let o = { __proto__: null, __proto__ };", {
+    A.var_decl("var", { A.declarator(A.id("__proto__"), A.num(1)) }),
+    A.let("o", A.obj({
+      A.prop(A.id("__proto__"), A.null()),
+      A.prop(A.id("__proto__"), A.id("__proto__"), true),
+    })),
+  })
+end)
