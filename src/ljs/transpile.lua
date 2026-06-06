@@ -2446,11 +2446,11 @@ gen.DeleteExpression = function(node, indent, ctx)
       end
       if i == n and actual_kind == "member" then
         local obj = cg.call("_ljs_to_object", { "_t" })
-        stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_delete", { obj, member_key(elem, indent, ctx) }))
+        stmts[#stmts + 1] =
+          cg.return_inline(cg.call("_ljs_delete", { obj, member_key(elem, indent, ctx) }))
       elseif actual_kind == "member" then
         local obj = cg.call("_ljs_to_object", { "_t" })
-        local access = not elem.computed
-          and cg.member_dot(obj, elem.property.name)
+        local access = not elem.computed and cg.member_dot(obj, elem.property.name)
           or cg.member_index(obj, member_key(elem, indent, ctx))
         stmts[#stmts + 1] = cg.local_inline("_t", access)
       end
@@ -2929,9 +2929,18 @@ gen_stmt.DeleteExpression = function(node, indent, ctx)
   return ""
 end
 
--- typeof as a statement has no side effects; emit nothing.
 gen_stmt.TypeofExpression = function(node, indent, ctx)
-  return ""
+  if node.argument.type == ast.TYPE_IDENTIFIER then
+    return ""
+  end
+  local expr = emit(node.argument, indent, ctx)
+  if expr == "" then
+    return ""
+  end
+  if expr_produces_valid_stmt(node.argument) then
+    return cg.expr_stmt(expr, indent)
+  end
+  return cg.discard_stmt(expr, indent)
 end
 
 gen_stmt.VoidExpression = function(node, indent, ctx)
@@ -3003,10 +3012,10 @@ function M.preamble()
     helpers_str = helpers_str .. read_runtime("helpers/" .. group)
   end
   _preamble_cache = read_runtime("proto")
-    .. "local _ljs_arrow_this = nil\n"
     .. "local _ljs_undefined = {}\n"
     .. "local _ljs_null = {}\n"
     .. "local _ljs_global = {}\n"
+    .. "local _ljs_arrow_this = _ljs_global\n"
     .. "local TypeError, RangeError\n"
     .. "setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })\n\n"
     .. read_runtime("number_tostring")

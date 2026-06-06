@@ -23,6 +23,16 @@ test("typeof null (statement — helper emitted, no body expr)", function()
   assert(code:find("local function _ljs_typeof"), "expected _ljs_typeof helper")
 end)
 
+test("typeof obj.prop (statement — emits operand for side effects)", function()
+  local code = emit_ok("typeof obj.prop;")
+  assert(code:find("_ljs_to_object"), "expected _ljs_to_object call for member access")
+end)
+
+test("typeof f() (statement — emits operand for side effects)", function()
+  local code = emit_ok("typeof f();")
+  assert(code:find("_ljs_call"), "expected _ljs_call for function call")
+end)
+
 -- ============================================================================
 -- Expression context — typeof as value
 -- ============================================================================

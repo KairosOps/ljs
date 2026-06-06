@@ -141,6 +141,13 @@ test("typeof this in method returns object", function()
   assert_eq(output:gsub("%s+", ""), "object")
 end)
 
+test("typeof this at global scope returns object", function()
+  local output = run_js([[
+    console.log(typeof this);
+  ]])
+  assert_eq(output:gsub("%s+", ""), "object")
+end)
+
 test("this in nested object method binds to inner object", function()
   local output = run_js([[
     let obj = {
