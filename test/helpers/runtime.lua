@@ -1,5 +1,6 @@
 local transpile = require("ljs.transpile")
 local parser = require("ljs.parser")
+local assert = require("luassert")
 
 local function transpile_js(js)
   local ast, err = parser.parse(js)

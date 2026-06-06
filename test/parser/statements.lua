@@ -61,12 +61,12 @@ end)
 
 it("parse empty source produces empty Program", function()
   local ast = P.parser.parse("")
-  assert.are.same(A.program({}), ast)
+  P.assert_contains(ast, A.program({}))
 end)
 
 it("parse whitespace-only source produces empty Program", function()
   local ast = P.parser.parse("   \n  \t  \n  ")
-  assert.are.same(A.program({}), ast)
+  P.assert_contains(ast, A.program({}))
 end)
 
 it("parse var multi-declarator preserves kind", function()

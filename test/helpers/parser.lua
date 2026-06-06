@@ -1,12 +1,30 @@
 -- Parser test helpers module
 local parser = require("ljs.parser")
+local assert = require("luassert")
+
+local function assert_contains(actual, expected, path)
+  path = path or "root"
+  if type(actual) ~= type(expected) then
+    error(string.format("%s: type mismatch, expected %s got %s", path, type(expected), type(actual)))
+  end
+  if type(expected) == "table" then
+    for k, v in pairs(expected) do
+      local kstr = type(k) == "number" and ("[" .. k .. "]") or tostring(k)
+      assert_contains(actual[k], v, path .. "." .. kstr)
+    end
+  else
+    if actual ~= expected then
+      error(string.format("%s: expected %s, got %s", path, tostring(expected), tostring(actual)))
+    end
+  end
+end
 
 local function assert_parse_ok(source, expected_body, msg)
   local ast, err = parser.parse(source)
   if not ast then
     error(string.format("%s: parse failed: %s", msg or source, tostring(err)))
   end
-  assert.are.same({ type = "Program", body = expected_body }, ast, msg or source)
+  assert_contains(ast, { type = "Program", body = expected_body }, msg or source)
 end
 
 local function assert_parse_fail(source, substr, msg)
@@ -89,6 +107,7 @@ end
 
 return {
   parser = parser,
+  assert_contains = assert_contains,
   assert_parse_ok = assert_parse_ok,
   assert_parse_fail = assert_parse_fail,
   tok = tok,

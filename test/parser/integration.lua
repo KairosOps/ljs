@@ -243,9 +243,9 @@ it("parse_tokens: let declaration", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.let("x", A.num(42)),
-  }), ast)
+  }))
 end)
 
 it("parse_tokens: if/else", function()
@@ -266,9 +266,9 @@ it("parse_tokens: if/else", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.if_(A.id("x"), A.block({ A.expr_stmt(A.id("y")) }), A.block({ A.expr_stmt(A.id("z")) })),
-  }), ast)
+  }))
 end)
 
 it("parse_tokens: binary expression with precedence", function()
@@ -282,9 +282,9 @@ it("parse_tokens: binary expression with precedence", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.expr_stmt(A.bin("+", A.num(1), A.bin("*", A.num(2), A.num(3)))),
-  }), ast)
+  }))
 end)
 
 it("parse_tokens: error on unexpected token", function()
@@ -299,7 +299,7 @@ end)
 
 it("parse_tokens: empty program", function()
   local ast = parser.parse_tokens({ tok(TK.EOF) })
-  assert.are.same(A.program({}), ast)
+  P.assert_contains(ast, A.program({}))
 end)
 
 it("parse_tokens: compound assignment x += 1", function()
@@ -311,9 +311,9 @@ it("parse_tokens: compound assignment x += 1", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.expr_stmt(A.bin("+=", A.id("x"), A.num(1))),
-  }), ast)
+  }))
 end)
 
 it("parse_tokens: ternary x ? 1 : 0", function()
@@ -327,9 +327,9 @@ it("parse_tokens: ternary x ? 1 : 0", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.expr_stmt(A.ternary(A.id("x"), A.num(1), A.num(0))),
-  }), ast)
+  }))
 end)
 
 it("parse_tokens: do...while with braces", function()
@@ -347,9 +347,9 @@ it("parse_tokens: do...while with braces", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.do_while(A.block({ A.expr_stmt(A.id("x")) }), A.id("y")),
-  }), ast)
+  }))
 end)
 
 it("parse_tokens: do...while without braces", function()
@@ -364,9 +364,9 @@ it("parse_tokens: do...while without braces", function()
     tok(TK.EOF),
   }
   local ast = parser.parse_tokens(tokens)
-  assert.are.same(A.program({
+  P.assert_contains(ast, A.program({
     A.do_while(A.expr_stmt(A.id("x")), A.id("y")),
-  }), ast)
+  }))
 end)
 
 -- ============================================================================

@@ -1,6 +1,7 @@
 -- Transpile test helpers module
 local transpile = require("ljs.transpile")
 local parser = require("ljs.parser")
+local assert = require("luassert")
 
 -- Unit test helpers
 
