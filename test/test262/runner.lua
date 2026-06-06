@@ -530,5 +530,10 @@ end
 M.SUITES = SUITES
 M.UNSUPPORTED_FEATURES = UNSUPPORTED_FEATURES
 M.UNSUPPORTED_INCLUDES = UNSUPPORTED_INCLUDES
+M.discover_tests = discover_tests
+M.should_skip = should_skip
+M.build_test_js = build_test_js
+M.run_single_test = run_single_test
+M.read_file = read_file
 
 return M
