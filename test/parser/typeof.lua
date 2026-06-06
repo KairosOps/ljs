@@ -429,18 +429,12 @@ test("parse typeof named function expression", function()
   })
 end)
 
--- typeof in for-of expression left
-test("parse for-of with typeof expression left (syntactically accepted)", function()
-  assert_parse_ok("for (typeof x of arr) {}", {
-    A.for_of(A.typeof_(A.id("x")), A.id("arr"), A.block({})),
-  })
+test("error: for-of with typeof expression left (#758)", function()
+  assert_parse_fail("for (typeof x of arr) {}", "Invalid left-hand side")
 end)
 
--- typeof in for-in expression left
-test("parse for-in with typeof expression left (syntactically accepted)", function()
-  assert_parse_ok("for (typeof x in obj) {}", {
-    A.for_in(A.typeof_(A.id("x")), A.id("obj"), A.block({})),
-  })
+test("error: for-in with typeof expression left (#759)", function()
+  assert_parse_fail("for (typeof x in obj) {}", "Invalid left-hand side")
 end)
 
 -- common JS pattern: typeof x !== "undefined"

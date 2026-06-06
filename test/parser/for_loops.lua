@@ -457,6 +457,86 @@ test("error: for with only one semicolon", function()
   assert_parse_fail("for (; ) { }", nil)
 end)
 
+test("error: for-of with multiple declarators (#758)", function()
+  assert_parse_fail("for (var x, y of [1]) {}", "single variable")
+end)
+
+test("error: for-of with let multiple declarators (#758)", function()
+  assert_parse_fail("for (let x, y of [1]) {}", "single variable")
+end)
+
+test("error: for-of with initializer (#758)", function()
+  assert_parse_fail("for (let x = 1 of [1]) {}", "initializer")
+end)
+
+test("error: for-of with const and initializer (#758)", function()
+  assert_parse_fail("for (const x = 1 of [1]) {}", "initializer")
+end)
+
+test("error: for-of with var and initializer (#758)", function()
+  assert_parse_fail("for (var x = 1 of [1]) {}", "initializer")
+end)
+
+test("error: for-of with this as LHS (#758 #759)", function()
+  assert_parse_fail("for (this of [1]) {}", "Invalid left-hand side")
+end)
+
+test("error: for-of with number literal as LHS (#758)", function()
+  assert_parse_fail("for (1 of [1]) {}", "Invalid left-hand side")
+end)
+
+test("error: for-of with string literal as LHS (#758)", function()
+  assert_parse_fail("for ('x' of [1]) {}", "Invalid left-hand side")
+end)
+
+test("error: for-of with function expression as LHS (#758)", function()
+  assert_parse_fail("for (function f() {} of [1]) {}", "Invalid left-hand side")
+end)
+
+test("error: for-of with class expression as LHS (#758)", function()
+  assert_parse_fail("for (class {} of [1]) {}", "Invalid left-hand side")
+end)
+
+test("error: for-of with binary expression as LHS (#758)", function()
+  assert_parse_fail("for (a + b of [1]) {}", "Invalid left-hand side")
+end)
+
+test("error: for-in with this as LHS (#759)", function()
+  assert_parse_fail("for (this in {}) {}", "Invalid left-hand side")
+end)
+
+test("error: for-in with number literal as LHS (#759)", function()
+  assert_parse_fail("for (1 in {}) {}", "Invalid left-hand side")
+end)
+
+test("error: for-in with function expression as LHS (#759)", function()
+  assert_parse_fail("for (function f() {} in {}) {}", "Invalid left-hand side")
+end)
+
+test("error: for-of with let as LHS (#758)", function()
+  assert_parse_fail("for (let of [1]) {}", "for-of")
+end)
+
+test("error: for-of let bound name 'let' (#758)", function()
+  assert_parse_fail("for (let let of [1]) {}", "let")
+end)
+
+test("error: for-in let bound name 'let' (#759)", function()
+  assert_parse_fail("for (let let in {}) {}", "let")
+end)
+
+test("error: for-of const duplicate bound names (#758)", function()
+  assert_parse_fail("for (const {a, a} of [1]) {}", "Duplicate")
+end)
+
+test("error: for-in const duplicate bound names (#759)", function()
+  assert_parse_fail("for (const {a, a} in {}) {}", "Duplicate")
+end)
+
+test("error: for-of let duplicate bound names in array pattern (#758)", function()
+  assert_parse_fail("for (let [a, a] of [1]) {}", "Duplicate")
+end)
+
 test("error: C-style for with uninitialized array destructuring (#451)", function()
   assert_parse_fail("for (let [a, b]; ; ) {}", "Missing initializer in destructuring declaration")
 end)

@@ -326,11 +326,8 @@ test("error: delete followed by comma", function()
   assert_parse_fail("delete , x;", nil)
 end)
 
--- for-in with delete expression left is syntactically valid in this parser
-test("parse for-in with delete expression left (syntactically accepted)", function()
-  assert_parse_ok("for (delete x in obj) {}", {
-    A.for_in(A.del(A.id("x")), A.id("obj"), A.block({})),
-  })
+test("error: for-in with delete expression left (#759)", function()
+  assert_parse_fail("for (delete x in obj) {}", "Invalid left-hand side")
 end)
 
 -- delete is not a valid identifier
@@ -451,11 +448,8 @@ test("parse throw delete x is not valid (throw expects expression, delete is exp
   })
 end)
 
--- for-of with delete expression left is syntactically valid in this parser
-test("parse for-of with delete expression left (syntactically accepted)", function()
-  assert_parse_ok("for (delete x of arr) {}", {
-    A.for_of(A.del(A.id("x")), A.id("arr"), A.block({})),
-  })
+test("error: for-of with delete expression left (#758)", function()
+  assert_parse_fail("for (delete x of arr) {}", "Invalid left-hand side")
 end)
 
 -- ============================================================================
