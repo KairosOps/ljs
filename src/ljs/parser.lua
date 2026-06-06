@@ -783,6 +783,16 @@ end
 -- @return (table|nil) ForOfStatement AST node, or nil on error
 -- @return (string|nil) Error message if parsing failed
 function P.for_of_from_left(ctx, stream, left, kw)
+  if #left.declarations ~= 1 then
+    parse_error("for-of loop requires a single variable", stream.peek().line, stream.peek().col)
+  end
+  if left.declarations[1].init ~= nil then
+    parse_error(
+      "for-of loop variable cannot have an initializer",
+      stream.peek().line,
+      stream.peek().col
+    )
+  end
   stream.consume(TOKEN.OF)
   local right = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)

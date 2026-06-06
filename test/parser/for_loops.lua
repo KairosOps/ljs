@@ -457,6 +457,26 @@ test("error: for with only one semicolon", function()
   assert_parse_fail("for (; ) { }", nil)
 end)
 
+test("error: for-of with multiple declarators (#758)", function()
+  assert_parse_fail("for (var x, y of [1]) {}", "single variable")
+end)
+
+test("error: for-of with let multiple declarators (#758)", function()
+  assert_parse_fail("for (let x, y of [1]) {}", "single variable")
+end)
+
+test("error: for-of with initializer (#758)", function()
+  assert_parse_fail("for (let x = 1 of [1]) {}", "initializer")
+end)
+
+test("error: for-of with const and initializer (#758)", function()
+  assert_parse_fail("for (const x = 1 of [1]) {}", "initializer")
+end)
+
+test("error: for-of with var and initializer (#758)", function()
+  assert_parse_fail("for (var x = 1 of [1]) {}", "initializer")
+end)
+
 test("error: C-style for with uninitialized array destructuring (#451)", function()
   assert_parse_fail("for (let [a, b]; ; ) {}", "Missing initializer in destructuring declaration")
 end)
