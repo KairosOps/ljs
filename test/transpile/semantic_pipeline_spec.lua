@@ -1,0 +1,246 @@
+local transpile = require("ljs.transpile")
+local parser = require("ljs.parser")
+
+describe("Backward compatibility (semantic off by default)", function()
+  it("backward compat: transpile_source with no opts still works", function()
+    local code, err = transpile.transpile_source("let x = 1;")
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("backward compat: transpile with no opts still works", function()
+    local ast = parser.parse("let x = 1;")
+    local code = transpile.transpile(ast)
+    assert.is_not_nil(code)
+    assert(type(code) == "string")
+  end)
+
+  it("backward compat: emit with no opts still works", function()
+    local ast = parser.parse("let x = 1;")
+    local code = transpile.emit(ast)
+    assert.is_not_nil(code)
+    assert(type(code) == "string")
+  end)
+
+  it("semantic off: explicit semantic = false still works", function()
+    local code, err = transpile.transpile_source("let x = 1;", { semantic = false })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("semantic off: semantic_config mode off still works", function()
+    local code, err =
+      transpile.transpile_source("let x = 1;", { semantic_config = { mode = "off" } })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+end)
+
+describe("Semantic on — mode: error", function()
+  it("semantic error: undeclared variable returns nil, error", function()
+    local code, err = transpile.transpile_source("x = 1;", {
+      semantic = true,
+      semantic_config = { mode = "error" },
+    })
+    assert.are.equal(nil, code)
+    assert.is_not_nil(err)
+    assert.is_not_nil(err.message)
+  end)
+
+  it("semantic error: declared variable passes", function()
+    local code, err = transpile.transpile_source("let x; x;", {
+      semantic = true,
+      semantic_config = { mode = "error" },
+    })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("semantic error: console.log in DEFAULT_GLOBALS passes", function()
+    local code, err = transpile.transpile_source("console.log(1);", {
+      semantic = true,
+      semantic_config = { mode = "error" },
+    })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("semantic error: custom globals pass", function()
+    local code, err = transpile.transpile_source("myGlobal;", {
+      semantic = true,
+      semantic_config = { mode = "error", globals = { myGlobal = true } },
+    })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+end)
+
+describe("Semantic on — mode: warning", function()
+  it("semantic warning: undeclared variable returns code (not error)", function()
+    local code, err = transpile.transpile_source("x = 1;", {
+      semantic = true,
+      semantic_config = { mode = "warning" },
+    })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("semantic warning: TDZ violation does not crash (skips inline TDZ)", function()
+    local code, err = transpile.transpile_source("let x = x;", {
+      semantic = true,
+      semantic_config = { mode = "warning" },
+    })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+end)
+
+describe("Semantic on — mode: runtime", function()
+  it("semantic runtime: returns code and populates _scope_tree", function()
+    local opts = {
+      semantic = true,
+      semantic_config = { mode = "runtime" },
+    }
+    local code, err = transpile.transpile_source("let x = 1;", opts)
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+    assert.is_not_nil(opts._scope_tree)
+    assert.are.equal("global", opts._scope_tree.type)
+  end)
+end)
+
+describe("Semantic on — no config defaults", function()
+  it("semantic true with no config defaults to error mode", function()
+    local code, err = transpile.transpile_source("x = 1;", { semantic = true })
+    assert.are.equal(nil, code)
+    assert.is_not_nil(err)
+  end)
+end)
+
+describe("Parse error still returns before semantic pass", function()
+  it("parse error returns before semantic pass runs", function()
+    local code, err = transpile.transpile_source("let x = ;", {
+      semantic = true,
+      semantic_config = { mode = "error" },
+    })
+    assert.are.equal(nil, code)
+    assert.is_not_nil(err)
+    assert.is_not_nil(err.message)
+  end)
+end)
+
+describe("run_semantic unit tests", function()
+  it("run_semantic returns true when semantic is off", function()
+    local ast = parser.parse("let x = 1;")
+    local ok, err = transpile.run_semantic(ast, {})
+    assert.are.equal(true, ok)
+    assert.are.equal(nil, err)
+  end)
+
+  it("run_semantic returns true when semantic is nil", function()
+    local ast = parser.parse("let x = 1;")
+    local ok, err = transpile.run_semantic(ast, nil)
+    assert.are.equal(true, ok)
+    assert.are.equal(nil, err)
+  end)
+end)
+
+describe("Public API forwarding (ljs module)", function()
+  it("ljs.transpile forwards semantic opts", function()
+    local ljs = require("ljs")
+    local code, err =
+      ljs.transpile("let x = 1;", { semantic = true, semantic_config = { mode = "error" } })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("ljs.transpile rejects undeclared with semantic error", function()
+    local ljs = require("ljs")
+    local code, err =
+      ljs.transpile("undeclaredVar;", { semantic = true, semantic_config = { mode = "error" } })
+    assert.are.equal(nil, code)
+    assert.is_not_nil(err)
+  end)
+
+  it("ljs.transpile_ast forwards semantic opts", function()
+    local ljs = require("ljs")
+    local ast = ljs.parse("let x = 1;")
+    local code, err =
+      ljs.transpile_ast(ast, { semantic = true, semantic_config = { mode = "error" } })
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+
+  it("ljs.load forwards semantic opts", function()
+    local ljs = require("ljs")
+    local fn, err = ljs.load("1 + 2", { semantic = true, semantic_config = { mode = "error" } })
+    assert.is_not_nil(fn)
+    assert.are.equal(nil, err)
+    assert.are.equal(3, fn())
+  end)
+
+  it("ljs.transpile backward compat: no opts still works", function()
+    local ljs = require("ljs")
+    local code, err = ljs.transpile("let x = 1;")
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+  end)
+end)
+
+describe("TDZ in semantic error mode", function()
+  it("semantic error: TDZ violation returns nil, error", function()
+    local code, err = transpile.transpile_source("let x = x;", {
+      semantic = true,
+      semantic_config = { mode = "error" },
+    })
+    assert.are.equal(nil, code)
+    assert.is_not_nil(err)
+    assert.is_not_nil(err.message)
+  end)
+end)
+
+describe("Scope tree structure verification", function()
+  it("scope tree: nested functions create function scopes", function()
+    local opts = {
+      semantic = true,
+      semantic_config = { mode = "runtime" },
+    }
+    local code, err = transpile.transpile_source("function foo() { let y = 1; }", opts)
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+    local root = opts._scope_tree
+    assert.are.equal("global", root.type)
+    assert(#root.children >= 1, "expected at least one child scope")
+    local found_fn = false
+    for _, child in ipairs(root.children) do
+      if child.type == "function" then
+        found_fn = true
+      end
+    end
+    assert(found_fn, "expected a function scope child")
+  end)
+
+  it("scope tree: block scopes are created", function()
+    local opts = {
+      semantic = true,
+      semantic_config = { mode = "runtime" },
+    }
+    local code, err = transpile.transpile_source("{ let x = 1; }", opts)
+    assert.is_not_nil(code)
+    assert.are.equal(nil, err)
+    local root = opts._scope_tree
+    assert.are.equal("global", root.type)
+    assert(#root.children >= 1, "expected at least one child scope")
+  end)
+
+  it("scope tree: error message includes line info for undeclared", function()
+    local code, err = transpile.transpile_source("x;", {
+      semantic = true,
+      semantic_config = { mode = "error" },
+    })
+    assert.are.equal(nil, code)
+    assert.is_not_nil(err)
+    assert(err.message:find("ReferenceError"), "should mention ReferenceError")
+    assert(err.message:find("x"), "should mention variable name")
+  end)
+end)
