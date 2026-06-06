@@ -683,6 +683,27 @@ coerce_to_pattern = function(node)
   return node
 end
 
+local function validate_lhs_assignment_target(expr, loop_kind, line, col)
+  local t = expr.type
+  if t == ast.TYPE_IDENTIFIER then
+    return
+  end
+  if t == ast.TYPE_MEMBER_EXPRESSION then
+    return
+  end
+  if t == ast.TYPE_ARRAY_PATTERN then
+    return
+  end
+  if t == ast.TYPE_OBJECT_PATTERN then
+    return
+  end
+  parse_error(
+    "Invalid left-hand side in for-" .. loop_kind .. " loop",
+    line,
+    col
+  )
+end
+
 --- Parse for statement: dispatches between for...of, for...in, and C-style for(;;).
 function P.for_statement(ctx, stream)
   local kw = stream.consume(TOKEN.FOR)
@@ -720,6 +741,7 @@ function P.for_statement(ctx, stream)
 
   if stream.is(TOKEN.OF) then
     expr = coerce_to_pattern(expr)
+    validate_lhs_assignment_target(expr, "of", expr_token.line, expr_token.col)
     stream.consume(TOKEN.OF)
     local right = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
@@ -731,6 +753,7 @@ function P.for_statement(ctx, stream)
 
   if stream.is(TOKEN.IN) then
     expr = coerce_to_pattern(expr)
+    validate_lhs_assignment_target(expr, "in", expr_token.line, expr_token.col)
     stream.consume(TOKEN.IN)
     local right = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
