@@ -27,7 +27,7 @@ test("typeof undeclared returns undefined (no throw)", function()
 end)
 
 test("typeof undeclared.prop throws ReferenceError (member access evaluates base)", function()
-  local ok, err = pcall(eval_js, "typeof undeclaredVar.prop")
+  local ok, err = pcall(exec_js, "typeof undeclaredVar.prop;")
   assert(not ok, "expected error")
   assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
 end)

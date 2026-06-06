@@ -2929,9 +2929,13 @@ gen_stmt.DeleteExpression = function(node, indent, ctx)
   return ""
 end
 
--- typeof as a statement has no side effects; emit nothing.
 gen_stmt.TypeofExpression = function(node, indent, ctx)
-  return ""
+  local expr = emit(node.argument, indent, ctx)
+  if expr == "" then return "" end
+  if expr_produces_valid_stmt(node.argument) then
+    return cg.expr_stmt(expr, indent)
+  end
+  return cg.discard_stmt(expr, indent)
 end
 
 gen_stmt.VoidExpression = function(node, indent, ctx)
