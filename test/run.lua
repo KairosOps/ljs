@@ -1,4 +1,3 @@
-local T = require("test.ljs_test")
 local lfs = require("lfs")
 
 if arg and arg[1] == "-v" then

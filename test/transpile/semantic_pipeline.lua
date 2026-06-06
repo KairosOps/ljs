@@ -1,7 +1,5 @@
-local T = require("test.ljs_test")
 local transpile = require("ljs.transpile")
 local parser = require("ljs.parser")
-local test, assert_eq = T.test, T.assert_eq
 
 -- ============================================================================
 -- Backward compatibility (semantic off by default)

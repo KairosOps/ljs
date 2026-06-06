@@ -1,8 +1,6 @@
-local T = require("test.ljs_test")
 local P = require("test.helpers.parser")
 local parser = require("ljs.parser")
 local A = require("test.helpers.ast")
-local test, assert_eq = T.test, T.assert_eq
 local assert_tok, assert_parse_ok, assert_parse_fail =
   P.assert_tok, P.assert_parse_ok, P.assert_parse_fail
 

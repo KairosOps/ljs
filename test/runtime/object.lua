@@ -1,7 +1,5 @@
-local T = require("test.ljs_test")
 local R = require("test.helpers.runtime")
-local test, assert_eq, assert_js = R.test, R.assert_eq, R.assert_js
-local eval_js, exec_js, transpile_js = R.eval_js, R.exec_js, R.transpile_js
+local eval_js, exec_js, transpile_js, assert_js = R.eval_js, R.exec_js, R.transpile_js, R.assert_js
 
 -- ============================================================================
 -- Object.keys

@@ -1,7 +1,5 @@
-local T = require("test.ljs_test")
 local H = require("test.helpers.parser")
 local A = require("test.helpers.ast")
-local test, assert_eq = T.test, T.assert_eq
 local assert_parse_ok = H.assert_parse_ok
 
 it("this as primary expression", function()

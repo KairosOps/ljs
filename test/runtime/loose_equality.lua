@@ -1,7 +1,5 @@
-local T = require("test.ljs_test")
 local R = require("test.helpers.runtime")
 local H = require("test.helpers.transpile")
-local test, assert_eq = R.test, R.assert_eq
 local eval_js, exec_js = R.eval_js, R.exec_js
 local expr_code = H.expr_code
 

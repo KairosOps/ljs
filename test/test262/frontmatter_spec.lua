@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local fm = require("test.test262.frontmatter")
-local test, assert_eq, assert_table_eq = T.test, T.assert_eq, T.assert_table_eq
 
 local function deep_eq(actual, expected)
   assert.are.same(expected, actual)

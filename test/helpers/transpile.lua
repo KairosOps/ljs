@@ -1,9 +1,6 @@
 -- Transpile test helpers module
 local transpile = require("ljs.transpile")
 local parser = require("ljs.parser")
-local T = require("test.ljs_test") -- ljs_test is at root
-
-local test, assert_eq = T.test, T.assert_eq
 
 -- Unit test helpers
 
@@ -122,8 +119,6 @@ end
 return {
   transpile = transpile,
   parser = parser,
-  test = test,
-  assert_eq = assert_eq,
   transpile_ast = transpile_ast,
   transpile_ok = transpile_ok,
   emit_ok = emit_ok,

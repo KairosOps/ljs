@@ -1,8 +1,5 @@
 -- Parser test helpers module
 local parser = require("ljs.parser")
-local T = require("test.ljs_test") -- ljs_test is at root
-
-local test, assert_eq, assert_table_eq = T.test, T.assert_eq, T.assert_table_eq
 
 local function assert_parse_ok(source, expected_body, msg)
   local ast, err = parser.parse(source)
@@ -92,9 +89,6 @@ end
 
 return {
   parser = parser,
-  test = test,
-  assert_eq = assert_eq,
-  assert_table_eq = assert_table_eq,
   assert_parse_ok = assert_parse_ok,
   assert_parse_fail = assert_parse_fail,
   tok = tok,

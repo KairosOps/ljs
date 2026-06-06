@@ -1,8 +1,5 @@
 local transpile = require("ljs.transpile")
 local parser = require("ljs.parser")
-local T = require("test.ljs_test")
-
-local test, assert_eq = T.test, T.assert_eq
 
 local function transpile_js(js)
   local ast, err = parser.parse(js)
@@ -36,8 +33,6 @@ local function assert_js(js_expr, expected, msg)
 end
 
 return {
-  test = test,
-  assert_eq = assert_eq,
   transpile_js = transpile_js,
   exec_js = exec_js,
   eval_js = eval_js,

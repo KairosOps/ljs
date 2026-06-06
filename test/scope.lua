@@ -1,6 +1,4 @@
 local scope = require("ljs.scope")
-local T = require("test.ljs_test")
-local test, assert_eq, assert_table_eq = T.test, T.assert_eq, T.assert_table_eq
 
 it("new: creates global scope with correct fields", function()
   local s = scope.new("global")

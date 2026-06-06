@@ -1,5 +1,4 @@
 local R = require("test.helpers.runtime")
-local test, assert_eq = R.test, R.assert_eq
 local eval_js, exec_js = R.eval_js, R.exec_js
 
 it("Date is defined and typeof is function", function()

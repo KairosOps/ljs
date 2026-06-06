@@ -2,8 +2,6 @@
 local parser = require("ljs.parser")
 local scope = require("ljs.scope")
 local analysis = require("ljs.analysis")
-local T = require("test.ljs_test")
-local test, assert_eq = T.test, T.assert_eq
 
 local function parse(src)
   return parser.parse(src)

@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local H = require("test.helpers.transpile")
-local test, assert_eq = T.test, T.assert_eq
 local transpile_ok, emit_ok, run_js, run_lua_source =
   H.transpile_ok, H.emit_ok, H.run_js, H.run_lua_source
 

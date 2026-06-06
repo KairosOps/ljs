@@ -1,8 +1,6 @@
-local T = require("test.ljs_test")
 local P = require("test.helpers.parser")
 local A = require("test.helpers.ast")
 local ast = require("ljs.ast")
-local test = T.test
 local assert_parse_ok = P.assert_parse_ok
 
 local function spread(arg)

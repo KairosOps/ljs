@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local R = require("test.helpers.runtime")
-local test, assert_eq, assert_table_eq = R.test, R.assert_eq, T.assert_table_eq
 local eval_js, exec_js, transpile_js = R.eval_js, R.exec_js, R.transpile_js
 
 -- Ported from rxi/json.lua test/test.lua. Adapted to exercise JSON.parse

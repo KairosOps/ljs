@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local H = require("test.helpers.transpile")
-local test, assert_eq = T.test, T.assert_eq
 local run_js = H.run_js
 
 it("function declaration has .name", function()

@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local M = require("test.test262.triage")
-local test, assert_eq = T.test, T.assert_eq
 
 it("compute_prefix strips _T<number> suffix", function()
   assert.are.equal("addition_T", M.compute_prefix("addition_T1.js"))

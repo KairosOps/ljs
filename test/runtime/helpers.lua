@@ -12,7 +12,6 @@
 -- it's a bug in the helper, not a bug in the test.
 
 local R = require("test.helpers.runtime")
-local test, assert_eq = R.test, R.assert_eq
 local eval_js, exec_js = R.eval_js, R.exec_js
 
 local function is_nan(x)

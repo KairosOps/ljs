@@ -1,5 +1,4 @@
 local R = require("test.helpers.runtime")
-local test, assert_eq = R.test, R.assert_eq
 local exec_js = R.exec_js
 
 it("Object.prototype.toString on plain object", function()

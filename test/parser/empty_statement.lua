@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local parser = require("ljs.parser")
-local test, assert_eq = T.test, T.assert_eq
 
 local function assert_empty(stmt)
   assert.are.equal("EmptyStatement", stmt.type, "expected EmptyStatement")

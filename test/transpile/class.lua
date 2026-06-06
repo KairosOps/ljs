@@ -1,6 +1,4 @@
-local T = require("test.ljs_test")
 local H = require("test.helpers.transpile")
-local test, assert_eq = T.test, T.assert_eq
 local expr_code, run_js, emit_ok = H.expr_code, H.run_js, H.emit_ok
 
 it("_ljs_ctor wrapping for class", function()
