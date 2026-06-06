@@ -1,5 +1,6 @@
 local M = require("test.test262.triage")
 
+describe("test262 triage", function()
 it("compute_prefix strips _T<number> suffix", function()
   assert.are.equal("addition_T", M.compute_prefix("addition_T1.js"))
 end)
@@ -79,4 +80,5 @@ it("main still runs when executed directly", function()
   handle:close()
   os.remove(tmp)
   assert.are.equal(true, result:find("no failures") ~= nil, "triage CLI should report no failures: " .. tostring(result))
+end)
 end)

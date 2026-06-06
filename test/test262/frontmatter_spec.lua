@@ -4,6 +4,7 @@ local function deep_eq(actual, expected)
   assert.are.same(expected, actual)
 end
 
+describe("test262 frontmatter", function()
 it("no frontmatter returns all defaults", function()
   local r = fm.parse("var x = 1;")
   deep_eq(r.flag_set, {})
@@ -107,4 +108,5 @@ it("handles quoted values in bracket lists", function()
   local r = fm.parse(src)
   assert.are.equal("Symbol", r.features[1])
   assert.are.equal("BigInt", r.features[2])
+end)
 end)
