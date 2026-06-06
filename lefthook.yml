@@ -24,7 +24,7 @@ pre-commit:
       run: make lint
 
     - name: tests
-      glob: "{ljs_parser.lua,ljs_transpile.lua,ljs_codegen.lua,ljs_test.lua,test/**/*.lua}"
-      run: make test
+      glob: "test/**/*.lua"
+      run: LUA_PATH="src/?.lua;;" busted test/
       skip:
         - ref: develop
