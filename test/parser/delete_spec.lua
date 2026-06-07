@@ -450,4 +450,19 @@ it("error: for-of with delete expression left (#758)", function()
   assert_parse_fail("for (delete x of arr) {}", "Invalid left-hand side")
 end)
 
+-- U+2028/U+2029 line terminators between delete and operand (#816)
+it("parse delete with U+2028 before operand", function()
+  local source = "delete" .. utf8.char(0x2028) .. "0;"
+  assert_parse_ok(source, {
+    A.expr_stmt(A.del(A.num(0))),
+  })
+end)
+
+it("parse delete with U+2029 before operand", function()
+  local source = "delete" .. utf8.char(0x2029) .. "0;"
+  assert_parse_ok(source, {
+    A.expr_stmt(A.del(A.num(0))),
+  })
+end)
+
 describe("SUMMARY", function() end)
