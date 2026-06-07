@@ -96,7 +96,7 @@ it("rest in object destructuring", function()
 end)
 
 it("destructure_counter resets between transpiles (#174)", function()
-  local src = "let {x} = obj;"
+  local src = "let {x, y} = obj;"
   local code1 = transpile_ok(src)
   local code2 = transpile_ok(src)
   assert(code1:find("_ljs_d1", 1, true), "first transpile should use _ljs_d1")

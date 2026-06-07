@@ -96,7 +96,8 @@ local function prefix_of(arr)
 end
 
 local function emit_cptn_return(indent)
-  return cg.pad(indent) .. "if _ljs_err ~= nil then return _ljs_err else return _ljs_undefined end\n"
+  return cg.pad(indent)
+    .. "if _ljs_err ~= nil then return _ljs_err else return _ljs_undefined end\n"
 end
 
 local function fwd_push(ctx)
@@ -420,6 +421,8 @@ local function maybe_insert_semi(prev, code, indent)
   return code
 end
 
+local CHUNK_SIZE = 30
+
 local function emit_body(stmts, indent, ctx)
   local func_decls = {}
   for _, s in ipairs(stmts) do
@@ -427,7 +430,22 @@ local function emit_body(stmts, indent, ctx)
       func_decls[#func_decls + 1] = s
     end
   end
-  if #func_decls == 0 then
+  local func_names = {}
+  for _, s in ipairs(func_decls) do
+    if not fwd_check_deep(ctx, s.name) then
+      func_names[s.name] = true
+    end
+  end
+  local var_names = {}
+  local non_func_stmts = {}
+  for _, s in ipairs(stmts) do
+    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
+      collect_var_names(s, var_names)
+      non_func_stmts[#non_func_stmts + 1] = s
+    end
+  end
+  local needs_fwd = #func_decls > 0 or #non_func_stmts > CHUNK_SIZE
+  if not needs_fwd then
     local parts = {}
     for _, s in ipairs(stmts) do
       local code = emit(s, indent, ctx)
@@ -437,18 +455,6 @@ local function emit_body(stmts, indent, ctx)
       parts[#parts + 1] = code
     end
     return table.concat(parts)
-  end
-  local func_names = {}
-  for _, s in ipairs(func_decls) do
-    if not fwd_check_deep(ctx, s.name) then
-      func_names[s.name] = true
-    end
-  end
-  local var_names = {}
-  for _, s in ipairs(stmts) do
-    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
-      collect_var_names(s, var_names)
-    end
   end
   if ctx.strict then
     for _, name in ipairs(var_names) do
@@ -478,13 +484,28 @@ local function emit_body(stmts, indent, ctx)
     local code = emit(s, indent, ctx)
     parts[#parts + 1] = code
   end
-  for _, s in ipairs(stmts) do
-    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
-      local code = emit(s, indent, ctx)
-      if #parts > 0 then
-        code = maybe_insert_semi(parts[#parts], code, indent)
+  local prev_part = #func_decls > 0 and parts[#parts] or nil
+  local stmt_parts = {}
+  for _, s in ipairs(non_func_stmts) do
+    local code = emit(s, indent, ctx)
+    if #stmt_parts > 0 then
+      code = maybe_insert_semi(stmt_parts[#stmt_parts], code, indent)
+    elseif prev_part then
+      code = maybe_insert_semi(prev_part, code, indent)
+    end
+    stmt_parts[#stmt_parts + 1] = code
+  end
+  if #stmt_parts > CHUNK_SIZE then
+    for i = 1, #stmt_parts, CHUNK_SIZE do
+      local chunk = {}
+      for j = i, math.min(i + CHUNK_SIZE - 1, #stmt_parts) do
+        chunk[#chunk + 1] = stmt_parts[j]
       end
-      parts[#parts + 1] = code
+      parts[#parts + 1] = cg.do_block(table.concat(chunk), indent)
+    end
+  else
+    for _, p in ipairs(stmt_parts) do
+      parts[#parts + 1] = p
     end
   end
   return table.concat(parts)
@@ -674,7 +695,10 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   for name in pairs(hoisted_vars) do
     fwd_declare(ctx, name, "__hoisted_var")
   end
+  local saved_counter = destructure_counter
+  destructure_counter = 0
   local body = emit_block_body(fn_node.body, indent, ctx)
+  destructure_counter = saved_counter
   local preamble = ""
   if fn_node.name and callee_ref then
     local shadowed = false
@@ -1086,6 +1110,25 @@ fresh_tmp = function()
   return "_ljs_d" .. destructure_counter
 end
 
+local function is_simple_expr(expr)
+  return expr:match("^[_%a][_%w]*$") ~= nil
+end
+
+local function is_simple_object_pattern(pattern)
+  for _, prop in ipairs(pattern.properties) do
+    if prop.type == ast.TYPE_REST_ELEMENT then
+      return false
+    end
+    if prop.computed then
+      return false
+    end
+    if prop.value.type ~= ast.TYPE_IDENTIFIER then
+      return false
+    end
+  end
+  return true
+end
+
 local label_counter = 0
 
 local function fresh_label()
@@ -1140,45 +1183,66 @@ local function emit_binding(target, access, indent, ctx, out, kind)
       emit_destructure(inner, var_name, indent, ctx, out, kind)
     end
   elseif target.type == ast.TYPE_OBJECT_PATTERN or target.type == ast.TYPE_ARRAY_PATTERN then
-    local tmp = fresh_tmp()
-    out[#out + 1] = cg.local_decl(tmp, access, indent)
-    emit_destructure(target, tmp, indent, ctx, out, kind)
+    if is_simple_expr(access) then
+      emit_destructure(target, access, indent, ctx, out, kind)
+    else
+      local tmp = fresh_tmp()
+      out[#out + 1] = cg.local_decl(tmp, access, indent)
+      emit_destructure(target, tmp, indent, ctx, out, kind)
+    end
   end
+end
+
+local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
+  local key_str
+  if prop_node.key.type == ast.TYPE_IDENTIFIER then
+    key_str = cg.string(prop_node.key.name)
+  else
+    key_str = emit(prop_node.key, indent, ctx)
+  end
+  local access = cg.member_index(cg.call("_ljs_to_object", { rhs }), key_str)
+  emit_fn(prop_node.value, access, indent, ctx, out, kind)
 end
 
 emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
   if pattern.type == ast.TYPE_OBJECT_PATTERN then
     out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
-    local boxed = fresh_tmp()
-    out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
-    for _, prop_node in ipairs(pattern.properties) do
-      if prop_node.type == ast.TYPE_REST_ELEMENT then
-        local rest_name = prop_node.argument.name
-        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
-        local collected = {}
-        for _, p in ipairs(pattern.properties) do
-          if p.type == ast.TYPE_PROPERTY then
-            if p.key.type == ast.TYPE_IDENTIFIER then
-              collected[#collected + 1] = cg.string(p.key.name)
+    local simple = is_simple_object_pattern(pattern) and is_simple_expr(rhs)
+    if simple and #pattern.properties == 1 then
+      emit_simple_obj_prop(pattern.properties[1], rhs, indent, ctx, out, emit_binding, kind)
+    else
+      local boxed = fresh_tmp()
+      out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
+      for _, prop_node in ipairs(pattern.properties) do
+        if prop_node.type == ast.TYPE_REST_ELEMENT then
+          local rest_name = prop_node.argument.name
+          local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+          local collected = {}
+          for _, p in ipairs(pattern.properties) do
+            if p.type == ast.TYPE_PROPERTY then
+              if p.key.type == ast.TYPE_IDENTIFIER then
+                collected[#collected + 1] = cg.string(p.key.name)
+              end
             end
           end
-        end
-        local keys_expr = cg.array(collected)
-        local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
-        if is_fwd then
-          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+          local keys_expr = cg.array(collected)
+          local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
+          if is_fwd then
+            out[#out + 1] =
+              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+          else
+            out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+          end
         else
-          out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+          local key_str
+          if prop_node.key.type == ast.TYPE_IDENTIFIER then
+            key_str = cg.string(prop_node.key.name)
+          else
+            key_str = emit(prop_node.key, indent, ctx)
+          end
+          local access = cg.member_index(boxed, key_str)
+          emit_binding(prop_node.value, access, indent, ctx, out, kind)
         end
-      else
-        local key_str
-        if prop_node.key.type == ast.TYPE_IDENTIFIER then
-          key_str = cg.string(prop_node.key.name)
-        else
-          key_str = emit(prop_node.key, indent, ctx)
-        end
-        local access = cg.member_index(boxed, key_str)
-        emit_binding(prop_node.value, access, indent, ctx, out, kind)
       end
     end
   elseif pattern.type == ast.TYPE_ARRAY_PATTERN then
@@ -1254,42 +1318,51 @@ local function emit_assign_target(target, access, indent, ctx, out)
       indent
     )
   elseif target.type == ast.TYPE_OBJECT_PATTERN or target.type == ast.TYPE_ARRAY_PATTERN then
-    local tmp = fresh_tmp()
-    out[#out + 1] = cg.local_decl(tmp, access, indent)
-    emit_assign_binding(target, tmp, indent, ctx, out)
+    if is_simple_expr(access) then
+      emit_assign_binding(target, access, indent, ctx, out)
+    else
+      local tmp = fresh_tmp()
+      out[#out + 1] = cg.local_decl(tmp, access, indent)
+      emit_assign_binding(target, tmp, indent, ctx, out)
+    end
   end
 end
 
 emit_assign_binding = function(pattern, rhs, indent, ctx, out)
   if pattern.type == ast.TYPE_OBJECT_PATTERN then
     out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
-    local boxed = fresh_tmp()
-    out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
-    for _, prop_node in ipairs(pattern.properties) do
-      if prop_node.type == ast.TYPE_REST_ELEMENT then
-        local rest_name = prop_node.argument.name
-        local collected = {}
-        for _, p in ipairs(pattern.properties) do
-          if p.type == ast.TYPE_PROPERTY then
-            if p.key.type == ast.TYPE_IDENTIFIER then
-              collected[#collected + 1] = cg.string(p.key.name)
+    local simple = is_simple_object_pattern(pattern) and is_simple_expr(rhs)
+    if simple and #pattern.properties == 1 then
+      emit_simple_obj_prop(pattern.properties[1], rhs, indent, ctx, out, emit_assign_target)
+    else
+      local boxed = fresh_tmp()
+      out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
+      for _, prop_node in ipairs(pattern.properties) do
+        if prop_node.type == ast.TYPE_REST_ELEMENT then
+          local rest_name = prop_node.argument.name
+          local collected = {}
+          for _, p in ipairs(pattern.properties) do
+            if p.type == ast.TYPE_PROPERTY then
+              if p.key.type == ast.TYPE_IDENTIFIER then
+                collected[#collected + 1] = cg.string(p.key.name)
+              end
             end
           end
-        end
-        local keys_expr = cg.array(collected)
-        out[#out + 1] = cg.expr_stmt(
-          cg.binop("=", cg.mangle_ident(rest_name), cg.call("_ljs_rest", { boxed, keys_expr })),
-          indent
-        )
-      else
-        local key_str
-        if prop_node.key.type == ast.TYPE_IDENTIFIER then
-          key_str = cg.string(prop_node.key.name)
+          local keys_expr = cg.array(collected)
+          out[#out + 1] = cg.expr_stmt(
+            cg.binop("=", cg.mangle_ident(rest_name), cg.call("_ljs_rest", { boxed, keys_expr })),
+            indent
+          )
         else
-          key_str = emit(prop_node.key, indent, ctx)
+          local key_str
+          if prop_node.key.type == ast.TYPE_IDENTIFIER then
+            key_str = cg.string(prop_node.key.name)
+          else
+            key_str = emit(prop_node.key, indent, ctx)
+          end
+          local access = cg.member_index(boxed, key_str)
+          emit_assign_target(prop_node.value, access, indent, ctx, out)
         end
-        local access = cg.member_index(boxed, key_str)
-        emit_assign_target(prop_node.value, access, indent, ctx, out)
       end
     end
   elseif pattern.type == ast.TYPE_ARRAY_PATTERN then
@@ -1411,9 +1484,13 @@ gen.VariableDeclaration = function(node, indent, ctx)
     if name_type == ast.TYPE_OBJECT_PATTERN or name_type == ast.TYPE_ARRAY_PATTERN then
       if decl.init then
         local init_expr = emit(decl.init, indent, ctx)
-        local tmp = fresh_tmp()
-        out[#out + 1] = cg.local_decl(tmp, init_expr, indent)
-        emit_destructure(decl.name, tmp, indent, ctx, out, node.kind)
+        if is_simple_expr(init_expr) then
+          emit_destructure(decl.name, init_expr, indent, ctx, out, node.kind)
+        else
+          local tmp = fresh_tmp()
+          out[#out + 1] = cg.local_decl(tmp, init_expr, indent)
+          emit_destructure(decl.name, tmp, indent, ctx, out, node.kind)
+        end
       end
     else
       local is_fwd = resolve_var_fwd(ctx, decl.name.name, node.kind)
@@ -2071,8 +2148,11 @@ gen.TryStatement = function(node, indent, ctx)
       )
   end
 
-  return result .. cf_check .. cf_catch_check .. final_rethrow
-      .. (cptn and emit_cptn_return(indent) or "")
+  return result
+    .. cf_check
+    .. cf_catch_check
+    .. final_rethrow
+    .. (cptn and emit_cptn_return(indent) or "")
 end
 
 -- === Expressions ===
