@@ -33,39 +33,59 @@ The test262 suite is included as a git submodule. For first-time setup:
 git submodule update --init
 ```
 
-Run the suite:
+Run all curated suites (only tests ljs can potentially handle):
 
 ```sh
 make test262
 ```
 
-For verbose output showing each test result:
+### Filtering
+
+test262 is huge. Use busted's built-in flags to narrow the run:
 
 ```sh
-make test262 VERBOSE=-v
+# Run only tests whose name matches a Lua pattern
+make test262 ARGS="--filter=for-in"
+
+# Run only suites tagged with specific path segments
+make test262 ARGS="--tags=switch"
+make test262 ARGS="--tags=expressions,call"
+
+# Exclude suites by tag
+make test262 ARGS="--exclude-tags=for-of"
+
+# Combine flags
+make test262 ARGS="--tags=statements --filter=while"
+```
+
+Every describe block carries `#tags` derived from its suite path
+(e.g. `#language #expressions #call`). A global `#test262` tag is also
+applied so `--tags=test262` runs the full suite.
+
+### Output formats
+
+Busted supports multiple output handlers:
+
+```sh
+make test262 ARGS="--output=gtest"       # Google Test format
+make test262 ARGS="--output=json"        # JSON (pipe through jq)
+make test262 ARGS="--output=plainTerminal"  # Default
 ```
 
 ## Triage: finding highest-impact test262 failures
 
-Generate CSV results (Ctrl+C when you have enough data — partial results are preserved):
+Busted's JSON output can be piped into analysis tools. To group failures
+by test file prefix:
 
 ```sh
-make test262 ARGS=--csv > .test262-results.csv
+make test262 ARGS="--output=json" 2>/dev/null \
+  | jq -r '.failures[]?.name' \
+  | sed 's/_[0-9]\+.*//' \
+  | sort | uniq -c | sort -rn | head -20
 ```
 
-Group failures by test file prefix to find clusters sharing the same root cause:
-
-```sh
-lua test/test262/triage.lua .test262-results.csv
-```
-
-You can also pipe directly:
-
-```sh
-make test262 ARGS=--csv --suite=test/language/expressions/addition | lua test/test262/triage.lua
-```
-
-The triage tool strips trailing numeric suffixes (`_T1`, `-2`, `3`) from filenames and groups by prefix. Output is sorted by failure count — fix the top cluster first for maximum impact.
+This strips trailing numeric suffixes (`_T1`, `-2`, `3`) from test names
+and groups by prefix — fix the top cluster first for maximum impact.
 
 ## Test structure
 
