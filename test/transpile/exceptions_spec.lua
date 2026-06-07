@@ -247,6 +247,24 @@ describe("Unit tests — exception handling", function()
     assert(output:find("3"), "expected 3 (outer let not modified)")
   end)
 
+  it("catch body with IIFE-producing expression does not crash (#818)", function()
+    local output = run_js([[
+    let result = 0;
+    try { throw 1; } catch(e) { true ? result = 10 : result = 20; }
+    console.log(result);
+  ]])
+    assert(output:find("10"), "expected 10")
+  end)
+
+  it("catch body with IIFE in try/catch/finally does not crash (#818)", function()
+    local output = run_js([[
+    let result = 0;
+    try { throw 1; } catch(e) { true ? result = 10 : result = 20; } finally { result = result + 1; }
+    console.log(result);
+  ]])
+    assert(output:find("11"), "expected 11")
+  end)
+
   it("nested try with return in inner try", function()
     local output = run_js([[
     function foo() {

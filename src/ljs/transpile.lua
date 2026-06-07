@@ -1902,7 +1902,7 @@ gen.TryStatement = function(node, indent, ctx)
     fwd_declare(ctx, param_name, "let")
     local body_code = emit_block_body(node.handler.body, indent + 1, ctx)
     local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
-    catch_body = local_decl .. body_code
+    catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
     fwd_pop(ctx)
   end
 
