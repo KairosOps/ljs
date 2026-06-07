@@ -2,7 +2,10 @@
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "Lua 5.3",
   "workspace.checkThirdParty": false,
-  "workspace.library": ["src"],
-  "workspace.ignoreDir": ["src/ljs/runtime", "web", ".opencode", "examples"],
-  "diagnostics.disable": ["undefined-global", "undefined-field"]
+  "workspace.library": [
+    "src",
+    "${3rd}/busted/library",
+    "${3rd}/luassert/library"
+  ],
+  "workspace.ignoreDir": ["src/ljs/runtime", "web", ".opencode", "examples"]
 }

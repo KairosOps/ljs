@@ -12,7 +12,7 @@ test *ARGS:
 
 # Run lua-language-server type checking
 lint:
-  @lua-language-server --check . 2>&1
+  lua-language-server --check . 2>&1
 
 # Build and install the rock locally
 rock:
