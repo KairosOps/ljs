@@ -623,7 +623,8 @@ function P.while_statement(ctx, stream)
   if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      fn_decl.line, fn_decl.col
+      fn_decl.line,
+      fn_decl.col
     )
   end
   return ast.while_statement(test, body, kw)
@@ -643,7 +644,8 @@ function P.do_while_statement(ctx, stream)
   if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      fn_decl.line, fn_decl.col
+      fn_decl.line,
+      fn_decl.col
     )
   end
   stream.consume(TOKEN.WHILE)
@@ -890,7 +892,8 @@ function P.c_style_for_from_test(ctx, stream, init, kw)
   if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      fn_decl.line, fn_decl.col
+      fn_decl.line,
+      fn_decl.col
     )
   end
   return ast.for_statement(init, test, update, body, kw)
@@ -925,7 +928,8 @@ function P.for_of_from_left(ctx, stream, left, kw)
   if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      fn_decl.line, fn_decl.col
+      fn_decl.line,
+      fn_decl.col
     )
   end
   return ast.for_of_statement(left, right, body, kw)
@@ -961,7 +965,8 @@ function P.for_in_from_left(ctx, stream, left, kw)
   if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      fn_decl.line, fn_decl.col
+      fn_decl.line,
+      fn_decl.col
     )
   end
   return ast.for_in_statement(left, right, body, kw)
@@ -1529,6 +1534,17 @@ nuds[TOKEN.NEW] = function(ctx, stream, tok)
 end
 
 nuds[TOKEN.NUMBER] = function(ctx, stream, tok)
+  -- ECMA-262 §12.9 Early Errors:
+  -- LegacyOctalIntegerLiteral and NonOctalDecimalIntegerLiteral are Syntax
+  -- Errors when IsStrict(this production) is true.
+  if ctx.in_strict then
+    if tok.legacy_octal then
+      parse_error("Legacy octal literals are not allowed in strict mode", tok.line, tok.col)
+    end
+    if tok.non_octal_decimal then
+      parse_error("Non-octal decimal literals are not allowed in strict mode", tok.line, tok.col)
+    end
+  end
   if stream.is(TOKEN.DOT) and stream.peek_n(2).type == TOKEN.DOT then
     stream.advance()
     return ast.number_literal(tok.value, tok)

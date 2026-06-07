@@ -338,4 +338,14 @@ describe("Strict Mode tests", function()
     local ast = parser.parse("var \\u0069mplements = 1;")
     assert.are.equal(true, ast ~= nil)
   end)
+
+  -- #805: legacy octal in strict mode
+  it("strict: legacy octal 010 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 010;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
+  end)
 end)

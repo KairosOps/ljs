@@ -867,6 +867,8 @@ local function tokenize(source)
       local start_pos = pos
       local start_col = col
       local num_value
+      local legacy_octal
+      local non_octal_decimal
       if c == "0" and (lookahead(2) == "0x" or lookahead(2) == "0X") then
         advance()
         advance()
@@ -903,12 +905,13 @@ local function tokenize(source)
           advance()
         end
         local text_so_far = source:sub(start_pos, pos - 1)
-        if
-          c == "0"
-          and #text_so_far > 1
-          and text_so_far:match("^0[0-7]+$")
 
-        then
+        -- Annotate legacy octal and non-octal decimal for strict mode check
+        -- ECMA-262 §12.9 early errors
+        legacy_octal = c == "0" and #text_so_far > 1 and text_so_far:match("^0[0-7]+$")
+        non_octal_decimal = c == "0" and #text_so_far > 1 and not text_so_far:match("^0[0-7]+$")
+
+        if legacy_octal then
           local digits = source:sub(start_pos + 1, pos - 1)
           num_value = tonumber(digits, 8)
         else
@@ -939,7 +942,14 @@ local function tokenize(source)
       if not num_value then
         return nil, make_parse_error("Invalid number literal", line, start_col)
       end
-      table.insert(tokens, make_token(TOKEN.NUMBER, num_value, line, start_col))
+      local tok = make_token(TOKEN.NUMBER, num_value, line, start_col)
+      if legacy_octal then
+        tok.legacy_octal = true
+      end
+      if non_octal_decimal then
+        tok.non_octal_decimal = true
+      end
+      table.insert(tokens, tok)
 
     -- Strings: double or single quoted with escape sequences.
     -- Newlines inside strings are errors (no template literals).
