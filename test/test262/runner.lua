@@ -1,3 +1,14 @@
+--[[
+  DEPRECATED — Legacy test262 runner. Do not use for new work.
+
+  This module predates the busted-based test262_helper.lua and is kept
+  for reference only. All test262 execution should go through the
+  busted helper at test/test262_helper.lua, invoked via:
+
+      make test262
+
+  The helper is self-contained and does NOT depend on this module.
+--]]
 local fm = require("test.test262.frontmatter")
 local lfs = require("lfs")
 local ljs = require("ljs.transpile")
