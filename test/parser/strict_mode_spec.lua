@@ -338,4 +338,134 @@ describe("Strict Mode tests", function()
     local ast = parser.parse("var \\u0069mplements = 1;")
     assert.are.equal(true, ast ~= nil)
   end)
+
+  -- #805: legacy octal / non-octal decimal in strict mode
+  it("strict: legacy octal 010 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 010;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
+  end)
+
+  it("strict: legacy octal 07 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 07;')
+    assert.is_nil(ast)
+    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+  end)
+
+  it("strict: legacy octal 00 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 00;')
+    assert.is_nil(ast)
+    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+  end)
+
+  it("strict: legacy octal 0123 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 0123;')
+    assert.is_nil(ast)
+    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+  end)
+
+  it("strict: non-octal decimal 09 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 09;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Non-octal decimal", 1, true),
+      "expected Non-octal decimal error, got: " .. tostring(err)
+    )
+  end)
+
+  it("strict: non-octal decimal 08 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 08;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Non-octal decimal", 1, true),
+      "expected Non-octal decimal error, got: " .. tostring(err)
+    )
+  end)
+
+  it("strict: non-octal decimal 018 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 018;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Non-octal decimal", 1, true),
+      "expected Non-octal decimal error, got: " .. tostring(err)
+    )
+  end)
+
+  it("strict: non-octal decimal 09.5 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 09.5;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Non-octal decimal", 1, true),
+      "expected Non-octal decimal error, got: " .. tostring(err)
+    )
+  end)
+
+  it("strict: non-octal decimal 09e5 is SyntaxError (#805)", function()
+    local ast, err = parser.parse('"use strict"; 09e5;')
+    assert.is_nil(ast)
+    assert(
+      tostring(err):find("Non-octal decimal", 1, true),
+      "expected Non-octal decimal error, got: " .. tostring(err)
+    )
+  end)
+
+  it("strict: legacy octal in function body with use strict is SyntaxError (#805)", function()
+    local ast, err = parser.parse('function f() { "use strict"; 010; }')
+    assert.is_nil(ast)
+    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+  end)
+
+  it("strict: legacy octal in class body is SyntaxError (#805)", function()
+    local ast, err = parser.parse("class A { constructor() { 010; } }")
+    assert.is_nil(ast)
+    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+  end)
+
+  it("sloppy: legacy octal 010 is OK (#805)", function()
+    local ast = parser.parse("010;")
+    assert.are.equal(8, ast.body[1].expression.value)
+  end)
+
+  it("sloppy: non-octal decimal 09 is OK (#805)", function()
+    local ast = parser.parse("09;")
+    assert.are.equal(9, ast.body[1].expression.value)
+  end)
+
+  it("sloppy: non-octal decimal 018 is OK (#805)", function()
+    local ast = parser.parse("018;")
+    assert.are.equal(18, ast.body[1].expression.value)
+  end)
+
+  it("regression: decimal 42 is OK (#805)", function()
+    local ast = parser.parse("42;")
+    assert.are.equal(42, ast.body[1].expression.value)
+  end)
+
+  it("regression: single zero 0 is OK (#805)", function()
+    local ast = parser.parse("0;")
+    assert.are.equal(0, ast.body[1].expression.value)
+  end)
+
+  it("regression: float 0.5 is OK (#805)", function()
+    local ast = parser.parse("0.5;")
+    assert.are.equal(0.5, ast.body[1].expression.value)
+  end)
+
+  it("regression: hex 0x10 is OK (#805)", function()
+    local ast = parser.parse("0x10;")
+    assert.are.equal(16, ast.body[1].expression.value)
+  end)
+
+  it("regression: octal 0o10 is OK (#805)", function()
+    local ast = parser.parse("0o10;")
+    assert.are.equal(8, ast.body[1].expression.value)
+  end)
+
+  it("regression: binary 0b10 is OK (#805)", function()
+    local ast = parser.parse("0b10;")
+    assert.are.equal(2, ast.body[1].expression.value)
+  end)
 end)
