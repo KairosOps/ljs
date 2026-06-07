@@ -1,4 +1,4 @@
-set shell := ["bash", "-euo", "pipefail"]
+set shell := ["bash", "-euo", "pipefail", "-c"]
 
 _rockspec := "rockspec/ljs-0.6.1-1.rockspec"
 
@@ -8,7 +8,7 @@ default:
 
 # Run all Lua tests
 test *ARGS:
-  @LUA_PATH="src/?.lua;;" busted --output=gtest test/ {{ ARGS }}
+  @LUA_PATH="src/?.lua;${LUA_PATH:-};" busted --output=gtest test/ {{ ARGS }}
 
 # Run lua-language-server type checking
 lint:
@@ -31,8 +31,8 @@ uninstall:
 
 # Run test262 conformance suite
 test262 *ARGS:
-  @LUA_PATH="src/?.lua;test/?.lua;;" busted --output=gtest --helper=test/test262_helper.lua --pattern=never {{ ARGS }}
+  @LUA_PATH="src/?.lua;test/?.lua;${LUA_PATH:-};" busted --output=gtest --helper=test/test262_helper.lua --pattern=never {{ ARGS }}
 
 # Generate examples
 examples:
-  @LUA_PATH="src/?.lua;;" lua scripts/gen_examples.lua
+  @LUA_PATH="src/?.lua;${LUA_PATH:-};" lua scripts/gen_examples.lua
