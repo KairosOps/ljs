@@ -87,6 +87,18 @@ local HELPER_GROUPS = {
 -- stack (ctx.fwd), which is a codegen-only concern for hoisting bookkeeping.
 -- ============================================================================
 
+local function prefix_of(arr)
+  local result = {}
+  for i = 1, #arr - 1 do
+    result[#result + 1] = arr[i]
+  end
+  return result
+end
+
+local function emit_cptn_return(indent)
+  return cg.pad(indent) .. "if _ljs_err ~= nil then return _ljs_err else return _ljs_undefined end\n"
+end
+
 local function fwd_push(ctx)
   ctx.fwd[#ctx.fwd + 1] = {}
 end
@@ -918,10 +930,7 @@ gen.Program = function(node, indent, ctx)
 
   -- In eval mode the last expression is returned as the program's value.
   if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_EXPRESSION_STATEMENT then
-    local prefix = {}
-    for i = 1, #body - 1 do
-      prefix[#prefix + 1] = body[i]
-    end
+    local prefix = prefix_of(body)
     local code = emit_body(prefix, indent, ctx)
     local last_expr = emit(body[#body].expression, indent, ctx)
     code = code .. cg.return_expr(last_expr, indent)
@@ -930,10 +939,7 @@ gen.Program = function(node, indent, ctx)
   end
 
   if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_TRY_STATEMENT then
-    local prefix = {}
-    for i = 1, #body - 1 do
-      prefix[#prefix + 1] = body[i]
-    end
+    local prefix = prefix_of(body)
     local code = emit_body(prefix, indent, ctx)
     ctx._completion_value = true
     code = code .. emit(body[#body], indent, ctx)
@@ -1689,10 +1695,7 @@ local function emit_body_returning_last(block_node, indent, ctx)
   fwd_push(ctx)
   local code
   if #stmts > 0 and stmts[#stmts].type == ast.TYPE_EXPRESSION_STATEMENT then
-    local prefix = {}
-    for i = 1, #stmts - 1 do
-      prefix[#prefix + 1] = stmts[i]
-    end
+    local prefix = prefix_of(stmts)
     code = emit_body(prefix, indent + 1, ctx)
     local last_expr = emit(stmts[#stmts].expression, indent + 1, ctx)
     code = code .. cg.return_expr(last_expr, indent + 1)
@@ -1706,10 +1709,7 @@ end
 local function emit_catch_body_cptn(block_node, indent, ctx)
   local stmts = block_node.body
   if #stmts > 0 and stmts[#stmts].type == ast.TYPE_EXPRESSION_STATEMENT then
-    local prefix = {}
-    for i = 1, #stmts - 1 do
-      prefix[#prefix + 1] = stmts[i]
-    end
+    local prefix = prefix_of(stmts)
     local code = emit_body(prefix, indent + 1, ctx)
     local last_expr = emit(stmts[#stmts].expression, indent + 1, ctx)
     code = code .. cg.expr_stmt(cg.binop("=", "_ljs_err", last_expr), indent + 1)
@@ -2005,11 +2005,7 @@ gen.TryStatement = function(node, indent, ctx)
     local catch_block =
       cg.if_stmt(cg.unop("not", "_ljs_ok"), cf_check .. catch_inner, nil, nil, indent)
     if cptn then
-      local cptn_ret = cg.return_stmt(
-        cg.binop("or", cg.binop("and", "_ljs_err ~= nil", "_ljs_err"), "_ljs_undefined"),
-        indent
-      )
-      return pcall_line .. catch_block .. cptn_ret
+      return pcall_line .. catch_block .. emit_cptn_return(indent)
     end
     return pcall_line .. catch_block
   end
@@ -2076,10 +2072,7 @@ gen.TryStatement = function(node, indent, ctx)
   end
 
   return result .. cf_check .. cf_catch_check .. final_rethrow
-      .. (cptn and cg.return_stmt(
-        cg.binop("or", cg.binop("and", "_ljs_err ~= nil", "_ljs_err"), "_ljs_undefined"),
-        indent
-      ) or "")
+      .. (cptn and emit_cptn_return(indent) or "")
 end
 
 -- === Expressions ===
