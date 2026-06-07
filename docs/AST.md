@@ -537,8 +537,9 @@ A bare semicolon. No-op at runtime — the transpiler emits nothing.
 | `key` | `Identifier` or `StringLiteral` | Property key |
 | `value` | `node` | Property value expression |
 | `computed` | `boolean` | Always `false` in the current parser |
+| `shorthand` | `boolean` | `true` for shorthand properties (`{x}`) |
 
-**Source:** `{a: 1}` (key is Identifier), `{"key": 2}` (key is StringLiteral)
+**Source:** `{a: 1}` (key is Identifier), `{"key": 2}` (key is StringLiteral), `{x}` (shorthand=true)
 
 ### ArrayExpression
 
@@ -546,8 +547,9 @@ A bare semicolon. No-op at runtime — the transpiler emits nothing.
 |-------|------|-------------|
 | `type` | `"ArrayExpression"` | |
 | `elements` | `(node | SpreadElement)[]` | Element list (can be empty) |
+| `count` | `number` | Element count including holes |
 
-**Source:** `[]`, `[1, 2, 3]`, `[...a, 1]`
+**Source:** `[]`, `[1, 2, 3]`, `[1, , 3]`, `[...a, 1]`
 
 ---
 
