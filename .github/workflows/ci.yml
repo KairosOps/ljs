@@ -23,14 +23,13 @@ jobs:
           echo "$(luarocks path --lr-bin)" >> $GITHUB_PATH
 
       - name: Run tests
-        run: set -o pipefail && eval "$(luarocks path)" && LUA_PATH="src/?.lua;;" busted test/ 2>&1 | tee test-output.txt
+        run: make test 2>&1 | tee test-output.txt
 
       - name: Extract test results
         if: always()
         run: |
-          sed 's/\x1b\[[0-9;]*m//g' test-output.txt > test-output-clean.txt
-          PASSED=$(grep -oP '\[\s+PASSED\s+\]\s+\K\d+' test-output-clean.txt | head -1)
-          FAILED=$(grep -oP '\[\s+FAILED\s+\]\s+\K\d+' test-output-clean.txt | head -1)
+          PASSED=$(grep -oP '\[\s+PASSED\s+\]\s+\K\d+' test-output.txt | tail -1)
+          FAILED=$(grep -oP '\[\s+FAILED\s+\]\s+\K\d+' test-output.txt | tail -1)
           PASSED=${PASSED:-0}
           FAILED=${FAILED:-0}
           echo "TEST_PASSED=$PASSED" >> $GITHUB_ENV
