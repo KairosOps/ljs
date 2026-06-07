@@ -421,6 +421,8 @@ local function maybe_insert_semi(prev, code, indent)
   return code
 end
 
+local CHUNK_SIZE = 30
+
 local function emit_body(stmts, indent, ctx)
   local func_decls = {}
   for _, s in ipairs(stmts) do
@@ -428,7 +430,22 @@ local function emit_body(stmts, indent, ctx)
       func_decls[#func_decls + 1] = s
     end
   end
-  if #func_decls == 0 then
+  local func_names = {}
+  for _, s in ipairs(func_decls) do
+    if not fwd_check_deep(ctx, s.name) then
+      func_names[s.name] = true
+    end
+  end
+  local var_names = {}
+  local non_func_stmts = {}
+  for _, s in ipairs(stmts) do
+    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
+      collect_var_names(s, var_names)
+      non_func_stmts[#non_func_stmts + 1] = s
+    end
+  end
+  local needs_fwd = #func_decls > 0 or #non_func_stmts > CHUNK_SIZE
+  if not needs_fwd then
     local parts = {}
     for _, s in ipairs(stmts) do
       local code = emit(s, indent, ctx)
@@ -438,18 +455,6 @@ local function emit_body(stmts, indent, ctx)
       parts[#parts + 1] = code
     end
     return table.concat(parts)
-  end
-  local func_names = {}
-  for _, s in ipairs(func_decls) do
-    if not fwd_check_deep(ctx, s.name) then
-      func_names[s.name] = true
-    end
-  end
-  local var_names = {}
-  for _, s in ipairs(stmts) do
-    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
-      collect_var_names(s, var_names)
-    end
   end
   if ctx.strict then
     for _, name in ipairs(var_names) do
@@ -479,13 +484,28 @@ local function emit_body(stmts, indent, ctx)
     local code = emit(s, indent, ctx)
     parts[#parts + 1] = code
   end
-  for _, s in ipairs(stmts) do
-    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
-      local code = emit(s, indent, ctx)
-      if #parts > 0 then
-        code = maybe_insert_semi(parts[#parts], code, indent)
+  local prev_part = #func_decls > 0 and parts[#parts] or nil
+  local stmt_parts = {}
+  for _, s in ipairs(non_func_stmts) do
+    local code = emit(s, indent, ctx)
+    if #stmt_parts > 0 then
+      code = maybe_insert_semi(stmt_parts[#stmt_parts], code, indent)
+    elseif prev_part then
+      code = maybe_insert_semi(prev_part, code, indent)
+    end
+    stmt_parts[#stmt_parts + 1] = code
+  end
+  if #stmt_parts > CHUNK_SIZE then
+    for i = 1, #stmt_parts, CHUNK_SIZE do
+      local chunk = {}
+      for j = i, math.min(i + CHUNK_SIZE - 1, #stmt_parts) do
+        chunk[#chunk + 1] = stmt_parts[j]
       end
-      parts[#parts + 1] = code
+      parts[#parts + 1] = cg.do_block(table.concat(chunk), indent)
+    end
+  else
+    for _, p in ipairs(stmt_parts) do
+      parts[#parts + 1] = p
     end
   end
   return table.concat(parts)

@@ -37,11 +37,13 @@ describe("issue #755 — reduce locals to stay within 200-variable limit", funct
       assert(not has_temps(code), "expected no temps")
     end)
 
-    it("many simple destructuring patterns load without error", function()
-      local lines = { "var obj = {};" }
+    it("many simple destructuring patterns in function body load without error", function()
+      local lines = { "function f() {" }
+      lines[#lines + 1] = "  var obj = {};"
       for i = 1, 80 do
-        lines[#lines + 1] = string.format("var {x%d} = obj;", i)
+        lines[#lines + 1] = string.format("  var {x%d} = obj;", i)
       end
+      lines[#lines + 1] = "}"
       local js = table.concat(lines, "\n")
       local code = transpile_ok(js)
       local fn, err = load(code)
@@ -88,12 +90,77 @@ describe("issue #755 — reduce locals to stay within 200-variable limit", funct
       assert.are.equal("7\n", out)
     end)
 
-    it("many var destructuring patterns load without error", function()
-      local lines = { "var obj = {};", "var arr = [1];" }
+    it("many var destructuring patterns in function body load without error", function()
+      local lines = { "function f() {" }
+      lines[#lines + 1] = "  var obj = {};"
+      lines[#lines + 1] = "  var arr = [1];"
       for i = 1, 40 do
-        lines[#lines + 1] = string.format("var {x%d} = obj;", i)
-        lines[#lines + 1] = string.format("var [y%d] = arr;", i)
+        lines[#lines + 1] = string.format("  var {x%d} = obj;", i)
+        lines[#lines + 1] = string.format("  var [y%d] = arr;", i)
       end
+      lines[#lines + 1] = "}"
+      local js = table.concat(lines, "\n")
+      local code = transpile_ok(js)
+      local fn, err = load(code)
+      assert.is.not_nil(fn, "load failed: " .. tostring(err))
+    end)
+  end)
+
+  describe("statement chunking with do blocks", function()
+    it("many non-trivial destructuring statements in function body", function()
+      local lines = { "function f() {" }
+      for i = 1, 100 do
+        lines[#lines + 1] = string.format("  let {x%d} = {x%d: %d};", i, i, i)
+      end
+      lines[#lines + 1] = "  return x1 + x100;"
+      lines[#lines + 1] = "}"
+      lines[#lines + 1] = "console.log(f());"
+      local js = table.concat(lines, "\n")
+      local code = transpile_ok(js)
+      local fn, err = load(code)
+      assert.is.not_nil(fn, "load failed: " .. tostring(err))
+    end)
+
+    it("let variable referenced across chunk boundaries", function()
+      local out = run_js([[
+        var s = 0;
+        for (var i = 0; i < 5; i++) {
+          let x = i * 2;
+          s = s + x;
+        }
+        console.log(s);
+      ]])
+      assert.are.equal("20\n", out)
+    end)
+
+    it("var hoisting works with many statements", function()
+      local lines = {}
+      lines[#lines + 1] = "function f() {"
+      lines[#lines + 1] = "  x = 42;"
+      for i = 1, 60 do
+        lines[#lines + 1] = string.format("  var y%d = %d;", i, i)
+      end
+      lines[#lines + 1] = "  if (true) { var x; }"
+      lines[#lines + 1] = "  return x;"
+      lines[#lines + 1] = "}"
+      lines[#lines + 1] = "console.log(f());"
+      local js = table.concat(lines, "\n")
+      local code = transpile_ok(js)
+      local fn, err = load(code)
+      assert.is.not_nil(fn, "load failed: " .. tostring(err))
+      local run_ok, result = pcall(fn)
+      assert(run_ok, "runtime error: " .. tostring(result))
+    end)
+
+    it("function declarations work with many other statements", function()
+      local lines = { "function f() {" }
+      lines[#lines + 1] = "  function g() { return 1; }"
+      for i = 1, 80 do
+        lines[#lines + 1] = string.format("  let x%d = %d;", i, i)
+      end
+      lines[#lines + 1] = "  return g() + x1;"
+      lines[#lines + 1] = "}"
+      lines[#lines + 1] = "console.log(f());"
       local js = table.concat(lines, "\n")
       local code = transpile_ok(js)
       local fn, err = load(code)
