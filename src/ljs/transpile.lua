@@ -2279,6 +2279,13 @@ gen.BinaryExpression = function(node, indent, ctx)
         targets[#targets + 1] = current.left
         current = current.right
       end
+      local has_pattern = false
+      for _, t in ipairs(targets) do
+        if t.type == ast.TYPE_OBJECT_PATTERN or t.type == ast.TYPE_ARRAY_PATTERN then
+          has_pattern = true
+          break
+        end
+      end
       local can_assign = {}
       for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
@@ -2287,27 +2294,69 @@ gen.BinaryExpression = function(node, indent, ctx)
           can_assign[i] = true
         end
       end
-      local refs = {}
-      for _, lhs in ipairs(targets) do
-        refs[#refs + 1] = build_member_ref(lhs, indent, ctx)
-      end
       local stmts = {}
-      emit_ref_inits(refs, stmts)
-      local value
-      if
-        current.type == ast.TYPE_BINARY_EXPRESSION
-        and (COMPOUND_OPS[current.operator] or current.operator == "%=")
-      then
-        value = emit_compound_expr(current, indent, ctx)
+      local tmp
+      if has_pattern then
+        local refs = {}
+        local is_pattern = {}
+        for i, lhs in ipairs(targets) do
+          if lhs.type == ast.TYPE_OBJECT_PATTERN or lhs.type == ast.TYPE_ARRAY_PATTERN then
+            is_pattern[i] = true
+          else
+            is_pattern[i] = false
+            refs[i] = build_member_ref(lhs, indent, ctx)
+          end
+        end
+        local refs_init = {}
+        for _, r in ipairs(refs) do
+          if r then
+            refs_init[#refs_init + 1] = r
+          end
+        end
+        emit_ref_inits(refs_init, stmts)
+        local value
+        if
+          current.type == ast.TYPE_BINARY_EXPRESSION
+          and (COMPOUND_OPS[current.operator] or current.operator == "%=")
+        then
+          value = emit_compound_expr(current, indent, ctx)
+        else
+          value = emit(current, indent, ctx)
+        end
+        tmp = fresh_tmp()
+        stmts[#stmts + 1] = cg.local_inline(tmp, value)
+        for i = #targets, 1, -1 do
+          if not can_assign[i] then
+            -- skip
+          elseif is_pattern[i] then
+            emit_assign_binding(targets[i], tmp, indent, ctx, stmts)
+          else
+            local r = refs[i]
+            stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+          end
+        end
       else
-        value = emit(current, indent, ctx)
-      end
-      local tmp = fresh_tmp()
-      stmts[#stmts + 1] = cg.local_inline(tmp, value)
-      for i = #refs, 1, -1 do
-        if can_assign[i] then
-          local r = refs[i]
-          stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+        local refs = {}
+        for _, lhs in ipairs(targets) do
+          refs[#refs + 1] = build_member_ref(lhs, indent, ctx)
+        end
+        emit_ref_inits(refs, stmts)
+        local value
+        if
+          current.type == ast.TYPE_BINARY_EXPRESSION
+          and (COMPOUND_OPS[current.operator] or current.operator == "%=")
+        then
+          value = emit_compound_expr(current, indent, ctx)
+        else
+          value = emit(current, indent, ctx)
+        end
+        tmp = fresh_tmp()
+        stmts[#stmts + 1] = cg.local_inline(tmp, value)
+        for i = #refs, 1, -1 do
+          if can_assign[i] then
+            local r = refs[i]
+            stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+          end
         end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
