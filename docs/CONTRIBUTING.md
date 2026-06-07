@@ -23,11 +23,46 @@ git commit -m "feat(transpile): transpile foo expressions"
 make test
 ```
 
-All tests must pass (exit code 0). The test runner automatically discovers and runs all test files in `test/` subdirectories.
+All tests must pass (exit code 0). Busted automatically discovers and
+runs `*_spec.lua` files under `test/`.
+
+### Filtering
+
+```sh
+# Lua pattern match on test names
+make test ARGS="--filter=parser"
+
+# Run only tests with a given #tag (busted it/describe strings)
+make test ARGS="--tags=transpile"
+
+# Exclude by tag
+make test ARGS="--exclude-tags=integration"
+```
+
+### Output formats
+
+```sh
+make test ARGS="--output=json"           # JSON (pipe through jq)
+make test ARGS="--output=gtest"          # Google Test format
+```
+
+### Triage
+
+Group failures by test prefix to find high-impact clusters:
+
+```sh
+make test ARGS="--output=json" 2>/dev/null \
+  | jq -r '.failures[]?.name' \
+  | sort | uniq -c | sort -rn | head -20
+```
 
 ## Running test262 conformance suite
 
-The test262 suite is included as a git submodule. For first-time setup:
+The test262 suite is an external ECMAScript spec conformance suite
+checked in as a git submodule. Unlike our native Lua tests, test262
+tests are JavaScript files that get transpiled to Lua on-the-fly.
+
+First-time setup:
 
 ```sh
 git submodule update --init
@@ -39,53 +74,19 @@ Run all curated suites (only tests ljs can potentially handle):
 make test262
 ```
 
-### Filtering
-
-test262 is huge. Use busted's built-in flags to narrow the run:
+test262 is huge — use the same busted flags to narrow the run:
 
 ```sh
-# Run only tests whose name matches a Lua pattern
-make test262 ARGS="--filter=for-in"
-
-# Run only suites tagged with specific path segments
 make test262 ARGS="--tags=switch"
 make test262 ARGS="--tags=expressions,call"
-
-# Exclude suites by tag
 make test262 ARGS="--exclude-tags=for-of"
-
-# Combine flags
-make test262 ARGS="--tags=statements --filter=while"
+make test262 ARGS="--filter=for-in"
 ```
 
-Every describe block carries `#tags` derived from its suite path
+Every describe block carries `#tags` derived from its directory path
 (e.g. `#language #expressions #call`). A global `#test262` tag is also
-applied so `--tags=test262` runs the full suite.
-
-### Output formats
-
-Busted supports multiple output handlers:
-
-```sh
-make test262 ARGS="--output=gtest"       # Google Test format
-make test262 ARGS="--output=json"        # JSON (pipe through jq)
-make test262 ARGS="--output=plainTerminal"  # Default
-```
-
-## Triage: finding highest-impact test262 failures
-
-Busted's JSON output can be piped into analysis tools. To group failures
-by test file prefix:
-
-```sh
-make test262 ARGS="--output=json" 2>/dev/null \
-  | jq -r '.failures[]?.name' \
-  | sed 's/_[0-9]\+.*//' \
-  | sort | uniq -c | sort -rn | head -20
-```
-
-This strips trailing numeric suffixes (`_T1`, `-2`, `3`) from test names
-and groups by prefix — fix the top cluster first for maximum impact.
+applied. See `test/test262_helper.lua` for the test discovery and skip
+logic.
 
 ## Test structure
 
