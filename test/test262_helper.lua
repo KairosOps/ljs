@@ -1,7 +1,7 @@
 --[[
   test262_helper.lua — busted helper for the test262 ECMAScript conformance suite.
 
-  Loaded by busted's --helper mechanism (see Makefile `test262` target).  It
+  Loaded by busted's --helper mechanism (see justfile `test262` target).  It
   dynamically discovers test262 test files within a curated set of suite
   directories, parses their YAML-like frontmatter to determine which tests
   are applicable, transpiles each JavaScript test to Lua via ljs, and
