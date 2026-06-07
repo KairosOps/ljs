@@ -28,12 +28,17 @@ gh issue list --search "keyword"
 
 Every issue must have at least one **area label** and one **type label**.
 
-### Type labels (standard GitHub)
+### bug vs enhancement
+
+**This distinction matters.** A test262 test failing does NOT automatically mean bug.
+
+- **`bug`** — Something implemented that produces wrong output. The code claims to handle this (parses the syntax, has the handler, etc.) but gives incorrect results, crashes, or deviates from spec on a case it attempted to cover.
+- **`enhancement`** — Missing implementation. The parser rejects valid JS syntax it was never taught, a runtime method doesn't exist yet, or a whole feature category is unimplemented. This is not a bug — we just haven't built it yet.
 
 | Label | When |
 |-------|------|
-| `bug` | Incorrect or missing behaviour |
-| `enhancement` | New feature or non-breaking improvement |
+| `bug` | Implemented feature produces wrong output, crashes, or behaves incorrectly |
+| `enhancement` | Not yet implemented — missing syntax, missing method, missing feature |
 | `documentation` | Docs changes only |
 | `architecture` | Architectural design discussion, not an immediate implementation task |
 | `question` | Needs discussion before categorization |
@@ -63,11 +68,17 @@ Pick the component the issue touches. If it spans multiple areas, pick the one w
 ### Examples
 
 ```
-# Parser bug from test262:
+# Parser rejects valid syntax it was never taught → enhancement, not bug
+labels: enhancement, area:parser, test262
+
+# Parser accepts syntax but produces wrong AST → bug
 labels: bug, area:parser, test262
 
-# Feature for new stdlib method:
-labels: enhancement, area:stdlib
+# Runtime method missing entirely → enhancement
+labels: enhancement, area:stdlib, test262
+
+# Runtime method exists but returns wrong value → bug
+labels: bug, area:stdlib, test262
 
 # Architecture discussion about scoping:
 labels: architecture, area:scoping
