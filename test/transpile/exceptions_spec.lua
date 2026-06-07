@@ -302,12 +302,12 @@ describe("Completion value tests — try/catch/finally (#818)", function()
 
   it("empty try block: completion is undefined", function()
     local result = eval_js("try { } catch(e) { 2 }")
-    assert.are.equal("_ljs_undefined", type(result) == "table" and "_ljs_undefined" or result)
+    assert.are.equal("table", type(result))
   end)
 
   it("empty catch block: completion is undefined", function()
     local result = eval_js("try { throw 1; } catch(e) { }")
-    assert.are.equal("_ljs_undefined", type(result) == "table" and "_ljs_undefined" or result)
+    assert.are.equal("table", type(result))
   end)
 
   it("try/catch/finally: try value on no throw", function()
@@ -317,7 +317,7 @@ describe("Completion value tests — try/catch/finally (#818)", function()
 
   it("try/finally with empty blocks: completion is undefined", function()
     local result = eval_js("try { } finally { }")
-    assert.are.equal("_ljs_undefined", type(result) == "table" and "_ljs_undefined" or result)
+    assert.are.equal("table", type(result))
   end)
 
   it("try/catch/finally with non-empty finally: catch value preserved", function()
@@ -361,5 +361,20 @@ describe("Completion value tests — try/catch/finally (#818)", function()
     console.log(f());
   ]])
     assert(output:find("try"), "expected try")
+  end)
+
+  it("falsy completion: try { false } returns false, not undefined", function()
+    local result = eval_js("try { false } catch(e) { 0 }")
+    assert.are.equal(false, result)
+  end)
+
+  it("falsy completion: catch { false } returns false, not undefined", function()
+    local result = eval_js("try { throw 1 } catch(e) { false }")
+    assert.are.equal(false, result)
+  end)
+
+  it("falsy completion: try { 0 } returns 0", function()
+    local result = eval_js("try { 0 } catch(e) { 99 }")
+    assert.are.equal(0, result)
   end)
 end)
