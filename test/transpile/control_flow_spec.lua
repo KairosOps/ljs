@@ -793,4 +793,12 @@ describe("for-of/for-in with member expression LHS (#813)", function()
   ]=])
     assert.are.equal("10\n20\n", out)
   end)
+
+  it("for-of with __proto__ member expression LHS (#813)", function()
+    local out = run_js([=[
+    var obj = { x: {} };
+    for (obj.x.__proto__ of [null]) { console.log(typeof obj.x.hasOwnProperty); }
+  ]=])
+    assert.are.equal("undefined\n", out)
+  end)
 end)
