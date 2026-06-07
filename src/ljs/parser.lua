@@ -11,7 +11,7 @@
 -- do...while, for...of/in/(;;), switch/case, throw/try/catch/finally, this,
 -- console.log, comments.
 --
--- Rejected (parse error): async/await, regex literals.
+-- Rejected (parse error): async/await.
 --
 -- Usage:
 --   local parser = require("ljs.parser")
@@ -1611,6 +1611,10 @@ nuds[TOKEN.TEMPLATE_LITERAL] = function(ctx, stream, tok)
     expressions[#expressions + 1] = P.assignment_expression(ctx, expr_stream)
   end
   return ast.template_literal(quasis, expressions, tok)
+end
+
+nuds[TOKEN.REGEX] = function(ctx, stream, tok)
+  return ast.regex_literal(tok.value, tok.flags, tok)
 end
 
 nuds[TOKEN.ARROW] = function(ctx, stream, tok)

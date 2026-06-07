@@ -90,6 +90,25 @@ Multi-line content is supported. Escape sequences follow the same rules as `Stri
 }
 ```
 
+### RegexLiteral
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"RegexLiteral"` | |
+| `pattern` | `string` | Regex body (between the `/` delimiters) |
+| `flags` | `string` | Flag characters (e.g. `"g"`, `"gi"`, `""`) |
+
+**Source:** `/abc/`, `/[a-z]+/gi`, `/\\//`
+
+**Example:** `/test/gi` produces:
+```lua
+{
+  type = "RegexLiteral",
+  pattern = "test",
+  flags = "gi"
+}
+```
+
 ### BooleanLiteral
 
 | Field | Type | Description |

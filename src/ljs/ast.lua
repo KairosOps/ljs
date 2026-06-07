@@ -58,6 +58,7 @@ M.TYPE_OBJECT_PATTERN = "ObjectPattern"
 M.TYPE_ARRAY_PATTERN = "ArrayPattern"
 M.TYPE_TEMPLATE_LITERAL = "TemplateLiteral"
 M.TYPE_TEMPLATE_ELEMENT = "TemplateElement"
+M.TYPE_REGEX_LITERAL = "RegexLiteral"
 M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
 M.TYPE_CHAIN_EXPRESSION = "ChainExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
@@ -411,6 +412,16 @@ function M.template_element(value, tail, token)
     type = M.TYPE_TEMPLATE_ELEMENT,
     value = value,
     tail = tail,
+    line = token.line,
+    col = token.col,
+  }
+end
+
+function M.regex_literal(pattern, flags, token)
+  return {
+    type = M.TYPE_REGEX_LITERAL,
+    pattern = pattern,
+    flags = flags,
     line = token.line,
     col = token.col,
   }

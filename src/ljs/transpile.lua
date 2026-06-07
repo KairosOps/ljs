@@ -966,6 +966,10 @@ gen.UndefinedLiteral = function()
   return "_ljs_undefined"
 end
 
+gen.RegexLiteral = function(node)
+  return cg.call("_ljs_new_regexp", { cg.string(node.pattern), cg.string(node.flags) })
+end
+
 gen.Identifier = function(node, indent, ctx)
   if ctx.no_ref_check or not ctx.runtime_ref_check then
     return cg.ident(node.name)
@@ -3034,6 +3038,7 @@ function M.preamble()
     .. read_runtime("console")
     .. read_runtime("json_lib")
     .. read_runtime("json")
+    .. read_runtime("helpers/regexp")
     .. read_runtime("math")
     .. read_runtime("date")
     .. read_runtime("globals")
