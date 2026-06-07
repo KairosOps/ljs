@@ -6,6 +6,8 @@
 --   cat file.js | lua ljs/parser_dump.lua
 --   echo "let x = 42;" | lua ljs/parser_dump.lua
 
+package.path = debug.getinfo(1, "S").source:match("^@(.*/)") .. "../?.lua;" .. package.path
+
 local parser = require("ljs.parser")
 
 -- JSON serialization --------------------------------------------------------
