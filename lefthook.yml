@@ -23,8 +23,8 @@ pre-commit:
       exclude: "examples/*.lua"
       run: just lint
 
+pre-push:
+  jobs:
     - name: tests
       glob: "test/**/*.lua"
-      run: LUA_PATH="src/?.lua;;" busted test/
-      skip:
-        - ref: develop
+      run: just test

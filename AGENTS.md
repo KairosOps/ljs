@@ -15,7 +15,7 @@ Tests: `just test`
 - `main` only receives merges from `develop`
 - Always create PRs targeting `develop`
 - When starting work: `git checkout develop && git pull && git checkout -b <branch>`
-- Tests are skipped by lefthook on `develop` — CI catches failures
+- Tests run on `pre-push`, not `pre-commit` — commit freely, CI catches failures
 - Small atomic commits — one logical change per commit, conventional messages (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`)
 
 ## Issues
