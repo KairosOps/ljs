@@ -1,3 +1,7 @@
+set shell := ["bash", "-euo", "pipefail"]
+
+_rockspec := "rockspec/ljs-0.6.1-1.rockspec"
+
 # List available recipes
 default:
   @just --list
@@ -12,11 +16,11 @@ lint:
 
 # Build and install the rock locally
 rock:
-  @luarocks make --local rockspec/ljs-0.6.1-1.rockspec
+  @luarocks make --local {{ _rockspec }}
 
 # Create a rock archive
 pack:
-  @luarocks pack rockspec/ljs-0.6.1-1.rockspec
+  @luarocks pack {{ _rockspec }}
 
 # Install (alias for rock)
 install: rock
