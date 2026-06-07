@@ -1,5 +1,5 @@
 local H = require("test.helpers.transpile")
-local transpile_ok, run_js = H.transpile_ok, H.run_js
+local transpile_ok, run_js, eval_js = H.transpile_ok, H.run_js, H.eval_js
 
 describe("Unit tests — exception handling", function()
   it("throw", function()
@@ -276,5 +276,32 @@ describe("Unit tests — exception handling", function()
     console.log(foo());
   ]])
     assert(output:find("10"), "expected 10")
+  end)
+end)
+
+describe("Completion value tests — try/catch/finally (#818)", function()
+  it("try body expression is completion value", function()
+    local result = eval_js("try { 42 } catch(e) { 0 }")
+    assert.are.equal(42, result)
+  end)
+
+  it("catch body expression is completion value on throw", function()
+    local result = eval_js("try { throw 1; } catch(e) { 99 }")
+    assert.are.equal(99, result)
+  end)
+
+  it("try/finally: try value is completion value", function()
+    local result = eval_js("try { 42 } finally { 0 }")
+    assert.are.equal(42, result)
+  end)
+
+  it("try/catch/finally: catch value is completion value on throw", function()
+    local result = eval_js("try { throw 1; } catch(e) { 99 } finally { 0 }")
+    assert.are.equal(99, result)
+  end)
+
+  it("empty try block: completion is undefined", function()
+    local result = eval_js("try { } catch(e) { 2 }")
+    assert.are.equal("_ljs_undefined", type(result) == "table" and "_ljs_undefined" or result)
   end)
 end)

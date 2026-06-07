@@ -929,6 +929,19 @@ gen.Program = function(node, indent, ctx)
     return code
   end
 
+  if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_TRY_STATEMENT then
+    local prefix = {}
+    for i = 1, #body - 1 do
+      prefix[#prefix + 1] = body[i]
+    end
+    local code = emit_body(prefix, indent, ctx)
+    ctx._completion_value = true
+    code = code .. emit(body[#body], indent, ctx)
+    ctx._completion_value = false
+    fwd_pop(ctx)
+    return code
+  end
+
   local code = emit_body(body, indent, ctx)
   do
     local hvnames = {}
@@ -1671,6 +1684,40 @@ emit_block_body = function(block_node, indent, ctx)
   return code
 end
 
+local function emit_body_returning_last(block_node, indent, ctx)
+  local stmts = block_node.body
+  fwd_push(ctx)
+  local code
+  if #stmts > 0 and stmts[#stmts].type == ast.TYPE_EXPRESSION_STATEMENT then
+    local prefix = {}
+    for i = 1, #stmts - 1 do
+      prefix[#prefix + 1] = stmts[i]
+    end
+    code = emit_body(prefix, indent + 1, ctx)
+    local last_expr = emit(stmts[#stmts].expression, indent + 1, ctx)
+    code = code .. cg.return_expr(last_expr, indent + 1)
+  else
+    code = emit_body(stmts, indent + 1, ctx)
+  end
+  fwd_pop(ctx)
+  return cg.do_block(code, indent)
+end
+
+local function emit_catch_body_cptn(block_node, indent, ctx)
+  local stmts = block_node.body
+  if #stmts > 0 and stmts[#stmts].type == ast.TYPE_EXPRESSION_STATEMENT then
+    local prefix = {}
+    for i = 1, #stmts - 1 do
+      prefix[#prefix + 1] = stmts[i]
+    end
+    local code = emit_body(prefix, indent + 1, ctx)
+    local last_expr = emit(stmts[#stmts].expression, indent + 1, ctx)
+    code = code .. cg.expr_stmt(cg.binop("=", "_ljs_err", last_expr), indent + 1)
+    return code
+  end
+  return emit_block_body(block_node, indent, ctx)
+end
+
 emit_controlled_body = function(node, indent, ctx)
   if node.type == ast.TYPE_BLOCK_STATEMENT then
     return emit_block_body(node, indent, ctx)
@@ -1887,12 +1934,18 @@ end
 -- The pcall wraps the try body in an anonymous function to delimit its scope.
 gen.TryStatement = function(node, indent, ctx)
   local rethrow = not not ctx._in_try_pcall
+  local cptn = not not ctx._completion_value
   local cf = detect_control_flow(node.block) or {}
   local block = (next(cf) ~= nil) and transform_control_flow(node.block) or node.block
 
   local prev = ctx._in_try_pcall
   ctx._in_try_pcall = true
-  local try_body = emit(block, indent + 1, ctx)
+  local try_body
+  if cptn then
+    try_body = emit_body_returning_last(block, indent + 1, ctx)
+  else
+    try_body = emit(block, indent + 1, ctx)
+  end
   ctx._in_try_pcall = prev
 
   local param_name = node.handler and node.handler.param.name
@@ -1900,7 +1953,12 @@ gen.TryStatement = function(node, indent, ctx)
   if node.handler then
     fwd_push(ctx)
     fwd_declare(ctx, param_name, "let")
-    local body_code = emit_block_body(node.handler.body, indent + 1, ctx)
+    local body_code
+    if cptn then
+      body_code = emit_catch_body_cptn(node.handler.body, indent + 1, ctx)
+    else
+      body_code = emit_block_body(node.handler.body, indent + 1, ctx)
+    end
     local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
     catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
     fwd_pop(ctx)
@@ -1928,6 +1986,13 @@ gen.TryStatement = function(node, indent, ctx)
     end
     local catch_block =
       cg.if_stmt(cg.unop("not", "_ljs_ok"), cf_check .. catch_inner, nil, nil, indent)
+    if cptn then
+      local cptn_ret = cg.return_stmt(
+        cg.binop("or", cg.binop("and", "_ljs_err ~= nil", "_ljs_err"), "_ljs_undefined"),
+        indent
+      )
+      return pcall_line .. catch_block .. cptn_ret
+    end
     return pcall_line .. catch_block
   end
 
@@ -1987,6 +2052,10 @@ gen.TryStatement = function(node, indent, ctx)
   end
 
   return result .. cf_check .. final_rethrow
+      .. (cptn and cg.return_stmt(
+        cg.binop("or", cg.binop("and", "_ljs_err ~= nil", "_ljs_err"), "_ljs_undefined"),
+        indent
+      ) or "")
 end
 
 -- === Expressions ===
