@@ -148,7 +148,7 @@ describe("Shorthand properties: { x } means { x: x }", function()
       A.let(
         "o",
         A.obj({
-          A.prop(A.id("x"), A.id("x")),
+          A.prop(A.id("x"), A.id("x"), true),
         })
       ),
     })
@@ -159,8 +159,8 @@ describe("Shorthand properties: { x } means { x: x }", function()
       A.let(
         "o",
         A.obj({
-          A.prop(A.id("x"), A.id("x")),
-          A.prop(A.id("y"), A.id("y")),
+          A.prop(A.id("x"), A.id("x"), true),
+          A.prop(A.id("y"), A.id("y"), true),
         })
       ),
     })
@@ -172,7 +172,7 @@ describe("Shorthand properties: { x } means { x: x }", function()
         "o",
         A.obj({
           A.prop(A.id("a"), A.num(1)),
-          A.prop(A.id("b"), A.id("b")),
+          A.prop(A.id("b"), A.id("b"), true),
           A.prop(A.id("c"), A.num(3)),
         })
       ),
@@ -184,7 +184,7 @@ describe("Shorthand properties: { x } means { x: x }", function()
       A.let(
         "o",
         A.obj({
-          A.prop(A.id("x"), A.id("x")),
+          A.prop(A.id("x"), A.id("x"), true),
         })
       ),
     })
@@ -195,7 +195,7 @@ describe("Shorthand properties: { x } means { x: x }", function()
       A.let(
         "o",
         A.obj({
-          A.prop(A.id("x"), A.id("x")),
+          A.prop(A.id("x"), A.id("x"), true),
           A.prop(A.id("foo"), A.method_expr("foo", {}, A.block({}))),
         })
       ),
@@ -208,7 +208,7 @@ describe("Shorthand properties: { x } means { x: x }", function()
         "o",
         A.obj({
           A.prop(A.id("a"), A.num(1)),
-          A.prop(A.id("b"), A.id("b")),
+          A.prop(A.id("b"), A.id("b"), true),
           A.prop(
             A.id("c"),
             A.method_expr(
