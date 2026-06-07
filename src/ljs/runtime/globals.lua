@@ -7,6 +7,33 @@ local Infinity = math.huge
 local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
+eval = _ljs_fn(function(_ljs_this, x)
+  if type(x) ~= "string" then
+    return x
+  end
+  local parser = require("ljs.parser")
+  local transpile_mod = require("ljs.transpile")
+  local ast, err = parser.parse(x)
+  if not ast then
+    local msg = tostring(err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  local lua_code = transpile_mod.emit(ast, { mode = "eval" })
+  if not _ljs_dynamic_env then
+    _ljs_dynamic_env = _ljs_populate_dynamic_env()
+  end
+  local fn, load_err = load(lua_code, "eval", "t", _ljs_dynamic_env)
+  if not fn then
+    local msg = tostring(load_err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  return fn()
+end)
+
 local isNaN = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
   return x ~= x
@@ -231,6 +258,7 @@ _ljs_populate_dynamic_env = function()
     Symbol = Symbol,
     Error = Error,
     Date = Date,
+    eval = eval,
     parseFloat = parseFloat,
     parseInt = parseInt,
     isNaN = isNaN,
