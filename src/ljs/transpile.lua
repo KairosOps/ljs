@@ -1715,7 +1715,9 @@ local function emit_catch_body_cptn(block_node, indent, ctx)
     code = code .. cg.expr_stmt(cg.binop("=", "_ljs_err", last_expr), indent + 1)
     return code
   end
-  return emit_block_body(block_node, indent, ctx)
+  local code = emit_block_body(block_node, indent, ctx)
+  code = code .. cg.expr_stmt(cg.binop("=", "_ljs_err", "nil"), indent + 1)
+  return code
 end
 
 emit_controlled_body = function(node, indent, ctx)
