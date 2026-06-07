@@ -500,6 +500,28 @@ local function tokenize(source)
     return false
   end
 
+  -- Consumes a line terminator at current position, handling all 4 types:
+  -- <LF>, <CR>, <CR><LF>, <LS>, <PS>. Increments line, resets col.
+  -- Not part of advance() because advance() must remain byte-by-byte for
+  -- callers like the identifier scanner that iterate byte-by-byte.
+  local function consume_line_terminator()
+    local c = source:sub(pos, pos)
+    if c == "\n" or c == "\r" then
+      advance()
+    elseif c == "\xE2" and pos + 2 <= len then
+      local rest = source:sub(pos + 1, pos + 2)
+      if rest == "\x80\xA8" or rest == "\x80\xA9" then
+        pos = pos + 3
+        line = line + 1
+        col = 1
+      else
+        advance()
+      end
+    else
+      advance()
+    end
+  end
+
   -- Returns true if a /* */ comment was consumed, false + error if unterminated.
   local function skip_multi_line_comment()
     if lookahead(2) == "/*" then
@@ -509,7 +531,11 @@ local function tokenize(source)
           advance(2)
           return true
         end
-        advance()
+        if is_line_terminator_at(pos) then
+          consume_line_terminator()
+        else
+          advance()
+        end
       end
       return false, make_parse_error("Unterminated multi-line comment", line, col)
     end
@@ -522,14 +548,7 @@ local function tokenize(source)
     skip_whitespace()
     while current() do
       if is_line_terminator_at(pos) then
-        local c = source:sub(pos, pos)
-        if c == "\xE2" then
-          pos = pos + 3
-          line = line + 1
-          col = 1
-        else
-          advance()
-        end
+        consume_line_terminator()
         skip_whitespace()
       elseif skip_single_line_comment() then
         skip_whitespace()
