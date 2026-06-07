@@ -560,15 +560,16 @@ local function prepare_for_loop_lhs(node)
       and node.left.declarations[1].name
     or node.left
   local pattern_lhs = analysis.is_pattern(decl_name)
+  local member_lhs = node.left.type == ast.TYPE_MEMBER_EXPRESSION
   local var_name
   if node.left.type == ast.TYPE_VARIABLE_DECLARATION then
     if not pattern_lhs then
       var_name = decl_name.name
     end
-  elseif not pattern_lhs then
+  elseif not pattern_lhs and not member_lhs then
     var_name = node.left.name
   end
-  return decl_name, pattern_lhs, var_name
+  return decl_name, pattern_lhs, var_name, member_lhs
 end
 
 local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, callee_ref)
@@ -1396,7 +1397,7 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
   end
 end
 
-local function push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
+local function push_for_loop_scope(node, decl_name, pattern_lhs, var_name, member_lhs, ctx)
   fwd_push(ctx)
   if var_name then
     fwd_declare(
@@ -1417,6 +1418,7 @@ local function compute_for_loop_prefix(
   decl_name,
   pattern_lhs,
   var_name,
+  member_lhs,
   iter_tmp,
   idx_tmp,
   indent,
@@ -1456,7 +1458,27 @@ local function compute_for_loop_prefix(
     emit_assign_binding(decl_name, val_tmp, indent + 1, ctx, out)
     prefix = table.concat(out)
   else
-    if is_var and fwd_is_hoisted_var(ctx, var_name) then
+    if member_lhs then
+      local obj = emit(node.left.object, indent + 1, ctx)
+      local is_proto = analysis.is_proto_member(node.left)
+      if is_proto then
+        prefix = cg.expr_stmt(
+          cg.call("_ljs_set_proto", { obj, cg.member_index(iter_tmp, idx_tmp) }),
+          indent + 1
+        )
+      else
+        local prop
+        if node.left.computed then
+          prop = emit(node.left.property, indent + 1, ctx)
+        else
+          prop = cg.string(node.left.property.name)
+        end
+        prefix = cg.expr_stmt(
+          cg.binop("=", cg.member_index(obj, prop), cg.member_index(iter_tmp, idx_tmp)),
+          indent + 1
+        )
+      end
+    elseif is_var and fwd_is_hoisted_var(ctx, var_name) then
       prefix = cg.expr_stmt(
         cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
         indent + 1
@@ -1866,14 +1888,14 @@ gen.DoWhileStatement = function(node, indent, ctx)
 end
 
 gen.ForOfStatement = function(node, indent, ctx)
-  local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
+  local decl_name, pattern_lhs, var_name, member_lhs = prepare_for_loop_lhs(node)
   local iterable = emit(node.right, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
-  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
+  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, member_lhs, ctx)
   local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
   local prefix =
-    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
+    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, member_lhs, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
   fwd_pop(ctx)
@@ -1884,13 +1906,13 @@ end
 -- JS for..in → _ljs_for_in_keys(). Iterates own + enumerable keys via
 -- _ljs_for_in_keys. Does not walk prototype chain.
 gen.ForInStatement = function(node, indent, ctx)
-  local decl_name, pattern_lhs, var_name = prepare_for_loop_lhs(node)
-  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, ctx)
+  local decl_name, pattern_lhs, var_name, member_lhs = prepare_for_loop_lhs(node)
+  push_for_loop_scope(node, decl_name, pattern_lhs, var_name, member_lhs, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
   local prefix =
-    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, iter_tmp, idx_tmp, indent, ctx)
+    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, member_lhs, iter_tmp, idx_tmp, indent, ctx)
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
   fwd_pop(ctx)

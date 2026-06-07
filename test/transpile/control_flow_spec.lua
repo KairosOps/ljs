@@ -750,3 +750,55 @@ describe(
     end)
   end
 )
+
+describe("for-of/for-in with member expression LHS (#813)", function()
+  it("for-of with member expression LHS does not crash (#813)", function()
+    local code = transpile_ok("for (x.y of [1, 2, 3]) { x.y; }")
+    assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+  end)
+
+  it("for-in with member expression LHS does not crash (#813)", function()
+    local code = transpile_ok("for (x.y in {a: 1}) { x.y; }")
+    assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+  end)
+
+  it("for-of member expression LHS assigns correctly at runtime (#813)", function()
+    local out = run_js([=[
+    var obj = { x: {} };
+    for (obj.x of [1, 2, 3]) { console.log(obj.x); }
+  ]=])
+    assert.are.equal("1\n2\n3\n", out)
+  end)
+
+  it("for-in member expression LHS assigns correctly at runtime (#813)", function()
+    local out = run_js([=[
+    var x = {};
+    for (x.y in {attr: 'hello'}) { console.log(x.y); }
+  ]=])
+    assert.are.equal("attr\n", out)
+  end)
+
+  it("for-of with computed member expression LHS (#813)", function()
+    local out = run_js([=[
+    var obj = { key: 'a', a: 0 };
+    for (obj[obj.key] of [100, 200]) { console.log(obj.a); }
+  ]=])
+    assert.are.equal("100\n200\n", out)
+  end)
+
+  it("for-of with nested member expression LHS (#813)", function()
+    local out = run_js([=[
+    var obj = { x: { y: 0 } };
+    for (obj.x.y of [10, 20]) { console.log(obj.x.y); }
+  ]=])
+    assert.are.equal("10\n20\n", out)
+  end)
+
+  it("for-of with __proto__ member expression LHS (#813)", function()
+    local out = run_js([=[
+    var obj = { x: {} };
+    for (obj.x.__proto__ of [null]) { console.log(typeof obj.x.hasOwnProperty); }
+  ]=])
+    assert.are.equal("undefined\n", out)
+  end)
+end)
