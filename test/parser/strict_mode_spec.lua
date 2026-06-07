@@ -203,6 +203,49 @@ describe("Strict Mode tests", function()
     assert.are.equal(true, method.value.strict)
   end)
 
+  -- #826: "use strict" with escape sequences is NOT a Use Strict Directive
+
+  it("strict: unicode escape in directive is not strict (#826)", function()
+    local src = 'function f() { "use\\u0020strict"; }'
+    local ast = parser.parse(src)
+    assert.are_not.equal(nil, ast)
+    local fn = ast.body[1]
+    assert.are.equal(false, fn.strict)
+  end)
+
+  it("strict: hex escape in directive is not strict (#826)", function()
+    local src = 'function f() { "\\x75se strict"; }'
+    local ast = parser.parse(src)
+    assert.are_not.equal(nil, ast)
+    local fn = ast.body[1]
+    assert.are.equal(false, fn.strict)
+  end)
+
+  it("strict: line continuation in directive is not strict (#826)", function()
+    local src = 'function f() { "use str\\\n' .. 'ict"; }'
+    local ast = parser.parse(src)
+    assert.are_not.equal(nil, ast)
+    local fn = ast.body[1]
+    assert.are.equal(false, fn.strict)
+  end)
+
+  it("strict: unicode escape in program-level directive is not strict (#826)", function()
+    local src = '"use\\u0020strict"; function f() {}'
+    local ast = parser.parse(src)
+    assert.are_not.equal(nil, ast)
+    assert.are.equal(false, ast.strict)
+    local fn = ast.body[2]
+    assert.are.equal(false, fn.strict)
+  end)
+
+  it("strict: escaped backslash in directive is not strict (#826)", function()
+    local src = 'function f() { "use\\\\strict"; }'
+    local ast = parser.parse(src)
+    assert.are_not.equal(nil, ast)
+    local fn = ast.body[1]
+    assert.are.equal(false, fn.strict)
+  end)
+
   -- #718: "use strict" with non-simple parameters is SyntaxError
 
   it("strict: destructuring param + use strict in arrow is SyntaxError", function()
@@ -352,19 +395,28 @@ describe("Strict Mode tests", function()
   it("strict: legacy octal 07 is SyntaxError (#805)", function()
     local ast, err = parser.parse('"use strict"; 07;')
     assert.is_nil(ast)
-    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
   end)
 
   it("strict: legacy octal 00 is SyntaxError (#805)", function()
     local ast, err = parser.parse('"use strict"; 00;')
     assert.is_nil(ast)
-    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
   end)
 
   it("strict: legacy octal 0123 is SyntaxError (#805)", function()
     local ast, err = parser.parse('"use strict"; 0123;')
     assert.is_nil(ast)
-    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
   end)
 
   it("strict: non-octal decimal 09 is SyntaxError (#805)", function()
@@ -415,13 +467,19 @@ describe("Strict Mode tests", function()
   it("strict: legacy octal in function body with use strict is SyntaxError (#805)", function()
     local ast, err = parser.parse('function f() { "use strict"; 010; }')
     assert.is_nil(ast)
-    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
   end)
 
   it("strict: legacy octal in class body is SyntaxError (#805)", function()
     local ast, err = parser.parse("class A { constructor() { 010; } }")
     assert.is_nil(ast)
-    assert(tostring(err):find("Legacy octal"), "expected Legacy octal error, got: " .. tostring(err))
+    assert(
+      tostring(err):find("Legacy octal"),
+      "expected Legacy octal error, got: " .. tostring(err)
+    )
   end)
 
   it("sloppy: legacy octal 010 is OK (#805)", function()
