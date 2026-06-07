@@ -758,11 +758,27 @@ function P.for_statement(ctx, stream)
     return P.c_style_for(ctx, stream, nil, kw)
   end
 
-  if stream.is(TOKEN.LET) or stream.is(TOKEN.VAR) or stream.is(TOKEN.CONST) then
-    if stream.is(TOKEN.LET) and stream.peek_n(2).type == TOKEN.OF then
+  local is_let_as_identifier = false
+
+  if stream.is(TOKEN.LET) then
+    local next_tok = stream.peek_n(2)
+    if next_tok.type == TOKEN.OF then
       local let_tok = stream.peek()
       parse_error("for-of loop: 'let' is not a valid left-hand side", let_tok.line, let_tok.col)
+    elseif
+      next_tok.type ~= TOKEN.LBRACKET
+      and next_tok.type ~= TOKEN.LBRACE
+      and next_tok.type ~= TOKEN.IDENTIFIER
+    then
+      is_let_as_identifier = true
     end
+  end
+
+  if
+    stream.is(TOKEN.VAR)
+    or stream.is(TOKEN.CONST)
+    or (stream.is(TOKEN.LET) and not is_let_as_identifier)
+  then
     local decl = P.variable_declaration(ctx, stream, true, true)
 
     if stream.is(TOKEN.OF) then
@@ -1601,6 +1617,13 @@ nuds[TOKEN.ARROW] = function(ctx, stream, tok)
   parse_error("Unexpected arrow token", tok.line, tok.col)
 end
 
+nuds[TOKEN.LET] = function(ctx, stream, tok)
+  if ctx and ctx.in_strict then
+    parse_error("Unexpected strict mode reserved word", tok.line, tok.col)
+  end
+  return ast.identifier("let", tok)
+end
+
 pratt_expr = function(ctx, stream, min_prec, no_in)
   local tok = stream.peek()
   local nud_fn = nuds[tok.type]
@@ -1812,10 +1835,33 @@ local ASSIGN_OPS = {
   [TOKEN.UNSIGNED_RIGHT_SHIFT_ASSIGN] = true,
 }
 
+local function assignment_target_type(expr)
+  local t = expr.type
+  if t == ast.TYPE_IDENTIFIER then
+    return "simple"
+  elseif t == ast.TYPE_MEMBER_EXPRESSION then
+    return "simple"
+  elseif t == ast.TYPE_CALL_EXPRESSION then
+    return "web_compat"
+  end
+  return "invalid"
+end
+
 local function led_assign(ctx, stream, tok, left, no_in)
   local op = tok.type
   if op == TOKEN.ASSIGN then
     left = coerce_to_pattern(left)
+    if left.type ~= ast.TYPE_ARRAY_PATTERN and left.type ~= ast.TYPE_OBJECT_PATTERN then
+      local att = assignment_target_type(left)
+      if att == "invalid" then
+        parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
+      end
+    end
+  else
+    local att = assignment_target_type(left)
+    if att == "invalid" then
+      parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
+    end
   end
   local right = P.assignment_expression(ctx, stream, no_in)
   return ast.binary_expression(op, left, right, tok)
@@ -2060,7 +2106,11 @@ function P.object_literal(ctx, stream, tok)
         parse_error("Unexpected token '" .. key_name .. "'", key_token.line, key_token.col)
       end
       if ctx.in_strict and STRICT_RESERVED_WORDS[key_name] then
-        parse_error("Unexpected strict mode reserved word '" .. key_name .. "'", key_token.line, key_token.col)
+        parse_error(
+          "Unexpected strict mode reserved word '" .. key_name .. "'",
+          key_token.line,
+          key_token.col
+        )
       end
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
     else
