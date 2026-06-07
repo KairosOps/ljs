@@ -95,7 +95,13 @@ end
 --- @param value (string) Unescaped string content
 --- @return table {type=M.TYPE_STRING_LITERAL, value=value}
 function M.string_literal(value, token)
-  return { type = M.TYPE_STRING_LITERAL, value = value, line = token.line, col = token.col }
+  return {
+    type = M.TYPE_STRING_LITERAL,
+    value = value,
+    escaped = token.escaped or false,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 --- @param value (boolean) true or false

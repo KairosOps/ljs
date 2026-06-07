@@ -201,7 +201,8 @@ local function parse_function_body(ctx, stream)
         stmt.type == ast.TYPE_EXPRESSION_STATEMENT
         and stmt.expression.type == ast.TYPE_STRING_LITERAL
       then
-        if stmt.expression.value == "use strict" and not found_strict then
+        if stmt.expression.value == "use strict" and not found_strict
+           and not stmt.expression.escaped then
           found_strict = true
           ctx.in_strict = true
         end
@@ -246,7 +247,8 @@ local function parse_program_body(ctx, stream)
         stmt.type == ast.TYPE_EXPRESSION_STATEMENT
         and stmt.expression.type == ast.TYPE_STRING_LITERAL
       then
-        if stmt.expression.value == "use strict" and not found_strict then
+        if stmt.expression.value == "use strict" and not found_strict
+           and not stmt.expression.escaped then
           found_strict = true
           ctx.in_strict = true
         end
