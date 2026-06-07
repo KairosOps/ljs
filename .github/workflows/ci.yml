@@ -29,16 +29,13 @@ jobs:
         if: always()
         run: |
           sed 's/\x1b\[[0-9;]*m//g' test-output.txt > test-output-clean.txt
-          PASSED=$(grep -oP '\d+(?= success)' test-output-clean.txt | head -1)
-          FAILED=$(grep -oP '\d+(?= failure)' test-output-clean.txt | head -1)
-          ERRORS=$(grep -oP '\d+(?= error)' test-output-clean.txt | head -1)
+          PASSED=$(grep -oP '\[\s+PASSED\s+\]\s+\K\d+' test-output-clean.txt | head -1)
+          FAILED=$(grep -oP '\[\s+FAILED\s+\]\s+\K\d+' test-output-clean.txt | head -1)
           PASSED=${PASSED:-0}
           FAILED=${FAILED:-0}
-          ERRORS=${ERRORS:-0}
-          TOTAL_FAILED=$((FAILED + ERRORS))
           echo "TEST_PASSED=$PASSED" >> $GITHUB_ENV
-          echo "TEST_FAILED=$TOTAL_FAILED" >> $GITHUB_ENV
-          if [ "$TOTAL_FAILED" -gt 0 ]; then
+          echo "TEST_FAILED=$FAILED" >> $GITHUB_ENV
+          if [ "$FAILED" -gt 0 ]; then
             echo "TEST_COLOR=red" >> $GITHUB_ENV
           else
             echo "TEST_COLOR=brightgreen" >> $GITHUB_ENV

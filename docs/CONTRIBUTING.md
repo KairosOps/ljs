@@ -39,13 +39,6 @@ make test ARGS="--tags=transpile"
 make test ARGS="--exclude-tags=integration"
 ```
 
-### Output formats
-
-```sh
-make test ARGS="--output=json"           # JSON (pipe through jq)
-make test ARGS="--output=gtest"          # Google Test format
-```
-
 ### Triage
 
 Group failures by test prefix to find high-impact clusters:
