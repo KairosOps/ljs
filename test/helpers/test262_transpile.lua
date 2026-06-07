@@ -1,5 +1,12 @@
 local ljs = require("ljs.transpile")
 
+local function format_err(err_obj)
+  if type(err_obj) == "table" then
+    return tostring(err_obj.message or err_obj)
+  end
+  return tostring(err_obj):match("^[^\n]*")
+end
+
 local function try_transpile(js_code, meta)
   local results = { pcall(ljs.transpile_source, js_code) }
   local ok = results[1]
@@ -7,10 +14,7 @@ local function try_transpile(js_code, meta)
     if meta and meta.negative and meta.negative.phase == "parse" then
       return "pass", nil, nil
     end
-    local err_obj = results[2]
-    local msg = type(err_obj) == "table"
-        and tostring(err_obj.message or err_obj)
-      or tostring(err_obj):match("^[^\n]*")
+    local msg = format_err(results[2])
     return "error", msg, nil
   end
 
@@ -19,14 +23,8 @@ local function try_transpile(js_code, meta)
     if meta and meta.negative and meta.negative.phase == "parse" then
       return "pass", nil, nil
     end
-    local err_obj = results[3]
-    local msg
-    if err_obj then
-      msg = type(err_obj) == "table"
-          and tostring(err_obj.message or err_obj)
-        or tostring(err_obj):match("^[^\n]*")
-    end
-    return "error", msg or "transpile returned nil", nil
+    local msg = results[3] and format_err(results[3]) or "transpile returned nil"
+    return "error", msg, nil
   end
 
   if meta and meta.negative and meta.negative.phase == "parse" then
