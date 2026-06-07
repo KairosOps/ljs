@@ -23,7 +23,7 @@ jobs:
           echo "$(luarocks path --lr-bin)" >> $GITHUB_PATH
 
       - name: Run tests
-        run: make test 2>&1 | tee test-output.txt
+        run: just test 2>&1 | tee test-output.txt
 
       - name: Extract test results
         if: always()

@@ -8,7 +8,7 @@ Source is in `src/ljs/` with hierarchical module names (`ljs.parser`, `ljs.codeg
 
 This is a ~16k line codebase. No need for subagents or careful file loading — just read the relevant file, make the change, run the tests.
 
-Tests: `make test`
+Tests: `just test`
 
 ## Git Flow
 - `develop` is the default branch — branch off it for all work

@@ -21,7 +21,7 @@ pre-commit:
     - name: lint
       glob: "*.lua"
       exclude: "examples/*.lua"
-      run: make lint
+      run: just lint
 
     - name: tests
       glob: "test/**/*.lua"
