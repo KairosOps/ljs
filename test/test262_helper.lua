@@ -51,6 +51,7 @@ local busted = require("busted")
 local lfs = require("lfs")
 local fm = require("test.test262.frontmatter")
 local ljs = require("ljs.transpile")
+local t262x = require("test.helpers.test262_transpile")
 
 -- ===========================================================================
 -- Configuration
@@ -454,32 +455,7 @@ end
 -- Test Execution
 -- ===========================================================================
 
-local function try_transpile(js_code, meta)
-  local ok, lua_code_or_err = pcall(ljs.transpile_source, js_code)
-  if not ok then
-    if meta and meta.negative and meta.negative.phase == "parse" then
-      return "pass", nil, nil
-    end
-    local msg = type(lua_code_or_err) == "table"
-        and tostring(lua_code_or_err.message or lua_code_or_err)
-      or tostring(lua_code_or_err):match("^[^\n]*")
-    return "error", msg, nil
-  end
-
-  local lua_code = lua_code_or_err
-  if not lua_code then
-    if meta and meta.negative and meta.negative.phase == "parse" then
-      return "pass", nil, nil
-    end
-    return "error", "transpile returned nil", nil
-  end
-
-  if meta and meta.negative and meta.negative.phase == "parse" then
-    return "fail", "expected parse error but transpilation succeeded", lua_code
-  end
-
-  return "ok", nil, lua_code
-end
+local try_transpile = t262x.try_transpile
 
 ---Transpile a test's JavaScript to Lua, load it, and execute it.
 ---
@@ -619,7 +595,3 @@ if not _TEST262_HELPER_LOADED then
     end
   end)
 end
-
-return {
-  try_transpile = try_transpile,
-}
