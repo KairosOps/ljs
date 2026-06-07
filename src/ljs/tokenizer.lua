@@ -32,8 +32,8 @@ local UNICODE_WS = {
   [0x2008] = true,
   [0x2009] = true,
   [0x200A] = true,
-  [0x2028] = true,
-  [0x2029] = true,
+  -- Note: U+2028 (LS) and U+2029 (PS) are LineTerminator, not WhiteSpace
+  -- per ECMA-262 §12.2/§12.3. Handled by skip_trivia() line terminator logic.
   [0x202F] = true,
   [0x205F] = true,
   [0x3000] = true,
@@ -425,19 +425,43 @@ local function tokenize(source)
     return pos + n - 1 <= len and source:sub(pos, pos + n - 1) or nil
   end
 
-  -- Moves position forward by n characters, tracking line/col.
+  local last_was_cr = false
+
+  -- Moves position forward by n bytes, tracking line/col.
+  -- Handles <LF>, <CR>, and <CR><LF> (counts as one line terminator).
+  -- U+2028/LS and U+2029/PS must be consumed by skip_trivia() callers.
   local function advance(n)
     n = n or 1
     for i = 1, n do
       local c = source:sub(pos, pos)
       pos = pos + 1
       if c == "\n" then
+        if not last_was_cr then
+          line = line + 1
+        end
+        last_was_cr = false
+        col = 1
+      elseif c == "\r" then
         line = line + 1
+        last_was_cr = true
         col = 1
       else
+        last_was_cr = false
         col = col + 1
       end
     end
+  end
+
+  local function is_line_terminator_at(p)
+    local c = source:sub(p, p)
+    if c == "\n" or c == "\r" then
+      return true
+    end
+    if c == "\xE2" and p + 2 <= len then
+      local rest = source:sub(p + 1, p + 2)
+      return rest == "\x80\xA8" or rest == "\x80\xA9"
+    end
+    return false
   end
 
   local function skip_whitespace()
@@ -468,7 +492,7 @@ local function tokenize(source)
   local function skip_single_line_comment()
     if lookahead(2) == "//" then
       advance(2)
-      while current() and current() ~= "\n" do
+      while current() and not is_line_terminator_at(pos) do
         advance()
       end
       return true
@@ -492,12 +516,22 @@ local function tokenize(source)
     return false
   end
 
-  -- Skips all whitespace and comments, looping because comments can be
-  -- adjacent to each other or to whitespace.
+  -- Skips all whitespace, line terminators, and comments, looping because
+  -- adjacent trivia can follow.
   local function skip_trivia()
     skip_whitespace()
     while current() do
-      if skip_single_line_comment() then
+      if is_line_terminator_at(pos) then
+        local c = source:sub(pos, pos)
+        if c == "\xE2" then
+          pos = pos + 3
+          line = line + 1
+          col = 1
+        else
+          advance()
+        end
+        skip_whitespace()
+      elseif skip_single_line_comment() then
         skip_whitespace()
       else
         local ok, err = skip_multi_line_comment()
@@ -673,15 +707,11 @@ local function tokenize(source)
     return not VALUE_PRODUCING_TYPES[prev_type]
   end
 
-  local function is_line_terminator(c)
-    return c == "\n" or c == "\r" or c == "\xE2\x80\xA8" or c == "\xE2\x80\xA9"
-  end
-
   local function scan_char_class(body_chars, start_line, start_col)
     body_chars[#body_chars + 1] = "["
     advance()
     local class_closed = false
-    while current() and not is_line_terminator(current()) do
+    while current() and not is_line_terminator_at(pos) do
       local ch = current()
       if ch == "]" then
         body_chars[#body_chars + 1] = ch
@@ -691,7 +721,7 @@ local function tokenize(source)
       elseif ch == "\\" then
         body_chars[#body_chars + 1] = ch
         advance()
-        if not current() or is_line_terminator(current()) then
+        if not current() or is_line_terminator_at(pos) then
           return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
         end
         body_chars[#body_chars + 1] = current()
@@ -718,13 +748,13 @@ local function tokenize(source)
     end
 
     local c = current()
-    if c == "*" or c == "/" or is_line_terminator(c) then
+    if c == "*" or c == "/" or is_line_terminator_at(pos) then
       return nil, make_parse_error("Invalid regular expression", start_line, start_col)
     end
 
     if c == "\\" then
       advance()
-      if not current() or is_line_terminator(current()) then
+      if not current() or is_line_terminator_at(pos) then
         return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
       end
       body_chars[#body_chars + 1] = "\\"
@@ -742,7 +772,7 @@ local function tokenize(source)
 
     while current() do
       local ch = current()
-      if is_line_terminator(ch) then
+      if is_line_terminator_at(pos) then
         return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
       end
       if ch == "/" then
@@ -751,7 +781,7 @@ local function tokenize(source)
       if ch == "\\" then
         body_chars[#body_chars + 1] = ch
         advance()
-        if not current() or is_line_terminator(current()) then
+        if not current() or is_line_terminator_at(pos) then
           return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
         end
         body_chars[#body_chars + 1] = current()

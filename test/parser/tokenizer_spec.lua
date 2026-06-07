@@ -2,6 +2,31 @@ local P = require("test.helpers.parser")
 local parser = require("ljs.parser")
 local assert_tok, assert_tokenize_fail = P.assert_tok, P.assert_tokenize_fail
 
+local LS = "\u{2028}"
+local PS = "\u{2029}"
+
+describe("LINE TERMINATORS: U+2028 (LS) and U+2029 (PS)", function()
+  it("U+2028 (LS) increments line number", function()
+    local tokens = parser.tokenize("1" .. LS .. "2")
+    assert.are.equal(1, tokens[1].line)
+    assert.are.equal(2, tokens[2].line)
+  end)
+
+  it("U+2029 (PS) increments line number", function()
+    local tokens = parser.tokenize("1" .. PS .. "2")
+    assert.are.equal(1, tokens[1].line)
+    assert.are.equal(2, tokens[2].line)
+  end)
+
+  it("LS/PS between tokens does not error", function()
+    local tokens = parser.tokenize("1" .. LS .. "+" .. PS .. "2")
+    assert(tokens)
+    assert.are.equal("Number", tokens[1].type)
+    assert.are.equal("+", tokens[2].type)
+    assert.are.equal("Number", tokens[3].type)
+  end)
+end)
+
 describe("TOKENIZER TESTS", function()
   it("tokenize integer", function()
     assert_tok("42", 1, "Number", 42)
