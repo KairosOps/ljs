@@ -352,3 +352,41 @@ describe("$ identifier in destructuring", function()
     assert.are.equal("caught\n", out)
   end)
 end)
+
+describe("Chained assignment with destructuring patterns (#812)", function()
+  it("chained object destructuring: result = { y: x } = { y: 42 }", function()
+    local out = run_js([[
+    let x, result;
+    result = ({ y: x } = { y: 42 });
+    console.log(x, JSON.stringify(result));
+  ]])
+    assert.are.equal('42 {"y":42}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("chained object destructuring with default: result = { y: x = 1 } = {}", function()
+    local out = run_js([[
+    let x, result;
+    result = ({ y: x = 1 } = {});
+    console.log(x, JSON.stringify(result));
+  ]])
+    assert.are.equal("1 {}", out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("chained array destructuring: result = [x] = [10]", function()
+    local out = run_js([[
+    let x, result;
+    result = ([x] = [10]);
+    console.log(x, JSON.stringify(result));
+  ]])
+    assert.are.equal("10 [10]", out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("triple chain with pattern: a = b = { z: x } = { z: 1 }", function()
+    local out = run_js([[
+    let a, b, x;
+    a = b = ({ z: x } = { z: 1 });
+    console.log(x, JSON.stringify(a), JSON.stringify(b));
+  ]])
+    assert.are.equal('1 {"z":1} {"z":1}', out:match("^.+\n"):sub(1, -2))
+  end)
+end)
