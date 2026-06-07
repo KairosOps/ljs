@@ -67,19 +67,17 @@ Run all curated suites (only tests ljs can potentially handle):
 just test262
 ```
 
-test262 is huge — use the same busted flags to narrow the run:
+test262 is huge — narrow the run with busted's `--filter`:
 
 ```sh
-just test262 --tags=switch
-just test262 --tags=expressions,call
-just test262 --exclude-tags=for-of
+# Lua pattern match on test path (hyphens must be escaped as %-)
 just test262 --filter=for-in
+just test262 --filter=template%-literal
+just test262 --filter=super
+just test262 --filter=switch
 ```
 
-Every describe block carries `#tags` derived from its directory path
-(e.g. `#language #expressions #call`). A global `#test262` tag is also
-applied. See `test/test262_helper.lua` for the test discovery and skip
-logic.
+See `test/test262_helper.lua` for the test discovery and skip logic.
 
 ## Test structure
 
