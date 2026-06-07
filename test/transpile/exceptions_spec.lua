@@ -329,4 +329,37 @@ describe("Completion value tests — try/catch/finally (#818)", function()
     local result = eval_js("try { 30 } catch(e) { 0 } finally { 99 }")
     assert.are.equal(30, result)
   end)
+
+  it("return inside catch with finally preserves return value (#818)", function()
+    local output = run_js([[
+    function f() {
+      try { throw 'err'; } catch(e) { return 'catch'; } finally { }
+      return 'wat';
+    }
+    console.log(f());
+  ]])
+    assert(output:find("catch"), "expected catch")
+  end)
+
+  it("return inside catch with finally return, finally wins (#818)", function()
+    local output = run_js([[
+    function f() {
+      try { throw 'err'; } catch(e) { return 'catch'; } finally { return 'finally'; }
+      return 'wat';
+    }
+    console.log(f());
+  ]])
+    assert(output:find("finally"), "expected finally")
+  end)
+
+  it("return inside try with catch and finally preserves return (#818)", function()
+    local output = run_js([[
+    function f() {
+      try { return 'try'; } catch(e) { return 'catch'; } finally { }
+      return 'wat';
+    }
+    console.log(f());
+  ]])
+    assert(output:find("try"), "expected try")
+  end)
 end)

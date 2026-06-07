@@ -1951,15 +1951,31 @@ gen.TryStatement = function(node, indent, ctx)
   ctx._in_try_pcall = prev
 
   local param_name = node.handler and node.handler.param.name
+  local cf_catch = {}
+  if node.handler and node.finalizer then
+    cf_catch = detect_control_flow(node.handler.body) or {}
+  end
+  local catch_block_node = node.handler and node.handler.body or nil
+  if node.handler and node.finalizer and next(cf_catch) ~= nil then
+    catch_block_node = transform_control_flow(node.handler.body)
+  end
   local catch_body = ""
   if node.handler then
     fwd_push(ctx)
     fwd_declare(ctx, param_name, "let")
+    local emit_node = catch_block_node or node.handler.body
     local body_code
+    local prev2 = ctx._in_try_pcall
+    if node.finalizer then
+      ctx._in_try_pcall = true
+    end
     if cptn then
-      body_code = emit_catch_body_cptn(node.handler.body, indent + 1, ctx)
+      body_code = emit_catch_body_cptn(emit_node, indent + 1, ctx)
     else
-      body_code = emit_block_body(node.handler.body, indent + 1, ctx)
+      body_code = emit_block_body(emit_node, indent + 1, ctx)
+    end
+    if node.finalizer then
+      ctx._in_try_pcall = prev2
     end
     local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
     catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
@@ -2032,6 +2048,12 @@ gen.TryStatement = function(node, indent, ctx)
   -- First, check for sentinels from the try block.
   local cf_check = sentinel_handler(indent, "_ljs_err", cf, rethrow, ctx)
 
+  -- Then check for sentinels from the catch body (in _ljs_err_wrap).
+  local cf_catch_check = ""
+  if node.handler and next(cf_catch) ~= nil then
+    cf_catch_check = sentinel_handler(indent, "_ljs_err_wrap", cf_catch, rethrow, ctx)
+  end
+
   -- Then handle errors from catch (or rethrow original error if catch didn't run)
   local final_rethrow = cg.if_stmt(
     cg.unop("not", "_ljs_ok_wrap"),
@@ -2053,7 +2075,7 @@ gen.TryStatement = function(node, indent, ctx)
       )
   end
 
-  return result .. cf_check .. final_rethrow
+  return result .. cf_check .. cf_catch_check .. final_rethrow
       .. (cptn and cg.return_stmt(
         cg.binop("or", cg.binop("and", "_ljs_err ~= nil", "_ljs_err"), "_ljs_undefined"),
         indent
