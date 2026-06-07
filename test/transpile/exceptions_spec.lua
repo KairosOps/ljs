@@ -1,5 +1,5 @@
 local H = require("test.helpers.transpile")
-local transpile_ok, run_js = H.transpile_ok, H.run_js
+local transpile_ok, run_js, eval_js = H.transpile_ok, H.run_js, H.eval_js
 
 describe("Unit tests — exception handling", function()
   it("throw", function()
@@ -247,6 +247,24 @@ describe("Unit tests — exception handling", function()
     assert(output:find("3"), "expected 3 (outer let not modified)")
   end)
 
+  it("catch body with IIFE-producing expression does not crash (#818)", function()
+    local output = run_js([[
+    let result = 0;
+    try { throw 1; } catch(e) { true ? result = 10 : result = 20; }
+    console.log(result);
+  ]])
+    assert(output:find("10"), "expected 10")
+  end)
+
+  it("catch body with IIFE in try/catch/finally does not crash (#818)", function()
+    local output = run_js([[
+    let result = 0;
+    try { throw 1; } catch(e) { true ? result = 10 : result = 20; } finally { result = result + 1; }
+    console.log(result);
+  ]])
+    assert(output:find("11"), "expected 11")
+  end)
+
   it("nested try with return in inner try", function()
     local output = run_js([[
     function foo() {
@@ -258,5 +276,105 @@ describe("Unit tests — exception handling", function()
     console.log(foo());
   ]])
     assert(output:find("10"), "expected 10")
+  end)
+end)
+
+describe("Completion value tests — try/catch/finally (#818)", function()
+  it("try body expression is completion value", function()
+    local result = eval_js("try { 42 } catch(e) { 0 }")
+    assert.are.equal(42, result)
+  end)
+
+  it("catch body expression is completion value on throw", function()
+    local result = eval_js("try { throw 1; } catch(e) { 99 }")
+    assert.are.equal(99, result)
+  end)
+
+  it("try/finally: try value is completion value", function()
+    local result = eval_js("try { 42 } finally { 0 }")
+    assert.are.equal(42, result)
+  end)
+
+  it("try/catch/finally: catch value is completion value on throw", function()
+    local result = eval_js("try { throw 1; } catch(e) { 99 } finally { 0 }")
+    assert.are.equal(99, result)
+  end)
+
+  it("empty try block: completion is undefined", function()
+    local result = eval_js("try { } catch(e) { 2 }")
+    assert.are.equal("table", type(result))
+  end)
+
+  it("empty catch block: completion is undefined", function()
+    local result = eval_js("try { throw 1; } catch(e) { }")
+    assert.are.equal("table", type(result))
+  end)
+
+  it("try/catch/finally: try value on no throw", function()
+    local result = eval_js("try { 10 } catch(e) { 20 } finally { }")
+    assert.are.equal(10, result)
+  end)
+
+  it("try/finally with empty blocks: completion is undefined", function()
+    local result = eval_js("try { } finally { }")
+    assert.are.equal("table", type(result))
+  end)
+
+  it("try/catch/finally with non-empty finally: catch value preserved", function()
+    local result = eval_js("try { throw 1; } catch(e) { 50 } finally { 0 }")
+    assert.are.equal(50, result)
+  end)
+
+  it("try/catch/finally with non-empty finally: try value preserved", function()
+    local result = eval_js("try { 30 } catch(e) { 0 } finally { 99 }")
+    assert.are.equal(30, result)
+  end)
+
+  it("return inside catch with finally preserves return value (#818)", function()
+    local output = run_js([[
+    function f() {
+      try { throw 'err'; } catch(e) { return 'catch'; } finally { }
+      return 'wat';
+    }
+    console.log(f());
+  ]])
+    assert(output:find("catch"), "expected catch")
+  end)
+
+  it("return inside catch with finally return, finally wins (#818)", function()
+    local output = run_js([[
+    function f() {
+      try { throw 'err'; } catch(e) { return 'catch'; } finally { return 'finally'; }
+      return 'wat';
+    }
+    console.log(f());
+  ]])
+    assert(output:find("finally"), "expected finally")
+  end)
+
+  it("return inside try with catch and finally preserves return (#818)", function()
+    local output = run_js([[
+    function f() {
+      try { return 'try'; } catch(e) { return 'catch'; } finally { }
+      return 'wat';
+    }
+    console.log(f());
+  ]])
+    assert(output:find("try"), "expected try")
+  end)
+
+  it("falsy completion: try { false } returns false, not undefined", function()
+    local result = eval_js("try { false } catch(e) { 0 }")
+    assert.are.equal(false, result)
+  end)
+
+  it("falsy completion: catch { false } returns false, not undefined", function()
+    local result = eval_js("try { throw 1 } catch(e) { false }")
+    assert.are.equal(false, result)
+  end)
+
+  it("falsy completion: try { 0 } returns 0", function()
+    local result = eval_js("try { 0 } catch(e) { 99 }")
+    assert.are.equal(0, result)
   end)
 end)

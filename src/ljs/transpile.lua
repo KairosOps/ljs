@@ -87,6 +87,18 @@ local HELPER_GROUPS = {
 -- stack (ctx.fwd), which is a codegen-only concern for hoisting bookkeeping.
 -- ============================================================================
 
+local function prefix_of(arr)
+  local result = {}
+  for i = 1, #arr - 1 do
+    result[#result + 1] = arr[i]
+  end
+  return result
+end
+
+local function emit_cptn_return(indent)
+  return cg.pad(indent) .. "if _ljs_err ~= nil then return _ljs_err else return _ljs_undefined end\n"
+end
+
 local function fwd_push(ctx)
   ctx.fwd[#ctx.fwd + 1] = {}
 end
@@ -918,13 +930,20 @@ gen.Program = function(node, indent, ctx)
 
   -- In eval mode the last expression is returned as the program's value.
   if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_EXPRESSION_STATEMENT then
-    local prefix = {}
-    for i = 1, #body - 1 do
-      prefix[#prefix + 1] = body[i]
-    end
+    local prefix = prefix_of(body)
     local code = emit_body(prefix, indent, ctx)
     local last_expr = emit(body[#body].expression, indent, ctx)
     code = code .. cg.return_expr(last_expr, indent)
+    fwd_pop(ctx)
+    return code
+  end
+
+  if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_TRY_STATEMENT then
+    local prefix = prefix_of(body)
+    local code = emit_body(prefix, indent, ctx)
+    ctx._completion_value = true
+    code = code .. emit(body[#body], indent, ctx)
+    ctx._completion_value = false
     fwd_pop(ctx)
     return code
   end
@@ -1671,6 +1690,36 @@ emit_block_body = function(block_node, indent, ctx)
   return code
 end
 
+local function emit_body_returning_last(block_node, indent, ctx)
+  local stmts = block_node.body
+  fwd_push(ctx)
+  local code
+  if #stmts > 0 and stmts[#stmts].type == ast.TYPE_EXPRESSION_STATEMENT then
+    local prefix = prefix_of(stmts)
+    code = emit_body(prefix, indent + 1, ctx)
+    local last_expr = emit(stmts[#stmts].expression, indent + 1, ctx)
+    code = code .. cg.return_expr(last_expr, indent + 1)
+  else
+    code = emit_body(stmts, indent + 1, ctx)
+  end
+  fwd_pop(ctx)
+  return cg.do_block(code, indent)
+end
+
+local function emit_catch_body_cptn(block_node, indent, ctx)
+  local stmts = block_node.body
+  if #stmts > 0 and stmts[#stmts].type == ast.TYPE_EXPRESSION_STATEMENT then
+    local prefix = prefix_of(stmts)
+    local code = emit_body(prefix, indent + 1, ctx)
+    local last_expr = emit(stmts[#stmts].expression, indent + 1, ctx)
+    code = code .. cg.expr_stmt(cg.binop("=", "_ljs_err", last_expr), indent + 1)
+    return code
+  end
+  local code = emit_block_body(block_node, indent, ctx)
+  code = code .. cg.expr_stmt(cg.binop("=", "_ljs_err", "nil"), indent + 1)
+  return code
+end
+
 emit_controlled_body = function(node, indent, ctx)
   if node.type == ast.TYPE_BLOCK_STATEMENT then
     return emit_block_body(node, indent, ctx)
@@ -1887,22 +1936,49 @@ end
 -- The pcall wraps the try body in an anonymous function to delimit its scope.
 gen.TryStatement = function(node, indent, ctx)
   local rethrow = not not ctx._in_try_pcall
+  local cptn = not not ctx._completion_value
   local cf = detect_control_flow(node.block) or {}
   local block = (next(cf) ~= nil) and transform_control_flow(node.block) or node.block
 
   local prev = ctx._in_try_pcall
   ctx._in_try_pcall = true
-  local try_body = emit(block, indent + 1, ctx)
+  local try_body
+  if cptn then
+    try_body = emit_body_returning_last(block, indent + 1, ctx)
+  else
+    try_body = emit(block, indent + 1, ctx)
+  end
   ctx._in_try_pcall = prev
 
   local param_name = node.handler and node.handler.param.name
+  local cf_catch = {}
+  if node.handler and node.finalizer then
+    cf_catch = detect_control_flow(node.handler.body) or {}
+  end
+  local catch_block_node = node.handler and node.handler.body or nil
+  if node.handler and node.finalizer and next(cf_catch) ~= nil then
+    catch_block_node = transform_control_flow(node.handler.body)
+  end
   local catch_body = ""
   if node.handler then
     fwd_push(ctx)
     fwd_declare(ctx, param_name, "let")
-    local body_code = emit_block_body(node.handler.body, indent + 1, ctx)
+    local emit_node = catch_block_node or node.handler.body
+    local body_code
+    local prev2 = ctx._in_try_pcall
+    if node.finalizer then
+      ctx._in_try_pcall = true
+    end
+    if cptn then
+      body_code = emit_catch_body_cptn(emit_node, indent + 1, ctx)
+    else
+      body_code = emit_block_body(emit_node, indent + 1, ctx)
+    end
+    if node.finalizer then
+      ctx._in_try_pcall = prev2
+    end
     local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
-    catch_body = local_decl .. body_code
+    catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
     fwd_pop(ctx)
   end
 
@@ -1928,6 +2004,9 @@ gen.TryStatement = function(node, indent, ctx)
     end
     local catch_block =
       cg.if_stmt(cg.unop("not", "_ljs_ok"), cf_check .. catch_inner, nil, nil, indent)
+    if cptn then
+      return pcall_line .. catch_block .. emit_cptn_return(indent)
+    end
     return pcall_line .. catch_block
   end
 
@@ -1965,6 +2044,12 @@ gen.TryStatement = function(node, indent, ctx)
   -- First, check for sentinels from the try block.
   local cf_check = sentinel_handler(indent, "_ljs_err", cf, rethrow, ctx)
 
+  -- Then check for sentinels from the catch body (in _ljs_err_wrap).
+  local cf_catch_check = ""
+  if node.handler and next(cf_catch) ~= nil then
+    cf_catch_check = sentinel_handler(indent, "_ljs_err_wrap", cf_catch, rethrow, ctx)
+  end
+
   -- Then handle errors from catch (or rethrow original error if catch didn't run)
   local final_rethrow = cg.if_stmt(
     cg.unop("not", "_ljs_ok_wrap"),
@@ -1986,7 +2071,8 @@ gen.TryStatement = function(node, indent, ctx)
       )
   end
 
-  return result .. cf_check .. final_rethrow
+  return result .. cf_check .. cf_catch_check .. final_rethrow
+      .. (cptn and emit_cptn_return(indent) or "")
 end
 
 -- === Expressions ===
