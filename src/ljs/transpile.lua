@@ -695,7 +695,10 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   for name in pairs(hoisted_vars) do
     fwd_declare(ctx, name, "__hoisted_var")
   end
+  local saved_counter = destructure_counter
+  destructure_counter = 0
   local body = emit_block_body(fn_node.body, indent, ctx)
+  destructure_counter = saved_counter
   local preamble = ""
   if fn_node.name and callee_ref then
     local shadowed = false
