@@ -1,4 +1,6 @@
 local parser = require("ljs.parser")
+local LS = "\u{2028}"
+local PS = "\u{2029}"
 
 local function check_tokenize_err(src, msg_substr, line, col, label)
   local tokens, err = parser.tokenize(src)
@@ -442,6 +444,26 @@ describe(
       )
     end)
 
+    it("throw<LS> is parse error", function()
+      check_parse_err(
+        "function f() { throw" .. LS .. "new Error(); }",
+        "Illegal newline after throw",
+        1,
+        16,
+        "throw LS"
+      )
+    end)
+
+    it("throw<PS> is parse error", function()
+      check_parse_err(
+        "function f() { throw" .. PS .. "new Error(); }",
+        "Illegal newline after throw",
+        1,
+        16,
+        "throw PS"
+      )
+    end)
+
     it("throw same line still works normally", function()
       local ast = parser.parse("try { throw new Error(); } catch (e) {}")
       assert.is_not_nil(ast)
@@ -460,6 +482,46 @@ describe(
     it("return with multiline comment containing newline is bare return", function()
       ---@diagnostic disable: need-check-nil
       local ast = parser.parse("function f() { return/*\n*/1; }")
+      local fn = ast.body[1]
+      local ret = fn.body.body[1]
+      assert.are.equal("ReturnStatement", ret.type)
+      assert.is_nil(ret.argument)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("return<LS> triggers ASI", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("function f() { return" .. LS .. "1; }")
+      local fn = ast.body[1]
+      local ret = fn.body.body[1]
+      assert.are.equal("ReturnStatement", ret.type)
+      assert.is_nil(ret.argument)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("return<PS> triggers ASI", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("function f() { return" .. PS .. "1; }")
+      local fn = ast.body[1]
+      local ret = fn.body.body[1]
+      assert.are.equal("ReturnStatement", ret.type)
+      assert.is_nil(ret.argument)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("return /*<LS>*/1 triggers ASI via comment", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("function f() { return/*" .. LS .. "*/1; }")
+      local fn = ast.body[1]
+      local ret = fn.body.body[1]
+      assert.are.equal("ReturnStatement", ret.type)
+      assert.is_nil(ret.argument)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("return /*<PS>*/1 triggers ASI via comment", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("function f() { return/*" .. PS .. "*/1; }")
       local fn = ast.body[1]
       local ret = fn.body.body[1]
       assert.are.equal("ReturnStatement", ret.type)
@@ -533,6 +595,26 @@ describe(
       ---@diagnostic enable: need-check-nil
     end)
 
+    it("break<LS>label is bare break", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("label1: while(true) { break" .. LS .. "label1 }")
+      local block = ast.body[1].body.body.body
+      assert.are.equal(2, #block, "should have break + expression statement")
+      assert.are.equal("BreakStatement", block[1].type)
+      assert.is_nil(block[1].label)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("break<PS>label is bare break", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("label1: while(true) { break" .. PS .. "label1 }")
+      local block = ast.body[1].body.body.body
+      assert.are.equal(2, #block, "should have break + expression statement")
+      assert.are.equal("BreakStatement", block[1].type)
+      assert.is_nil(block[1].label)
+      ---@diagnostic enable: need-check-nil
+    end)
+
     it("continue\\nlabel is bare continue (ASI restricted production)", function()
       ---@diagnostic disable: need-check-nil
       local ast = parser.parse("label1: for(;;) { continue\nlabel1 }")
@@ -541,6 +623,26 @@ describe(
       assert.are.equal("ContinueStatement", block[1].type)
       assert.is_nil(block[1].label)
       assert.are.equal("ExpressionStatement", block[2].type)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("continue<LS>label is bare continue", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("label1: for(;;) { continue" .. LS .. "label1 }")
+      local block = ast.body[1].body.body.body
+      assert.are.equal(2, #block, "should have continue + expression statement")
+      assert.are.equal("ContinueStatement", block[1].type)
+      assert.is_nil(block[1].label)
+      ---@diagnostic enable: need-check-nil
+    end)
+
+    it("continue<PS>label is bare continue", function()
+      ---@diagnostic disable: need-check-nil
+      local ast = parser.parse("label1: for(;;) { continue" .. PS .. "label1 }")
+      local block = ast.body[1].body.body.body
+      assert.are.equal(2, #block, "should have continue + expression statement")
+      assert.are.equal("ContinueStatement", block[1].type)
+      assert.is_nil(block[1].label)
       ---@diagnostic enable: need-check-nil
     end)
 

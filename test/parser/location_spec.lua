@@ -285,6 +285,18 @@ describe("Location tests", function()
     assert.are.equal(2, ast.body[2].line, "second decl line")
   end)
 
+  it("LS line terminator increments line number", function()
+    local ast = parse_ok("1" .. "\u{2028}" .. "2")
+    assert.are.equal(1, ast.body[1].expression.line, "first line")
+    assert.are.equal(2, ast.body[2].expression.line, "second line after LS")
+  end)
+
+  it("PS line terminator increments line number", function()
+    local ast = parse_ok("1" .. "\u{2029}" .. "2")
+    assert.are.equal(1, ast.body[1].expression.line, "first line")
+    assert.are.equal(2, ast.body[2].expression.line, "second line after PS")
+  end)
+
   it("multi-line source: identifiers on correct lines", function()
     local ast = parse_ok("x;\ny;")
     assert.are.equal(1, ast.body[1].expression.line, "first identifier line")
