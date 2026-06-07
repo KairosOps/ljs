@@ -201,8 +201,11 @@ local function parse_function_body(ctx, stream)
         stmt.type == ast.TYPE_EXPRESSION_STATEMENT
         and stmt.expression.type == ast.TYPE_STRING_LITERAL
       then
-        if stmt.expression.value == "use strict" and not found_strict
-           and not stmt.expression.escaped then
+        if
+          stmt.expression.value == "use strict"
+          and not found_strict
+          and not stmt.expression.escaped
+        then
           found_strict = true
           ctx.in_strict = true
         end
@@ -247,8 +250,11 @@ local function parse_program_body(ctx, stream)
         stmt.type == ast.TYPE_EXPRESSION_STATEMENT
         and stmt.expression.type == ast.TYPE_STRING_LITERAL
       then
-        if stmt.expression.value == "use strict" and not found_strict
-           and not stmt.expression.escaped then
+        if
+          stmt.expression.value == "use strict"
+          and not found_strict
+          and not stmt.expression.escaped
+        then
           found_strict = true
           ctx.in_strict = true
         end
@@ -575,6 +581,16 @@ function P.binding_element(ctx, stream)
   end
 end
 
+local function labelled_function_decl(stmt)
+  if stmt.type == ast.TYPE_LABELLED_STATEMENT then
+    return labelled_function_decl(stmt.body)
+  end
+  if stmt.type == ast.TYPE_FUNCTION_DECLARATION then
+    return stmt
+  end
+  return nil
+end
+
 --- Parse if/else: if (test) consequent [else alternate]
 -- The consequent and alternate are single statements (can be blocks).
 -- Per Annex B.3.3, bare FunctionDeclarations are wrapped in a synthetic BlockStatement.
@@ -599,17 +615,26 @@ function P.if_statement(ctx, stream)
     alternate = ast.block_statement({ alternate }, kw)
   end
 
-  return ast.if_statement(test, consequent, alternate, kw)
-end
+  local fn_decl = labelled_function_decl(consequent)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
+  if alternate then
+    local fn_decl2 = labelled_function_decl(alternate)
+    if fn_decl2 then
+      parse_error(
+        "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+        fn_decl2.line,
+        fn_decl2.col
+      )
+    end
+  end
 
-local function labelled_function_decl(stmt)
-  if stmt.type == ast.TYPE_LABELLED_STATEMENT then
-    return labelled_function_decl(stmt.body)
-  end
-  if stmt.type == ast.TYPE_FUNCTION_DECLARATION then
-    return stmt
-  end
-  return nil
+  return ast.if_statement(test, consequent, alternate, kw)
 end
 
 --- Parse while: while (test) body
