@@ -1201,8 +1201,20 @@ describe(
       assert_tok("0e5", 1, "Number", 0)
     end)
 
-    it("legacy octal with fraction: 010.5 is decimal 10.5 (fraction prevents octal)", function()
-      assert_tok("010.5", 1, "Number", 10.5)
+    it("legacy octal with fraction: 010.5 is octal 8 then dot then 5", function()
+      assert_tok("010.5", 1, "Number", 8)
+      assert_tok("010.5", 2, ".")
+      assert_tok("010.5", 3, "Number", 5)
+    end)
+
+    it("legacy octal with exponent: 010e5 is octal 8 then identifier e5", function()
+      assert_tok("010e5", 1, "Number", 8)
+      assert_tok("010e5", 2, "Identifier", "e5")
+    end)
+
+    it("zero with exponent after leading 0: 00e5 is 0 then identifier e5", function()
+      assert_tok("00e5", 1, "Number", 0)
+      assert_tok("00e5", 2, "Identifier", "e5")
     end)
 
     it("non-octal decimal with fraction: 08.5 is decimal 8.5", function()

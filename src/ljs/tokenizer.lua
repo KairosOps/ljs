@@ -747,7 +747,7 @@ local function tokenize(source)
           c == "0"
           and #text_so_far > 1
           and text_so_far:match("^0[0-7]+$")
-          and not (current() == "." or (current() and (current() == "e" or current() == "E")))
+
         then
           local digits = source:sub(start_pos + 1, pos - 1)
           num_value = tonumber(digits, 8)
