@@ -662,10 +662,40 @@ local function tokenize(source)
     return c == "\n" or c == "\r" or c == "\xE2\x80\xA8" or c == "\xE2\x80\xA9"
   end
 
-  local function scan_regex()
+  local function scan_char_class(body_chars, start_line, start_col)
+    body_chars[#body_chars + 1] = "["
     advance()
+    local class_closed = false
+    while current() and not is_line_terminator(current()) do
+      local ch = current()
+      if ch == "]" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        class_closed = true
+        break
+      elseif ch == "\\" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        if not current() or is_line_terminator(current()) then
+          return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+        end
+        body_chars[#body_chars + 1] = current()
+        advance()
+      else
+        body_chars[#body_chars + 1] = ch
+        advance()
+      end
+    end
+    if not class_closed then
+      return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+    end
+    return true
+  end
+
+  local function scan_regex()
     local start_col = col
     local start_line = line
+    advance()
     local body_chars = {}
 
     if not current() then
@@ -686,31 +716,9 @@ local function tokenize(source)
       body_chars[#body_chars + 1] = current()
       advance()
     elseif c == "[" then
-      body_chars[#body_chars + 1] = c
-      advance()
-      local class_closed = false
-      while current() and not is_line_terminator(current()) do
-        local ch = current()
-        if ch == "]" then
-          body_chars[#body_chars + 1] = ch
-          advance()
-          class_closed = true
-          break
-        elseif ch == "\\" then
-          body_chars[#body_chars + 1] = ch
-          advance()
-          if not current() or is_line_terminator(current()) then
-            return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
-          end
-          body_chars[#body_chars + 1] = current()
-          advance()
-        else
-          body_chars[#body_chars + 1] = ch
-          advance()
-        end
-      end
-      if not class_closed then
-        return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+      local ok, err = scan_char_class(body_chars, start_line, start_col)
+      if not ok then
+        return nil, err
       end
     else
       body_chars[#body_chars + 1] = c
@@ -734,31 +742,9 @@ local function tokenize(source)
         body_chars[#body_chars + 1] = current()
         advance()
       elseif ch == "[" then
-        body_chars[#body_chars + 1] = ch
-        advance()
-        local class_closed = false
-        while current() and not is_line_terminator(current()) do
-          local cch = current()
-          if cch == "]" then
-            body_chars[#body_chars + 1] = cch
-            advance()
-            class_closed = true
-            break
-          elseif cch == "\\" then
-            body_chars[#body_chars + 1] = cch
-            advance()
-            if not current() or is_line_terminator(current()) then
-              return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
-            end
-            body_chars[#body_chars + 1] = current()
-            advance()
-          else
-            body_chars[#body_chars + 1] = cch
-            advance()
-          end
-        end
-        if not class_closed then
-          return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+        local ok, err = scan_char_class(body_chars, start_line, start_col)
+        if not ok then
+          return nil, err
         end
       else
         body_chars[#body_chars + 1] = ch
@@ -777,15 +763,14 @@ local function tokenize(source)
     local seen_flags = {}
     while current() and is_alnum(current()) do
       local fc = current()
-      local fl = fc:lower()
-      if not VALID_REGEX_FLAGS[fl] then
+      if not VALID_REGEX_FLAGS[fc] then
         return nil, make_parse_error("Invalid regular expression flags", start_line, start_col)
       end
-      if seen_flags[fl] then
+      if seen_flags[fc] then
         return nil,
-          make_parse_error("Duplicate regular expression flag: " .. fl, start_line, start_col)
+          make_parse_error("Duplicate regular expression flag: " .. fc, start_line, start_col)
       end
-      seen_flags[fl] = true
+      seen_flags[fc] = true
       flags_chars[#flags_chars + 1] = fc
       advance()
     end
