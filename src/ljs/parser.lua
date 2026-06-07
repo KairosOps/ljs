@@ -609,6 +609,13 @@ function P.while_statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
+  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      body.line,
+      body.col
+    )
+  end
   return ast.while_statement(test, body, kw)
 end
 
@@ -622,6 +629,12 @@ function P.do_while_statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
+  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      body.line, body.col
+    )
+  end
   stream.consume(TOKEN.WHILE)
   stream.consume(TOKEN.LPAREN)
   local test = P.expression(ctx, stream)
@@ -862,6 +875,12 @@ function P.c_style_for_from_test(ctx, stream, init, kw)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
+  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      body.line, body.col
+    )
+  end
   return ast.for_statement(init, test, update, body, kw)
 end
 
@@ -890,6 +909,12 @@ function P.for_of_from_left(ctx, stream, left, kw)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
+  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      body.line, body.col
+    )
+  end
   return ast.for_of_statement(left, right, body, kw)
 end
 
@@ -919,6 +944,12 @@ function P.for_in_from_left(ctx, stream, left, kw)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
+  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      body.line, body.col
+    )
+  end
   return ast.for_in_statement(left, right, body, kw)
 end
 
