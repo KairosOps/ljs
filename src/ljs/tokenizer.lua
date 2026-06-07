@@ -149,6 +149,7 @@ local TOKEN = {
 
   UNDEFINED = "Undefined",
   TEMPLATE_LITERAL = "TemplateLiteral",
+  REGEX = "Regex",
   DELETE = "delete",
   -- Contextual and operator keywords
   THIS = "this",
@@ -633,6 +634,178 @@ local function tokenize(source)
     end
   end
 
+  local VALUE_PRODUCING_TYPES = {
+    [TOKEN.NUMBER] = true,
+    [TOKEN.STRING] = true,
+    [TOKEN.BOOLEAN] = true,
+    [TOKEN.NULL] = true,
+    [TOKEN.UNDEFINED] = true,
+    [TOKEN.IDENTIFIER] = true,
+    [TOKEN.RPAREN] = true,
+    [TOKEN.RBRACKET] = true,
+    [TOKEN.INCREMENT] = true,
+    [TOKEN.DECREMENT] = true,
+    [TOKEN.TEMPLATE_LITERAL] = true,
+  }
+
+  local VALID_REGEX_FLAGS =
+    { d = true, g = true, i = true, m = true, s = true, u = true, v = true, y = true }
+
+  local function is_regex_context(prev_type)
+    if not prev_type then
+      return true
+    end
+    return not VALUE_PRODUCING_TYPES[prev_type]
+  end
+
+  local function is_line_terminator(c)
+    return c == "\n" or c == "\r" or c == "\xE2\x80\xA8" or c == "\xE2\x80\xA9"
+  end
+
+  local function scan_regex()
+    advance()
+    local start_col = col
+    local start_line = line
+    local body_chars = {}
+
+    if not current() then
+      return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+    end
+
+    local c = current()
+    if c == "*" or c == "/" or is_line_terminator(c) then
+      return nil, make_parse_error("Invalid regular expression", start_line, start_col)
+    end
+
+    if c == "\\" then
+      advance()
+      if not current() or is_line_terminator(current()) then
+        return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+      end
+      body_chars[#body_chars + 1] = "\\"
+      body_chars[#body_chars + 1] = current()
+      advance()
+    elseif c == "[" then
+      body_chars[#body_chars + 1] = c
+      advance()
+      local class_closed = false
+      while current() and not is_line_terminator(current()) do
+        local ch = current()
+        if ch == "]" then
+          body_chars[#body_chars + 1] = ch
+          advance()
+          class_closed = true
+          break
+        elseif ch == "\\" then
+          body_chars[#body_chars + 1] = ch
+          advance()
+          if not current() or is_line_terminator(current()) then
+            return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+          end
+          body_chars[#body_chars + 1] = current()
+          advance()
+        else
+          body_chars[#body_chars + 1] = ch
+          advance()
+        end
+      end
+      if not class_closed then
+        return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+      end
+    else
+      body_chars[#body_chars + 1] = c
+      advance()
+    end
+
+    while current() do
+      local ch = current()
+      if is_line_terminator(ch) then
+        return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+      end
+      if ch == "/" then
+        break
+      end
+      if ch == "\\" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        if not current() or is_line_terminator(current()) then
+          return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+        end
+        body_chars[#body_chars + 1] = current()
+        advance()
+      elseif ch == "[" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        local class_closed = false
+        while current() and not is_line_terminator(current()) do
+          local cch = current()
+          if cch == "]" then
+            body_chars[#body_chars + 1] = cch
+            advance()
+            class_closed = true
+            break
+          elseif cch == "\\" then
+            body_chars[#body_chars + 1] = cch
+            advance()
+            if not current() or is_line_terminator(current()) then
+              return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+            end
+            body_chars[#body_chars + 1] = current()
+            advance()
+          else
+            body_chars[#body_chars + 1] = cch
+            advance()
+          end
+        end
+        if not class_closed then
+          return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+        end
+      else
+        body_chars[#body_chars + 1] = ch
+        advance()
+      end
+    end
+
+    if not current() or current() ~= "/" then
+      return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+    end
+    advance()
+
+    local body = table.concat(body_chars)
+
+    local flags_chars = {}
+    local seen_flags = {}
+    while current() and is_alnum(current()) do
+      local fc = current()
+      local fl = fc:lower()
+      if not VALID_REGEX_FLAGS[fl] then
+        return nil, make_parse_error("Invalid regular expression flags", start_line, start_col)
+      end
+      if seen_flags[fl] then
+        return nil,
+          make_parse_error("Duplicate regular expression flag: " .. fl, start_line, start_col)
+      end
+      seen_flags[fl] = true
+      flags_chars[#flags_chars + 1] = fc
+      advance()
+    end
+
+    local flags = table.concat(flags_chars)
+    return make_token(TOKEN.REGEX, body, start_line, start_col, flags)
+  end
+
+  local prev_token_type = nil
+
+  local make_token_orig = make_token
+  make_token = function(type, value, p_line, p_col, ...)
+    local tok = make_token_orig(type, value, p_line, p_col)
+    if ... then
+      tok.flags = select(1, ...)
+    end
+    prev_token_type = type
+    return tok
+  end
+
   while pos <= len do
     local ok, err = skip_trivia()
     if not ok then
@@ -963,6 +1136,17 @@ local function tokenize(source)
       end
 
     -- Punctuation and operators (table-driven dispatch).
+    elseif c == "/" and lookahead(2) ~= "//" and lookahead(2) ~= "/*" and lookahead(2) ~= "/=" then
+      if is_regex_context(prev_token_type) then
+        local regex_tok, regex_err = scan_regex()
+        if not regex_tok then
+          return nil, regex_err
+        end
+        table.insert(tokens, regex_tok)
+      else
+        table.insert(tokens, make_token(TOKEN.SLASH))
+        advance(1)
+      end
     else
       local op_group = OP_TABLE[c]
       if op_group then
