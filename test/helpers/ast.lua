@@ -89,8 +89,14 @@ A.obj = function(props)
   return { type = ast.TYPE_OBJECT_EXPRESSION, properties = props }
 end
 
-A.prop = function(key, value)
-  return { type = ast.TYPE_PROPERTY, key = key, value = value, computed = false }
+A.prop = function(key, value, shorthand)
+  return {
+    type = ast.TYPE_PROPERTY,
+    key = key,
+    value = value,
+    computed = false,
+    shorthand = shorthand or false,
+  }
 end
 
 A.prop_c = function(key, value)
