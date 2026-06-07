@@ -389,4 +389,34 @@ describe("Chained assignment with destructuring patterns (#812)", function()
   ]])
     assert.are.equal('1 {"z":1} {"z":1}', out:match("^.+\n"):sub(1, -2))
   end)
+
+  it("member expression target in chain with pattern: obj.a = { y: x } = { y: 99 }", function()
+    local out = run_js([[
+    let x, obj = { a: 0 };
+    obj.a = ({ y: x } = { y: 99 });
+    console.log(x, JSON.stringify(obj.a));
+  ]])
+    assert.are.equal('99 {"y":99}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("member expression after pattern in chain: a = { z: x } = obj.b = { z: 1 }", function()
+    local out = run_js([[
+    let x, a, obj = { b: 0 };
+    a = { z: x } = obj.b = { z: 1 };
+    console.log(x, a, obj.b);
+  ]])
+    assert.are.equal('1 {"z":1} {"z":1}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it(
+    "nested destructuring in chained assignment: result = { a: { b } } = { a: { b: 1 } }",
+    function()
+      local out = run_js([[
+    let b, result;
+    result = ({ a: { b } } = { a: { b: 1 } });
+    console.log(b, JSON.stringify(result));
+  ]])
+      assert.are.equal('1 {"a":{"b":1}}', out:match("^.+\n"):sub(1, -2))
+    end
+  )
 end)
