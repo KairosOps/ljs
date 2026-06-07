@@ -777,4 +777,20 @@ describe("for-of/for-in with member expression LHS (#813)", function()
   ]=])
     assert.are.equal("attr\n", out)
   end)
+
+  it("for-of with computed member expression LHS (#813)", function()
+    local out = run_js([=[
+    var obj = { key: 'a', a: 0 };
+    for (obj[obj.key] of [100, 200]) { console.log(obj.a); }
+  ]=])
+    assert.are.equal("100\n200\n", out)
+  end)
+
+  it("for-of with nested member expression LHS (#813)", function()
+    local out = run_js([=[
+    var obj = { x: { y: 0 } };
+    for (obj.x.y of [10, 20]) { console.log(obj.x.y); }
+  ]=])
+    assert.are.equal("10\n20\n", out)
+  end)
 end)
