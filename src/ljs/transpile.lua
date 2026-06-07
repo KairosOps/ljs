@@ -1193,20 +1193,23 @@ local function emit_binding(target, access, indent, ctx, out, kind)
   end
 end
 
+local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
+  local key_str
+  if prop_node.key.type == ast.TYPE_IDENTIFIER then
+    key_str = cg.string(prop_node.key.name)
+  else
+    key_str = emit(prop_node.key, indent, ctx)
+  end
+  local access = cg.member_index(cg.call("_ljs_to_object", { rhs }), key_str)
+  emit_fn(prop_node.value, access, indent, ctx, out, kind)
+end
+
 emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
   if pattern.type == ast.TYPE_OBJECT_PATTERN then
     out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
     local simple = is_simple_object_pattern(pattern) and is_simple_expr(rhs)
     if simple and #pattern.properties == 1 then
-      local prop_node = pattern.properties[1]
-      local key_str
-      if prop_node.key.type == ast.TYPE_IDENTIFIER then
-        key_str = cg.string(prop_node.key.name)
-      else
-        key_str = emit(prop_node.key, indent, ctx)
-      end
-      local access = cg.member_index(cg.call("_ljs_to_object", { rhs }), key_str)
-      emit_binding(prop_node.value, access, indent, ctx, out, kind)
+      emit_simple_obj_prop(pattern.properties[1], rhs, indent, ctx, out, emit_binding, kind)
     else
       local boxed = fresh_tmp()
       out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
@@ -1330,15 +1333,7 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
     out[#out + 1] = cg.expr_stmt(cg.call("_ljs_require_object_coercible", { rhs }), indent)
     local simple = is_simple_object_pattern(pattern) and is_simple_expr(rhs)
     if simple and #pattern.properties == 1 then
-      local prop_node = pattern.properties[1]
-      local key_str
-      if prop_node.key.type == ast.TYPE_IDENTIFIER then
-        key_str = cg.string(prop_node.key.name)
-      else
-        key_str = emit(prop_node.key, indent, ctx)
-      end
-      local access = cg.member_index(cg.call("_ljs_to_object", { rhs }), key_str)
-      emit_assign_target(prop_node.value, access, indent, ctx, out)
+      emit_simple_obj_prop(pattern.properties[1], rhs, indent, ctx, out, emit_assign_target)
     else
       local boxed = fresh_tmp()
       out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
