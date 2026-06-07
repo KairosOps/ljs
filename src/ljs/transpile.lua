@@ -201,6 +201,27 @@ local function scope_resolve(ctx, node, name)
   return scope_mod.resolve(scope, name)
 end
 
+local function collect_eval_scope(ctx, node)
+  local scope = ctx.scope_map[node]
+  if not scope then
+    return nil
+  end
+  local names = {}
+  local current = scope
+  while current do
+    for name, _ in pairs(current.bindings) do
+      if name ~= "eval" and not names[name] then
+        names[name] = true
+      end
+    end
+    current = current.parent
+  end
+  if not next(names) then
+    return nil
+  end
+  return names
+end
+
 local function check_assign(ctx, node, name)
   local binding = scope_resolve(ctx, node, name)
   if not binding then
@@ -2863,6 +2884,28 @@ gen.CallExpression = function(node, indent, ctx)
   arg_ctx.force_expr = true
   for _, a in ipairs(node.arguments) do
     args[#args + 1] = emit(a, indent, arg_ctx)
+  end
+
+  if
+    node.callee.type == ast.TYPE_IDENTIFIER
+    and node.callee.name == "eval"
+    and not scope_resolve(ctx, node, "eval")
+  then
+    local scope_names = collect_eval_scope(ctx, node)
+    if scope_names then
+      local fields = {}
+      for name, _ in pairs(scope_names) do
+        local mangled = cg.mangle_ident(name)
+        fields[#fields + 1] = { key = mangled, value = mangled }
+      end
+      local scope_table = cg.object(fields)
+      local call_args = { "eval" }
+      for _, a in ipairs(args) do
+        call_args[#call_args + 1] = a
+      end
+      call_args[#call_args + 1] = scope_table
+      return cg.call("_ljs_call", call_args)
+    end
   end
 
   if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
