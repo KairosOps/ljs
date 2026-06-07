@@ -1,7 +1,7 @@
 .PHONY: test lint rock pack install uninstall test262 examples
 
 test:
-	@LUA_PATH="src/?.lua;;" busted test/
+	@LUA_PATH="src/?.lua;;" busted --output=gtest test/
 
 lint:
 	@lua-language-server --check . 2>&1
@@ -18,7 +18,7 @@ uninstall:
 	@luarocks remove ljs
 
 test262:
-	@LUA_PATH="src/?.lua;test/?.lua;;" busted --helper=test/test262_helper.lua --pattern=never $(ARGS)
+	@LUA_PATH="src/?.lua;test/?.lua;;" busted --output=gtest --helper=test/test262_helper.lua --pattern=never $(ARGS)
 
 examples:
 	@LUA_PATH="src/?.lua;;" lua scripts/gen_examples.lua
