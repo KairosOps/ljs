@@ -600,6 +600,16 @@ function P.if_statement(ctx, stream)
   return ast.if_statement(test, consequent, alternate, kw)
 end
 
+local function labelled_function_decl(stmt)
+  if stmt.type == ast.TYPE_LABELLED_STATEMENT then
+    return labelled_function_decl(stmt.body)
+  end
+  if stmt.type == ast.TYPE_FUNCTION_DECLARATION then
+    return stmt
+  end
+  return nil
+end
+
 --- Parse while: while (test) body
 function P.while_statement(ctx, stream)
   local kw = stream.consume(TOKEN.WHILE)
@@ -609,11 +619,11 @@ function P.while_statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
-  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      body.line,
-      body.col
+      fn_decl.line, fn_decl.col
     )
   end
   return ast.while_statement(test, body, kw)
@@ -629,10 +639,11 @@ function P.do_while_statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
-  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      body.line, body.col
+      fn_decl.line, fn_decl.col
     )
   end
   stream.consume(TOKEN.WHILE)
@@ -875,10 +886,11 @@ function P.c_style_for_from_test(ctx, stream, init, kw)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
-  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      body.line, body.col
+      fn_decl.line, fn_decl.col
     )
   end
   return ast.for_statement(init, test, update, body, kw)
@@ -909,10 +921,11 @@ function P.for_of_from_left(ctx, stream, left, kw)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
-  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      body.line, body.col
+      fn_decl.line, fn_decl.col
     )
   end
   return ast.for_of_statement(left, right, body, kw)
@@ -944,10 +957,11 @@ function P.for_in_from_left(ctx, stream, left, kw)
   ctx.loop_depth = ctx.loop_depth + 1
   local body = P.statement(ctx, stream)
   ctx.loop_depth = ctx.loop_depth - 1
-  if body.type == ast.TYPE_FUNCTION_DECLARATION then
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
     parse_error(
       "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
-      body.line, body.col
+      fn_decl.line, fn_decl.col
     )
   end
   return ast.for_in_statement(left, right, body, kw)
