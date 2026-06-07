@@ -403,7 +403,7 @@ describe("Chained assignment with destructuring patterns (#812)", function()
     local out = run_js([[
     let x, a, obj = { b: 0 };
     a = { z: x } = obj.b = { z: 1 };
-    console.log(x, a, obj.b);
+    console.log(x, JSON.stringify(a), JSON.stringify(obj.b));
   ]])
     assert.are.equal('1 {"z":1} {"z":1}', out:match("^.+\n"):sub(1, -2))
   end)
