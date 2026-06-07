@@ -2287,12 +2287,21 @@ gen.BinaryExpression = function(node, indent, ctx)
           can_assign[i] = true
         end
       end
-      local refs = {}
-      for _, lhs in ipairs(targets) do
-        refs[#refs + 1] = build_member_ref(lhs, indent, ctx)
-      end
       local stmts = {}
-      emit_ref_inits(refs, stmts)
+      local refs = {}
+      local is_pattern = {}
+      local refs_init = {}
+      for i, lhs in ipairs(targets) do
+        if lhs.type == ast.TYPE_OBJECT_PATTERN or lhs.type == ast.TYPE_ARRAY_PATTERN then
+          is_pattern[i] = true
+        else
+          is_pattern[i] = false
+          local r = build_member_ref(lhs, indent, ctx)
+          refs[i] = r
+          refs_init[#refs_init + 1] = r
+        end
+      end
+      emit_ref_inits(refs_init, stmts)
       local value
       if
         current.type == ast.TYPE_BINARY_EXPRESSION
@@ -2304,8 +2313,12 @@ gen.BinaryExpression = function(node, indent, ctx)
       end
       local tmp = fresh_tmp()
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
-      for i = #refs, 1, -1 do
-        if can_assign[i] then
+      for i = #targets, 1, -1 do
+        if not can_assign[i] then
+          -- skip
+        elseif is_pattern[i] then
+          emit_assign_binding(targets[i], tmp, indent, ctx, stmts)
+        else
           local r = refs[i]
           stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
         end

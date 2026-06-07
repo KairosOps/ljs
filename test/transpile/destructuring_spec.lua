@@ -352,3 +352,71 @@ describe("$ identifier in destructuring", function()
     assert.are.equal("caught\n", out)
   end)
 end)
+
+describe("Chained assignment with destructuring patterns (#812)", function()
+  it("chained object destructuring: result = { y: x } = { y: 42 }", function()
+    local out = run_js([[
+    let x, result;
+    result = ({ y: x } = { y: 42 });
+    console.log(x, JSON.stringify(result));
+  ]])
+    assert.are.equal('42 {"y":42}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("chained object destructuring with default: result = { y: x = 1 } = {}", function()
+    local out = run_js([[
+    let x, result;
+    result = ({ y: x = 1 } = {});
+    console.log(x, JSON.stringify(result));
+  ]])
+    assert.are.equal("1 {}", out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("chained array destructuring: result = [x] = [10]", function()
+    local out = run_js([[
+    let x, result;
+    result = ([x] = [10]);
+    console.log(x, JSON.stringify(result));
+  ]])
+    assert.are.equal("10 [10]", out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("triple chain with pattern: a = b = { z: x } = { z: 1 }", function()
+    local out = run_js([[
+    let a, b, x;
+    a = b = ({ z: x } = { z: 1 });
+    console.log(x, JSON.stringify(a), JSON.stringify(b));
+  ]])
+    assert.are.equal('1 {"z":1} {"z":1}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("member expression target in chain with pattern: obj.a = { y: x } = { y: 99 }", function()
+    local out = run_js([[
+    let x, obj = { a: 0 };
+    obj.a = ({ y: x } = { y: 99 });
+    console.log(x, JSON.stringify(obj.a));
+  ]])
+    assert.are.equal('99 {"y":99}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it("member expression after pattern in chain: a = { z: x } = obj.b = { z: 1 }", function()
+    local out = run_js([[
+    let x, a, obj = { b: 0 };
+    a = { z: x } = obj.b = { z: 1 };
+    console.log(x, JSON.stringify(a), JSON.stringify(obj.b));
+  ]])
+    assert.are.equal('1 {"z":1} {"z":1}', out:match("^.+\n"):sub(1, -2))
+  end)
+
+  it(
+    "nested destructuring in chained assignment: result = { a: { b } } = { a: { b: 1 } }",
+    function()
+      local out = run_js([[
+    let b, result;
+    result = ({ a: { b } } = { a: { b: 1 } });
+    console.log(b, JSON.stringify(result));
+  ]])
+      assert.are.equal('1 {"a":{"b":1}}', out:match("^.+\n"):sub(1, -2))
+    end
+  )
+end)
