@@ -126,44 +126,64 @@ describe("Template Literals tests", function()
     assert.are.equal("a" .. string.char(0) .. "b", tokens[1].value.quasis[1])
   end)
 
-  it("tokenize template with legacy octal escape \\1", function()
-    local tokens, err = parser.tokenize("`\\1`")
-    if not tokens then
-      error("tokenize failed: " .. tostring(err))
-    end
-    assert.are.equal(string.char(1), tokens[1].value.quasis[1])
+  it("rejects legacy octal escape \\1 in template", function()
+    P.assert_tokenize_fail("`\\1`", "Invalid escape sequence")
   end)
 
-  it("tokenize template with legacy octal escape \\12", function()
-    local tokens, err = parser.tokenize("`\\12`")
-    if not tokens then
-      error("tokenize failed: " .. tostring(err))
-    end
-    assert.are.equal(string.char(10), tokens[1].value.quasis[1])
+  it("rejects legacy octal escape \\12 in template", function()
+    P.assert_tokenize_fail("`\\12`", "Invalid escape sequence")
   end)
 
-  it("tokenize template with legacy octal escape \\377", function()
-    local tokens, err = parser.tokenize("`\\377`")
-    if not tokens then
-      error("tokenize failed: " .. tostring(err))
-    end
-    assert.are.equal(string.char(255), tokens[1].value.quasis[1])
+  it("rejects legacy octal escape \\377 in template", function()
+    P.assert_tokenize_fail("`\\377`", "Invalid escape sequence")
   end)
 
-  it("tokenize template with NonOctalDecimalEscapeSequence \\8", function()
-    local tokens, err = parser.tokenize("`\\8`")
-    if not tokens then
-      error("tokenize failed: " .. tostring(err))
-    end
-    assert.are.equal("8", tokens[1].value.quasis[1])
+  it("rejects NonOctalDecimalEscapeSequence \\8 in template", function()
+    P.assert_tokenize_fail("`\\8`", "Invalid escape sequence")
   end)
 
-  it("tokenize template with \\08 is null + literal 8", function()
-    local tokens, err = parser.tokenize("`\\08`")
+  it("allows \\0 at end of template", function()
+    local tokens, err = parser.tokenize("`\\0`")
     if not tokens then
       error("tokenize failed: " .. tostring(err))
     end
-    assert.are.equal(string.char(0) .. "8", tokens[1].value.quasis[1])
+    assert.are.equal(string.char(0), tokens[1].value.quasis[1])
+  end)
+
+  it("allows \\0 before interpolation", function()
+    local tokens, err = parser.tokenize("`\\0${x}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal(string.char(0), tokens[1].value.quasis[1])
+  end)
+
+  it("rejects \\00 in template (\\0 followed by decimal digit)", function()
+    P.assert_tokenize_fail("`\\00`", "Invalid escape sequence")
+  end)
+
+  it("rejects \\01 in template (\\0 followed by decimal digit)", function()
+    P.assert_tokenize_fail("`\\01`", "Invalid escape sequence")
+  end)
+
+  it("rejects \\07 in template (\\0 followed by decimal digit)", function()
+    P.assert_tokenize_fail("`\\07`", "Invalid escape sequence")
+  end)
+
+  it("rejects \\09 in template (\\0 followed by decimal digit)", function()
+    P.assert_tokenize_fail("`\\09`", "Invalid escape sequence")
+  end)
+
+  it("rejects legacy octal escape \\7 in template", function()
+    P.assert_tokenize_fail("`\\7`", "Invalid escape sequence")
+  end)
+
+  it("rejects \\9 in template", function()
+    P.assert_tokenize_fail("`\\9`", "Invalid escape sequence")
+  end)
+
+  it("rejects \\08 in template (\\0 followed by decimal digit)", function()
+    P.assert_tokenize_fail("`\\08`", "Invalid escape sequence")
   end)
 
   it("tokenize template with escape \\xHH", function()

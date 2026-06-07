@@ -589,6 +589,16 @@ local function tokenize(source)
     elseif esc_ch == "'" then
       return "'"
     elseif esc_ch:match("[0-7]") then
+      if context == "template" then
+        if esc_ch ~= "0" then
+          return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+        end
+        local next_ch = pos < len and source:sub(pos + 1, pos + 1) or nil
+        if next_ch and next_ch:match("[0-9]") then
+          return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+        end
+        return string.char(0)
+      end
       local max_digits = (tonumber(esc_ch) <= 3) and 3 or 2
       local octal = esc_ch
       local extra_to_consume = 0
@@ -609,6 +619,9 @@ local function tokenize(source)
       end
       return string.char(tonumber(octal, 8))
     elseif esc_ch == "8" or esc_ch == "9" then
+      if context == "template" then
+        return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+      end
       return esc_ch
     elseif esc_ch == "x" then
       advance()
