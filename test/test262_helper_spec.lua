@@ -1,0 +1,10 @@
+local t262x = require("test.helpers.test262_transpile")
+
+describe("try_transpile error handling", function()
+  it("preserves parse error message instead of generic 'transpile returned nil'", function()
+    local status, detail = t262x.try_transpile("let x = ;")
+    assert.are.equal("error", status)
+    assert.is_not_nil(detail:match("Unexpected token"))
+    assert.are.equal(nil, detail:match("transpile returned nil"))
+  end)
+end)
