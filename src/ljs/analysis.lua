@@ -48,6 +48,7 @@ M.DEFAULT_GLOBALS = {
   parseInt = true,
   isNaN = true,
   isFinite = true,
+  eval = true,
   Math = true,
   console = true,
   JSON = true,
