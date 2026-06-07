@@ -2,7 +2,7 @@
 
 ## Commit conventions
 
-Small atomic commits — one logical change per commit. Every commit should leave the tree in a passing state (`make test` green).
+Small atomic commits — one logical change per commit. Every commit should leave the tree in a passing state (`just test` green).
 
 - Commit after each file is created or modified — do not batch commits
 - Add specific files only — never `git add -A` or `git add .`
@@ -20,7 +20,7 @@ git commit -m "feat(transpile): transpile foo expressions"
 ## Running tests
 
 ```sh
-make test
+just test
 ```
 
 All tests must pass (exit code 0). Busted automatically discovers and
@@ -30,13 +30,13 @@ runs `*_spec.lua` files under `test/`.
 
 ```sh
 # Lua pattern match on test names
-make test ARGS="--filter=parser"
+just test --filter=parser
 
 # Run only tests with a given #tag (busted it/describe strings)
-make test ARGS="--tags=transpile"
+just test --tags=transpile
 
 # Exclude by tag
-make test ARGS="--exclude-tags=integration"
+just test --exclude-tags=integration
 ```
 
 ### Triage
@@ -44,7 +44,7 @@ make test ARGS="--exclude-tags=integration"
 Group failures by test prefix to find high-impact clusters:
 
 ```sh
-make test ARGS="--output=json" 2>/dev/null \
+just test --output=json 2>/dev/null \
   | jq -r '.failures[]?.name' \
   | sort | uniq -c | sort -rn | head -20
 ```
@@ -64,16 +64,16 @@ git submodule update --init
 Run all curated suites (only tests ljs can potentially handle):
 
 ```sh
-make test262
+just test262
 ```
 
 test262 is huge — use the same busted flags to narrow the run:
 
 ```sh
-make test262 ARGS="--tags=switch"
-make test262 ARGS="--tags=expressions,call"
-make test262 ARGS="--exclude-tags=for-of"
-make test262 ARGS="--filter=for-in"
+just test262 --tags=switch
+just test262 --tags=expressions,call
+just test262 --exclude-tags=for-of
+just test262 --filter=for-in
 ```
 
 Every describe block carries `#tags` derived from its directory path
@@ -104,7 +104,7 @@ Every new JS language feature touches a predictable set of files. Follow this in
 4. **Codegen** — only if the feature needs a new Lua syntax construct that doesn't exist yet (e.g. `repeat...until` for `do...while`). Most features won't need this. If you add a builder, add tests to `test/codegen.lua`.
 5. **Transpiler** — add a `gen.NodeType` handler that maps the JS AST to Lua source using `cg.*` calls. Never use raw string concatenation to produce Lua syntax — if codegen doesn't have the right builder, add one (step 4). If the feature needs a runtime helper (like `_ljs_add`), add it to `HELPERS` and register detection in `analyze_node`. If it's a new builtin (like `console.log`), add to `BUILTINS`.
 6. **Transpiler tests** — create a new test file in `test/transpile/` or add to an existing one (e.g., `test/transpile/control_flow.lua` for control flow tests). Use helpers from `test.helpers.transpile` like `transpile_ok`, `run_js`. Add unit tests (source → expected Lua) and integration tests (transpile + run the Lua and check output). Test edge cases: empty variants, nesting, interactions with other features.
-7. **Run all tests** — `make test`
+7. **Run all tests** — `just test`
 
 ## LuaDoc conventions
 
