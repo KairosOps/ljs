@@ -454,6 +454,33 @@ end
 -- Test Execution
 -- ===========================================================================
 
+local function try_transpile(js_code, meta)
+  local ok, lua_code_or_err = pcall(ljs.transpile_source, js_code)
+  if not ok then
+    if meta and meta.negative and meta.negative.phase == "parse" then
+      return "pass", nil, nil
+    end
+    local msg = type(lua_code_or_err) == "table"
+        and tostring(lua_code_or_err.message or lua_code_or_err)
+      or tostring(lua_code_or_err):match("^[^\n]*")
+    return "error", msg, nil
+  end
+
+  local lua_code = lua_code_or_err
+  if not lua_code then
+    if meta and meta.negative and meta.negative.phase == "parse" then
+      return "pass", nil, nil
+    end
+    return "error", "transpile returned nil", nil
+  end
+
+  if meta and meta.negative and meta.negative.phase == "parse" then
+    return "fail", "expected parse error but transpilation succeeded", lua_code
+  end
+
+  return "ok", nil, lua_code
+end
+
 ---Transpile a test's JavaScript to Lua, load it, and execute it.
 ---
 ---Handles these outcomes:
@@ -490,32 +517,9 @@ local function run_single_test(test)
   local js_code = build_test_js(meta, source)
 
   -- Transpile JavaScript → Lua.
-  local ok, lua_code_or_err = pcall(ljs.transpile_source, js_code)
-  if not ok then
-    -- Transpilation threw an error.
-    if meta.negative and meta.negative.phase == "parse" then
-      -- Expected parse error — this is a pass.
-      return "pass", nil
-    end
-    -- Unexpected transpilation error.
-    local msg = type(lua_code_or_err) == "table"
-        and tostring(lua_code_or_err.message or lua_code_or_err)
-      or tostring(lua_code_or_err):match("^[^\n]*")
-    return "error", msg
-  end
-
-  local lua_code = lua_code_or_err
-  if not lua_code then
-    -- Transpile returned nil (shouldn't normally happen).
-    if meta.negative and meta.negative.phase == "parse" then
-      return "pass", nil
-    end
-    return "error", "transpile returned nil"
-  end
-
-  -- If the test wanted a parse error but we successfully transpiled, fail.
-  if meta.negative and meta.negative.phase == "parse" then
-    return "fail", "expected parse error but transpilation succeeded"
+  local status, detail, lua_code = try_transpile(js_code, meta)
+  if status ~= "ok" then
+    return status, detail
   end
 
   -- Load the generated Lua code into a callable function.
@@ -615,3 +619,7 @@ if not _TEST262_HELPER_LOADED then
     end
   end)
 end
+
+return {
+  try_transpile = try_transpile,
+}
