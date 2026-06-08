@@ -135,6 +135,10 @@ local TOKEN = {
   LEFT_SHIFT_ASSIGN = "<<=",
   RIGHT_SHIFT_ASSIGN = ">>=",
   UNSIGNED_RIGHT_SHIFT_ASSIGN = ">>>=",
+  -- Logical assignment
+  AND_ASSIGN = "&&=",
+  OR_ASSIGN = "||=",
+  NULLISH_ASSIGN = "??=",
   -- Unary
   NOT = "!",
   TILDE = "~",
@@ -290,6 +294,7 @@ local OP_TABLE = {
     { s = ".", n = 1, tok = TOKEN.DOT },
   },
   ["?"] = {
+    { s = "??=", n = 3, tok = TOKEN.NULLISH_ASSIGN },
     { s = "??", n = 2, tok = TOKEN.NULLISH },
     { s = "?", n = 1, tok = TOKEN.QUESTION },
   },
@@ -348,11 +353,13 @@ local OP_TABLE = {
     { s = ">", n = 1, tok = TOKEN.GT },
   },
   ["&"] = {
+    { s = "&&=", n = 3, tok = TOKEN.AND_ASSIGN },
     { s = "&&", n = 2, tok = TOKEN.AND },
     { s = "&=", n = 2, tok = TOKEN.BITWISE_AND_ASSIGN },
     { s = "&", n = 1, tok = TOKEN.BITWISE_AND },
   },
   ["|"] = {
+    { s = "||=", n = 3, tok = TOKEN.OR_ASSIGN },
     { s = "||", n = 2, tok = TOKEN.OR },
     { s = "|=", n = 2, tok = TOKEN.BITWISE_OR_ASSIGN },
     { s = "|", n = 1, tok = TOKEN.BITWISE_OR },

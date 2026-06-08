@@ -1,0 +1,65 @@
+local P = require("test.helpers.parser")
+local assert_tok = P.assert_tok
+
+describe("LOGICAL ASSIGNMENT OPERATORS (&&=, ||=, ??=)", function()
+  it("tokenize ||=", function()
+    local tokens = P.parser.tokenize("||=")
+    assert(tokens)
+    assert.are.equal("||=", tokens[1].type)
+  end)
+
+  it("tokenize &&=", function()
+    local tokens = P.parser.tokenize("&&=")
+    assert(tokens)
+    assert.are.equal("&&=", tokens[1].type)
+  end)
+
+  it("tokenize ??=", function()
+    local tokens = P.parser.tokenize("??=")
+    assert(tokens)
+    assert.are.equal("??=", tokens[1].type)
+  end)
+
+  it("tokenize x ||= 42 produces OR_ASSIGN token", function()
+    assert_tok("x ||= 42", 1, "Identifier", "x")
+    assert_tok("x ||= 42", 2, "||=")
+    assert_tok("x ||= 42", 3, "Number")
+  end)
+
+  it("tokenize x &&= 0 produces AND_ASSIGN token", function()
+    assert_tok("x &&= 0", 1, "Identifier", "x")
+    assert_tok("x &&= 0", 2, "&&=")
+    assert_tok("x &&= 0", 3, "Number")
+  end)
+
+  it("tokenize x ??= 99 produces NULLISH_ASSIGN token", function()
+    assert_tok("x ??= 99", 1, "Identifier", "x")
+    assert_tok("x ??= 99", 2, "??=")
+    assert_tok("x ??= 99", 3, "Number")
+  end)
+
+  it("regression: && still tokenizes correctly", function()
+    local tokens = P.parser.tokenize("a && b")
+    assert.are.equal("&&", tokens[2].type)
+  end)
+
+  it("regression: || still tokenizes correctly", function()
+    local tokens = P.parser.tokenize("a || b")
+    assert.are.equal("||", tokens[2].type)
+  end)
+
+  it("regression: ?? still tokenizes correctly", function()
+    local tokens = P.parser.tokenize("a ?? b")
+    assert.are.equal("??", tokens[2].type)
+  end)
+
+  it("regression: &= still tokenizes correctly", function()
+    local tokens = P.parser.tokenize("a &= b")
+    assert.are.equal("&=", tokens[2].type)
+  end)
+
+  it("regression: |= still tokenizes correctly", function()
+    local tokens = P.parser.tokenize("a |= b")
+    assert.are.equal("|=", tokens[2].type)
+  end)
+end)
