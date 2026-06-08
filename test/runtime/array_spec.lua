@@ -2446,3 +2446,39 @@ it("for-in on new String('') yields nothing (#393)", function()
   return r;
     ]]))
 end)
+
+-- ============================================================================
+-- for-in insertion order on object literals (#824)
+-- ============================================================================
+
+it("for-in on object literal preserves insertion order (#824)", function()
+  assert.are.equal("x,y,zoom", exec_js([[
+    var keys = [];
+    for (var k in {x: 1, y: 2, zoom: 3}) { keys.push(k); }
+    return keys.join(",");
+  ]]))
+end)
+
+it("for-in on empty object literal yields nothing (#824)", function()
+  assert.are.equal("", exec_js([[
+    var r = "";
+    for (var k in {}) { r += k; }
+    return r;
+  ]]))
+end)
+
+it("for-in on single-property object literal (#824)", function()
+  assert.are.equal("a", exec_js([[
+    var keys = [];
+    for (var k in {a: 42}) { keys.push(k); }
+    return keys.join(",");
+  ]]))
+end)
+
+it("for-in on object literal with non-alphabetical keys preserves order (#824)", function()
+  assert.are.equal("b,a,c", exec_js([[
+    var keys = [];
+    for (var k in {b: 1, a: 2, c: 3}) { keys.push(k); }
+    return keys.join(",");
+  ]]))
+end)
