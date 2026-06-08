@@ -316,7 +316,7 @@ Holes are represented as `nil` (Lua sparse table). The `count` field tracks the 
 | 2 | `&&` | Left |
 | 1 | `\|\|` `??` | Left |
 | 0.75 | `? :` (ternary) | Right |
-| 0.5 | `=` `+=` `-=` `*=` `/=` `%=` `**=` `&=` `\|=` `^=` `<<=` `>>=` `>>>=` | Right |
+| 0.5 | `=` `+=` `-=` `*=` `/=` `%=` `**=` `&=` `\|=` `^=` `<<=` `>>=` `>>>=` `&&=` `\|\|=` `??=` | Right |
 
 Assignment (`=`) and compound assignment operators are right-associative: `a = b = c` parses as `a = (b = c)`; `x += y += 1` parses as `x += (y += 1)`.  
 `**` (exponentiation) is also right-associative: `2 ** 3 ** 4` parses as `2 ** (3 ** 4)`.  
