@@ -6599,7 +6599,6 @@ _ljs_populate_dynamic_env = function()
   }, { __index = _G })
 end
 
-local function _ljs_main()
 local COLS, GENERATIONS, ROWS, grid = _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined
 ;
 local copyGrid, countNeighbors, createGrid, placeGliderGun, placeLWSS, render, setCell, step
@@ -6798,5 +6797,3 @@ while _ljs_to_boolean(_ljs_le(g, GENERATIONS)) do
   grid = _ljs_call(step, grid)
   g = _ljs_to_number(g) + 1
 end
-end
-return _ljs_main()

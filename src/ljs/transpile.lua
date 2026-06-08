@@ -1009,8 +1009,7 @@ gen.Program = function(node, indent, ctx)
         inits[#inits + 1] = "_ljs_undefined"
       end
       return cg.local_decl(table.concat(hvnames, ", "), table.concat(inits, ", "), indent)
-        .. ";\n"
-        .. code
+        .. ";\n" .. code
     end
     return code
   end
@@ -2783,7 +2782,8 @@ gen.DeleteExpression = function(node, indent, ctx)
       if i == n and actual_kind == "member" then
         local obj = cg.call("_ljs_to_object", { "_t" })
         local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
-        stmts[#stmts + 1] = cg.return_inline(cg.call(fn, { obj, member_key(elem, indent, ctx) }))
+        stmts[#stmts + 1] =
+          cg.return_inline(cg.call(fn, { obj, member_key(elem, indent, ctx) }))
       elseif actual_kind == "member" then
         local obj = cg.call("_ljs_to_object", { "_t" })
         local access = not elem.computed and cg.member_dot(obj, elem.property.name)
@@ -3517,11 +3517,7 @@ function M.transpile(ast, opts)
   if not semantic_ok then
     return nil, semantic_err
   end
-  local code = M.emit(ast, opts)
-  if not (opts and opts.mode == "eval") then
-    code = "local function _ljs_main()\n" .. code .. "end\nreturn _ljs_main()\n"
-  end
-  return M.preamble() .. code
+  return M.preamble() .. M.emit(ast, opts)
 end
 
 --- Parse JS source and transpile to Lua in one step.

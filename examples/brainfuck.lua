@@ -6599,7 +6599,6 @@ _ljs_populate_dynamic_env = function()
   }, { __index = _G })
 end
 
-local function _ljs_main()
 local adder, cat, helloWorld, hi = _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined
 ;
 local brainfuck
@@ -6706,5 +6705,3 @@ _ljs_console_log(_ljs_call(brainfuck, cat, "A"))
 adder = ",>,.<.>"
 _ljs_console_log("Adder (input '23'):")
 _ljs_console_log(_ljs_call(brainfuck, adder, "23"))
-end
-return _ljs_main()
