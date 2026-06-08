@@ -2,11 +2,16 @@
 -- Each subclass gets its own prototype inheriting from Error.prototype via __index.
 -- The constructor is built with _ljs_ctor(nil) then has .prototype replaced to point
 -- at the subclass prototype (not the default _ljs_object_prototype).
-local Error = _ljs_ctor(function(_ljs_this, message)
+local Error
+Error = _ljs_ctor(function(_ljs_this, message)
+  if _ljs_this == nil then
+    _ljs_this = setmetatable({}, { __index = Error.prototype })
+  end
   if not _ljs_is_undef(message) then
     _ljs_this.message = _ljs_tostring(message)
   end
   _ljs_this.stack = _ljs_capture_stack("Error", _ljs_this.message or "")
+  return _ljs_this
 end)
 Error.prototype.name = "Error"
 Error.prototype.message = ""
@@ -35,10 +40,14 @@ local function _ljs_error_subclass(name)
   prototype.name = name
   prototype.message = ""
   local Ctor = _ljs_ctor(function(_ljs_this, message)
+    if _ljs_this == nil then
+      _ljs_this = setmetatable({}, { __index = prototype })
+    end
     if not _ljs_is_undef(message) then
       _ljs_this.message = _ljs_tostring(message)
     end
     _ljs_this.stack = _ljs_capture_stack(name, _ljs_this.message or "")
+    return _ljs_this
   end)
   Ctor.prototype = prototype
   prototype.constructor = Ctor
