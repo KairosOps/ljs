@@ -39,7 +39,8 @@ local function _ljs_for_in_keys(obj)
       end
     end
     local descs = _ljs_prop_descs[obj]
-    local ordered = rawget(obj, "_ljs_keys")
+    local mt = getmetatable(obj)
+    local ordered = mt and mt.__ljs_keys
     if ordered then
       for _, k in ipairs(ordered) do
         if rawget(obj, k) ~= nil then

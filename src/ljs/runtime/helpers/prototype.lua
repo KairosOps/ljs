@@ -43,9 +43,7 @@ local function _ljs_object(t)
 end
 
 local function _ljs_object_ordered(keys, t)
-  local obj = setmetatable(t, { __index = _ljs_object_prototype })
-  rawset(obj, "_ljs_keys", keys)
-  return obj
+  return setmetatable(t, { __index = _ljs_object_prototype, __ljs_keys = keys })
 end
 
 local function _ljs_object_create(_ljs_this, proto)

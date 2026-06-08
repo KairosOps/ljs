@@ -10,7 +10,6 @@ local _ljs_internal_keys = {
   _ljs_boolean_data = true,
   _ljs_date_data = true,
   _ljs_param_map = true,
-  _ljs_keys = true,
 }
 
 _ljs_prop_descs = setmetatable({}, { __mode = "k" })
