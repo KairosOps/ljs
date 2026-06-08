@@ -159,6 +159,38 @@ describe("Integration tests — switch/case", function()
     assert(output:find("one"), "expected one for i=1")
   end)
 
+  it("let in case accessible via fallthrough in next case", function()
+    local output = run_js([[
+    let result = "";
+    switch (1) {
+      case 1: let x = 10; result = result + x;
+      case 2: result = result + x; break;
+    }
+    console.log(result);
+  ]])
+    assert.are.equal("1010", output:gsub("%s+", ""))
+  end)
+
+  it("const in case accessible via fallthrough in next case", function()
+    local output = run_js([[
+    let result = "";
+    switch (1) {
+      case 1: const y = 20; result = result + y;
+      case 2: result = result + y; break;
+    }
+    console.log(result);
+  ]])
+    assert.are.equal("2020", output:gsub("%s+", ""))
+  end)
+
+  it("let forward-declared at switch block scope (unit)", function()
+    local code = transpile_ok("switch (1) { case 1: let x = 10; case 2: x; break; }")
+    local for_body = code:match("for _ = 1, 1 do(.-)end")
+    assert(for_body, "expected for loop wrapper")
+    assert(for_body:find("local x$"), "expected 'local x' forward declaration at switch block top")
+    assert(for_body:find("x = 10"), "expected assignment 'x = 10' instead of 'local x = 10'")
+  end)
+
   it("switch scope isolation: let inside and outside switch", function()
     local output = run_js([[
     switch (1) { case 1: let x = 2; console.log(x); break; }
