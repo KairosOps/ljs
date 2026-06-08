@@ -75,4 +75,33 @@ describe("eval scope access", function()
   it("direct eval writes back to caller's parameter (#768 write-back phase)", function()
     assert.are.equal(100, eval_js("(function(p) { eval('p = 100'); return p; })(1)"))
   end)
+
+  it("indirect eval does NOT capture caller scope", function()
+    assert.are.equal(
+      "undefined",
+      eval_js("(function() { var x = 42; var e = eval; return e('typeof x'); })()")
+    )
+  end)
+
+  it("shadowed eval does NOT capture caller scope", function()
+    assert.are.equal(
+      "nope",
+      eval_js('(function() { function eval(s) { return "nope"; } return eval("x"); })()')
+    )
+  end)
+
+  it("direct eval with only const bindings (read-only scope snap)", function()
+    assert.are.equal(5, eval_js("(function() { const x = 5; return eval('x'); })()"))
+  end)
+
+  it("global scope eval with write-back", function()
+    assert.are.equal(99, exec_js("var x = 5; eval('x = 99'); return x;"))
+  end)
+
+  it("nested function accessing outer scope via eval", function()
+    assert.are.equal(
+      10,
+      eval_js("(function() { var x = 10; return (function() { return eval('x'); })(); })()")
+    )
+  end)
 end)

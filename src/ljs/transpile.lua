@@ -2936,7 +2936,7 @@ gen.CallExpression = function(node, indent, ctx)
         stmts[#stmts + 1] = cg.local_inline("_ljs_scope_snap", scope_table)
         stmts[#stmts + 1] = cg.local_inline("_ljs_result", cg.call("_ljs_call", eval_args))
         for _, m in ipairs(mutable) do
-          stmts[#stmts + 1] = m .. " = _ljs_scope_snap." .. m
+          stmts[#stmts + 1] = cg.binop("=", m, cg.member_dot("_ljs_scope_snap", m))
         end
         stmts[#stmts + 1] = cg.return_inline("_ljs_result")
         return cg.iife(stmts)
