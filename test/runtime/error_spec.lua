@@ -247,3 +247,70 @@ end)
 it("Error.prototype.stack is undefined", function()
   assert_js("typeof Error.prototype.stack === 'undefined'", true)
 end)
+
+-- ============================================================================
+-- Error constructors without new (issue #849)
+-- ============================================================================
+
+it("Error() without new returns Error instance with message", function()
+  assert.are.equal(true, exec_js("return Error('boom').message === 'boom';"))
+end)
+
+it("Error() without new is instanceof Error", function()
+  assert.are.equal(true, exec_js("return Error('x') instanceof Error;"))
+end)
+
+it("Error() without new has correct name", function()
+  assert.are.equal("Error", exec_js("return Error('x').name;"))
+end)
+
+it("Error() without new has stack", function()
+  assert.are.equal("string", type(eval_js("Error('x').stack")))
+end)
+
+it("Error() without new without message", function()
+  assert.are.equal(true, exec_js("return Error().message === '';"))
+  assert.are.equal("Error", exec_js("return Error().name;"))
+end)
+
+it("TypeError() without new works", function()
+  assert.are.equal(true, exec_js("return TypeError('bad').message === 'bad';"))
+  assert.are.equal(true, exec_js("return TypeError('x') instanceof TypeError;"))
+  assert.are.equal(true, exec_js("return TypeError('x') instanceof Error;"))
+  assert.are.equal("TypeError", exec_js("return TypeError('x').name;"))
+end)
+
+it("SyntaxError() without new works", function()
+  assert.are.equal(true, exec_js("return SyntaxError('bad').message === 'bad';"))
+  assert.are.equal(true, exec_js("return SyntaxError('x') instanceof SyntaxError;"))
+  assert.are.equal(true, exec_js("return SyntaxError('x') instanceof Error;"))
+end)
+
+it("RangeError() without new works", function()
+  assert.are.equal(true, exec_js("return RangeError('out').message === 'out';"))
+  assert.are.equal(true, exec_js("return RangeError('x') instanceof RangeError;"))
+  assert.are.equal(true, exec_js("return RangeError('x') instanceof Error;"))
+end)
+
+it("ReferenceError() without new works", function()
+  assert.are.equal(true, exec_js("return ReferenceError('ref').message === 'ref';"))
+  assert.are.equal(true, exec_js("return ReferenceError('x') instanceof ReferenceError;"))
+  assert.are.equal(true, exec_js("return ReferenceError('x') instanceof Error;"))
+end)
+
+it("EvalError() without new works", function()
+  assert.are.equal(true, exec_js("return EvalError('eval').message === 'eval';"))
+  assert.are.equal(true, exec_js("return EvalError('x') instanceof EvalError;"))
+  assert.are.equal(true, exec_js("return EvalError('x') instanceof Error;"))
+end)
+
+it("URIError() without new works", function()
+  assert.are.equal(true, exec_js("return URIError('uri').message === 'uri';"))
+  assert.are.equal(true, exec_js("return URIError('x') instanceof URIError;"))
+  assert.are.equal(true, exec_js("return URIError('x') instanceof Error;"))
+end)
+
+it("TypeError() without new without message", function()
+  assert.are.equal(true, exec_js("return TypeError().message === '';"))
+  assert.are.equal("TypeError", exec_js("return TypeError().name;"))
+end)
