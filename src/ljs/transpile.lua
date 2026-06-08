@@ -2157,7 +2157,9 @@ gen.TryStatement = function(node, indent, ctx)
   end
   ctx._in_try_pcall = prev
 
-  local param_name = node.handler and node.handler.param.name
+  local param = node.handler and node.handler.param
+  local param_name = param and param.name
+  local param_is_pattern = param and analysis.is_pattern(param)
   local cf_catch = {}
   if node.handler and node.finalizer then
     cf_catch = detect_control_flow(node.handler.body) or {}
@@ -2169,7 +2171,9 @@ gen.TryStatement = function(node, indent, ctx)
   local catch_body = ""
   if node.handler then
     fwd_push(ctx)
-    fwd_declare(ctx, param_name, "let")
+    if param_name then
+      fwd_declare(ctx, param_name, "let")
+    end
     local emit_node = catch_block_node or node.handler.body
     local body_code
     local prev2 = ctx._in_try_pcall
@@ -2184,8 +2188,17 @@ gen.TryStatement = function(node, indent, ctx)
     if node.finalizer then
       ctx._in_try_pcall = prev2
     end
-    local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
-    catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
+    if param_is_pattern then
+      local dstr_out = {}
+      emit_destructure(param, "_ljs_err", indent + 2, ctx, dstr_out, "let")
+      local dstr_code = table.concat(dstr_out)
+      catch_body = dstr_code .. body_code
+    elseif param_name then
+      local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
+      catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
+    else
+      catch_body = body_code
+    end
     fwd_pop(ctx)
   end
 

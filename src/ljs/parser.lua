@@ -1040,10 +1040,12 @@ function P.try_statement(ctx, stream)
   local handler = nil
   if stream.is(TOKEN.CATCH) then
     local catch_kw = stream.advance()
-    stream.consume(TOKEN.LPAREN)
-    local param_token = consume_identifier(stream, ctx)
-    local param = ast.identifier(param_token.value, param_token)
-    stream.consume(TOKEN.RPAREN)
+    local param = nil
+    if stream.is(TOKEN.LPAREN) then
+      stream.advance()
+      param = P.binding_element(ctx, stream)
+      stream.consume(TOKEN.RPAREN)
+    end
     local catch_body = P.block_statement(ctx, stream)
     handler = ast.catch_clause(param, catch_body, catch_kw)
   end

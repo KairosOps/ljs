@@ -378,3 +378,58 @@ describe("Completion value tests — try/catch/finally (#818)", function()
     assert.are.equal(0, result)
   end)
 end)
+
+describe("Catch parameter destructuring (#760)", function()
+  it("catch with array destructuring", function()
+    local out = run_js([[
+      try { throw [1, 2]; } catch ([a, b]) { console.log(a, b); }
+    ]])
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("catch with object destructuring", function()
+    local out = run_js([[
+      try { throw {x: 42}; } catch ({x}) { console.log(x); }
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("catch with object rename destructuring", function()
+    local out = run_js([[
+      try { throw {x: 42}; } catch ({x: y}) { console.log(y); }
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("optional catch binding (ES2019)", function()
+    local out = run_js([[
+      var result = 0;
+      try { throw 1; } catch { result = 99; }
+      console.log(result);
+    ]])
+    assert.are.equal("99\n", out)
+  end)
+
+  it("catch with array destructuring and defaults", function()
+    local out = run_js([[
+      try { throw [1]; } catch ([a, b = 10]) { console.log(a, b); }
+    ]])
+    assert.are.equal("1 10\n", out)
+  end)
+
+  it("catch with nested object in array", function()
+    local out = run_js([[
+      try { throw [{x: 5}]; } catch ([{x}]) { console.log(x); }
+    ]])
+    assert.are.equal("5\n", out)
+  end)
+
+  it("optional catch binding with finally", function()
+    local out = run_js([[
+      var result = "";
+      try { throw 1; } catch { result += "C"; } finally { result += "F"; }
+      console.log(result);
+    ]])
+    assert.are.equal("CF\n", out)
+  end)
+end)
