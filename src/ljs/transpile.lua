@@ -209,9 +209,9 @@ local function collect_eval_scope(ctx, node)
   local names = {}
   local current = scope
   while current do
-    for name, _ in pairs(current.bindings) do
-      if name ~= "eval" and not names[name] then
-        names[name] = true
+    for name, binding in pairs(current.bindings) do
+      if name ~= "eval" and name ~= "arguments" and not names[name] then
+        names[name] = binding.kind
       end
     end
     current = current.parent
@@ -978,7 +978,12 @@ gen.Program = function(node, indent, ctx)
   if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_EXPRESSION_STATEMENT then
     local prefix = prefix_of(body)
     local code = emit_body(prefix, indent, ctx)
-    local last_expr = emit(body[#body].expression, indent, ctx)
+    local expr_ctx = {}
+    for k, v in pairs(ctx) do
+      expr_ctx[k] = v
+    end
+    expr_ctx.force_expr = true
+    local last_expr = emit(body[#body].expression, indent, expr_ctx)
     code = code .. cg.return_expr(last_expr, indent)
     fwd_pop(ctx)
     return code
@@ -1915,8 +1920,17 @@ gen.ForOfStatement = function(node, indent, ctx)
   local idx_tmp = fresh_tmp()
   push_for_loop_scope(node, decl_name, pattern_lhs, var_name, member_lhs, ctx)
   local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
-  local prefix =
-    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, member_lhs, iter_tmp, idx_tmp, indent, ctx)
+  local prefix = compute_for_loop_prefix(
+    node,
+    decl_name,
+    pattern_lhs,
+    var_name,
+    member_lhs,
+    iter_tmp,
+    idx_tmp,
+    indent,
+    ctx
+  )
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
   fwd_pop(ctx)
@@ -1932,8 +1946,17 @@ gen.ForInStatement = function(node, indent, ctx)
   local iter_tmp = fresh_tmp()
   local idx_tmp = fresh_tmp()
   local body, need_cont, cont_label = emit_loop_body(node.body, indent, ctx)
-  local prefix =
-    compute_for_loop_prefix(node, decl_name, pattern_lhs, var_name, member_lhs, iter_tmp, idx_tmp, indent, ctx)
+  local prefix = compute_for_loop_prefix(
+    node,
+    decl_name,
+    pattern_lhs,
+    var_name,
+    member_lhs,
+    iter_tmp,
+    idx_tmp,
+    indent,
+    ctx
+  )
   body = prefix .. body
   body = wrap_continue_body(body, need_cont, cont_label, indent)
   fwd_pop(ctx)
@@ -2893,12 +2916,31 @@ gen.CallExpression = function(node, indent, ctx)
   then
     local scope_names = collect_eval_scope(ctx, node)
     if scope_names then
-      local fields = {}
-      for name, _ in pairs(scope_names) do
+      local all_fields = {}
+      local mutable = {}
+      for name, kind in pairs(scope_names) do
         local mangled = cg.mangle_ident(name)
-        fields[#fields + 1] = { key = mangled, value = mangled }
+        all_fields[#all_fields + 1] = { key = mangled, value = mangled }
+        if kind ~= "const" then
+          mutable[#mutable + 1] = mangled
+        end
       end
-      local scope_table = cg.object(fields)
+      local scope_table = cg.object(all_fields)
+      if #mutable > 0 then
+        local eval_args = { "eval" }
+        for _, a in ipairs(args) do
+          eval_args[#eval_args + 1] = a
+        end
+        eval_args[#eval_args + 1] = "_ljs_scope_snap"
+        local stmts = {}
+        stmts[#stmts + 1] = cg.local_inline("_ljs_scope_snap", scope_table)
+        stmts[#stmts + 1] = cg.local_inline("_ljs_result", cg.call("_ljs_call", eval_args))
+        for _, m in ipairs(mutable) do
+          stmts[#stmts + 1] = m .. " = _ljs_scope_snap." .. m
+        end
+        stmts[#stmts + 1] = cg.return_inline("_ljs_result")
+        return cg.iife(stmts)
+      end
       local call_args = { "eval" }
       for _, a in ipairs(args) do
         call_args[#call_args + 1] = a

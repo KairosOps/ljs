@@ -64,15 +64,15 @@ describe("eval scope access", function()
     assert.are.equal(5, eval_js("(function() { var x = 5; { return eval('x'); } })()"))
   end)
 
-  pending("direct eval writes back to caller's var (#768 write-back phase)", function()
+  it("direct eval writes back to caller's var (#768 write-back phase)", function()
     assert.are.equal(99, eval_js("(function() { var x = 1; eval('x = 99'); return x; })()"))
   end)
 
-  pending("direct eval writes back to caller's let (#768 write-back phase)", function()
+  it("direct eval writes back to caller's let (#768 write-back phase)", function()
     assert.are.equal(42, eval_js("(function() { let z = 0; eval('z = 42'); return z; })()"))
   end)
 
-  pending("direct eval writes back to caller's parameter (#768 write-back phase)", function()
+  it("direct eval writes back to caller's parameter (#768 write-back phase)", function()
     assert.are.equal(100, eval_js("(function(p) { eval('p = 100'); return p; })(1)"))
   end)
 end)
