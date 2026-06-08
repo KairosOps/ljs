@@ -699,6 +699,9 @@ local function validate_rest_last(items, count, line, col)
   local found_rest = false
   for i = 1, count or #items do
     if items[i] and items[i].type == ast.TYPE_REST_ELEMENT then
+      if found_rest then
+        parse_error("Unexpected token '...'", line or 0, col or 0)
+      end
       found_rest = true
     elseif found_rest then
       parse_error("Rest element must be last element", line or 0, col or 0)
