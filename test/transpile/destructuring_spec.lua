@@ -420,3 +420,47 @@ describe("Chained assignment with destructuring patterns (#812)", function()
     end
   )
 end)
+
+describe("Computed property names in destructuring (#760)", function()
+  it("computed property in object pattern — string key", function()
+    local out = run_js([[
+      var key = "x";
+      var {[key]: y} = {x: 42};
+      console.log(y);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("computed property with string literal key", function()
+    local out = run_js([[
+      var {["x"]: y} = {x: 42};
+      console.log(y);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("computed property with expression key", function()
+    local out = run_js([[
+      var {["x" + "y"]: z} = {xy: 99};
+      console.log(z);
+    ]])
+    assert.are.equal("99\n", out)
+  end)
+
+  it("computed property with default value", function()
+    local out = run_js([[
+      var key = "z";
+      var {[key]: y = 10} = {};
+      console.log(y);
+    ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("computed property with number key", function()
+    local out = run_js([[
+      var {[0]: y} = {"0": "hello"};
+      console.log(y);
+    ]])
+    assert.are.equal("hello\n", out)
+  end)
+end)

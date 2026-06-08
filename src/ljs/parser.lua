@@ -494,14 +494,23 @@ function P.object_pattern(ctx, stream)
       end
       break
     else
-      local key_token = stream.consume_property_name()
-      local key = ast.identifier(property_name_value(key_token), key_token)
+      local key, computed, key_token
+      if stream.is(TOKEN.LBRACKET) then
+        stream.advance()
+        key = P.assignment_expression(ctx, stream)
+        stream.consume(TOKEN.RBRACKET)
+        computed = true
+      else
+        key_token = stream.consume_property_name()
+        key = ast.identifier(property_name_value(key_token), key_token)
+        computed = false
+      end
 
       if stream.is(TOKEN.COLON) then
         stream.advance()
         local value = P.binding_element(ctx, stream)
-        properties[#properties + 1] = ast.property(key, value, false, key_token, false)
-      elseif stream.is(TOKEN.ASSIGN) then
+        properties[#properties + 1] = ast.property(key, value, computed, key_token or key, false)
+      elseif not computed and stream.is(TOKEN.ASSIGN) then
         check_escaped_reserved(key_token, ctx)
         stream.advance()
         local default_expr = P.assignment_expression(ctx, stream)
@@ -512,10 +521,12 @@ function P.object_pattern(ctx, stream)
           key_token,
           true
         )
-      else
+      elseif not computed then
         check_escaped_reserved(key_token, ctx)
         properties[#properties + 1] =
           ast.property(key, ast.identifier(key.name, key_token), false, key_token, true)
+      else
+        parse_error("Expected ':' after computed property", stream.peek().line, stream.peek().col)
       end
     end
 

@@ -1255,7 +1255,9 @@ end
 
 local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
   local key_str
-  if prop_node.key.type == ast.TYPE_IDENTIFIER then
+  if prop_node.computed then
+    key_str = cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
+  elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
     key_str = cg.string(prop_node.key.name)
   else
     key_str = emit(prop_node.key, indent, ctx)
@@ -1280,7 +1282,9 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
-              if p.key.type == ast.TYPE_IDENTIFIER then
+              if p.computed then
+                collected[#collected + 1] = emit(p.key, indent, ctx)
+              elseif p.key.type == ast.TYPE_IDENTIFIER then
                 collected[#collected + 1] = cg.string(p.key.name)
               end
             end
@@ -1295,7 +1299,9 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
           end
         else
           local key_str
-          if prop_node.key.type == ast.TYPE_IDENTIFIER then
+          if prop_node.computed then
+            key_str = cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
+          elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
             key_str = cg.string(prop_node.key.name)
           else
             key_str = emit(prop_node.key, indent, ctx)
@@ -1403,7 +1409,9 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
-              if p.key.type == ast.TYPE_IDENTIFIER then
+              if p.computed then
+                collected[#collected + 1] = emit(p.key, indent, ctx)
+              elseif p.key.type == ast.TYPE_IDENTIFIER then
                 collected[#collected + 1] = cg.string(p.key.name)
               end
             end
@@ -1415,7 +1423,9 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
           )
         else
           local key_str
-          if prop_node.key.type == ast.TYPE_IDENTIFIER then
+          if prop_node.computed then
+            key_str = cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
+          elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
             key_str = cg.string(prop_node.key.name)
           else
             key_str = emit(prop_node.key, indent, ctx)
