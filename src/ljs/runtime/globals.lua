@@ -20,7 +20,7 @@ eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap)
     e.stack = _ljs_capture_stack("SyntaxError", msg)
     error(e, 0)
   end
-  local lua_code = transpile_mod.emit(ast, { mode = "eval" })
+  local lua_code = transpile_mod.emit(ast, { mode = "eval", runtime_ref_check = true })
   if not _ljs_dynamic_env then
     _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end
