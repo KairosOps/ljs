@@ -39,11 +39,24 @@ local function _ljs_for_in_keys(obj)
       end
     end
     local descs = _ljs_prop_descs[obj]
-    for k in pairs(obj) do
-      if type(k) == "string" then
-        local d = descs and descs[k]
-        if not (d and d.enumerable == false) then
-          keys[#keys + 1] = k
+    local mt = getmetatable(obj)
+    local ordered = mt and mt.__ljs_keys
+    if ordered then
+      for _, k in ipairs(ordered) do
+        if rawget(obj, k) ~= nil then
+          local d = descs and descs[k]
+          if not (d and d.enumerable == false) then
+            keys[#keys + 1] = k
+          end
+        end
+      end
+    else
+      for k in pairs(obj) do
+        if type(k) == "string" then
+          local d = descs and descs[k]
+          if not (d and d.enumerable == false) then
+            keys[#keys + 1] = k
+          end
         end
       end
     end

@@ -42,6 +42,10 @@ local function _ljs_object(t)
   return setmetatable(t, { __index = _ljs_object_prototype })
 end
 
+local function _ljs_object_ordered(keys, t)
+  return setmetatable(t, { __index = _ljs_object_prototype, __ljs_keys = keys })
+end
+
 local function _ljs_object_create(_ljs_this, proto)
   if proto == nil or proto == _ljs_null then
     return setmetatable({}, {

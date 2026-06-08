@@ -3195,6 +3195,17 @@ gen.ObjectExpression = function(node, indent, ctx)
     fields[#fields + 1] = { key = key, value = emit(prop.value, indent, obj_ctx) }
   end
   ctx.super_stack[#ctx.super_stack] = nil
+  if #fields > 0 then
+    local key_strs = {}
+    for _, prop in ipairs(node.properties) do
+      if prop.key.type == ast.TYPE_IDENTIFIER then
+        key_strs[#key_strs + 1] = cg.string(prop.key.name)
+      else
+        key_strs[#key_strs + 1] = cg.string(prop.key.value)
+      end
+    end
+    return cg.call("_ljs_object_ordered", { cg.array(key_strs), cg.object(fields) })
+  end
   return cg.call("_ljs_object", { cg.object(fields) })
 end
 

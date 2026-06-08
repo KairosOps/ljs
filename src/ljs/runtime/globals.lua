@@ -225,6 +225,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_get_proto = _ljs_get_proto,
     _ljs_set_proto = _ljs_set_proto,
     _ljs_object = _ljs_object,
+    _ljs_object_ordered = _ljs_object_ordered,
     _ljs_object_create = _ljs_object_create,
     _ljs_ctor = _ljs_ctor,
     _ljs_new = _ljs_new,

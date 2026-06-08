@@ -262,7 +262,7 @@ describe("Control flow", function()
 
   it("typeof in object value", function()
     local code = expr_code("({a: typeof x})")
-    assert.are.equal("_ljs_object({a = _ljs_typeof(x)})", code)
+    assert.are.equal('_ljs_object_ordered({"a"}, {a = _ljs_typeof(x)})', code)
   end)
 end)
 
