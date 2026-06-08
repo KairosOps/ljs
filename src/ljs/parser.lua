@@ -1495,6 +1495,9 @@ local PRECEDENCE = {
   [TOKEN.LEFT_SHIFT_ASSIGN] = 0.5,
   [TOKEN.RIGHT_SHIFT_ASSIGN] = 0.5,
   [TOKEN.UNSIGNED_RIGHT_SHIFT_ASSIGN] = 0.5,
+  [TOKEN.AND_ASSIGN] = 0.5,
+  [TOKEN.OR_ASSIGN] = 0.5,
+  [TOKEN.NULLISH_ASSIGN] = 0.5,
 }
 
 local nuds = {}
@@ -1941,6 +1944,9 @@ local ASSIGN_OPS = {
   [TOKEN.LEFT_SHIFT_ASSIGN] = true,
   [TOKEN.RIGHT_SHIFT_ASSIGN] = true,
   [TOKEN.UNSIGNED_RIGHT_SHIFT_ASSIGN] = true,
+  [TOKEN.AND_ASSIGN] = true,
+  [TOKEN.OR_ASSIGN] = true,
+  [TOKEN.NULLISH_ASSIGN] = true,
 }
 
 local function assignment_target_type(expr)
@@ -1955,6 +1961,12 @@ local function assignment_target_type(expr)
   return "invalid"
 end
 
+local LOGICAL_ASSIGN_OPS = {
+  [TOKEN.AND_ASSIGN] = true,
+  [TOKEN.OR_ASSIGN] = true,
+  [TOKEN.NULLISH_ASSIGN] = true,
+}
+
 local function led_assign(ctx, stream, tok, left, no_in)
   local op = tok.type
   if op == TOKEN.ASSIGN then
@@ -1964,6 +1976,11 @@ local function led_assign(ctx, stream, tok, left, no_in)
       if att == "invalid" then
         parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
       end
+    end
+  elseif LOGICAL_ASSIGN_OPS[op] then
+    local att = assignment_target_type(left)
+    if att ~= "simple" then
+      parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
     end
   else
     local att = assignment_target_type(left)
