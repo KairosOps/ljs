@@ -2634,6 +2634,74 @@ gen.BinaryExpression = function(node, indent, ctx)
       cg.local_inline("_ljs_v", left),
       cg.inline_if_return(cg.call("_ljs_is_nilish", { "_ljs_v" }), right, "_ljs_v"),
     })
+  elseif op == "||=" or op == "&&=" or op == "??=" then
+    local is_simple_ident = node.left.type == ast.TYPE_IDENTIFIER
+    local can_assign = true
+    if is_simple_ident then
+      can_assign = check_assign(ctx, node.left, node.left.name)
+    end
+
+    local skip_condition
+    if op == "||=" then
+      skip_condition = function(v)
+        return cg.call("_ljs_to_boolean", { v })
+      end
+    elseif op == "&&=" then
+      skip_condition = function(v)
+        return cg.unop("not", cg.call("_ljs_to_boolean", { v }))
+      end
+    else
+      skip_condition = function(v)
+        return cg.unop("not", cg.call("_ljs_is_nilish", { v }))
+      end
+    end
+
+    if is_simple_ident then
+      local lhs = cg.ident(node.left.name)
+      local lhs_read = emit(node.left, indent, expr_ctx)
+      local right_val = emit(node.right, indent, expr_ctx)
+      if not can_assign then
+        local stmts = {
+          cg.local_inline("_ljs_v", lhs_read),
+        }
+        stmts[#stmts + 1] = cg.if_return(skip_condition("_ljs_v"), "_ljs_v")
+        stmts[#stmts + 1] = cg.return_inline(right_val)
+        return cg.iife(stmts)
+      end
+      local stmts = {
+        cg.local_inline("_ljs_v", lhs_read),
+      }
+      stmts[#stmts + 1] = cg.if_return(skip_condition("_ljs_v"), "_ljs_v")
+      stmts[#stmts + 1] = cg.local_inline("_ljs_v", right_val)
+      stmts[#stmts + 1] = cg.binop("=", lhs, "_ljs_v")
+      if ctx.force_expr then
+        stmts[#stmts + 1] = cg.return_inline("_ljs_v")
+      end
+      return cg.iife(stmts)
+    else
+      local refs = { build_member_ref(node.left, indent, ctx) }
+      local inner_ref = refs[#refs]
+      local inner_val = ref_lhs(inner_ref)
+      if inner_ref.name then
+        local binding = scope_resolve(ctx, node.left, inner_ref.name)
+        if not binding and not DEFAULT_GLOBALS[inner_ref.name] then
+          inner_val = cg.call("_ljs_ref", { cg.string(inner_ref.name), inner_val })
+        end
+      end
+      local right_val = emit(node.right, indent, expr_ctx)
+      local stmts = {}
+      emit_ref_inits(refs, stmts)
+      stmts[#stmts + 1] = cg.local_inline("_ljs_v", inner_val)
+      stmts[#stmts + 1] = cg.if_return(skip_condition("_ljs_v"), "_ljs_v")
+      stmts[#stmts + 1] = cg.local_inline("_ljs_v", right_val)
+      if can_assign then
+        for i = #refs, 1, -1 do
+          stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), "_ljs_v")
+        end
+      end
+      stmts[#stmts + 1] = cg.return_inline("_ljs_v")
+      return cg.iife(stmts)
+    end
   -- in operator
   elseif op == "in" then
     local key_code
