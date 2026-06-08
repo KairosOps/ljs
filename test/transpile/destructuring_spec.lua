@@ -420,3 +420,85 @@ describe("Chained assignment with destructuring patterns (#812)", function()
     end
   )
 end)
+
+describe("Computed property names in destructuring (#760)", function()
+  it("computed property in object pattern — string key", function()
+    local out = run_js([[
+      var key = "x";
+      var {[key]: y} = {x: 42};
+      console.log(y);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("computed property with string literal key", function()
+    local out = run_js([[
+      var {["x"]: y} = {x: 42};
+      console.log(y);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("computed property with expression key", function()
+    local out = run_js([[
+      var {["x" + "y"]: z} = {xy: 99};
+      console.log(z);
+    ]])
+    assert.are.equal("99\n", out)
+  end)
+
+  it("computed property with default value", function()
+    local out = run_js([[
+      var key = "z";
+      var {[key]: y = 10} = {};
+      console.log(y);
+    ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("computed property with number key", function()
+    local out = run_js([[
+      var {[0]: y} = {"0": "hello"};
+      console.log(y);
+    ]])
+    assert.are.equal("hello\n", out)
+  end)
+
+  it("computed property excluded from rest", function()
+    local out = run_js([[
+      var key = "x";
+      var {[key]: y, ...rest} = {x: 1, a: 2, b: 3};
+      console.log(y, rest.a, rest.b);
+    ]])
+    assert.are.equal("1 2 3\n", out)
+  end)
+end)
+
+describe("Rest element with binding pattern (#760)", function()
+  it("rest with array pattern: var [...[a, b]] = [1, 2]", function()
+    local out = run_js([=[
+      var a, b;
+      var [...[a, b]] = [1, 2];
+      console.log(a, b);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("rest with array pattern and extra elements", function()
+    local out = run_js([=[
+      var first, rest_a, rest_b;
+      var [first, ...[rest_a, rest_b]] = [10, 20, 30];
+      console.log(first, rest_a, rest_b);
+    ]=])
+    assert.are.equal("10 20 30\n", out)
+  end)
+
+  it("rest with array pattern captures all remaining", function()
+    local out = run_js([=[
+      var a;
+      var [...[a]] = [42];
+      console.log(a);
+    ]=])
+    assert.are.equal("42\n", out)
+  end)
+end)

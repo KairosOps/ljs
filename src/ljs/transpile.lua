@@ -1253,13 +1253,18 @@ local function emit_binding(target, access, indent, ctx, out, kind)
   end
 end
 
-local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
-  local key_str
-  if prop_node.key.type == ast.TYPE_IDENTIFIER then
-    key_str = cg.string(prop_node.key.name)
+local function resolve_obj_key(prop_node, indent, ctx)
+  if prop_node.computed then
+    return cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
+  elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
+    return cg.string(prop_node.key.name)
   else
-    key_str = emit(prop_node.key, indent, ctx)
+    return emit(prop_node.key, indent, ctx)
   end
+end
+
+local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
+  local key_str = resolve_obj_key(prop_node, indent, ctx)
   local access = cg.member_index(cg.call("_ljs_to_object", { rhs }), key_str)
   emit_fn(prop_node.value, access, indent, ctx, out, kind)
 end
@@ -1275,31 +1280,30 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
       out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
       for _, prop_node in ipairs(pattern.properties) do
         if prop_node.type == ast.TYPE_REST_ELEMENT then
-          local rest_name = prop_node.argument.name
-          local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
-              if p.key.type == ast.TYPE_IDENTIFIER then
-                collected[#collected + 1] = cg.string(p.key.name)
-              end
+              collected[#collected + 1] = resolve_obj_key(p, indent, ctx)
             end
           end
           local keys_expr = cg.array(collected)
           local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
-          if is_fwd then
-            out[#out + 1] =
-              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+          if analysis.is_pattern(prop_node.argument) then
+            local rest_tmp = fresh_tmp()
+            out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+            emit_destructure(prop_node.argument, rest_tmp, indent, ctx, out, kind)
           else
-            out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+            local rest_name = prop_node.argument.name
+            local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+            if is_fwd then
+              out[#out + 1] =
+                cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+            else
+              out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+            end
           end
         else
-          local key_str
-          if prop_node.key.type == ast.TYPE_IDENTIFIER then
-            key_str = cg.string(prop_node.key.name)
-          else
-            key_str = emit(prop_node.key, indent, ctx)
-          end
+          local key_str = resolve_obj_key(prop_node, indent, ctx)
           local access = cg.member_index(boxed, key_str)
           emit_binding(prop_node.value, access, indent, ctx, out, kind)
         end
@@ -1313,17 +1317,24 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
       if elem == nil then
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
-        local rest_name = elem.argument.name
-        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+        local rest_tmp = fresh_tmp()
         local rest_val = cg.iife({
           cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
           "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
           cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
         })
-        if is_fwd then
-          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+        if analysis.is_pattern(elem.argument) then
+          out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+          emit_destructure(elem.argument, rest_tmp, indent, ctx, out, kind)
         else
-          out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+          local rest_name = elem.argument.name
+          local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+          if is_fwd then
+            out[#out + 1] =
+              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+          else
+            out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+          end
         end
       else
         local access = cg.member_index(rhs, tostring(i))
@@ -1399,27 +1410,25 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
       for _, prop_node in ipairs(pattern.properties) do
         if prop_node.type == ast.TYPE_REST_ELEMENT then
-          local rest_name = prop_node.argument.name
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
-              if p.key.type == ast.TYPE_IDENTIFIER then
-                collected[#collected + 1] = cg.string(p.key.name)
-              end
+              collected[#collected + 1] = resolve_obj_key(p, indent, ctx)
             end
           end
           local keys_expr = cg.array(collected)
-          out[#out + 1] = cg.expr_stmt(
-            cg.binop("=", cg.mangle_ident(rest_name), cg.call("_ljs_rest", { boxed, keys_expr })),
-            indent
-          )
-        else
-          local key_str
-          if prop_node.key.type == ast.TYPE_IDENTIFIER then
-            key_str = cg.string(prop_node.key.name)
+          local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
+          if analysis.is_pattern(prop_node.argument) then
+            local rest_tmp = fresh_tmp()
+            out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+            emit_assign_binding(prop_node.argument, rest_tmp, indent, ctx, out)
           else
-            key_str = emit(prop_node.key, indent, ctx)
+            local rest_name = prop_node.argument.name
+            out[#out + 1] =
+              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
           end
+        else
+          local key_str = resolve_obj_key(prop_node, indent, ctx)
           local access = cg.member_index(boxed, key_str)
           emit_assign_target(prop_node.value, access, indent, ctx, out)
         end
@@ -1435,19 +1444,19 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       if elem == nil then
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
-        local rest_name = elem.argument.name
-        out[#out + 1] = cg.expr_stmt(
-          cg.binop(
-            "=",
-            cg.mangle_ident(rest_name),
-            cg.iife({
-              cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
-              "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
-              cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
-            })
-          ),
-          indent
-        )
+        local rest_val = cg.iife({
+          cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
+          "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
+          cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
+        })
+        if analysis.is_pattern(elem.argument) then
+          local rest_tmp = fresh_tmp()
+          out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+          emit_assign_binding(elem.argument, rest_tmp, indent, ctx, out)
+        else
+          local rest_name = elem.argument.name
+          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+        end
       else
         local access = cg.member_index(boxed, tostring(i))
         emit_assign_target(elem, access, indent, ctx, out)
@@ -2157,7 +2166,9 @@ gen.TryStatement = function(node, indent, ctx)
   end
   ctx._in_try_pcall = prev
 
-  local param_name = node.handler and node.handler.param.name
+  local param = node.handler and node.handler.param
+  local param_name = param and param.name
+  local param_is_pattern = param and analysis.is_pattern(param)
   local cf_catch = {}
   if node.handler and node.finalizer then
     cf_catch = detect_control_flow(node.handler.body) or {}
@@ -2169,7 +2180,9 @@ gen.TryStatement = function(node, indent, ctx)
   local catch_body = ""
   if node.handler then
     fwd_push(ctx)
-    fwd_declare(ctx, param_name, "let")
+    if param_name then
+      fwd_declare(ctx, param_name, "let")
+    end
     local emit_node = catch_block_node or node.handler.body
     local body_code
     local prev2 = ctx._in_try_pcall
@@ -2184,8 +2197,17 @@ gen.TryStatement = function(node, indent, ctx)
     if node.finalizer then
       ctx._in_try_pcall = prev2
     end
-    local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
-    catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
+    if param_is_pattern then
+      local dstr_out = {}
+      emit_destructure(param, "_ljs_err", indent + 2, ctx, dstr_out, "let")
+      local dstr_code = table.concat(dstr_out)
+      catch_body = dstr_code .. body_code
+    elseif param_name then
+      local local_decl = cg.local_decl(param_name, "_ljs_err", indent + 2)
+      catch_body = local_decl .. maybe_insert_semi(local_decl, body_code, indent + 2)
+    else
+      catch_body = body_code
+    end
     fwd_pop(ctx)
   end
 

@@ -603,7 +603,7 @@ function M.try_statement(block, handler, finalizer, token)
   }
 end
 
---- @param param (table) Identifier node for the caught error
+--- @param param (table|nil) Identifier or pattern node for the caught error, nil for optional catch binding
 --- @param body (table) BlockStatement for catch body
 --- @return table {type=M.TYPE_CATCH_CLAUSE, param, body}
 function M.catch_clause(param, body, token)

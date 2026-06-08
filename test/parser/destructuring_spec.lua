@@ -329,3 +329,25 @@ describe(
     )
   end
 )
+
+describe("Double rest validation (#760)", function()
+  it("double rest in array pattern is parse error", function()
+    assert_parse_fail("var [...x, ...y] = [];", "Rest element must be last")
+  end)
+
+  it("double rest in object pattern is parse error", function()
+    assert_parse_fail("var {...x, ...y} = {};", "Rest element must be last")
+  end)
+
+  it("double rest in assignment array is parse error", function()
+    assert_parse_fail("[...x, ...y] = [];", "Unexpected token")
+  end)
+
+  it("object rest with binding pattern is parse error", function()
+    assert_parse_fail("var {...{x, y}} = {x: 1, y: 2};")
+  end)
+
+  it("object rest with array binding pattern is parse error", function()
+    assert_parse_fail("var {...[a]} = {};")
+  end)
+end)

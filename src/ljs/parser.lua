@@ -494,14 +494,23 @@ function P.object_pattern(ctx, stream)
       end
       break
     else
-      local key_token = stream.consume_property_name()
-      local key = ast.identifier(property_name_value(key_token), key_token)
+      local key, computed, key_token
+      if stream.is(TOKEN.LBRACKET) then
+        stream.advance()
+        key = P.assignment_expression(ctx, stream)
+        stream.consume(TOKEN.RBRACKET)
+        computed = true
+      else
+        key_token = stream.consume_property_name()
+        key = ast.identifier(property_name_value(key_token), key_token)
+        computed = false
+      end
 
       if stream.is(TOKEN.COLON) then
         stream.advance()
         local value = P.binding_element(ctx, stream)
-        properties[#properties + 1] = ast.property(key, value, false, key_token, false)
-      elseif stream.is(TOKEN.ASSIGN) then
+        properties[#properties + 1] = ast.property(key, value, computed, key_token or key, false)
+      elseif not computed and stream.is(TOKEN.ASSIGN) then
         check_escaped_reserved(key_token, ctx)
         stream.advance()
         local default_expr = P.assignment_expression(ctx, stream)
@@ -512,10 +521,12 @@ function P.object_pattern(ctx, stream)
           key_token,
           true
         )
-      else
+      elseif not computed then
         check_escaped_reserved(key_token, ctx)
         properties[#properties + 1] =
           ast.property(key, ast.identifier(key.name, key_token), false, key_token, true)
+      else
+        parse_error("Expected ':' after computed property", stream.peek().line, stream.peek().col)
       end
     end
 
@@ -541,8 +552,8 @@ function P.array_pattern(ctx, stream)
       stream.advance()
     elseif stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = consume_identifier(stream, ctx)
-      elements[idx] = ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+      local argument = P.binding_element(ctx, stream)
+      elements[idx] = ast.rest_element(argument, ellipsis)
       idx = idx + 1
       if not stream.is(TOKEN.RBRACKET) then
         parse_error("Rest element must be last element", stream.peek().line, stream.peek().col)
@@ -689,6 +700,9 @@ local function validate_rest_last(items, count, line, col)
   local found_rest = false
   for i = 1, count or #items do
     if items[i] and items[i].type == ast.TYPE_REST_ELEMENT then
+      if found_rest then
+        parse_error("Unexpected token '...'", line or 0, col or 0)
+      end
       found_rest = true
     elseif found_rest then
       parse_error("Rest element must be last element", line or 0, col or 0)
@@ -1040,10 +1054,12 @@ function P.try_statement(ctx, stream)
   local handler = nil
   if stream.is(TOKEN.CATCH) then
     local catch_kw = stream.advance()
-    stream.consume(TOKEN.LPAREN)
-    local param_token = consume_identifier(stream, ctx)
-    local param = ast.identifier(param_token.value, param_token)
-    stream.consume(TOKEN.RPAREN)
+    local param = nil
+    if stream.is(TOKEN.LPAREN) then
+      stream.advance()
+      param = P.binding_element(ctx, stream)
+      stream.consume(TOKEN.RPAREN)
+    end
     local catch_body = P.block_statement(ctx, stream)
     handler = ast.catch_clause(param, catch_body, catch_kw)
   end
