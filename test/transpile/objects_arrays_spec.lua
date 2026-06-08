@@ -9,12 +9,12 @@ describe("Unit tests — objects and arrays", function()
 
   it("object with identifier keys", function()
     local code = expr_code("({a: 1, b: 2});")
-    assert.are.equal("_ljs_object({a = 1, b = 2})", code)
+    assert.are.equal('_ljs_object_ordered({"a", "b"}, {a = 1, b = 2})', code)
   end)
 
   it("object with string keys", function()
     local code = expr_code('({"key": 1});')
-    assert.are.equal('_ljs_object({["key"] = 1})', code)
+    assert.are.equal('_ljs_object_ordered({"key"}, {["key"] = 1})', code)
   end)
 
   it("empty array", function()
@@ -110,12 +110,12 @@ describe("Method shorthand transpile", function()
 
   it("shorthand property transpiles to key = key", function()
     local code = expr_code("({x});")
-    assert.are.equal("_ljs_object({x = x})", code)
+    assert.are.equal('_ljs_object_ordered({"x"}, {x = x})', code)
   end)
 
   it("multiple shorthand properties", function()
     local code = expr_code("({x, y});")
-    assert.are.equal("_ljs_object({x = x, y = y})", code)
+    assert.are.equal('_ljs_object_ordered({"x", "y"}, {x = x, y = y})', code)
   end)
 
   it("mixed regular, shorthand, and method", function()

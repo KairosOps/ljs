@@ -195,7 +195,7 @@ describe("Unit tests — delete expression", function()
 
   it("delete in object value", function()
     local code = expr_code("({a: delete obj.prop})")
-    assert.are.equal('_ljs_object({a = _ljs_delete(_ljs_to_object(obj), "prop")})', code)
+    assert.are.equal('_ljs_object_ordered({"a"}, {a = _ljs_delete(_ljs_to_object(obj), "prop")})', code)
   end)
 
   it("!delete x (unary NOT of delete)", function()
