@@ -129,8 +129,8 @@ describe("Valid code that must still work", function()
 
   it("var redeclaration in same scope is allowed", function()
     local code = transpile_ok("var x = 1; var x = 2;")
-    assert(code:find("local x = 1", 1, true), "expected local x = 1")
-    assert(code:find("local x = 2", 1, true), "expected local x = 2")
+    assert(code:find("x = 1", 1, true), "expected x = 1")
+    assert(code:find("x = 2", 1, true), "expected x = 2")
   end)
 
   it("let redeclaration in same scope errors", function()

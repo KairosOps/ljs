@@ -209,13 +209,9 @@ describe("Strict mode undeclared assignment — tests", function()
     )
   end)
 
-  it("strict mode function inside function: var+fn collision is SyntaxError", function()
-    local ok, err = pcall(run_js, '"use strict"; function outer() { var y; function y() {} }')
-    assert(not ok, "expected SyntaxError for var+fn collision in nested function")
-    assert(
-      tostring(err):find("already been declared"),
-      "expected redeclaration error, got: " .. tostring(err)
-    )
+  it("strict mode function inside function: var+fn same name is allowed", function()
+    local out = run_js('"use strict"; function outer() { var y; function y() {} return typeof y; } console.log(outer());')
+    assert.are.equal("function\n", out)
   end)
 
   it("strict mode separate var and function names are OK", function()

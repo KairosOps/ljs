@@ -166,7 +166,7 @@ local function resolve_var_fwd(ctx, name, kind)
       if cur == "let" or cur == "const" or cur == "immutable_fn" then
         error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
       end
-      is_fwd = cur ~= "var"
+      is_fwd = true
       existing = cur
       fwd_set(ctx, name, kind)
     else
@@ -453,7 +453,15 @@ local function emit_body(stmts, indent, ctx)
   end
   local func_names = {}
   for _, s in ipairs(func_decls) do
-    if not fwd_check_deep(ctx, s.name) then
+    local outer = nil
+    for i = #ctx.fwd - 1, 1, -1 do
+      local v = ctx.fwd[i][s.name]
+      if v then
+        outer = v
+        break
+      end
+    end
+    if not outer then
       func_names[s.name] = true
     end
   end
@@ -688,7 +696,13 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   if fn_node.body and fn_node.body.body then
     for _, stmt in ipairs(fn_node.body.body) do
       if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind == "var" then
-        -- skip: already handled by emit_body
+        local names = {}
+        for _, decl in ipairs(stmt.declarations) do
+          extract_binding_names(decl.name, names)
+        end
+        for _, n in ipairs(names) do
+          hoisted_vars[n] = true
+        end
       elseif stmt.type == ast.TYPE_FOR_STATEMENT then
         collect_hoisted_var_names(stmt.body, hoisted_vars)
       elseif stmt.type == ast.TYPE_FOR_OF_STATEMENT or stmt.type == ast.TYPE_FOR_IN_STATEMENT then
@@ -884,7 +898,12 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
     if #hvnames > 0 then
       table.sort(hvnames)
-      local hvdecl = cg.local_decl(table.concat(hvnames, ", "), nil, fn_indent)
+      local inits = {}
+      for _ = 1, #hvnames do
+        inits[#inits + 1] = "_ljs_undefined"
+      end
+      local hvdecl =
+        cg.local_decl(table.concat(hvnames, ", "), table.concat(inits, ", "), fn_indent)
       local prev = parts[#parts]
       if prev then
         parts[#parts + 1] = maybe_insert_semi(prev, hvdecl, fn_indent)
@@ -958,7 +977,13 @@ gen.Program = function(node, indent, ctx)
   local hoisted_vars = {}
   for _, stmt in ipairs(node.body) do
     if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind == "var" then
-      -- skip: already handled by emit_body
+      local names = {}
+      for _, decl in ipairs(stmt.declarations) do
+        extract_binding_names(decl.name, names)
+      end
+      for _, n in ipairs(names) do
+        hoisted_vars[n] = true
+      end
     elseif stmt.type == ast.TYPE_FOR_STATEMENT then
       collect_hoisted_var_names(stmt.body, hoisted_vars)
     elseif stmt.type == ast.TYPE_FOR_OF_STATEMENT or stmt.type == ast.TYPE_FOR_IN_STATEMENT then
@@ -972,6 +997,23 @@ gen.Program = function(node, indent, ctx)
   for name in pairs(hoisted_vars) do
     fwd_declare(ctx, name, "__hoisted_var")
   end
+  local function hoisted_vars_preamble(code)
+    local hvnames = {}
+    for name in pairs(hoisted_vars) do
+      hvnames[#hvnames + 1] = cg.mangle_ident(name)
+    end
+    if #hvnames > 0 then
+      table.sort(hvnames)
+      local inits = {}
+      for _ = 1, #hvnames do
+        inits[#inits + 1] = "_ljs_undefined"
+      end
+      return cg.local_decl(table.concat(hvnames, ", "), table.concat(inits, ", "), indent)
+        .. ";\n" .. code
+    end
+    return code
+  end
+
   local body = node.body
 
   -- In eval mode the last expression is returned as the program's value.
@@ -986,7 +1028,7 @@ gen.Program = function(node, indent, ctx)
     local last_expr = emit(body[#body].expression, indent, expr_ctx)
     code = code .. cg.return_expr(last_expr, indent)
     fwd_pop(ctx)
-    return code
+    return hoisted_vars_preamble(code)
   end
 
   if ctx.eval_mode and #body > 0 and body[#body].type == ast.TYPE_TRY_STATEMENT then
@@ -996,22 +1038,12 @@ gen.Program = function(node, indent, ctx)
     code = code .. emit(body[#body], indent, ctx)
     ctx._completion_value = false
     fwd_pop(ctx)
-    return code
+    return hoisted_vars_preamble(code)
   end
 
   local code = emit_body(body, indent, ctx)
-  do
-    local hvnames = {}
-    for name in pairs(hoisted_vars) do
-      hvnames[#hvnames + 1] = cg.mangle_ident(name)
-    end
-    if #hvnames > 0 then
-      table.sort(hvnames)
-      code = cg.local_decl(table.concat(hvnames, ", "), nil, indent) .. code
-    end
-  end
   fwd_pop(ctx)
-  return code
+  return hoisted_vars_preamble(code)
 end
 
 -- === Literals ===
@@ -1541,10 +1573,12 @@ gen.VariableDeclaration = function(node, indent, ctx)
         end
       end
     else
-      local is_fwd = resolve_var_fwd(ctx, decl.name.name, node.kind)
+      local is_fwd, existing = resolve_var_fwd(ctx, decl.name.name, node.kind)
       local init = decl.init
       if not init then
-        if is_fwd then
+        if node.kind == "var" and (is_fwd or existing ~= nil) then
+          -- pass
+        elseif is_fwd then
           out[#out + 1] =
             cg.expr_stmt(cg.binop("=", cg.mangle_ident(decl.name.name), "_ljs_undefined"), indent)
         else
