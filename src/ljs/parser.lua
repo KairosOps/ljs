@@ -486,8 +486,9 @@ function P.object_pattern(ctx, stream)
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
     if stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local argument = P.binding_element(ctx, stream)
-      properties[#properties + 1] = ast.rest_element(argument, ellipsis)
+      local id_token = consume_identifier(stream, ctx)
+      properties[#properties + 1] =
+        ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
       if not stream.is(TOKEN.RBRACE) then
         parse_error("Rest element must be last element", stream.peek().line, stream.peek().col)
       end

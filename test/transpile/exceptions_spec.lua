@@ -432,4 +432,19 @@ describe("Catch parameter destructuring (#760)", function()
     ]])
     assert.are.equal("CF\n", out)
   end)
+
+  it("catch with computed property in destructuring", function()
+    local out = run_js([[
+      var key = "x";
+      try { throw {x: 42}; } catch ({[key]: y}) { console.log(y); }
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("catch with rest in array destructuring", function()
+    local out = run_js([[
+      try { throw [1, 2, 3]; } catch ([first, ...rest]) { console.log(first, rest.length); }
+    ]])
+    assert.are.equal("1 2\n", out)
+  end)
 end)

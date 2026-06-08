@@ -1253,15 +1253,18 @@ local function emit_binding(target, access, indent, ctx, out, kind)
   end
 end
 
-local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
-  local key_str
+local function resolve_obj_key(prop_node, indent, ctx)
   if prop_node.computed then
-    key_str = cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
+    return cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
   elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
-    key_str = cg.string(prop_node.key.name)
+    return cg.string(prop_node.key.name)
   else
-    key_str = emit(prop_node.key, indent, ctx)
+    return emit(prop_node.key, indent, ctx)
   end
+end
+
+local function emit_simple_obj_prop(prop_node, rhs, indent, ctx, out, emit_fn, kind)
+  local key_str = resolve_obj_key(prop_node, indent, ctx)
   local access = cg.member_index(cg.call("_ljs_to_object", { rhs }), key_str)
   emit_fn(prop_node.value, access, indent, ctx, out, kind)
 end
@@ -1280,11 +1283,7 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
-              if p.computed then
-                collected[#collected + 1] = emit(p.key, indent, ctx)
-              elseif p.key.type == ast.TYPE_IDENTIFIER then
-                collected[#collected + 1] = cg.string(p.key.name)
-              end
+              collected[#collected + 1] = resolve_obj_key(p, indent, ctx)
             end
           end
           local keys_expr = cg.array(collected)
@@ -1304,14 +1303,7 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
             end
           end
         else
-          local key_str
-          if prop_node.computed then
-            key_str = cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
-          elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
-            key_str = cg.string(prop_node.key.name)
-          else
-            key_str = emit(prop_node.key, indent, ctx)
-          end
+          local key_str = resolve_obj_key(prop_node, indent, ctx)
           local access = cg.member_index(boxed, key_str)
           emit_binding(prop_node.value, access, indent, ctx, out, kind)
         end
@@ -1338,7 +1330,8 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
           local rest_name = elem.argument.name
           local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
           if is_fwd then
-            out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+            out[#out + 1] =
+              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
           else
             out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
           end
@@ -1420,11 +1413,7 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
-              if p.computed then
-                collected[#collected + 1] = emit(p.key, indent, ctx)
-              elseif p.key.type == ast.TYPE_IDENTIFIER then
-                collected[#collected + 1] = cg.string(p.key.name)
-              end
+              collected[#collected + 1] = resolve_obj_key(p, indent, ctx)
             end
           end
           local keys_expr = cg.array(collected)
@@ -1435,20 +1424,11 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
             emit_assign_binding(prop_node.argument, rest_tmp, indent, ctx, out)
           else
             local rest_name = prop_node.argument.name
-            out[#out + 1] = cg.expr_stmt(
-              cg.binop("=", cg.mangle_ident(rest_name), rest_val),
-              indent
-            )
+            out[#out + 1] =
+              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
           end
         else
-          local key_str
-          if prop_node.computed then
-            key_str = cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
-          elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
-            key_str = cg.string(prop_node.key.name)
-          else
-            key_str = emit(prop_node.key, indent, ctx)
-          end
+          local key_str = resolve_obj_key(prop_node, indent, ctx)
           local access = cg.member_index(boxed, key_str)
           emit_assign_target(prop_node.value, access, indent, ctx, out)
         end
@@ -1475,10 +1455,7 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
           emit_assign_binding(elem.argument, rest_tmp, indent, ctx, out)
         else
           local rest_name = elem.argument.name
-          out[#out + 1] = cg.expr_stmt(
-            cg.binop("=", cg.mangle_ident(rest_name), rest_val),
-            indent
-          )
+          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
         end
       else
         local access = cg.member_index(boxed, tostring(i))

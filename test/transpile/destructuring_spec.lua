@@ -463,6 +463,15 @@ describe("Computed property names in destructuring (#760)", function()
     ]])
     assert.are.equal("hello\n", out)
   end)
+
+  it("computed property excluded from rest", function()
+    local out = run_js([[
+      var key = "x";
+      var {[key]: y, ...rest} = {x: 1, a: 2, b: 3};
+      console.log(y, rest.a, rest.b);
+    ]])
+    assert.are.equal("1 2 3\n", out)
+  end)
 end)
 
 describe("Rest element with binding pattern (#760)", function()
@@ -471,15 +480,6 @@ describe("Rest element with binding pattern (#760)", function()
       var a, b;
       var [...[a, b]] = [1, 2];
       console.log(a, b);
-    ]=])
-    assert.are.equal("1 2\n", out)
-  end)
-
-  it("rest with object pattern: var {...{x, y}} = {x: 1, y: 2}", function()
-    local out = run_js([=[
-      var x, y;
-      var {...{x, y}} = {x: 1, y: 2};
-      console.log(x, y);
     ]=])
     assert.are.equal("1 2\n", out)
   end)
@@ -500,14 +500,5 @@ describe("Rest element with binding pattern (#760)", function()
       console.log(a);
     ]=])
     assert.are.equal("42\n", out)
-  end)
-
-  it("object rest with nested pattern", function()
-    local out = run_js([=[
-      var a, x;
-      var {a, ...{x}} = {a: 1, x: 2};
-      console.log(a, x);
-    ]=])
-    assert.are.equal("1 2\n", out)
   end)
 end)
