@@ -7,7 +7,7 @@ local Infinity = math.huge
 local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
-eval = _ljs_fn(function(_ljs_this, x)
+eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap)
   if type(x) ~= "string" then
     return x
   end
@@ -24,7 +24,13 @@ eval = _ljs_fn(function(_ljs_this, x)
   if not _ljs_dynamic_env then
     _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end
-  local fn, load_err = load(lua_code, "eval", "t", _ljs_dynamic_env)
+  local env
+  if _ljs_scope_snap then
+    env = setmetatable(_ljs_scope_snap, { __index = _ljs_dynamic_env })
+  else
+    env = _ljs_dynamic_env
+  end
+  local fn, load_err = load(lua_code, "eval", "t", env)
   if not fn then
     local msg = tostring(load_err)
     local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
