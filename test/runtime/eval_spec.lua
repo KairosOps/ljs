@@ -105,3 +105,37 @@ describe("eval scope access", function()
     )
   end)
 end)
+
+describe("eval ReferenceError for undeclared variables (#825)", function()
+  it("eval('undeclared_var') throws ReferenceError", function()
+    local ok, err = pcall(eval_js, 'eval("noSuchEvalVar")')
+    assert(not ok, "expected error")
+    assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
+    assert(
+      err.message:find("noSuchEvalVar"),
+      "expected 'noSuchEvalVar' in message: " .. tostring(err.message)
+    )
+  end)
+
+  it("eval('typeof undeclared_var') returns 'undefined' (no throw)", function()
+    assert.are.equal("undefined", eval_js('eval("typeof noSuchEvalVar")'))
+  end)
+
+  it("eval throws ReferenceError for out-of-scope let after throw (#825)", function()
+    local ok, err = pcall(
+      eval_js,
+      [[
+      (function() {
+        var caught = false;
+        try {
+          { let xx = 18; throw 25; }
+        } catch(e) {
+          (function() { eval("xx"); })();
+        }
+      })()
+    ]]
+    )
+    assert(not ok, "expected error")
+    assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
+  end)
+end)
