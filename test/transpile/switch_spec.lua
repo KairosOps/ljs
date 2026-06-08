@@ -159,6 +159,39 @@ describe("Integration tests — switch/case", function()
     assert(output:find("one"), "expected one for i=1")
   end)
 
+  it("let in case accessible via fallthrough in next case", function()
+    local output = run_js([[
+    let result = "";
+    switch (1) {
+      case 1: let x = 10; result = result + x;
+      case 2: result = result + x; break;
+    }
+    console.log(result);
+  ]])
+    assert.are.equal("1010", output:gsub("%s+", ""))
+  end)
+
+  it("const in case accessible via fallthrough in next case", function()
+    local output = run_js([[
+    let result = "";
+    switch (1) {
+      case 1: const y = 20; result = result + y;
+      case 2: result = result + y; break;
+    }
+    console.log(result);
+  ]])
+    assert.are.equal("2020", output:gsub("%s+", ""))
+  end)
+
+  it("let forward-declared at switch block scope (unit)", function()
+    local code = transpile_ok("switch (1) { case 1: let x = 10; case 2: x; break; }")
+    local for_body = code:match("for _ = 1, 1 do\n(.-)\nend")
+    assert(for_body, "expected for loop wrapper")
+    assert(for_body:find("local x\n"), "expected 'local x' forward declaration at switch block top")
+    assert(for_body:find("x = 10"), "expected assignment 'x = 10' instead of 'local x = 10'")
+    assert(not for_body:find("local x = 10"), "should NOT emit 'local x = 10'")
+  end)
+
   it("switch scope isolation: let inside and outside switch", function()
     local output = run_js([[
     switch (1) { case 1: let x = 2; console.log(x); break; }
@@ -175,5 +208,34 @@ describe("Integration tests — switch/case", function()
     console.log(x);
   ]])
     assert.are.equal("21", output:gsub("%s+", ""))
+  end)
+
+  it("multiple let/const across cases all forward-declared", function()
+    local code = transpile_ok("switch (1) { case 1: let a = 1; const b = 2; case 2: let c = 3; break; }")
+    local for_body = code:match("for _ = 1, 1 do\n(.-)\nend")
+    assert(for_body, "expected for loop wrapper")
+    assert(for_body:find("local a, b, c\n"), "expected all lex vars forward-declared together")
+    assert(not for_body:find("local a = "), "a should be assignment not local decl")
+    assert(not for_body:find("local b = "), "b should be assignment not local decl")
+    assert(not for_body:find("local c = "), "c should be assignment not local decl")
+  end)
+
+  it("var in switch case unaffected by forward-declare", function()
+    local code = transpile_ok("switch (1) { case 1: var x = 10; break; }")
+    local for_body = code:match("for _ = 1, 1 do\n(.-)\nend")
+    assert(for_body, "expected for loop wrapper")
+    assert(not for_body:find("local x\n"), "var should NOT be forward-declared at switch block top")
+  end)
+
+  it("let fallthrough with multiple variables", function()
+    local output = run_js([[
+    let result = "";
+    switch (1) {
+      case 1: let a = "A"; let b = "B"; result = result + a + b;
+      case 2: result = result + a + b; break;
+    }
+    console.log(result);
+  ]])
+    assert.are.equal("ABAB", output:gsub("%s+", ""))
   end)
 end)
