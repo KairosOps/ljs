@@ -2034,6 +2034,35 @@ gen.SwitchStatement = function(node, indent, ctx)
   parts[#parts + 1] = cg.local_decl("_ljs_sw", disc, indent)
   parts[#parts + 1] = cg.local_decl("_ljs_matched", "false", indent)
   fwd_push(ctx)
+  local lex_names = {}
+  for _, case in ipairs(node.cases) do
+    for _, stmt in ipairs(case.consequent) do
+      if stmt.type == ast.TYPE_VARIABLE_DECLARATION and stmt.kind ~= "var" then
+        for _, decl in ipairs(stmt.declarations) do
+          local names = extract_binding_names(decl.name)
+          for _, n in ipairs(names) do
+            lex_names[#lex_names + 1] = n
+          end
+        end
+      end
+    end
+  end
+  local fwd_decls = ""
+  if #lex_names > 0 then
+    table.sort(lex_names)
+    local seen = {}
+    local unique = {}
+    for _, n in ipairs(lex_names) do
+      if not seen[n] then
+        seen[n] = true
+        unique[#unique + 1] = n
+      end
+    end
+    fwd_decls = cg.local_decl(table.concat(unique, ", "), nil, indent + 1)
+    for _, n in ipairs(unique) do
+      fwd_set(ctx, n, "__fwd_var")
+    end
+  end
   local cases_body = {}
   for _, case in ipairs(node.cases) do
     local case_body = cg.expr_stmt("_ljs_matched = true", indent + 2)
@@ -2049,7 +2078,7 @@ gen.SwitchStatement = function(node, indent, ctx)
     end
   end
   fwd_pop(ctx)
-  parts[#parts + 1] = cg.numeric_for("_", "1", "1", table.concat(cases_body), indent)
+  parts[#parts + 1] = cg.numeric_for("_", "1", "1", fwd_decls .. table.concat(cases_body), indent)
   return table.concat(parts)
 end
 
