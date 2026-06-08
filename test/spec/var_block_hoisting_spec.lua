@@ -167,4 +167,54 @@ describe("Var Block Hoisting tests", function()
   ]=])
     assert.are.equal("3\n", out)
   end)
+
+  it("var x; without initializer does not reset value (#838)", function()
+    local out = run_js([[
+    function f() { x = 42; var x; return x; }
+    console.log(f());
+  ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("var x = 42; var x; preserves value (#838)", function()
+    local out = run_js([[
+    var x = 42;
+    var x;
+    console.log(x);
+  ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("var x; alone is undefined (#838)", function()
+    local out = run_js([[
+    function f() { var x; return x; }
+    console.log(f());
+  ]])
+    assert.are.equal("undefined\n", out)
+  end)
+
+  it("let x; still produces undefined (#838)", function()
+    local out = run_js([[
+    let x;
+    console.log(x);
+  ]])
+    assert.are.equal("undefined\n", out)
+  end)
+
+  it("var re-declaration with init overwrites (#838)", function()
+    local out = run_js([[
+    var x = 1;
+    var x = 2;
+    console.log(x);
+  ]])
+    assert.are.equal("2\n", out)
+  end)
+
+  it("var in block without init preserves function-level value (#838)", function()
+    local out = run_js([[
+    function f() { var x = 1; if (true) { var x; } return x; }
+    console.log(f());
+  ]])
+    assert.are.equal("1\n", out)
+  end)
 end)
