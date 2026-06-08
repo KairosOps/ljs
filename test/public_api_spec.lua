@@ -75,9 +75,12 @@ describe("ljs.transpile_ast()", function()
     assert.is_not_nil(fn)
   end)
 
-  it("transpile_ast equals preamble + emit", function()
+  it("transpile_ast equals preamble + emit wrapped in main function", function()
     local ast = ljs.parse("let x = 1 + 2;")
-    local expected = ljs.preamble() .. ljs.emit(ast)
+    local expected = ljs.preamble()
+      .. "local function _ljs_main()\n"
+      .. ljs.emit(ast)
+      .. "end\nreturn _ljs_main()\n"
     local actual = ljs.transpile_ast(ast)
     assert.are.equal(expected, actual)
   end)

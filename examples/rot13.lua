@@ -6599,6 +6599,7 @@ _ljs_populate_dynamic_env = function()
   }, { __index = _G })
 end
 
+local function _ljs_main()
 local decoded, encoded, inputs, original = _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined
 ;
 local assertEqual, rot13
@@ -6660,3 +6661,5 @@ end
 _ljs_console_log("---")
 _ljs_call(assertEqual, _ljs_call(rot13, "Uryyb, Jbeyq!"), "Hello, World!", "decode known ciphertext")
 _ljs_call(assertEqual, _ljs_call(rot13, _ljs_call(rot13, "Test")), "Test", "double application is identity")
+end
+return _ljs_main()
