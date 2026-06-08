@@ -191,6 +191,14 @@ function _ljs_delete(obj, lua_key)
   return true
 end
 
+function _ljs_delete_strict(obj, lua_key)
+  local result = _ljs_delete(obj, lua_key)
+  if not result then
+    error(_ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)), 0)
+  end
+  return result
+end
+
 local function _ljs_own_keys(obj, enumerable_only)
   local keys = {}
   local seen = {}

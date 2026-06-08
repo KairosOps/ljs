@@ -2742,7 +2742,8 @@ end
 gen.DeleteExpression = function(node, indent, ctx)
   local obj, key = delete_key_and_obj(node.argument, indent, ctx)
   if obj then
-    return cg.call("_ljs_delete", { obj, key })
+    local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
+    return cg.call(fn, { obj, key })
   end
   local arg = node.argument
   if arg.type == ast.TYPE_CHAIN_EXPRESSION then
@@ -2758,8 +2759,9 @@ gen.DeleteExpression = function(node, indent, ctx)
       end
       if i == n and actual_kind == "member" then
         local obj = cg.call("_ljs_to_object", { "_t" })
+        local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
         stmts[#stmts + 1] =
-          cg.return_inline(cg.call("_ljs_delete", { obj, member_key(elem, indent, ctx) }))
+          cg.return_inline(cg.call(fn, { obj, member_key(elem, indent, ctx) }))
       elseif actual_kind == "member" then
         local obj = cg.call("_ljs_to_object", { "_t" })
         local access = not elem.computed and cg.member_dot(obj, elem.property.name)
@@ -3290,7 +3292,8 @@ end
 gen_stmt.DeleteExpression = function(node, indent, ctx)
   local obj, key = delete_key_and_obj(node.argument, indent, ctx)
   if obj then
-    return cg.expr_stmt(cg.call("_ljs_delete", { obj, key }), indent)
+    local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
+    return cg.expr_stmt(cg.call(fn, { obj, key }), indent)
   end
   return ""
 end

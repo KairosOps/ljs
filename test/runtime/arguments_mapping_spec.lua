@@ -342,6 +342,7 @@ it("strict mode: delete non-configurable mapped keeps mapping", function()
     exec_js([[
     return (function() {
       "use strict";
+      Object.defineProperty(arguments, "0", {configurable: false});
       try { delete arguments[0]; } catch(e) {}
       return arguments[0] === 1;
     })(1)
