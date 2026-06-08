@@ -1277,8 +1277,6 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
       out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
       for _, prop_node in ipairs(pattern.properties) do
         if prop_node.type == ast.TYPE_REST_ELEMENT then
-          local rest_name = prop_node.argument.name
-          local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
@@ -1291,11 +1289,19 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
           end
           local keys_expr = cg.array(collected)
           local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
-          if is_fwd then
-            out[#out + 1] =
-              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+          if analysis.is_pattern(prop_node.argument) then
+            local rest_tmp = fresh_tmp()
+            out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+            emit_destructure(prop_node.argument, rest_tmp, indent, ctx, out, kind)
           else
-            out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+            local rest_name = prop_node.argument.name
+            local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+            if is_fwd then
+              out[#out + 1] =
+                cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+            else
+              out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+            end
           end
         else
           local key_str
@@ -1319,17 +1325,23 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
       if elem == nil then
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
-        local rest_name = elem.argument.name
-        local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+        local rest_tmp = fresh_tmp()
         local rest_val = cg.iife({
           cg.local_inline("_r", cg.array({ cg.call("table.unpack", { rhs, tostring(i) }) })),
           "_r.n = #" .. rhs .. " - " .. tostring(i - 1),
           cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
         })
-        if is_fwd then
-          out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+        if analysis.is_pattern(elem.argument) then
+          out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+          emit_destructure(elem.argument, rest_tmp, indent, ctx, out, kind)
         else
-          out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+          local rest_name = elem.argument.name
+          local is_fwd = resolve_var_fwd(ctx, rest_name, kind)
+          if is_fwd then
+            out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+          else
+            out[#out + 1] = cg.local_decl(rest_name, rest_val, indent)
+          end
         end
       else
         local access = cg.member_index(rhs, tostring(i))
@@ -1405,7 +1417,6 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       out[#out + 1] = cg.local_decl(boxed, cg.call("_ljs_to_object", { rhs }), indent)
       for _, prop_node in ipairs(pattern.properties) do
         if prop_node.type == ast.TYPE_REST_ELEMENT then
-          local rest_name = prop_node.argument.name
           local collected = {}
           for _, p in ipairs(pattern.properties) do
             if p.type == ast.TYPE_PROPERTY then
@@ -1417,10 +1428,18 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
             end
           end
           local keys_expr = cg.array(collected)
-          out[#out + 1] = cg.expr_stmt(
-            cg.binop("=", cg.mangle_ident(rest_name), cg.call("_ljs_rest", { boxed, keys_expr })),
-            indent
-          )
+          local rest_val = cg.call("_ljs_rest", { boxed, keys_expr })
+          if analysis.is_pattern(prop_node.argument) then
+            local rest_tmp = fresh_tmp()
+            out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+            emit_assign_binding(prop_node.argument, rest_tmp, indent, ctx, out)
+          else
+            local rest_name = prop_node.argument.name
+            out[#out + 1] = cg.expr_stmt(
+              cg.binop("=", cg.mangle_ident(rest_name), rest_val),
+              indent
+            )
+          end
         else
           local key_str
           if prop_node.computed then
@@ -1445,19 +1464,22 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
       if elem == nil then
         -- hole: skip
       elseif elem.type == ast.TYPE_REST_ELEMENT then
-        local rest_name = elem.argument.name
-        out[#out + 1] = cg.expr_stmt(
-          cg.binop(
-            "=",
-            cg.mangle_ident(rest_name),
-            cg.iife({
-              cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
-              "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
-              cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
-            })
-          ),
-          indent
-        )
+        local rest_val = cg.iife({
+          cg.local_inline("_r", cg.array({ cg.call("table.unpack", { boxed, tostring(i) }) })),
+          "_r.n = #" .. boxed .. " - " .. tostring(i - 1),
+          cg.return_inline(cg.call("_ljs_arr_lit", { cg.call("_ljs_unpack", { "_r" }) })),
+        })
+        if analysis.is_pattern(elem.argument) then
+          local rest_tmp = fresh_tmp()
+          out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
+          emit_assign_binding(elem.argument, rest_tmp, indent, ctx, out)
+        else
+          local rest_name = elem.argument.name
+          out[#out + 1] = cg.expr_stmt(
+            cg.binop("=", cg.mangle_ident(rest_name), rest_val),
+            indent
+          )
+        end
       else
         local access = cg.member_index(boxed, tostring(i))
         emit_assign_target(elem, access, indent, ctx, out)

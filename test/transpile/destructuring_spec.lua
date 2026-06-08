@@ -464,3 +464,50 @@ describe("Computed property names in destructuring (#760)", function()
     assert.are.equal("hello\n", out)
   end)
 end)
+
+describe("Rest element with binding pattern (#760)", function()
+  it("rest with array pattern: var [...[a, b]] = [1, 2]", function()
+    local out = run_js([=[
+      var a, b;
+      var [...[a, b]] = [1, 2];
+      console.log(a, b);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("rest with object pattern: var {...{x, y}} = {x: 1, y: 2}", function()
+    local out = run_js([=[
+      var x, y;
+      var {...{x, y}} = {x: 1, y: 2};
+      console.log(x, y);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("rest with array pattern and extra elements", function()
+    local out = run_js([=[
+      var first, rest_a, rest_b;
+      var [first, ...[rest_a, rest_b]] = [10, 20, 30];
+      console.log(first, rest_a, rest_b);
+    ]=])
+    assert.are.equal("10 20 30\n", out)
+  end)
+
+  it("rest with array pattern captures all remaining", function()
+    local out = run_js([=[
+      var a;
+      var [...[a]] = [42];
+      console.log(a);
+    ]=])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("object rest with nested pattern", function()
+    local out = run_js([=[
+      var a, x;
+      var {a, ...{x}} = {a: 1, x: 2};
+      console.log(a, x);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
+end)
