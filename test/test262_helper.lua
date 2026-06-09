@@ -389,11 +389,6 @@ local function should_skip(meta)
     return true, "raw"
   end
 
-  -- Tests that only apply in strict mode (we run sloppy only).
-  if meta.flag_set["onlyStrict"] then
-    return true, "onlyStrict"
-  end
-
   -- Check features against the unsupported set.
   for _, feat in ipairs(meta.features) do
     if UNSUPPORTED_FEATURES[feat] then
@@ -416,14 +411,18 @@ end
 -- ===========================================================================
 
 ---Assemble the full JavaScript source for a test by prepending harness files.
----The standard harness files (sta.js, assert.js) are always included first,
----followed by any per-test includes listed in the frontmatter, then the test
----body.
+---For onlyStrict tests, a "use strict" directive is prepended first so the
+---parser enables strict mode for the entire program. Then standard harness
+---files (sta.js, assert.js), per-test includes, and the test body follow.
 ---@param meta table         Parsed frontmatter metadata.
 ---@param test_source string  Raw test file contents.
 ---@return string  Concatenated JS source ready for transpilation.
 local function build_test_js(meta, test_source)
   local parts = {}
+
+  if meta.flag_set["onlyStrict"] then
+    parts[#parts + 1] = '"use strict";'
+  end
 
   -- Standard harness files — always prepended so $262 and assert are
   -- available to the test.
