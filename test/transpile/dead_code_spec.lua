@@ -1,5 +1,5 @@
 local H = require("test.helpers.transpile")
-local transpile_ok, run_js = H.transpile_ok, H.run_js
+local transpile_ok, emit_ok, run_js = H.transpile_ok, H.emit_ok, H.run_js
 
 local function loads_ok(src)
   local code = transpile_ok(src)
@@ -53,8 +53,7 @@ describe("Dead code elimination — terminal statements", function()
   end)
 
   it("transpiled code does not contain dead code after return", function()
-    local code = transpile_ok("function f() { return\n1 + 2; }")
-    local return_count = select(2, code:gsub("return ", ""))
-    assert(return_count <= 2, "expected at most 2 returns (explicit + trailing), got:\n" .. code)
+    local code = emit_ok("function f() { return\n1 + 2; }")
+    assert(not code:find("_ljs_add"), "dead code expression should not appear, got:\n" .. code)
   end)
 end)
