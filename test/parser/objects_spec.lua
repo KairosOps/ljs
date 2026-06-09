@@ -591,10 +591,10 @@ describe("Computed property keys (#866)", function()
   end)
 
   it("computed shorthand without colon is parse error", function()
-    assert_parse_fail("({ ['x'] })", "Expected ':' after computed property")
+    assert_parse_fail("({ ['x'] })", "Expected ':', '(', ',', or '}' after property key")
   end)
 
   it("computed key with expression shorthand without colon is parse error", function()
-    assert_parse_fail("({ [a + b] })", "Expected ':' after computed property")
+    assert_parse_fail("({ [a + b] })", "Expected ':', '(', ',', or '}' after property key")
   end)
 end)

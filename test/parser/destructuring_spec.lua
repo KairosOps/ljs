@@ -405,6 +405,6 @@ describe("Computed property destructuring (#866)", function()
   end)
 
   it("computed property without colon in assignment object pattern is parse error", function()
-    assert_parse_fail("({[a]}) = {};", "Expected ':' after computed property")
+    assert_parse_fail("({[a]}) = {};", "Expected ':', '(', ',', or '}' after property key")
   end)
 end)

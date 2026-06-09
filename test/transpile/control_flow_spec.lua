@@ -609,6 +609,34 @@ describe("for-of/for-in with destructuring + var/let/const (#449)", function()
   end)
 end)
 
+describe("for-of/for-in with computed destructuring left-hand side (#866)", function()
+  it("for-of with computed destructuring transpiles", function()
+    local code = transpile_ok([=[for ({["x"]: y} of [{x: 1}]) { console.log(y); }]=])
+    assert(code:find("_ljs_iter_string"), "expected _ljs_iter_string")
+  end)
+
+  it("for-of with computed destructuring runtime", function()
+    local out = run_js([=[
+    let result = '';
+    for ({["x"]: y} of [{x: 1}, {x: 2}]) { result = result + y; }
+    console.log(result);
+  ]=])
+    assert.are.equal("12\n", out)
+  end)
+
+  it("for-in with computed destructuring transpiles", function()
+    local code = transpile_ok([=[for ({["x"]: y} in {x: 1}) { console.log(y); }]=])
+    assert(code:find("_ljs_for_in_keys"), "expected _ljs_for_in_keys")
+  end)
+
+  it("for-in with computed destructuring runtime", function()
+    local out = run_js([=[
+    for ({["length"]: l} in {ab: 1, cd: 2}) { console.log(l); }
+  ]=])
+    assert.are.equal("2\n2\n", out)
+  end)
+end)
+
 describe("for-in/for with 'let' as identifier in sloppy mode (#788)", function()
   it("for (let in {}) parses with let as identifier (#788)", function()
     local code = transpile_ok("for (let in {}) {}")
