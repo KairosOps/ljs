@@ -558,3 +558,60 @@ describe("Rest parameters with binding patterns (#867)", function()
     assert.are.equal("30\n", out)
   end)
 end)
+
+describe("Rest with member expression targets in assignment destructuring (#890)", function()
+  it("object rest with dot member expression", function()
+    local out = run_js([=[
+      var t = {};
+      ({...t.rest} = {a: 1});
+      console.log(t.rest.a);
+    ]=])
+    assert.are.equal("1\n", out)
+  end)
+
+  it("array rest with dot member expression", function()
+    local out = run_js([=[
+      var t = {};
+      [...t.rest] = [4, 5];
+      console.log(t.rest[0], t.rest[1]);
+    ]=])
+    assert.are.equal("4 5\n", out)
+  end)
+
+  it("object rest with computed member expression", function()
+    local out = run_js([=[
+      var o = {};
+      ({...o["rest"]} = {b: 2});
+      console.log(o["rest"].b);
+    ]=])
+    assert.are.equal("2\n", out)
+  end)
+
+  it("array rest with computed member expression", function()
+    local out = run_js([=[
+      var a = {};
+      [...a["rest"]] = [4, 5];
+      console.log(a["rest"][0], a["rest"][1]);
+    ]=])
+    assert.are.equal("4 5\n", out)
+  end)
+
+  it("object rest with mixed properties and member target", function()
+    local out = run_js([=[
+      var t = {};
+      var x;
+      ({x, ...t.rest} = {x: 1, y: 2});
+      console.log(x, t.rest.y);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("object rest with chained member expression", function()
+    local out = run_js([=[
+      var o = {a: {}};
+      ({...o.a.b} = {z: 9});
+      console.log(o.a.b.z);
+    ]=])
+    assert.are.equal("9\n", out)
+  end)
+end)

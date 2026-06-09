@@ -432,3 +432,27 @@ describe("Rest parameters with binding patterns (#867)", function()
     assert_parse_fail("function f(...[a, b] = [1, 2]) {}", "Expected ), got =")
   end)
 end)
+
+describe("Rest with member expression targets in assignment (#890)", function()
+  it("object rest with dot member expression", function()
+    assert_parse_ok("var t; ({...t.rest} = {a: 1});", {
+      A.var_decl("var", { A.declarator(A.id("t")) }),
+      A.expr_stmt(A.bin(
+        "=",
+        obj_pattern({ rest(A.member(A.id("t"), A.id("rest"))) }),
+        A.obj({ A.prop(A.id("a"), A.num(1)) })
+      )),
+    })
+  end)
+
+  it("array rest with computed member expression", function()
+    assert_parse_ok("var a; [...a[0]] = [1, 2];", {
+      A.var_decl("var", { A.declarator(A.id("a")) }),
+      A.expr_stmt(A.bin(
+        "=",
+        arr_pattern({ rest(A.member_c(A.id("a"), A.num(0))) }),
+        A.arr({ A.num(1), A.num(2) })
+      )),
+    })
+  end)
+end)
