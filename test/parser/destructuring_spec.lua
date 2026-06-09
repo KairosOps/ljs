@@ -408,4 +408,27 @@ describe("Rest parameters with binding patterns (#867)", function()
       }, A.block({})),
     })
   end)
+
+  it("function declaration: ...rest with object pattern", function()
+    assert_parse_ok("function f(...{a, b}) {}", {
+      A.func("f", {
+        rest(obj_pattern({
+          prop(A.id("a"), A.id("a"), true),
+          prop(A.id("b"), A.id("b"), true),
+        })),
+      }, A.block({})),
+    })
+  end)
+
+  it("arrow function: ...rest with array pattern", function()
+    assert_parse_ok("(...[a, b]) => a + b;", {
+      A.expr_stmt(A.arrow({
+        rest(arr_pattern({ A.id("a"), A.id("b") })),
+      }, A.block({ A.ret(A.bin("+", A.id("a"), A.id("b"))) }))),
+    })
+  end)
+
+  it("rest with binding pattern cannot have default initializer", function()
+    assert_parse_fail("function f(...[a, b] = [1, 2]) {}", "Expected ), got =")
+  end)
 end)
