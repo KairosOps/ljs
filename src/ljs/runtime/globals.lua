@@ -266,6 +266,7 @@ _ljs_populate_dynamic_env = function()
     Symbol = Symbol,
     Error = Error,
     Date = Date,
+    RegExp = RegExp,
     eval = eval,
     parseFloat = parseFloat,
     parseInt = parseInt,
