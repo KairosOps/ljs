@@ -251,6 +251,22 @@ local function check_assign(ctx, node, name)
   return true
 end
 
+-- Per ECMA-262 §8.4.3: IsAnonymousFunctionDefinition.
+-- ArrowFunction → true
+-- FunctionExpression without BindingIdentifier → true
+-- ClassExpression without BindingIdentifier → true
+-- Named function/class expressions → false
+local function is_anon_fn_def(node)
+  if node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION then
+    return true
+  elseif node.type == ast.TYPE_FUNCTION_EXPRESSION then
+    return node.name == nil or node.name == ""
+  elseif node.type == ast.TYPE_CLASS_EXPRESSION then
+    return node.name == nil or node.name == ""
+  end
+  return false
+end
+
 -- gen[node_type] handles expression-context emission.
 -- gen_stmt[node_type] handles statement-context emission for types that
 -- produce different code when used as a statement (e.g. UpdateExpression
@@ -489,7 +505,9 @@ local function emit_body(stmts, indent, ctx)
         code = maybe_insert_semi(parts[#parts], code, indent)
       end
       parts[#parts + 1] = code
-      if is_terminal(s.type) then break end
+      if is_terminal(s.type) then
+        break
+      end
     end
     return table.concat(parts)
   end
@@ -531,7 +549,9 @@ local function emit_body(stmts, indent, ctx)
       code = maybe_insert_semi(prev_part, code, indent)
     end
     stmt_parts[#stmt_parts + 1] = code
-    if is_terminal(s.type) then break end
+    if is_terminal(s.type) then
+      break
+    end
   end
   if #stmt_parts > CHUNK_SIZE then
     for i = 1, #stmt_parts, CHUNK_SIZE do
@@ -861,7 +881,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   for _, s in ipairs(stmts) do
     if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
       effective_last = s
-      if is_terminal(s.type) then break end
+      if is_terminal(s.type) then
+        break
+      end
     end
   end
   local trailing = ""
@@ -1035,7 +1057,8 @@ gen.Program = function(node, indent, ctx)
         inits[#inits + 1] = "_ljs_undefined"
       end
       return cg.local_decl(table.concat(hvnames, ", "), table.concat(inits, ", "), indent)
-        .. ";\n" .. code
+        .. ";\n"
+        .. code
     end
     return code
   end
@@ -1865,7 +1888,8 @@ end
 gen.ArrowFunctionExpression = function(node, indent, ctx)
   local fn = emit_fn(node, indent, ctx, nil, true)
   local len = tostring(expected_arg_count(node.params))
-  return cg.call("_ljs_arrow_fn", { fn, "nil", len })
+  local name = ctx.inferred_name and cg.string(ctx.inferred_name) or "nil"
+  return cg.call("_ljs_arrow_fn", { fn, name, len })
 end
 
 -- === Control flow ===
@@ -2685,7 +2709,11 @@ gen.BinaryExpression = function(node, indent, ctx)
     if is_simple_ident then
       local lhs = cg.ident(node.left.name)
       local lhs_read = emit(node.left, indent, expr_ctx)
+      if is_anon_fn_def(node.right) then
+        expr_ctx.inferred_name = node.left.name
+      end
       local right_val = emit(node.right, indent, expr_ctx)
+      expr_ctx.inferred_name = nil
       if not can_assign then
         local stmts = {
           cg.local_inline("_ljs_v", lhs_read),
@@ -2887,8 +2915,7 @@ gen.DeleteExpression = function(node, indent, ctx)
         local key = member_key(elem, indent, ctx)
         local obj = cg.call("_ljs_to_object", { "_t" })
         local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
-        stmts[#stmts + 1] =
-          cg.return_inline(cg.call(fn, { obj, key }))
+        stmts[#stmts + 1] = cg.return_inline(cg.call(fn, { obj, key }))
       elseif actual_kind == "member" then
         local key
         if elem.computed then
