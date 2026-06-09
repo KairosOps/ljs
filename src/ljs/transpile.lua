@@ -2791,15 +2791,16 @@ member_ref = function(node, indent, ctx)
   else
     obj = emit(node.object, indent, ctx)
   end
-  obj = cg.call("_ljs_to_object", { obj })
   if node.computed then
-    return obj, nil, member_key(node, indent, ctx)
+    local key = member_key(node, indent, ctx)
+    return obj, nil, key, obj -- obj_code = raw base, fourth ret = base_code
   end
-  return obj, node.property.name, nil
+  obj = cg.call("_ljs_to_object", { obj })
+  return obj, node.property.name, nil, nil
 end
 
 build_member_ref = function(lhs, indent, ctx)
-  local obj_code, prop_name, key_code = member_ref(lhs, indent, ctx)
+  local obj_code, prop_name, key_code, base_code = member_ref(lhs, indent, ctx)
   if not obj_code then
     return { name = lhs.name }
   end
@@ -2807,6 +2808,7 @@ build_member_ref = function(lhs, indent, ctx)
   if key_code then
     entry.key_tmp = fresh_tmp()
     entry.key_code = key_code
+    entry.base_code = base_code
   else
     entry.prop_name = prop_name
   end
@@ -2832,6 +2834,14 @@ emit_ref_inits = function(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(r.key_tmp, r.key_code)
     end
   end
+  -- After all ref inits, box the object for computed refs.
+  -- _ljs_to_object is deferred so key evaluation happens first,
+  -- matching spec order: evaluate base → evaluate key → ToObject.
+  for _, r in ipairs(refs) do
+    if r.key_tmp and r.obj_code then
+      stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
+    end
+  end
 end
 
 local function delete_key_and_obj(arg, indent, ctx)
@@ -2839,8 +2849,8 @@ local function delete_key_and_obj(arg, indent, ctx)
     return nil, nil
   end
   local obj = emit(arg.object, indent, ctx)
-  obj = cg.call("_ljs_to_object", { obj })
   local key = member_key(arg, indent, ctx)
+  obj = cg.call("_ljs_to_object", { obj })
   return obj, key
 end
 
@@ -2863,14 +2873,19 @@ gen.DeleteExpression = function(node, indent, ctx)
         stmts[#stmts + 1] = cg.if_return(cg.call("_ljs_is_nilish", { "_t" }), "true")
       end
       if i == n and actual_kind == "member" then
+        local key = member_key(elem, indent, ctx)
         local obj = cg.call("_ljs_to_object", { "_t" })
         local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
         stmts[#stmts + 1] =
-          cg.return_inline(cg.call(fn, { obj, member_key(elem, indent, ctx) }))
+          cg.return_inline(cg.call(fn, { obj, key }))
       elseif actual_kind == "member" then
+        local key
+        if elem.computed then
+          key = member_key(elem, indent, ctx)
+        end
         local obj = cg.call("_ljs_to_object", { "_t" })
-        local access = not elem.computed and cg.member_dot(obj, elem.property.name)
-          or cg.member_index(obj, member_key(elem, indent, ctx))
+        local access = elem.computed and cg.member_index(obj, key)
+          or cg.member_dot(obj, elem.property.name)
         stmts[#stmts + 1] = cg.local_inline("_t", access)
       end
     end
@@ -3194,13 +3209,18 @@ gen.MemberExpression = function(node, indent, ctx)
   else
     obj = emit(node.object, indent, ctx)
   end
-  obj = cg.call("_ljs_to_object", { obj })
   local is_proto = analysis.is_proto_member(node)
+  if node.computed then
+    local key = member_key(node, indent, ctx)
+    obj = cg.call("_ljs_to_object", { obj })
+    if is_proto then
+      return cg.call("_ljs_get_proto", { obj })
+    end
+    return cg.member_index(obj, key)
+  end
+  obj = cg.call("_ljs_to_object", { obj })
   if is_proto then
     return cg.call("_ljs_get_proto", { obj })
-  end
-  if node.computed then
-    return cg.member_index(obj, member_key(node, indent, ctx))
   end
   return cg.member_dot(obj, node.property.name)
 end
@@ -3225,11 +3245,13 @@ gen.ChainExpression = function(node, indent, ctx)
   end
 
   local function chain_access(elem)
-    local obj = cg.call("_ljs_to_object", { "_t" })
-    if not elem.computed then
-      return cg.member_dot(obj, elem.property.name)
+    if elem.computed then
+      local key = chain_key(elem)
+      local obj = cg.call("_ljs_to_object", { "_t" })
+      return cg.member_index(obj, key)
     end
-    return cg.member_index(obj, chain_key(elem))
+    local obj = cg.call("_ljs_to_object", { "_t" })
+    return cg.member_dot(obj, elem.property.name)
   end
 
   local n = #node.chain
@@ -3248,8 +3270,8 @@ gen.ChainExpression = function(node, indent, ctx)
       local next_is_call = next_elem
         and (next_elem.kind == "call" or next_elem.kind == "optional-call")
       if next_is_call then
-        local obj = cg.call("_ljs_to_object", { "_t" })
         local key = chain_key(elem)
+        local obj = cg.call("_ljs_to_object", { "_t" })
         local call_args = { obj, key }
         for _, a in ipairs(next_elem.arguments) do
           call_args[#call_args + 1] = emit(a, indent, ctx)

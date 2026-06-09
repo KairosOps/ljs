@@ -104,6 +104,9 @@ local function _ljs_to_boolean(x)
 end
 
 local function _ljs_to_object(obj)
+  if obj == nil or obj == _ljs_null or obj == _ljs_undefined then
+    _ljs_type_error("Cannot convert undefined or null to object")
+  end
   local t = type(obj)
   if t == "number" then
     return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
