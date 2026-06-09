@@ -239,12 +239,15 @@ it("typeof obj.nonexistent === 'undefined'", function()
 end)
 
 it("missing property stored in object creates present key", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var obj1 = {a: 1};
   var obj2 = {};
   obj2.x = obj1.nonexistent;
   return "x" in obj2;
-    ]]))
+    ]])
+  )
 end)
 
 it("arr[999] === undefined for out-of-bounds", function()
@@ -252,7 +255,10 @@ it("arr[999] === undefined for out-of-bounds", function()
 end)
 
 it("Object.create(null).nonexistent === undefined", function()
-  assert.are.equal(true, exec_js("var obj = Object.create(null); return obj.nonexistent === undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("var obj = Object.create(null); return obj.nonexistent === undefined;")
+  )
 end)
 
 it("Object.create(null) still stores/retrieves own properties", function()
@@ -268,12 +274,15 @@ it("missing arg === undefined (param normalization)", function()
 end)
 
 it("missing arg stored in array doesn't create hole", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [];
   function pushIt(x) { arr.push(x); }
   pushIt();
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -309,12 +318,15 @@ it("let y; y === undefined", function()
 end)
 
 it("uninitialized var stored in array creates present element", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [];
   var x;
   arr.push(x);
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -326,12 +338,15 @@ it("bare return; returns undefined", function()
 end)
 
 it("bare return stored in array creates present element", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   function f() { return; }
   var arr = [];
   arr.push(f());
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -343,11 +358,14 @@ it("[].pop() === undefined", function()
 end)
 
 it("[].pop() stored in array creates present element", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [];
   arr.push([].pop());
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 it("[].shift() === undefined", function()
@@ -355,19 +373,25 @@ it("[].shift() === undefined", function()
 end)
 
 it("[].shift() stored in array creates present element", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [];
   arr.push([].shift());
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 it("forEach returns undefined (storable)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [];
   arr.push([1].forEach(x => x));
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 it("[1,2].at(5) === undefined (out of bounds)", function()
@@ -379,11 +403,14 @@ it("[1,2,3].find(x => x > 10) === undefined (not found)", function()
 end)
 
 it("find not found stored in array creates present element", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [];
   arr.push([1].find(x => x > 10));
   return 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 it('"hello"[10] === undefined (string index OOB)', function()
@@ -399,10 +426,13 @@ end)
 -- ============================================================================
 
 it("[1,,3].find(x => x === undefined) returns undefined (hole as undefined)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [1, , 3];
   return arr.find(x => x === undefined) === undefined;
-    ]]))
+    ]])
+  )
 end)
 
 it("[1,,3].findIndex(x => x === undefined) returns 1 (hole as undefined)", function()
@@ -414,11 +444,14 @@ it("[1,,3].at(1) === undefined (hole at index)", function()
 end)
 
 it("[,2,3].shift() === undefined (hole at first position)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [, 2, 3];
   var result = arr.shift();
   return result === undefined;
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -426,38 +459,50 @@ end)
 -- ============================================================================
 
 it("iterator done value is undefined", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var it = [1].values();
   it.next();
   var result = it.next();
   return result.value === undefined && result.done === true;
-    ]]))
+    ]])
+  )
 end)
 
 it("iterator visits holes as undefined (values)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var it = [1, , 3].values();
   it.next();
   var result = it.next();
   return result.value === undefined && result.done === false;
-    ]]))
+    ]])
+  )
 end)
 
 it("iterator visits holes as undefined (entries)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var it = [1, , 3].entries();
   it.next();
   var result = it.next();
   return result.value[1] === undefined && result.done === false;
-    ]]))
+    ]])
+  )
 end)
 
 it("iterator done on exhausted array", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var it = [].values();
   var result = it.next();
   return result.value === undefined && result.done === true;
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -481,17 +526,76 @@ it("[].lastIndexOf() === -1 (missing searchElement, not in array)", function()
 end)
 
 it("arr.fill() fills with undefined (present elements)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [1, 2, 3];
   arr.fill();
   return arr[0] === undefined && 0 in arr;
-    ]]))
+    ]])
+  )
 end)
 
 it("arr.fill() creates present elements (not holes)", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var arr = [1, 2, 3];
   arr.fill();
   return 0 in arr && 1 in arr && 2 in arr;
-    ]]))
+    ]])
+  )
+end)
+
+-- ============================================================================
+-- Property access on null/undefined throws TypeError (§7.1.19 ToObject)
+-- ============================================================================
+
+it("null.prop throws TypeError", function()
+  local ok, err = pcall(eval_js, "null.prop")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+end)
+
+it("undefined.prop throws TypeError", function()
+  local ok, err = pcall(eval_js, "undefined.prop")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+end)
+
+it("null.prop = 42 throws TypeError", function()
+  local ok, err = pcall(exec_js, "null.prop = 42;")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+end)
+
+it("undefined.prop = 42 throws TypeError", function()
+  local ok, err = pcall(exec_js, "undefined.prop = 42;")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+end)
+
+it("null[0] throws TypeError (computed access)", function()
+  local ok, err = pcall(eval_js, "null[0]")
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+end)
+
+it('undefined["key"] throws TypeError (computed access)', function()
+  local ok, err = pcall(eval_js, 'undefined["key"]')
+  assert(not ok, "expected TypeError")
+  assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+end)
+
+-- Regression: Object(null) and Object(undefined) return {} per §20.1.1 step 2
+-- They should NOT throw TypeError
+
+it("Object(null) returns {} (does not throw)", function()
+  local ok, result = pcall(eval_js, "Object(null)")
+  assert(ok, "expected no error, got: " .. tostring(result))
+end)
+
+it("Object(undefined) returns {} (does not throw)", function()
+  local ok, result = pcall(eval_js, "Object(undefined)")
+  assert(ok, "expected no error, got: " .. tostring(result))
 end)
