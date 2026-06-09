@@ -20,3 +20,18 @@ it("object key with toString returning string is converted", function()
   ]])
   assert.are.equal(42, result)
 end)
+
+it("ToPropertyKey uses string hint: toString called before valueOf", function()
+  local result = exec_js([[
+    var called = "";
+    var o = {};
+    var key = {
+      toString: function() { called = called + "S"; return "x"; },
+      valueOf:  function() { called = called + "V"; return "y"; }
+    };
+    o[key] = 99;
+    return { val: o["x"], order: called };
+  ]])
+  assert.are.equal(99, result.val)
+  assert.are.equal("S", result.order, "toString should be called before valueOf (string hint)")
+end)
