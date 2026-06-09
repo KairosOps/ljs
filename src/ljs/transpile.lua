@@ -444,6 +444,13 @@ end
 
 local CHUNK_SIZE = 30
 
+local function is_terminal(t)
+  return t == ast.TYPE_RETURN_STATEMENT
+    or t == ast.TYPE_THROW_STATEMENT
+    or t == ast.TYPE_BREAK_STATEMENT
+    or t == ast.TYPE_CONTINUE_STATEMENT
+end
+
 local function emit_body(stmts, indent, ctx)
   local func_decls = {}
   for _, s in ipairs(stmts) do
@@ -482,6 +489,7 @@ local function emit_body(stmts, indent, ctx)
         code = maybe_insert_semi(parts[#parts], code, indent)
       end
       parts[#parts + 1] = code
+      if is_terminal(s.type) then break end
     end
     return table.concat(parts)
   end
@@ -523,6 +531,7 @@ local function emit_body(stmts, indent, ctx)
       code = maybe_insert_semi(prev_part, code, indent)
     end
     stmt_parts[#stmt_parts + 1] = code
+    if is_terminal(s.type) then break end
   end
   if #stmt_parts > CHUNK_SIZE then
     for i = 1, #stmt_parts, CHUNK_SIZE do
@@ -837,9 +846,15 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   end
   local uses_this = analysis.body_uses_this(fn_node.body) or analysis.body_uses_this(fn_node.params)
   local stmts = fn_node.body.body
-  local last = stmts[#stmts]
+  local effective_last
+  for _, s in ipairs(stmts) do
+    if s.type ~= ast.TYPE_FUNCTION_DECLARATION then
+      effective_last = s
+      if is_terminal(s.type) then break end
+    end
+  end
   local trailing = ""
-  if not last or last.type ~= ast.TYPE_RETURN_STATEMENT then
+  if not effective_last or effective_last.type ~= ast.TYPE_RETURN_STATEMENT then
     trailing = cg.return_stmt("_ljs_undefined", indent + 1)
   end
   local fn_indent = indent + 1
