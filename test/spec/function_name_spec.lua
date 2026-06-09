@@ -280,4 +280,13 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("fn\n", out)
   end)
+
+  it("simple assignment arrow gets inferred name", function()
+    local out = run_js([[
+    var arrow;
+    arrow = () => {};
+    console.log(arrow.name);
+  ]])
+    assert.are.equal("arrow\n", out)
+  end)
 end)
