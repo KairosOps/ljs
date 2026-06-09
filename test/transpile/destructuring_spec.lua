@@ -532,3 +532,29 @@ describe("Rest element with binding pattern (#760)", function()
     assert.are.equal("42\n", out)
   end)
 end)
+
+describe("Rest parameters with binding patterns (#867)", function()
+  it("function with rest array pattern collects and destructures", function()
+    local out = run_js([=[
+      function f(...[a, b]) { return a + b; }
+      console.log(f(1, 2));
+    ]=])
+    assert.are.equal("3\n", out)
+  end)
+
+  it("function with rest object pattern destructures rest array properties", function()
+    local out = run_js([=[
+      function f(...{length: n}) { return n; }
+      console.log(f(1, 2, 3));
+    ]=])
+    assert.are.equal("3\n", out)
+  end)
+
+  it("arrow function with rest array pattern", function()
+    local out = run_js([=[
+      let f = (...[a, b]) => a + b;
+      console.log(f(10, 20));
+    ]=])
+    assert.are.equal("30\n", out)
+  end)
+end)
