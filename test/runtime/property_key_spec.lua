@@ -35,3 +35,16 @@ it("ToPropertyKey uses string hint: toString called before valueOf", function()
   assert.are.equal(99, result.val)
   assert.are.equal("S", result.order, "toString should be called before valueOf (string hint)")
 end)
+
+it("ToPropertyKey falls through to valueOf when toString returns object", function()
+  local result = exec_js([[
+    var o = {};
+    var key = {
+      toString: function() { return {}; },
+      valueOf:  function() { return "fallback"; }
+    };
+    o[key] = 77;
+    return o["fallback"];
+  ]])
+  assert.are.equal(77, result)
+end)
