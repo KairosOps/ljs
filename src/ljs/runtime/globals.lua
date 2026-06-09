@@ -239,6 +239,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_spread_build = _ljs_spread_build,
     _ljs_unpack = _ljs_unpack,
     _ljs_rest = _ljs_rest,
+    _ljs_object_spread = _ljs_object_spread,
     _ljs_eq = _ljs_eq,
     _ljs_strict_eq = _ljs_strict_eq,
     _ljs_lt = _ljs_lt,

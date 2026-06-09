@@ -56,3 +56,15 @@ describe("Spread tests", function()
     })
   end)
 end)
+
+describe("Object spread tests", function()
+  local function spread(arg)
+    return { type = ast.TYPE_SPREAD_ELEMENT, argument = arg }
+  end
+
+  it("parse object with single spread {...a}", function()
+    assert_parse_ok("({...a})", {
+      A.expr_stmt(A.obj({ spread(A.id("a")) })),
+    })
+  end)
+end)

@@ -2188,6 +2188,11 @@ function P.object_literal(ctx, stream, tok)
   local proto_data_count = 0
 
   local function parse_property(ctx, s)
+    if s.is(TOKEN.ELLIPSIS) then
+      local ellipsis = s.advance()
+      local expr = P.assignment_expression(ctx, s)
+      return ast.spread_element(expr, ellipsis)
+    end
     local key
     local key_token
     local key_is_identifier = false

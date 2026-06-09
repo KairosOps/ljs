@@ -73,3 +73,24 @@ local function _ljs_rest(obj, excluded)
   end
   return setmetatable(result, { __index = _ljs_object_prototype })
 end
+
+local function _ljs_object_spread(target, source)
+  if source == nil or source == _ljs_undefined then
+    return target
+  end
+  if type(source) == "string" then
+    for i = 1, #source do
+      rawset(target, tostring(i - 1), source:sub(i, i))
+    end
+    return target
+  end
+  for k, v in pairs(source) do
+    if type(k) == "string" then
+      local descs = _ljs_prop_descs[source]
+      if not descs or not descs[k] or descs[k].enumerable ~= false then
+        rawset(target, k, v)
+      end
+    end
+  end
+  return target
+end

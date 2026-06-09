@@ -3367,13 +3367,55 @@ end
 -- === Objects and arrays ===
 
 gen.ObjectExpression = function(node, indent, ctx)
-  local fields = {}
+  local has_spread = false
+  for _, prop in ipairs(node.properties) do
+    if prop.type == ast.TYPE_SPREAD_ELEMENT then
+      has_spread = true
+      break
+    end
+  end
   local obj_ctx = {}
   for k, v in pairs(ctx) do
     obj_ctx[k] = v
   end
   obj_ctx.force_expr = true
   ctx.super_stack[#ctx.super_stack + 1] = "Object"
+  if has_spread then
+    local stmts = {}
+    stmts[#stmts + 1] = cg.local_inline("_r", cg.call("_ljs_object", {}))
+    for _, prop in ipairs(node.properties) do
+      if prop.type == ast.TYPE_SPREAD_ELEMENT then
+        stmts[#stmts + 1] =
+          cg.call("_ljs_object_spread", { "_r", emit(prop.argument, indent, obj_ctx) })
+      else
+        local key_expr
+        if prop.computed then
+          key_expr = emit(prop.key, indent, obj_ctx)
+        elseif prop.key.type == ast.TYPE_IDENTIFIER then
+          key_expr = cg.string(prop.key.name)
+        else
+          key_expr = cg.string(prop.key.value)
+        end
+        if is_anon_fn_def(prop.value) and not prop.computed then
+          local prop_name
+          if prop.key.type == ast.TYPE_IDENTIFIER then
+            prop_name = prop.key.name
+          elseif prop.key.type == ast.TYPE_STRING_LITERAL then
+            prop_name = prop.key.value
+          end
+          if prop_name then
+            obj_ctx.inferred_name = prop_name
+          end
+        end
+        stmts[#stmts + 1] = cg.call("rawset", { "_r", key_expr, emit(prop.value, indent, obj_ctx) })
+        obj_ctx.inferred_name = nil
+      end
+    end
+    stmts[#stmts + 1] = cg.return_inline("_r")
+    ctx.super_stack[#ctx.super_stack] = nil
+    return cg.iife(stmts)
+  end
+  local fields = {}
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
