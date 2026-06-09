@@ -568,4 +568,13 @@ describe("Rest with member expression targets in assignment destructuring (#890)
     ]=])
     assert.are.equal("1\n", out)
   end)
+
+  it("array rest with dot member expression", function()
+    local out = run_js([=[
+      var t = {};
+      [...t.rest] = [4, 5];
+      console.log(t.rest[0], t.rest[1]);
+    ]=])
+    assert.are.equal("4 5\n", out)
+  end)
 end)
