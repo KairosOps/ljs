@@ -20,12 +20,12 @@ local function assign_pat(left, right)
   return { type = ast.TYPE_ASSIGNMENT_PATTERN, left = left, right = right }
 end
 
-local function prop(key, value, shorthand)
+local function prop(key, value, shorthand, computed)
   return {
     type = ast.TYPE_PROPERTY,
     key = key,
     value = value,
-    computed = false,
+    computed = computed or false,
     shorthand = shorthand or false,
   }
 end
