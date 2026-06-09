@@ -1874,7 +1874,8 @@ gen.FunctionExpression = function(node, indent, ctx)
     end
     return cg.call("_ljs_fn", { fn, cg.string(node.name), len })
   end
-  local name = node.name and cg.string(node.name) or "nil"
+  local name = node.name and cg.string(node.name)
+    or (ctx.inferred_name and cg.string(ctx.inferred_name) or "nil")
   if callee_ref then
     return cg.iife({
       cg.local_inline(callee_ref, "nil"),

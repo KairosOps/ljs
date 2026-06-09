@@ -244,4 +244,13 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("value\n", out)
   end)
+
+  it("function expression in logical OR assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= function() {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
 end)
