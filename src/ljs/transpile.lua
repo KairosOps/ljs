@@ -3117,6 +3117,9 @@ gen.CallExpression = function(node, indent, ctx)
           eval_args[#eval_args + 1] = a
         end
         eval_args[#eval_args + 1] = "_ljs_scope_snap"
+        if ctx.strict then
+          eval_args[#eval_args + 1] = "true"
+        end
         local stmts = {}
         stmts[#stmts + 1] = cg.local_inline("_ljs_scope_snap", scope_table)
         stmts[#stmts + 1] = cg.local_inline("_ljs_result", cg.call("_ljs_call", eval_args))
@@ -3131,6 +3134,18 @@ gen.CallExpression = function(node, indent, ctx)
         call_args[#call_args + 1] = a
       end
       call_args[#call_args + 1] = scope_table
+      if ctx.strict then
+        call_args[#call_args + 1] = "true"
+      end
+      return cg.call("_ljs_call", call_args)
+    elseif ctx.strict then
+      -- Direct eval in strict mode, no scope vars to capture
+      local call_args = { "eval" }
+      for _, a in ipairs(args) do
+        call_args[#call_args + 1] = a
+      end
+      call_args[#call_args + 1] = "nil"
+      call_args[#call_args + 1] = "true"
       return cg.call("_ljs_call", call_args)
     end
   end
