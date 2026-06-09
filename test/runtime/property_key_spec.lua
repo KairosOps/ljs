@@ -48,3 +48,13 @@ it("ToPropertyKey falls through to valueOf when toString returns object", functi
   ]])
   assert.are.equal(77, result)
 end)
+
+it("ToPropertyKey handles toString returning a number", function()
+  local result = exec_js([[
+    var o = [];
+    var key = { toString: function() { return 2; } };
+    o[key] = "three";
+    return o[2];
+  ]])
+  assert.are.equal("three", result)
+end)
