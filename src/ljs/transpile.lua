@@ -1471,9 +1471,7 @@ emit_assign_binding = function(pattern, rhs, indent, ctx, out)
             out[#out + 1] = cg.local_decl(rest_tmp, rest_val, indent)
             emit_assign_binding(prop_node.argument, rest_tmp, indent, ctx, out)
           else
-            local rest_name = prop_node.argument.name
-            out[#out + 1] =
-              cg.expr_stmt(cg.binop("=", cg.mangle_ident(rest_name), rest_val), indent)
+            emit_assign_target(prop_node.argument, rest_val, indent, ctx, out)
           end
         else
           local key_str = resolve_obj_key(prop_node, indent, ctx)
