@@ -378,3 +378,39 @@ it(
     )
   end
 )
+
+it("strict mode: arguments.callee read throws TypeError", function()
+  assert.has_error(function()
+    exec_js([[
+      (function() {
+        "use strict";
+        arguments.callee;
+      })()
+    ]])
+  end)
+end)
+
+it("strict mode: arguments.callee write throws TypeError", function()
+  assert.has_error(function()
+    exec_js([[
+      (function() {
+        "use strict";
+        arguments.callee = 42;
+      })()
+    ]])
+  end)
+end)
+
+it("strict mode: arguments.callee descriptor is accessor, non-configurable", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function() {
+        "use strict";
+        var d = Object.getOwnPropertyDescriptor(arguments, "callee");
+        return d.get !== undefined && d.set !== undefined
+          && d.value === undefined && d.enumerable === false && d.configurable === false;
+      })()
+    ]])
+  )
+end)
