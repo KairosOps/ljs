@@ -139,3 +139,38 @@ describe("eval ReferenceError for undeclared variables (#825)", function()
     assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
   end)
 end)
+
+describe("eval strict mode propagation (#876)", function()
+  it("direct eval in strict function inherits strict mode", function()
+    local ok, err = pcall(
+      eval_js,
+      [[(function() { "use strict"; return eval("010;"); })()]]
+    )
+    assert(not ok, "expected SyntaxError for legacy octal in strict eval")
+    assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+  end)
+
+  it("direct eval in sloppy function does NOT inherit strict mode", function()
+    local result = eval_js(
+      [[(function() { return eval("010;"); })()]]
+    )
+    assert.are.equal(8, result, "expected 8 from legacy octal in sloppy eval, got: " .. tostring(result))
+  end)
+
+  it("indirect eval does NOT inherit strict mode", function()
+    local result = eval_js(
+      [[(function() { "use strict"; var e = eval; return e("010;"); })()]]
+    )
+    -- indirect eval runs sloppy, legacy octal parses as 8
+    assert.are.equal(8, result, "expected 8 from indirect eval, got: " .. tostring(result))
+  end)
+
+  it("eval source with explicit 'use strict' is always strict", function()
+    local ok, err = pcall(
+      eval_js,
+      [[eval('"use strict"; 010;')]]
+    )
+    assert(not ok, "expected SyntaxError for explicit 'use strict' in eval")
+    assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+  end)
+end)
