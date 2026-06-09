@@ -183,6 +183,38 @@ it("new ReferenceError().constructor is ReferenceError", function()
 end)
 
 -- ============================================================================
+-- constructor .name (§20.5.6.2)
+-- ============================================================================
+
+it("Error constructor .name is 'Error'", function()
+  assert_js("Error.name", "Error")
+end)
+
+it("TypeError constructor .name is 'TypeError'", function()
+  assert_js("TypeError.name", "TypeError")
+end)
+
+it("RangeError constructor .name is 'RangeError'", function()
+  assert_js("RangeError.name", "RangeError")
+end)
+
+it("SyntaxError constructor .name is 'SyntaxError'", function()
+  assert_js("SyntaxError.name", "SyntaxError")
+end)
+
+it("ReferenceError constructor .name is 'ReferenceError'", function()
+  assert_js("ReferenceError.name", "ReferenceError")
+end)
+
+it("EvalError constructor .name is 'EvalError'", function()
+  assert_js("EvalError.name", "EvalError")
+end)
+
+it("URIError constructor .name is 'URIError'", function()
+  assert_js("URIError.name", "URIError")
+end)
+
+-- ============================================================================
 -- instanceof
 -- ============================================================================
 
