@@ -157,7 +157,7 @@ local function _ljs_tostring(x)
   elseif _ljs_is_symbol(x) then
     _ljs_type_error("Cannot convert a Symbol value to a string")
   elseif type(x) == "table" then
-    return _ljs_tostring(_ljs_to_primitive(x))
+    return _ljs_tostring(_ljs_to_primitive(x, "string"))
   else
     return tostring(x)
   end
