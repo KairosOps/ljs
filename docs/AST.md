@@ -237,14 +237,15 @@ Default parameter value.
 
 ### RestElement
 
-Rest parameter (must be the last parameter).
+Rest parameter (must be the last parameter). Per ECMA-262 `BindingRestElement`, the argument
+can be either a `BindingIdentifier` or a `BindingPattern` (ObjectPattern or ArrayPattern).
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"RestElement"` | |
-| `argument` | `Identifier` | Parameter name |
+| `argument` | `Identifier \| ObjectPattern \| ArrayPattern` | Parameter binding |
 
-**Source:** `function f(...args) {}`, `(...rest) => rest`
+**Source:** `function f(...args) {}`, `(...rest) => rest`, `function f(...[a, b]) {}`, `function f(...{x, y}) {}`
 
 ### SpreadElement
 

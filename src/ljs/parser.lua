@@ -1370,8 +1370,16 @@ end
 local function parse_param_item(ctx, s)
   if s.is(TOKEN.ELLIPSIS) then
     local ellipsis = s.advance()
-    local id_token = consume_identifier(s, ctx)
-    return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+    local argument
+    if s.is(TOKEN.LBRACE) then
+      argument = P.object_pattern(ctx, s)
+    elseif s.is(TOKEN.LBRACKET) then
+      argument = P.array_pattern(ctx, s)
+    else
+      local id_token = consume_identifier(s, ctx)
+      argument = ast.identifier(id_token.value, id_token)
+    end
+    return ast.rest_element(argument, ellipsis)
   end
   local param
   if s.is(TOKEN.LBRACKET) then

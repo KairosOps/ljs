@@ -789,8 +789,19 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   end
   for _, p in ipairs(fn_node.params) do
     if p.type == ast.TYPE_REST_ELEMENT then
-      preamble = preamble
-        .. cg.local_decl(p.argument.name, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
+      if analysis.is_pattern(p.argument) then
+        local rest_tmp = fresh_tmp()
+        preamble = preamble
+          .. cg.local_decl(rest_tmp, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
+        local out = {}
+        emit_destructure(p.argument, rest_tmp, indent + 1, ctx, out)
+        for _, line in ipairs(out) do
+          preamble = preamble .. line
+        end
+      else
+        preamble = preamble
+          .. cg.local_decl(p.argument.name, cg.call("_ljs_arr_lit", { "..." }), indent + 1)
+      end
     elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not analysis.is_pattern(p.left) then
       local pname = cg.mangle_ident(p.left.name)
       local default_code = emit(p.right, indent + 1, ctx)
