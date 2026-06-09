@@ -558,3 +558,14 @@ describe("Rest parameters with binding patterns (#867)", function()
     assert.are.equal("30\n", out)
   end)
 end)
+
+describe("Rest with member expression targets in assignment destructuring (#890)", function()
+  it("object rest with dot member expression", function()
+    local out = run_js([=[
+      var t = {};
+      ({...t.rest} = {a: 1});
+      console.log(t.rest.a);
+    ]=])
+    assert.are.equal("1\n", out)
+  end)
+end)
