@@ -12,7 +12,7 @@ Error = _ljs_ctor(function(_ljs_this, message)
   end
   _ljs_this.stack = _ljs_capture_stack("Error", _ljs_this.message or "")
   return _ljs_this
-end)
+end, "Error", 1)
 Error.prototype.name = "Error"
 Error.prototype.message = ""
 Error.prototype.toString = _ljs_fn(function(_ljs_this)
@@ -48,7 +48,7 @@ local function _ljs_error_subclass(name)
     end
     _ljs_this.stack = _ljs_capture_stack(name, _ljs_this.message or "")
     return _ljs_this
-  end)
+  end, name, 1)
   Ctor.prototype = prototype
   prototype.constructor = Ctor
   return Ctor
