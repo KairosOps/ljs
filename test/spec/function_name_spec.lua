@@ -271,4 +271,13 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("value\n", out)
   end)
+
+  it("simple assignment function gets inferred name", function()
+    local out = run_js([[
+    var fn;
+    fn = function() {};
+    console.log(fn.name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
 end)

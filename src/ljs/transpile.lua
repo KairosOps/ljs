@@ -2609,7 +2609,11 @@ gen.BinaryExpression = function(node, indent, ctx)
     left = emit(node.left, indent, expr_ctx)
     left_read = left
   end
+  if op == "=" and ident_lhs and is_anon_fn_def(node.right) then
+    expr_ctx.inferred_name = node.left.name
+  end
   local right = emit(node.right, indent, expr_ctx)
+  expr_ctx.inferred_name = nil
   local helper = SIMPLE_OPS[op]
   if helper then
     return cg.call(helper, { left, right })
