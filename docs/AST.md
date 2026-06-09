@@ -534,12 +534,12 @@ A bare semicolon. No-op at runtime — the transpiler emits nothing.
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"Property"` | |
-| `key` | `Identifier` or `StringLiteral` | Property key |
+| `key` | `Identifier`, `StringLiteral`, or `node` | Property key; any expression when `computed=true` |
 | `value` | `node` | Property value expression |
-| `computed` | `boolean` | Always `false` in the current parser |
+| `computed` | `boolean` | `true` for computed property keys (`{[expr]: value}`) |
 | `shorthand` | `boolean` | `true` for shorthand properties (`{x}`) |
 
-**Source:** `{a: 1}` (key is Identifier), `{"key": 2}` (key is StringLiteral), `{x}` (shorthand=true)
+**Source:** `{a: 1}` (key is Identifier), `{"key": 2}` (key is StringLiteral), `{[expr]: val}` (key is expression, computed=true), `{x}` (shorthand=true)
 
 ### ArrayExpression
 

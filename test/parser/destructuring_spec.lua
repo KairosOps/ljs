@@ -20,12 +20,12 @@ local function assign_pat(left, right)
   return { type = ast.TYPE_ASSIGNMENT_PATTERN, left = left, right = right }
 end
 
-local function prop(key, value, shorthand)
+local function prop(key, value, shorthand, computed)
   return {
     type = ast.TYPE_PROPERTY,
     key = key,
     value = value,
-    computed = false,
+    computed = computed or false,
     shorthand = shorthand or false,
   }
 end
@@ -349,5 +349,62 @@ describe("Double rest validation (#760)", function()
 
   it("object rest with array binding pattern is parse error", function()
     assert_parse_fail("var {...[a]} = {};")
+  end)
+end)
+
+describe("Computed property destructuring (#866)", function()
+  it("computed property in object pattern declaration", function()
+    assert_parse_ok('let {["x"]: y} = {x: 1};', {
+      A.var_decl(
+        "let",
+        {
+          A.declarator(
+            obj_pattern({ prop(A.str("x"), A.id("y"), false, true) }),
+            A.obj({ A.prop(A.id("x"), A.num(1)) })
+          ),
+        }
+      ),
+    })
+  end)
+
+  it("computed property with expression key in assignment context", function()
+    assert_parse_ok("let z; ({ ['x' + 'y']: z } = { xy: 99 });", {
+      A.var_decl("let", { A.declarator(A.id("z")) }),
+      A.expr_stmt(
+        A.bin(
+          "=",
+          obj_pattern({ prop(A.bin("+", A.str("x"), A.str("y")), A.id("z"), false, true) }),
+          A.obj({ A.prop(A.id("xy"), A.num(99)) })
+        )
+      ),
+    })
+  end)
+
+  it("nested computed property in assignment context", function()
+    assert_parse_ok("let x, y; ({ a: { ['b']: x }, ['c']: y } = {});", {
+      A.var_decl("let", { A.declarator(A.id("x")), A.declarator(A.id("y")) }),
+      A.expr_stmt(
+        A.bin(
+          "=",
+          obj_pattern({
+            prop(
+              A.id("a"),
+              obj_pattern({ prop(A.str("b"), A.id("x"), false, true) }),
+              false
+            ),
+            prop(A.str("c"), A.id("y"), false, true),
+          }),
+          A.obj({})
+        )
+      ),
+    })
+  end)
+
+  it("computed property without colon in object pattern is parse error", function()
+    assert_parse_fail("let {['x']} = obj;", "Expected ':' after computed property")
+  end)
+
+  it("computed property without colon in assignment object pattern is parse error", function()
+    assert_parse_fail("({[a]}) = {};", "Expected ':', '(', ',', or '}' after property key")
   end)
 end)

@@ -474,6 +474,36 @@ describe("Computed property names in destructuring (#760)", function()
   end)
 end)
 
+describe("Computed property names in assignment destructuring (#866)", function()
+  it("computed property in assignment context — string literal key", function()
+    local out = run_js([[
+      var a;
+      ({["a"]: a} = {a: 3});
+      console.log(a);
+    ]])
+    assert.are.equal("3\n", out)
+  end)
+
+  it("computed property in assignment context — variable key", function()
+    local out = run_js([[
+      var k = "x";
+      var y;
+      ({[k]: y} = {x: 42});
+      console.log(y);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("computed property with default in assignment context", function()
+    local out = run_js([[
+      var x;
+      ({["x"]: x = 5} = {});
+      console.log(x);
+    ]])
+    assert.are.equal("5\n", out)
+  end)
+end)
+
 describe("Rest element with binding pattern (#760)", function()
   it("rest with array pattern: var [...[a, b]] = [1, 2]", function()
     local out = run_js([=[
