@@ -605,4 +605,13 @@ describe("Rest with member expression targets in assignment destructuring (#890)
     ]=])
     assert.are.equal("1 2\n", out)
   end)
+
+  it("object rest with chained member expression", function()
+    local out = run_js([=[
+      var o = {a: {}};
+      ({...o.a.b} = {z: 9});
+      console.log(o.a.b.z);
+    ]=])
+    assert.are.equal("9\n", out)
+  end)
 end)
