@@ -313,4 +313,31 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("cls\n", out)
   end)
+
+  it("named function NOT overridden in logical assignment", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= function foo() {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("foo\n", out)
+  end)
+
+  it("member expr LHS does not trigger NamedEvaluation", function()
+    local out = run_js([[
+    var obj = {};
+    obj.prop ||= () => {};
+    console.log(obj.prop.name === "");
+  ]])
+    assert.are.equal("true\n", out)
+  end)
+
+  it("class in logical OR assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= class {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
 end)
