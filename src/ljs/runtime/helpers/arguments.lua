@@ -75,7 +75,7 @@ local function _ljs_rest(obj, excluded)
 end
 
 local function _ljs_object_spread(target, source)
-  if source == nil or source == _ljs_undefined then
+  if _ljs_is_nilish(source) then
     return target
   end
   if type(source) == "string" then
@@ -83,6 +83,9 @@ local function _ljs_object_spread(target, source)
       rawset(target, tostring(i - 1), source:sub(i, i))
     end
     return target
+  end
+  if type(source) ~= "table" then
+    return target  -- primitives (number, boolean, etc.) have no own enumerable properties
   end
   for k, v in pairs(source) do
     if type(k) == "string" then
