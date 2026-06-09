@@ -2183,6 +2183,7 @@ function P.object_literal(ctx, stream, tok)
     local key
     local key_token
     local key_is_identifier = false
+    local computed = false
     if s.is_property_name() then
       key_token = s.advance()
       key = ast.identifier(property_name_value(key_token), key_token)
@@ -2190,6 +2191,11 @@ function P.object_literal(ctx, stream, tok)
     elseif s.is(TOKEN.STRING) then
       key_token = s.advance()
       key = ast.string_literal(key_token.value, key_token)
+    elseif s.is(TOKEN.LBRACKET) then
+      s.advance()
+      key = P.assignment_expression(ctx, s)
+      s.consume(TOKEN.RBRACKET)
+      computed = true
     else
       parse_error("Expected property key", s.peek().line, s.peek().col)
     end
@@ -2198,7 +2204,7 @@ function P.object_literal(ctx, stream, tok)
       s.advance()
       local value = P.assignment_expression(ctx, s)
       local key_name = key.name or key.value
-      if key_name == "__proto__" then
+      if not computed and key_name == "__proto__" then
         proto_data_count = proto_data_count + 1
         if proto_data_count > 1 then
           parse_error(
@@ -2208,7 +2214,7 @@ function P.object_literal(ctx, stream, tok)
           )
         end
       end
-      return ast.property(key, value, false, key)
+      return ast.property(key, value, computed, key)
     elseif key_is_identifier and s.is(TOKEN.LPAREN) then
       s.consume(TOKEN.LPAREN)
       local params = P.parameters(ctx, s)
