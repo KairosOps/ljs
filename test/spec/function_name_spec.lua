@@ -262,4 +262,13 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("value\n", out)
   end)
+
+  it("arrow in nullish assignment gets inferred name", function()
+    local out = run_js([[
+    var value = null;
+    value ??= () => {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
 end)
