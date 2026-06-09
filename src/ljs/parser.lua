@@ -264,11 +264,12 @@ local function parse_program_body(ctx, stream)
     end
   end
   local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
-  program.strict = found_strict
+  program.strict = found_strict or ctx.in_strict
   return program
 end
 
-function M.parse(source)
+function M.parse(source, opts)
+  opts = opts or {}
   local tokens, tokenize_err = tokenize(source)
   if not tokens then
     return nil, tokenize_err
@@ -276,6 +277,9 @@ function M.parse(source)
 
   local stream = make_token_stream(tokens)
   local ctx = make_context()
+  if opts.strict then
+    ctx.in_strict = true
+  end
 
   local ok, result = pcall(function()
     return parse_program_body(ctx, stream)

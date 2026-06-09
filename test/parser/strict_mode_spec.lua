@@ -526,4 +526,32 @@ describe("Strict Mode tests", function()
     local ast = parser.parse("0b10;")
     assert.are.equal(2, ast.body[1].expression.value)
   end)
+
+  -- #876: strict mode propagation to eval
+  describe("#876: parser strict option", function()
+    it("strict option makes program strict", function()
+      local ast = parser.parse("let x = 1;", { strict = true })
+      assert.are.equal(true, ast.strict)
+    end)
+
+    it("strict option rejects legacy octal", function()
+      local ast, err = parser.parse("010;", { strict = true })
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("Legacy octal"),
+        "expected Legacy octal error, got: " .. tostring(err)
+      )
+    end)
+
+    it("strict option rejects escaped strict reserved word", function()
+      local ast, err = parser.parse("\\u0069mplements;", { strict = true })
+      assert.is_nil(ast)
+      assert(tostring(err):find("escaped"), "expected escaped error, got: " .. tostring(err))
+    end)
+
+    it("no option keeps backward compat (not strict)", function()
+      local ast = parser.parse("let x = 1;")
+      assert.are.equal(false, ast.strict)
+    end)
+  end)
 end)

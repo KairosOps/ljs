@@ -7,13 +7,13 @@ local Infinity = math.huge
 local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
-eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap)
+eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap, _ljs_caller_strict)
   if type(x) ~= "string" then
     return x
   end
   local parser = require("ljs.parser")
   local transpile_mod = require("ljs.transpile")
-  local ast, err = parser.parse(x)
+  local ast, err = parser.parse(x, { strict = _ljs_caller_strict })
   if not ast then
     local msg = tostring(err)
     local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
