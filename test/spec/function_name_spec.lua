@@ -235,4 +235,170 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("function\n", out)
   end)
+
+  it("arrow in logical OR assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= () => {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("function expression in logical OR assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= function() {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("arrow in logical AND assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 1;
+    value &&= () => {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("function expression in logical AND assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 1;
+    value &&= function() {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("arrow in nullish assignment gets inferred name", function()
+    local out = run_js([[
+    var value = null;
+    value ??= () => {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("function expression in nullish assignment gets inferred name", function()
+    local out = run_js([[
+    var value = null;
+    value ??= function() {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("simple assignment function gets inferred name", function()
+    local out = run_js([[
+    var fn;
+    fn = function() {};
+    console.log(fn.name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
+
+  it("simple assignment arrow gets inferred name", function()
+    local out = run_js([[
+    var arrow;
+    arrow = () => {};
+    console.log(arrow.name);
+  ]])
+    assert.are.equal("arrow\n", out)
+  end)
+
+  it("simple assignment class gets inferred name", function()
+    local out = run_js([[
+    var cls;
+    cls = class {};
+    console.log(cls.name);
+  ]])
+    assert.are.equal("cls\n", out)
+  end)
+
+  it("object property function gets inferred name", function()
+    local out = run_js([[
+    var o = { id: function() {} };
+    console.log(o.id.name);
+  ]])
+    assert.are.equal("id\n", out)
+  end)
+
+  it("object property arrow gets inferred name", function()
+    local out = run_js([[
+    var o = { id: () => {} };
+    console.log(o.id.name);
+  ]])
+    assert.are.equal("id\n", out)
+  end)
+
+  it("object property class gets inferred name", function()
+    local out = run_js([[
+    var o = { C: class {} };
+    console.log(o.C.name);
+  ]])
+    assert.are.equal("C\n", out)
+  end)
+
+  it("string literal key with function value gets inferred name", function()
+    local out = run_js([[
+    var o = { "my-method": function() {} };
+    console.log(o["my-method"].name);
+  ]])
+    assert.are.equal("my-method\n", out)
+  end)
+
+  it("class expression in variable gets inferred name", function()
+    local out = run_js([[
+    var cls = class {};
+    console.log(cls.name);
+  ]])
+    assert.are.equal("cls\n", out)
+  end)
+
+  it("named function NOT overridden in logical assignment", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= function foo() {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("foo\n", out)
+  end)
+
+  it("member expr LHS does not trigger NamedEvaluation", function()
+    local out = run_js([[
+    var obj = {};
+    obj.prop ||= () => {};
+    console.log(obj.prop.name === "");
+  ]])
+    assert.are.equal("true\n", out)
+  end)
+
+  it("class in logical OR assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 0;
+    value ||= class {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("class in logical AND assignment gets inferred name", function()
+    local out = run_js([[
+    var value = 1;
+    value &&= class {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
+
+  it("class in nullish assignment gets inferred name", function()
+    local out = run_js([[
+    var value = null;
+    value ??= class {};
+    console.log(value.name);
+  ]])
+    assert.are.equal("value\n", out)
+  end)
 end)

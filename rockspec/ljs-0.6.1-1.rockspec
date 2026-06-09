@@ -1,5 +1,6 @@
 package = "ljs"
 version = "0.6.1-1"
+rockspec_format = "3.0"
   
 source = {
   url = "git://github.com/podikoglou/ljs.git",
