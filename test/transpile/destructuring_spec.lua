@@ -577,4 +577,22 @@ describe("Rest with member expression targets in assignment destructuring (#890)
     ]=])
     assert.are.equal("4 5\n", out)
   end)
+
+  it("object rest with computed member expression", function()
+    local out = run_js([=[
+      var o = {};
+      ({...o["rest"]} = {b: 2});
+      console.log(o["rest"].b);
+    ]=])
+    assert.are.equal("2\n", out)
+  end)
+
+  it("array rest with computed member expression", function()
+    local out = run_js([=[
+      var a = {};
+      [...a["rest"]] = [4, 5];
+      console.log(a["rest"][0], a["rest"][1]);
+    ]=])
+    assert.are.equal("4 5\n", out)
+  end)
 end)
