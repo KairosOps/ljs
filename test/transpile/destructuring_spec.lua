@@ -595,4 +595,14 @@ describe("Rest with member expression targets in assignment destructuring (#890)
     ]=])
     assert.are.equal("4 5\n", out)
   end)
+
+  it("object rest with mixed properties and member target", function()
+    local out = run_js([=[
+      var t = {};
+      var x;
+      ({x, ...t.rest} = {x: 1, y: 2});
+      console.log(x, t.rest.y);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
 end)
