@@ -2173,7 +2173,7 @@ end
 --   key(params) {}   — method shorthand (identifier keys only)
 --   key              — shorthand property, equivalent to key: key (identifier keys only)
 -- String keys only support the key: value form.
--- Computed keys (e.g. {[expr]: value}) are not supported.
+-- Computed keys (e.g. {[expr]: value}) are supported.
 -- Empty objects {} are valid.
 function P.object_literal(ctx, stream, tok)
   local lbrace = tok or stream.consume(TOKEN.LBRACE)
