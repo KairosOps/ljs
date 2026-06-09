@@ -106,3 +106,59 @@ describe("Spread tests", function()
     assert.are.equal("caught\n", out)
   end)
 end)
+
+describe("Object spread tests", function()
+  it("object spread {...a} transpiles using _ljs_object_spread", function()
+    local code = transpile_ok("({...a})")
+    assert(code:find("_ljs_object_spread", 1, true), "expected _ljs_object_spread helper")
+  end)
+
+  it("object spread {...a} copies properties", function()
+    local out = run_js("let a = {x: 1}; let b = {...a}; console.log(b.x);")
+    assert.are.equal("1\n", out)
+  end)
+
+  it("object spread override before: {x:2, ...{x:1}} produces x=1", function()
+    local out = run_js("let b = {x: 2, ...{x: 1}}; console.log(b.x);")
+    assert.are.equal("1\n", out)
+  end)
+
+  it("object spread override after: {...{x:1}, x:2} produces x=2", function()
+    local out = run_js("let b = {...{x: 1}, x: 2}; console.log(b.x);")
+    assert.are.equal("2\n", out)
+  end)
+
+  it("object spread multiple {...a, ...b}", function()
+    local out =
+      run_js("let a = {x: 1}; let b = {y: 2}; let c = {...a, ...b}; console.log(c.x, c.y);")
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("object spread with null silently ignored", function()
+    local out = run_js("let b = {x: 1, ...null}; console.log(b.x);")
+    assert.are.equal("1\n", out)
+  end)
+
+  it("object spread with undefined silently ignored", function()
+    local out = run_js("let b = {x: 1, ...undefined}; console.log(b.x);")
+    assert.are.equal("1\n", out)
+  end)
+
+  it('object spread string {..."ab"} produces indexed chars', function()
+    local out = run_js([[let b = {..."ab"}; console.log(b["0"], b["1"]);]])
+    assert.are.equal("a b\n", out)
+  end)
+
+  it("object spread mixed props and spread {a:1, ...obj, b:2}", function()
+    local out =
+      run_js("let obj = {m: 10}; let r = {a: 1, ...obj, b: 2}; console.log(r.a, r.m, r.b);")
+    assert.are.equal("1 10 2\n", out)
+  end)
+
+  it("object spread with computed key", function()
+    local out = run_js(
+      "let k = 'dynamic'; let a = {x: 1}; let b = {[k]: 5, ...a}; console.log(b.dynamic, b.x);"
+    )
+    assert.are.equal("5 1\n", out)
+  end)
+end)

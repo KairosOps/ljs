@@ -3382,7 +3382,7 @@ gen.ObjectExpression = function(node, indent, ctx)
   ctx.super_stack[#ctx.super_stack + 1] = "Object"
   if has_spread then
     local stmts = {}
-    stmts[#stmts + 1] = cg.local_inline("_r", cg.call("_ljs_object", {}))
+    stmts[#stmts + 1] = cg.local_inline("_r", cg.call("_ljs_object", { cg.object({}) }))
     for _, prop in ipairs(node.properties) do
       if prop.type == ast.TYPE_SPREAD_ELEMENT then
         stmts[#stmts + 1] =
