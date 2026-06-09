@@ -904,16 +904,29 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     parts[#parts + 1] = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
   end
   if needs_arguments then
-    local args_list
-    if all_simple_params then
-      args_list = { callee_ref or "nil", "..." }
+    local args_fn, args_list
+    if fn_node.strict then
+      args_fn = "_ljs_arguments_strict"
+      if all_simple_params then
+        args_list = { "..." }
+      else
+        args_list = {}
+        for i = 2, #params do
+          args_list[#args_list + 1] = params[i]
+        end
+      end
     else
-      args_list = { callee_ref or "nil" }
-      for i = 2, #params do
-        args_list[#args_list + 1] = params[i]
+      args_fn = "_ljs_arguments"
+      if all_simple_params then
+        args_list = { callee_ref or "nil", "..." }
+      else
+        args_list = { callee_ref or "nil" }
+        for i = 2, #params do
+          args_list[#args_list + 1] = params[i]
+        end
       end
     end
-    parts[#parts + 1] = cg.local_decl("arguments", cg.call("_ljs_arguments", args_list), fn_indent)
+    parts[#parts + 1] = cg.local_decl("arguments", cg.call(args_fn, args_list), fn_indent)
   end
   if #preamble > 0 then
     local prev = parts[#parts]

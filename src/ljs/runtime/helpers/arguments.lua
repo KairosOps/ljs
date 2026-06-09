@@ -20,6 +20,32 @@ local function _ljs_arguments(callee, ...)
   return args
 end
 
+local function _ljs_arguments_strict(...)
+  local args = _ljs_object({})
+  local n = select("#", ...)
+  for i = 1, n do
+    args[i] = select(i, ...)
+  end
+  _ljs_set_desc(args, "length", {
+    value = n,
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_set_desc(args, "callee", {
+    get = function()
+      _ljs_type_error("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
+    end,
+    set = function()
+      _ljs_type_error("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
+    end,
+    enumerable = false,
+    configurable = false,
+  })
+  _ljs_install_descriptor_hooks(args)
+  return args
+end
+
 local function _ljs_spread_build(...)
   local result = {}
   result.n = 0

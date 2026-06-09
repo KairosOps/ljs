@@ -231,6 +231,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_new = _ljs_new,
     _ljs_arr_lit = _ljs_arr_lit,
     _ljs_arguments = _ljs_arguments,
+    _ljs_arguments_strict = _ljs_arguments_strict,
     _ljs_call_this = _ljs_call_this,
     _ljs_instanceof = _ljs_instanceof,
     _ljs_for_in_keys = _ljs_for_in_keys,
