@@ -545,3 +545,56 @@ describe("Strict-mode reserved word shorthand properties (13.1) (#761)", functio
     assert_parse_fail("({ for })", nil)
   end)
 end)
+
+describe("Computed property keys (#866)", function()
+  it("computed key with string expression in object literal", function()
+    assert_parse_ok('let o = { ["x"]: 1 };', {
+      A.let("o", A.obj({ A.prop_c(A.str("x"), A.num(1)) })),
+    })
+  end)
+
+  it("computed key with binary expression in object literal", function()
+    assert_parse_ok('let o = { ["x" + "y"]: 99 };', {
+      A.let("o", A.obj({ A.prop_c(A.bin("+", A.str("x"), A.str("y")), A.num(99)) })),
+    })
+  end)
+
+  it("computed key with number expression in object literal", function()
+    assert_parse_ok("let o = { [1 + 2]: 10 };", {
+      A.let("o", A.obj({ A.prop_c(A.bin("+", A.num(1), A.num(2)), A.num(10)) })),
+    })
+  end)
+
+  it("computed key with identifier expression in object literal", function()
+    assert_parse_ok("let key = 'k'; let o = { [key]: 42 };", {
+      A.let("key", A.str("k")),
+      A.let("o", A.obj({ A.prop_c(A.id("key"), A.num(42)) })),
+    })
+  end)
+
+  it("multiple computed keys in object literal", function()
+    assert_parse_ok('let o = { ["a"]: 1, ["b"]: 2 };', {
+      A.let(
+        "o",
+        A.obj({ A.prop_c(A.str("a"), A.num(1)), A.prop_c(A.str("b"), A.num(2)) })
+      ),
+    })
+  end)
+
+  it("mixed computed and regular keys in object literal", function()
+    assert_parse_ok('let o = { x: 1, ["y"]: 2 };', {
+      A.let(
+        "o",
+        A.obj({ A.prop(A.id("x"), A.num(1)), A.prop_c(A.str("y"), A.num(2)) })
+      ),
+    })
+  end)
+
+  it("computed shorthand without colon is parse error", function()
+    assert_parse_fail("({ ['x'] })", "Expected ':' after computed property")
+  end)
+
+  it("computed key with expression shorthand without colon is parse error", function()
+    assert_parse_fail("({ [a + b] })", "Expected ':' after computed property")
+  end)
+end)
