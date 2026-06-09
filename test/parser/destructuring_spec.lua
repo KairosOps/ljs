@@ -355,15 +355,12 @@ end)
 describe("Computed property destructuring (#866)", function()
   it("computed property in object pattern declaration", function()
     assert_parse_ok('let {["x"]: y} = {x: 1};', {
-      A.var_decl(
-        "let",
-        {
-          A.declarator(
-            obj_pattern({ prop(A.str("x"), A.id("y"), false, true) }),
-            A.obj({ A.prop(A.id("x"), A.num(1)) })
-          ),
-        }
-      ),
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({ prop(A.str("x"), A.id("y"), false, true) }),
+          A.obj({ A.prop(A.id("x"), A.num(1)) })
+        ),
+      }),
     })
   end)
 
@@ -383,20 +380,14 @@ describe("Computed property destructuring (#866)", function()
   it("nested computed property in assignment context", function()
     assert_parse_ok("let x, y; ({ a: { ['b']: x }, ['c']: y } = {});", {
       A.var_decl("let", { A.declarator(A.id("x")), A.declarator(A.id("y")) }),
-      A.expr_stmt(
-        A.bin(
-          "=",
-          obj_pattern({
-            prop(
-              A.id("a"),
-              obj_pattern({ prop(A.str("b"), A.id("x"), false, true) }),
-              false
-            ),
-            prop(A.str("c"), A.id("y"), false, true),
-          }),
-          A.obj({})
-        )
-      ),
+      A.expr_stmt(A.bin(
+        "=",
+        obj_pattern({
+          prop(A.id("a"), obj_pattern({ prop(A.str("b"), A.id("x"), false, true) }), false),
+          prop(A.str("c"), A.id("y"), false, true),
+        }),
+        A.obj({})
+      )),
     })
   end)
 
@@ -406,5 +397,15 @@ describe("Computed property destructuring (#866)", function()
 
   it("computed property without colon in assignment object pattern is parse error", function()
     assert_parse_fail("({[a]}) = {};", "Expected ':', '(', ',', or '}' after property key")
+  end)
+end)
+
+describe("Rest parameters with binding patterns (#867)", function()
+  it("function declaration: ...rest with array pattern", function()
+    assert_parse_ok("function f(...[a, b]) {}", {
+      A.func("f", {
+        rest(arr_pattern({ A.id("a"), A.id("b") })),
+      }, A.block({})),
+    })
   end)
 end)
