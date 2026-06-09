@@ -289,4 +289,12 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("arrow\n", out)
   end)
+
+  it("object property function gets inferred name", function()
+    local out = run_js([[
+    var o = { id: function() {} };
+    console.log(o.id.name);
+  ]])
+    assert.are.equal("id\n", out)
+  end)
 end)

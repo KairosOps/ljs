@@ -3379,7 +3379,19 @@ gen.ObjectExpression = function(node, indent, ctx)
     else
       key = cg.bracket_key(cg.string(prop.key.value))
     end
+    if is_anon_fn_def(prop.value) and not prop.computed then
+      local prop_name
+      if prop.key.type == ast.TYPE_IDENTIFIER then
+        prop_name = prop.key.name
+      elseif prop.key.type == ast.TYPE_STRING_LITERAL then
+        prop_name = prop.key.value
+      end
+      if prop_name then
+        obj_ctx.inferred_name = prop_name
+      end
+    end
     fields[#fields + 1] = { key = key, value = emit(prop.value, indent, obj_ctx) }
+    obj_ctx.inferred_name = nil
   end
   ctx.super_stack[#ctx.super_stack] = nil
   if #fields > 0 then
