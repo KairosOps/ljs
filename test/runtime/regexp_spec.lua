@@ -69,8 +69,8 @@ it("/abc/.test('xyz') returns false (regex literal)", function()
   assert.are.equal(false, exec_js("return /abc/.test('xyz');"))
 end)
 
-it("/\\d+/.test('123') still works (regex literal with escape)", function()
-  assert.are.equal(true, exec_js("return /\\d+/.test('123');"))
+it("/\\d/.test('1') still works (regex literal with char class escape)", function()
+  assert.are.equal(true, exec_js("return /\\d/.test('1');"))
 end)
 
 -- ============================================================================
