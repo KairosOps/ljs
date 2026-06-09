@@ -1678,6 +1678,9 @@ gen.VariableDeclaration = function(node, indent, ctx)
             expr_ctx[k] = v
           end
           expr_ctx.force_expr = true
+          if init.type == ast.TYPE_CLASS_EXPRESSION and not init.name then
+            expr_ctx.inferred_name = decl.name.name
+          end
           out[#out + 1] = cg.expr_stmt(
             cg.binop("=", cg.mangle_ident(decl.name.name), emit(init, indent, expr_ctx)),
             indent
@@ -1688,6 +1691,9 @@ gen.VariableDeclaration = function(node, indent, ctx)
             expr_ctx[k] = v
           end
           expr_ctx.force_expr = true
+          if init.type == ast.TYPE_CLASS_EXPRESSION and not init.name then
+            expr_ctx.inferred_name = decl.name.name
+          end
           out[#out + 1] = cg.local_decl(decl.name.name, emit(init, indent, expr_ctx), indent)
         end
       end
@@ -1843,7 +1849,7 @@ gen.ClassExpression = function(node, indent, ctx)
   local extra_scope = node.name and { cg.mangle_ident(node.name) } or nil
   local result = lower_class(node, indent, ctx, {
     class_name = cg.mangle_ident(node.name or "_ljs_class"),
-    raw_name = node.name or "_ljs_class",
+    raw_name = node.name or ctx.inferred_name or "_ljs_class",
     extra_scope = extra_scope,
   })
   local iife_stmts = {}

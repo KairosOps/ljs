@@ -305,4 +305,12 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("id\n", out)
   end)
+
+  it("class expression in variable gets inferred name", function()
+    local out = run_js([[
+    var cls = class {};
+    console.log(cls.name);
+  ]])
+    assert.are.equal("cls\n", out)
+  end)
 end)
