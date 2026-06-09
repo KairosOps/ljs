@@ -249,14 +249,14 @@ can be either a `BindingIdentifier` or a `BindingPattern` (ObjectPattern or Arra
 
 ### SpreadElement
 
-Spread element in array literals or function call arguments.
+Spread element in array literals, object literals, or function call arguments.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"SpreadElement"` | |
 | `argument` | `node` | Expression to spread |
 
-**Source:** `[...a]`, `fn(...args)`, `new F(...a)`
+**Source:** `[...a]`, `{...obj}`, `fn(...args)`, `new F(...a)`
 
 ### ObjectPattern
 
@@ -526,9 +526,9 @@ A bare semicolon. No-op at runtime — the transpiler emits nothing.
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"ObjectExpression"` | |
-| `properties` | `Property[]` | Property list (can be empty) |
+| `properties` | `(Property \| SpreadElement)[]` | Property list (can be empty) |
 
-**Source:** `{}`, `{a: 1, b: 2}`
+**Source:** `{}`, `{a: 1, b: 2}`, `{...obj}`, `{a: 1, ...obj, b: 2}`
 
 ### Property
 

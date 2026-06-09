@@ -67,4 +67,28 @@ describe("Object spread tests", function()
       A.expr_stmt(A.obj({ spread(A.id("a")) })),
     })
   end)
+
+  it("parse object with spread and property {a:1, ...b}", function()
+    assert_parse_ok("({a:1, ...b})", {
+      A.expr_stmt(A.obj({ A.prop(A.id("a"), A.num(1)), spread(A.id("b")) })),
+    })
+  end)
+
+  it("parse object with spread first then property {...b, c:2}", function()
+    assert_parse_ok("({...b, c:2})", {
+      A.expr_stmt(A.obj({ spread(A.id("b")), A.prop(A.id("c"), A.num(2)) })),
+    })
+  end)
+
+  it("parse object with multiple spreads {...a, ...b}", function()
+    assert_parse_ok("({...a, ...b})", {
+      A.expr_stmt(A.obj({ spread(A.id("a")), spread(A.id("b")) })),
+    })
+  end)
+
+  it("parse object with computed key and spread {[k]:5, ...a}", function()
+    assert_parse_ok("({[k]:5, ...a})", {
+      A.expr_stmt(A.obj({ A.prop_c(A.id("k"), A.num(5)), spread(A.id("a")) })),
+    })
+  end)
 end)
