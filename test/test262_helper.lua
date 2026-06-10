@@ -52,6 +52,7 @@ local lfs = require("lfs")
 local fm = require("test.test262.frontmatter")
 local ljs = require("ljs.transpile")
 local t262x = require("test.helpers.test262_transpile")
+local syntax_filter = require("test.helpers.syntax_filter")
 
 -- ===========================================================================
 -- Configuration
@@ -484,6 +485,13 @@ local function run_single_test(test)
 
   -- Check if this test should be skipped.
   local skip, reason = should_skip(meta)
+  if skip then
+    return "skip", reason
+  end
+
+  -- Check source for unsupported syntax patterns (generators, async functions)
+  -- that may not be declared in the frontmatter features list.
+  skip, reason = syntax_filter.should_skip_by_syntax(source)
   if skip then
     return "skip", reason
   end
