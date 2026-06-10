@@ -82,7 +82,9 @@ describe("Expression context — typeof as value", function()
 
   it("let r = typeof obj[key]", function()
     local code = expr_code("let r = typeof obj[key]")
-    assert.are.equal("local r = _ljs_typeof(_ljs_to_object(obj)[_ljs_index(key)])", code)
+    assert(code:find("_ljs_typeof((function", 1, true) ~= nil, "expected IIFE")
+    assert(code:find("_ljs_index(key)", 1, true) ~= nil, "expected key calc via _ljs_index")
+    assert(code:find("_ljs_to_object(_ljs_d", 1, true) ~= nil, "expected deferred ToObject")
   end)
 
   it("let r = typeof arr[0]", function()
@@ -418,10 +420,10 @@ describe("runtime_ref_check — no_ref_check only for bare identifiers", functio
 
   it("typeof x[k] — base gets _ljs_ref when undeclared", function()
     local code = expr_code_ref("let r = typeof x[k]")
-    assert.are.equal(
-      'local r = _ljs_typeof(_ljs_to_object(_ljs_ref("x", x))[_ljs_index(_ljs_ref("k", k))])',
-      code
-    )
+    assert(code:find('_ljs_ref("x", x)', 1, true) ~= nil, "expected _ljs_ref for x")
+    assert(code:find('_ljs_ref("k", k)', 1, true) ~= nil, "expected _ljs_ref for k")
+    assert(code:find("_ljs_index(_ljs_ref", 1, true) ~= nil, "expected _ljs_index wrapping")
+    assert(code:find("_ljs_to_object(_ljs_d", 1, true) ~= nil, "expected deferred ToObject")
   end)
 
   it("typeof f() — callee gets _ljs_ref when undeclared", function()

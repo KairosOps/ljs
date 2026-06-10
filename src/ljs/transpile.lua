@@ -2609,6 +2609,28 @@ gen.BinaryExpression = function(node, indent, ctx)
       local value = emit(node.right, indent, ctx)
       return cg.call("_ljs_set_proto", { obj, value })
     end
+    -- Computed member LHS with non-literal key: use deferred ToObject to
+    -- preserve JS evaluation order (base → key → ToObject → assign).
+    if lhs.computed
+      and lhs.property.type ~= ast.TYPE_STRING_LITERAL
+      and lhs.property.type ~= ast.TYPE_NUMBER_LITERAL then
+      local refs = { build_member_ref(lhs, indent, ctx) }
+      local right_val = emit(node.right, indent, ctx)
+      local tmp = fresh_tmp()
+      local expr_ctx2 = {}
+      for k, v in pairs(ctx) do
+        expr_ctx2[k] = v
+      end
+      expr_ctx2.force_expr = true
+      local stmts = {}
+      emit_ref_inits(refs, stmts)
+      stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
+      stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[1]), tmp)
+      if ctx.force_expr then
+        stmts[#stmts + 1] = cg.return_inline(tmp)
+      end
+      return cg.iife(stmts)
+    end
   end
   local expr_ctx = {}
   for k, v in pairs(ctx) do
@@ -2910,15 +2932,35 @@ local function delete_key_and_obj(arg, indent, ctx)
   end
   local obj = emit(arg.object, indent, ctx)
   local key = member_key(arg, indent, ctx)
-  obj = cg.call("_ljs_to_object", { obj })
-  return obj, key
+  -- Check if key expression is non-trivial (could throw).
+  -- For literal keys, ToObject can be applied eagerly since key has no side effects.
+  local needs_defer = arg.computed
+    and arg.property.type ~= ast.TYPE_STRING_LITERAL
+    and arg.property.type ~= ast.TYPE_NUMBER_LITERAL
+  if not needs_defer then
+    -- Literal or non-computed key: safe to apply ToObject now.
+    obj = cg.call("_ljs_to_object", { obj })
+  end
+  return obj, key, needs_defer
 end
 
 gen.DeleteExpression = function(node, indent, ctx)
-  local obj, key = delete_key_and_obj(node.argument, indent, ctx)
-  if obj then
+  local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
+  if base_or_obj then
     local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
-    return cg.call(fn, { obj, key })
+    if needs_defer then
+      -- Non-literal computed key: defer ToObject via IIFE to preserve
+      -- JS evaluation order (base → key → ToObject).
+      local base_tmp = fresh_tmp()
+      local key_tmp = fresh_tmp()
+      return cg.iife({
+        cg.local_inline(base_tmp, base_or_obj),
+        cg.local_inline(key_tmp, key),
+        cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp })),
+        cg.return_inline(cg.call(fn, { base_tmp, key_tmp })),
+      })
+    end
+    return cg.call(fn, { base_or_obj, key })
   end
   local arg = node.argument
   if arg.type == ast.TYPE_CHAIN_EXPRESSION then
@@ -2934,18 +2976,29 @@ gen.DeleteExpression = function(node, indent, ctx)
       end
       if i == n and actual_kind == "member" then
         local key = member_key(elem, indent, ctx)
-        local obj = cg.call("_ljs_to_object", { "_t" })
-        local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
-        stmts[#stmts + 1] = cg.return_inline(cg.call(fn, { obj, key }))
-      elseif actual_kind == "member" then
-        local key
+        -- Defer ToObject for computed keys to preserve eval order.
         if elem.computed then
-          key = member_key(elem, indent, ctx)
+          local key_tmp = fresh_tmp()
+          stmts[#stmts + 1] = cg.local_inline(key_tmp, key)
+          stmts[#stmts + 1] = cg.binop("=", "_t", cg.call("_ljs_to_object", { "_t" }))
+          local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
+          stmts[#stmts + 1] = cg.return_inline(cg.call(fn, { "_t", key_tmp }))
+        else
+          local obj = cg.call("_ljs_to_object", { "_t" })
+          local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
+          stmts[#stmts + 1] = cg.return_inline(cg.call(fn, { obj, key }))
         end
-        local obj = cg.call("_ljs_to_object", { "_t" })
-        local access = elem.computed and cg.member_index(obj, key)
-          or cg.member_dot(obj, elem.property.name)
-        stmts[#stmts + 1] = cg.local_inline("_t", access)
+      elseif actual_kind == "member" then
+        if elem.computed then
+          local key = member_key(elem, indent, ctx)
+          local key_tmp = fresh_tmp()
+          stmts[#stmts + 1] = cg.local_inline(key_tmp, key)
+          stmts[#stmts + 1] = cg.binop("=", "_t", cg.call("_ljs_to_object", { "_t" }))
+          stmts[#stmts + 1] = cg.local_inline("_t", cg.member_index("_t", key_tmp))
+        else
+          local obj = cg.call("_ljs_to_object", { "_t" })
+          stmts[#stmts + 1] = cg.local_inline("_t", cg.member_dot(obj, elem.property.name))
+        end
       end
     end
     return cg.iife(stmts)
@@ -2987,6 +3040,46 @@ gen.UpdateExpression = function(node, indent, ctx)
   if is_ident then
     can_assign = check_assign(ctx, node.argument, node.argument.name)
   end
+
+  -- Computed member expression with non-literal key: use deferred ToObject
+  -- to preserve JS evaluation order (base → key → ToObject → read/write).
+  local is_computed_member = node.argument.type == ast.TYPE_MEMBER_EXPRESSION
+    and node.argument.computed
+    and node.argument.property.type ~= ast.TYPE_STRING_LITERAL
+    and node.argument.property.type ~= ast.TYPE_NUMBER_LITERAL
+
+  if is_computed_member then
+    local refs = { build_member_ref(node.argument, indent, ctx) }
+    local inner_ref = refs[#refs]
+    local inner_val = ref_lhs(inner_ref)
+    local val
+    if node.operator == "++" then
+      val = cg.binop("+", cg.call("_ljs_to_number", { inner_val }), "1")
+    else
+      val = cg.call("_ljs_sub", { inner_val, "1" })
+    end
+    if not can_assign then
+      if node.prefix then
+        return val
+      end
+      return cg.call("_ljs_to_number", { inner_val })
+    end
+    local stmts = {}
+    emit_ref_inits(refs, stmts)
+    if node.prefix then
+      local vtmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(vtmp, val)
+      stmts[#stmts + 1] = cg.binop("=", ref_lhs(inner_ref), vtmp)
+      stmts[#stmts + 1] = cg.return_inline(vtmp)
+    else
+      local old_tmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(old_tmp, cg.call("_ljs_to_number", { inner_val }))
+      stmts[#stmts + 1] = cg.binop("=", ref_lhs(inner_ref), val)
+      stmts[#stmts + 1] = cg.return_inline(old_tmp)
+    end
+    return cg.iife(stmts)
+  end
+
   local arg = emit(node.argument, indent, ctx)
   local arg_target = arg
   if is_ident then
@@ -3286,11 +3379,32 @@ gen.MemberExpression = function(node, indent, ctx)
   local is_proto = analysis.is_proto_member(node)
   if node.computed then
     local key = member_key(node, indent, ctx)
-    obj = cg.call("_ljs_to_object", { obj })
-    if is_proto then
-      return cg.call("_ljs_get_proto", { obj })
+    -- Optimization: skip IIFE for literal keys (can't throw, so eval order
+    -- doesn't matter). String/number literals produce no side effects.
+    if node.property.type == ast.TYPE_STRING_LITERAL
+      or node.property.type == ast.TYPE_NUMBER_LITERAL then
+      obj = cg.call("_ljs_to_object", { obj })
+      if is_proto then
+        return cg.call("_ljs_get_proto", { obj })
+      end
+      return cg.member_index(obj, key)
     end
-    return cg.member_index(obj, key)
+    -- Non-trivial key expression: defer ToObject to preserve JS evaluation
+    -- order (base → key → ToObject).  An IIFE saves the raw base and key
+    -- into temps, applies ToObject on the base temp, then returns the access.
+    local base_tmp = fresh_tmp()
+    local key_tmp = fresh_tmp()
+    local stmts = {
+      cg.local_inline(base_tmp, obj),
+      cg.local_inline(key_tmp, key),
+      cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp })),
+    }
+    if is_proto then
+      stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_get_proto", { base_tmp }))
+    else
+      stmts[#stmts + 1] = cg.return_inline(cg.member_index(base_tmp, key_tmp))
+    end
+    return cg.iife(stmts)
   end
   obj = cg.call("_ljs_to_object", { obj })
   if is_proto then
@@ -3525,6 +3639,30 @@ gen_stmt.UpdateExpression = function(node, indent, ctx)
       return ""
     end
   end
+
+  -- Computed member expression with non-literal key: use deferred ToObject
+  -- to preserve JS evaluation order.
+  local is_computed_member = node.argument.type == ast.TYPE_MEMBER_EXPRESSION
+    and node.argument.computed
+    and node.argument.property.type ~= ast.TYPE_STRING_LITERAL
+    and node.argument.property.type ~= ast.TYPE_NUMBER_LITERAL
+
+  if is_computed_member then
+    local refs = { build_member_ref(node.argument, indent, ctx) }
+    local inner_ref = refs[#refs]
+    local inner_val = ref_lhs(inner_ref)
+    local val
+    if node.operator == "++" then
+      val = cg.binop("+", cg.call("_ljs_to_number", { inner_val }), "1")
+    else
+      val = cg.call("_ljs_sub", { inner_val, "1" })
+    end
+    local stmts = {}
+    emit_ref_inits(refs, stmts)
+    stmts[#stmts + 1] = cg.expr_stmt(cg.binop("=", ref_lhs(inner_ref), val), indent)
+    return table.concat(stmts, "\n")
+  end
+
   local arg = emit(node.argument, indent, ctx)
   local arg_target = arg
   if node.argument.type == ast.TYPE_IDENTIFIER then
@@ -3545,10 +3683,22 @@ end
 
 -- Statement-context delete: just rawset, no need for the `and true` wrapper.
 gen_stmt.DeleteExpression = function(node, indent, ctx)
-  local obj, key = delete_key_and_obj(node.argument, indent, ctx)
-  if obj then
+  local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
+  if base_or_obj then
     local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
-    return cg.expr_stmt(cg.call(fn, { obj, key }), indent)
+    if needs_defer then
+      -- Non-literal computed key: emit separate statements to defer ToObject.
+      local base_tmp = fresh_tmp()
+      local key_tmp = fresh_tmp()
+      local stmts = {
+        cg.local_inline(base_tmp, base_or_obj) .. "\n",
+        cg.local_inline(key_tmp, key) .. "\n",
+        cg.expr_stmt(cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp })), indent),
+        cg.expr_stmt(cg.call(fn, { base_tmp, key_tmp }), indent),
+      }
+      return table.concat(stmts)
+    end
+    return cg.expr_stmt(cg.call(fn, { base_or_obj, key }), indent)
   end
   return ""
 end

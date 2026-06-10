@@ -13,8 +13,12 @@ describe("Unit tests — delete expression", function()
   it("delete obj[key] (statement)", function()
     local code = transpile_ok("delete obj[key];")
     assert(
-      code:find("_ljs_delete(_ljs_to_object(obj), _ljs_index(key))", 1, true),
-      "expected _ljs_delete call"
+      code:find("_ljs_delete(_ljs_d", 1, true),
+      "expected deferred _ljs_delete call"
+    )
+    assert(
+      code:find("_ljs_to_object(_ljs_d", 1, true),
+      "expected deferred _ljs_to_object"
     )
   end)
 
@@ -80,7 +84,11 @@ describe("Unit tests — delete expression", function()
 
   it("let r = delete obj[key] (expression, computed)", function()
     local code = expr_code("let r = delete obj[key]")
-    assert.are.equal("local r = _ljs_delete(_ljs_to_object(obj), _ljs_index(key))", code)
+    assert(code:find("(function", 1, true) ~= nil, "expected IIFE")
+    assert(code:find("local _ljs_d", 1, true) ~= nil, "expected deferred local base temp")
+    assert(code:find("_ljs_index(key)", 1, true) ~= nil, "expected key calc via _ljs_index")
+    assert(code:find("_ljs_to_object(_ljs_d", 1, true) ~= nil, "expected deferred ToObject")
+    assert(code:find("_ljs_delete(_ljs_d", 1, true) ~= nil, "expected deferred _ljs_delete")
   end)
 
   it("let r = delete arr[0] (expression, numeric)", function()
