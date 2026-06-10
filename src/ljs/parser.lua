@@ -732,7 +732,7 @@ local function make_pattern_element(node)
   if node == nil then
     return nil
   elseif node.type == ast.TYPE_SPREAD_ELEMENT then
-    return ast.rest_element(node.argument, node)
+    return ast.rest_element(coerce_to_pattern(node.argument), node)
   elseif node.type == ast.TYPE_IDENTIFIER then
     return node
   elseif node.type == ast.TYPE_ASSIGNMENT_PATTERN then
@@ -759,7 +759,7 @@ coerce_to_pattern = function(node)
     local properties = {}
     for _, prop_node in ipairs(node.properties) do
       if prop_node.type == ast.TYPE_SPREAD_ELEMENT then
-        properties[#properties + 1] = ast.rest_element(prop_node.argument, prop_node)
+        properties[#properties + 1] = ast.rest_element(coerce_to_pattern(prop_node.argument), prop_node)
       else
         properties[#properties + 1] = ast.property(
           prop_node.key,

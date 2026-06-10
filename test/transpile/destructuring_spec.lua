@@ -615,3 +615,42 @@ describe("Rest with member expression targets in assignment destructuring (#890)
     assert.are.equal("9\n", out)
   end)
 end)
+
+describe("Rest element with nested pattern in assignment context (#908)", function()
+  it("assignment rest with nested array pattern: [...[x]] = [] where x starts null", function()
+    local out = run_js([=[
+      var x = null;
+      var vals = [];
+      var result = [...[x]] = vals;
+      console.log(typeof x, x === undefined, x === null);
+    ]=])
+    assert.are.equal("undefined true false\n", out)
+  end)
+
+  it("assignment rest with nested array pattern: [...[x, y]] = [1, 2]", function()
+    local out = run_js([=[
+      var x, y;
+      [...[x, y]] = [1, 2];
+      console.log(x, y);
+    ]=])
+    assert.are.equal("1 2\n", out)
+  end)
+
+  it("assignment rest with nested object pattern: [...{length: len}] = [1, 2, 3] — extracts rest length", function()
+    local out = run_js([=[
+      var len;
+      [...{length: len}] = [1, 2, 3];
+      console.log(len);
+    ]=])
+    assert.are.equal("3\n", out)
+  end)
+
+  it("assignment object rest with nested object pattern: ({...{a}} = {a: 42})", function()
+    local out = run_js([=[
+      var a;
+      ({...{a}} = {a: 42});
+      console.log(a);
+    ]=])
+    assert.are.equal("42\n", out)
+  end)
+end)
