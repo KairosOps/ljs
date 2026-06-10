@@ -40,6 +40,10 @@ local function property_name_value(tok)
     return "null"
   elseif tok.type == TOKEN.UNDEFINED then
     return "undefined"
+  elseif tok.type == TOKEN.NUMBER then
+    local s = tostring(tok.value)
+    -- Lua 5.4+ appends ".0" to integer-valued floats; JS ToString does not
+    return s:gsub("%.0+$", "")
   end
   return tok.value
 end
@@ -528,6 +532,8 @@ function P.object_pattern(ctx, stream)
         stream.advance()
         local value = P.binding_element(ctx, stream)
         properties[#properties + 1] = ast.property(key, value, computed, key_token or key, false)
+      elseif key_token and key_token.type == TOKEN.NUMBER then
+        parse_error("Expected ':' after numeric property key", stream.peek().line, stream.peek().col)
       elseif not computed and stream.is(TOKEN.ASSIGN) then
         check_escaped_reserved(key_token, ctx)
         stream.advance()
@@ -1582,7 +1588,7 @@ nuds[TOKEN.NEW] = function(ctx, stream, tok)
   while stream.is(TOKEN.DOT) or stream.is(TOKEN.LBRACKET) do
     if stream.is(TOKEN.DOT) then
       local dot = stream.advance()
-      local prop_token = stream.consume_property_name()
+      local prop_token = stream.consume_member_name()
       callee = ast.member_expression(
         callee,
         ast.identifier(property_name_value(prop_token), prop_token),
@@ -2051,7 +2057,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
     stream.consume(TOKEN.RPAREN)
     chain[#chain + 1] = { kind = "optional-call", arguments = args }
   else
-    local prop_token = stream.consume_property_name()
+    local prop_token = stream.consume_member_name()
     chain[#chain + 1] = {
       kind = "optional-member",
       property = ast.identifier(property_name_value(prop_token), prop_token),
@@ -2075,7 +2081,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
         stream.consume(TOKEN.RPAREN)
         chain[#chain + 1] = { kind = "optional-call", arguments = args }
       else
-        local prop_token = stream.consume_property_name()
+        local prop_token = stream.consume_member_name()
         chain[#chain + 1] = {
           kind = "optional-member",
           property = ast.identifier(property_name_value(prop_token), prop_token),
@@ -2084,7 +2090,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
       end
     elseif peek.type == TOKEN.DOT then
       stream.advance()
-      local prop_token = stream.consume_property_name()
+      local prop_token = stream.consume_member_name()
       chain[#chain + 1] = {
         kind = "member",
         property = ast.identifier(property_name_value(prop_token), prop_token),
@@ -2109,7 +2115,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
 end
 
 leds[TOKEN.DOT] = function(ctx, stream, tok, left)
-  local prop_token = stream.consume_property_name()
+  local prop_token = stream.consume_member_name()
   return ast.member_expression(
     left,
     ast.identifier(property_name_value(prop_token), prop_token),
@@ -2217,11 +2223,13 @@ function P.object_literal(ctx, stream, tok)
     local key
     local key_token
     local key_is_identifier = false
+    local key_is_literal_name = false
     local computed = false
     if s.is_property_name() then
       key_token = s.advance()
       key = ast.identifier(property_name_value(key_token), key_token)
-      key_is_identifier = true
+      key_is_literal_name = true
+      key_is_identifier = (key_token.type ~= TOKEN.NUMBER)
     elseif s.is(TOKEN.STRING) then
       key_token = s.advance()
       key = ast.string_literal(key_token.value, key_token)
@@ -2249,7 +2257,7 @@ function P.object_literal(ctx, stream, tok)
         end
       end
       return ast.property(key, value, computed, key)
-    elseif key_is_identifier and s.is(TOKEN.LPAREN) then
+    elseif key_is_literal_name and s.is(TOKEN.LPAREN) then
       s.consume(TOKEN.LPAREN)
       local params = P.parameters(ctx, s)
       s.consume(TOKEN.RPAREN)
