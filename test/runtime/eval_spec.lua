@@ -142,35 +142,76 @@ end)
 
 describe("eval strict mode propagation (#876)", function()
   it("direct eval in strict function inherits strict mode", function()
-    local ok, err = pcall(
-      eval_js,
-      [[(function() { "use strict"; return eval("010;"); })()]]
-    )
+    local ok, err = pcall(eval_js, [[(function() { "use strict"; return eval("010;"); })()]])
     assert(not ok, "expected SyntaxError for legacy octal in strict eval")
     assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
   end)
 
   it("direct eval in sloppy function does NOT inherit strict mode", function()
-    local result = eval_js(
-      [[(function() { return eval("010;"); })()]]
+    local result = eval_js([[(function() { return eval("010;"); })()]])
+    assert.are.equal(
+      8,
+      result,
+      "expected 8 from legacy octal in sloppy eval, got: " .. tostring(result)
     )
-    assert.are.equal(8, result, "expected 8 from legacy octal in sloppy eval, got: " .. tostring(result))
   end)
 
   it("indirect eval does NOT inherit strict mode", function()
-    local result = eval_js(
-      [[(function() { "use strict"; var e = eval; return e("010;"); })()]]
-    )
+    local result = eval_js([[(function() { "use strict"; var e = eval; return e("010;"); })()]])
     -- indirect eval runs sloppy, legacy octal parses as 8
     assert.are.equal(8, result, "expected 8 from indirect eval, got: " .. tostring(result))
   end)
 
   it("eval source with explicit 'use strict' is always strict", function()
-    local ok, err = pcall(
-      eval_js,
-      [[eval('"use strict"; 010;')]]
-    )
+    local ok, err = pcall(eval_js, [[eval('"use strict"; 010;')]])
     assert(not ok, "expected SyntaxError for explicit 'use strict' in eval")
     assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+  end)
+end)
+
+describe("eval transpiler errors are proper Error objects (#900)", function()
+  it("eval('let x; let x;') throws SyntaxError object", function()
+    local ok, err = pcall(eval_js, 'eval("let x; let x;")')
+    assert(not ok, "expected error from duplicate let in eval")
+    assert(type(err) == "table", "expected error object, got: " .. type(err))
+    assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+  end)
+
+  it("eval('arguments = 10') in strict mode throws SyntaxError object", function()
+    local ok, err = pcall(eval_js, '(function() { "use strict"; eval("arguments = 10"); })()')
+    assert(not ok, "expected error from arguments assignment in strict eval")
+    assert(type(err) == "table", "expected error object, got: " .. type(err))
+    assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+  end)
+
+  it("caught transpiler error typeof is 'object'", function()
+    local result = exec_js([[
+      try { eval("let x; let x;") } catch(e) { return typeof e; }
+    ]])
+    assert.are.equal("object", result)
+  end)
+
+  it("caught transpiler error is instanceof SyntaxError", function()
+    local result = exec_js([[
+      try { eval("let x; let x;") } catch(e) { return e instanceof SyntaxError; }
+    ]])
+    assert.are.equal(true, result)
+  end)
+
+  it("caught transpiler error is instanceof Error", function()
+    local result = exec_js([[
+      try { eval("let x; let x;") } catch(e) { return e instanceof Error; }
+    ]])
+    assert.are.equal(true, result)
+  end)
+
+  it("caught transpiler error has .message property", function()
+    local result = exec_js([[
+      try { eval("let x; let x;") } catch(e) { return e.message; }
+    ]])
+    assert(
+      result and result:find("already been declared"),
+      "expected 'already been declared' in message, got: " .. tostring(result)
+    )
   end)
 end)
