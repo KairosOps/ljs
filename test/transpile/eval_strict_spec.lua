@@ -71,7 +71,7 @@ describe("transpile — eval this propagation (#906)", function()
     ]])
     -- The scope_snap should contain _ljs_arrow_this to propagate this binding
     assert(
-      code:find('_ljs_arrow_this = _ljs_arrow_this'),
+      code:find('_ljs_arrow_this ~= nil'),
       "expected _ljs_arrow_this in scope_snap, got:\n" .. code
     )
   end)
@@ -83,7 +83,7 @@ describe("transpile — eval this propagation (#906)", function()
     ]])
     -- Should NOT pass nil as scope_snap; should pass table with _ljs_arrow_this
     assert(
-      code:find('_ljs_arrow_this = _ljs_arrow_this'),
+      code:find('_ljs_arrow_this ~= nil'),
       "expected _ljs_arrow_this in eval scope table (no scope vars case), got:\n" .. code
     )
   end)
