@@ -1346,12 +1346,35 @@ local function make_token_stream(tokens)
     return stream.peek().type == TOKEN.EOF
   end
 
+  --- Check if current token can appear after `.` in member expressions.
+  -- Accepts identifiers and all keywords (obj.return is valid).
+  -- Does NOT accept NUMBER tokens (obj.1 is a SyntaxError).
+  -- @return boolean
+  function stream.is_member_name()
+    local t = stream.peek().type
+    return t == TOKEN.IDENTIFIER or KEYWORD_TOKEN_TYPES[t] ~= nil
+  end
+
+  --- Consume current token as a member name after `.`, erroring if not valid.
+  -- @return (table) The consumed token
+  function stream.consume_member_name()
+    if not stream.is_member_name() then
+      local current = stream.peek()
+      parse_error(
+        string.format("Expected property name, got %s", current.type),
+        current.line,
+        current.col
+      )
+    end
+    return stream.advance()
+  end
+
   --- Check if current token can be an object/class property name.
-  -- Accepts identifiers and all keywords (JS allows keywords as property names: obj.return).
+  -- Accepts identifiers, keywords, and numeric literals (per ECMA-262 §13.2.5 LiteralPropertyName).
   -- @return boolean
   function stream.is_property_name()
     local t = stream.peek().type
-    return t == TOKEN.IDENTIFIER or KEYWORD_TOKEN_TYPES[t] ~= nil
+    return t == TOKEN.IDENTIFIER or KEYWORD_TOKEN_TYPES[t] ~= nil or t == TOKEN.NUMBER
   end
 
   --- Consume current token as a property name, erroring if not valid.

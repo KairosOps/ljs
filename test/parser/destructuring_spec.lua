@@ -437,22 +437,67 @@ describe("Rest with member expression targets in assignment (#890)", function()
   it("object rest with dot member expression", function()
     assert_parse_ok("var t; ({...t.rest} = {a: 1});", {
       A.var_decl("var", { A.declarator(A.id("t")) }),
-      A.expr_stmt(A.bin(
-        "=",
-        obj_pattern({ rest(A.member(A.id("t"), A.id("rest"))) }),
-        A.obj({ A.prop(A.id("a"), A.num(1)) })
-      )),
+      A.expr_stmt(
+        A.bin(
+          "=",
+          obj_pattern({ rest(A.member(A.id("t"), A.id("rest"))) }),
+          A.obj({ A.prop(A.id("a"), A.num(1)) })
+        )
+      ),
     })
   end)
 
   it("array rest with computed member expression", function()
     assert_parse_ok("var a; [...a[0]] = [1, 2];", {
       A.var_decl("var", { A.declarator(A.id("a")) }),
-      A.expr_stmt(A.bin(
-        "=",
-        arr_pattern({ rest(A.member_c(A.id("a"), A.num(0))) }),
-        A.arr({ A.num(1), A.num(2) })
-      )),
+      A.expr_stmt(
+        A.bin(
+          "=",
+          arr_pattern({ rest(A.member_c(A.id("a"), A.num(0))) }),
+          A.arr({ A.num(1), A.num(2) })
+        )
+      ),
     })
+  end)
+end)
+
+describe("Numeric literal keys in destructuring", function()
+  it("object destructuring with numeric key {0: v}", function()
+    assert_parse_ok("let {0: v} = arr;", {
+      A.var_decl("let", {
+        A.declarator(obj_pattern({ prop(A.id("0"), A.id("v"), false) }), A.id("arr")),
+      }),
+    })
+  end)
+
+  it("object destructuring with multiple numeric keys", function()
+    assert_parse_ok("let {0: v, 1: w} = arr;", {
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({
+            prop(A.id("0"), A.id("v"), false),
+            prop(A.id("1"), A.id("w"), false),
+          }),
+          A.id("arr")
+        ),
+      }),
+    })
+  end)
+
+  it("object destructuring with numeric key and default", function()
+    assert_parse_ok('let {0: v = "default"} = arr;', {
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({
+            prop(A.id("0"), assign_pat(A.id("v"), A.str("default")), false),
+          }),
+          A.id("arr")
+        ),
+      }),
+    })
+  end)
+
+  it("shorthand binding with numeric key without colon is parse error", function()
+    assert_parse_fail("let {0} = arr;", "Expected ':'")
   end)
 end)

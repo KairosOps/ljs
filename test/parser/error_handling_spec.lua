@@ -170,7 +170,9 @@ describe("PARSER ERRORS: message + position", function()
   end)
 
   it("parser: number as object property key", function()
-    check_parse_err("let o = {123: 1}", "Expected property key", 1, 10, "number key")
+    -- Numeric literal property keys are valid per ECMA-262 §13.2.5
+    local ast, err = parser.parse("let o = {123: 1}")
+    assert.is_not_nil(ast, "should parse numeric key: " .. tostring(err))
   end)
 
   it("parser: missing colon after object key", function()
@@ -178,7 +180,9 @@ describe("PARSER ERRORS: message + position", function()
   end)
 
   it("parser: invalid method name in class body", function()
-    check_parse_err("class C { 1() {} }", "Expected method name", 1, 11, "bad class method")
+    -- Numeric literal keys are valid as class method names per ECMA-262
+    local ast, err = parser.parse("class C { 1() {} }")
+    assert.is_not_nil(ast, "should parse numeric method name: " .. tostring(err))
   end)
 
   it("parser: consume mismatch shows expected and actual", function()
@@ -211,8 +215,6 @@ describe("PROPERTY: all error paths return well-formed ParseError", function()
       "=> x",
       "(a, 1) => x",
       "switch(1) { if }",
-      "class C { 1() {} }",
-      "let o = {123: 1}",
       "let o = {a 1}",
       "for (let x, y in obj) {}",
       "for (let x = 1 in obj) {}",

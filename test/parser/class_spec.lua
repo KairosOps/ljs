@@ -195,8 +195,8 @@ it("class {} — missing name in class declaration — error", function()
   assert_parse_fail("class {}", "Expected Identifier")
 end)
 
-it("class Foo { 42 } — invalid method name — error", function()
-  assert_parse_fail("class Foo { 42 }", "Expected method name")
+it("class Foo { 42 } — numeric key without parens — error", function()
+  assert_parse_fail("class Foo { 42 }", "Expected (")
 end)
 
 describe("Keywords as class method names (IdentifierName vs Identifier)", function()
