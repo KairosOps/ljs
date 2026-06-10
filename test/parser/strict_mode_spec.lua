@@ -554,4 +554,69 @@ describe("Strict Mode tests", function()
       assert.are.equal(false, ast.strict)
     end)
   end)
+
+  -- #907: static as identifier in sloppy mode
+  describe("#907: static as identifier", function()
+    it("sloppy: var static; parses OK", function()
+      local ast = parser.parse("var static;")
+      assert.are.equal("VariableDeclaration", ast.body[1].type)
+      assert.are.equal("static", ast.body[1].declarations[1].name.name)
+    end)
+
+    it("sloppy: var static = 5; parses OK", function()
+      local ast = parser.parse("var static = 5;")
+      assert.are.equal("static", ast.body[1].declarations[1].name.name)
+    end)
+
+    it("sloppy: static in expression position parses OK", function()
+      local ast = parser.parse("static;")
+      assert.are.equal("Identifier", ast.body[1].expression.type)
+      assert.are.equal("static", ast.body[1].expression.name)
+    end)
+
+    it("sloppy: static = 5; parses OK", function()
+      local ast = parser.parse("static = 5;")
+      assert.are.equal("BinaryExpression", ast.body[1].expression.type)
+      assert.are.equal("static", ast.body[1].expression.left.name)
+    end)
+
+    it("sloppy: function static(){} parses OK", function()
+      local ast = parser.parse("function static() {}")
+      assert.are.equal("FunctionDeclaration", ast.body[1].type)
+      assert.are.equal("static", ast.body[1].name)
+    end)
+
+    it("sloppy: var let; parses OK", function()
+      local ast = parser.parse("var let;")
+      assert.are.equal("VariableDeclaration", ast.body[1].type)
+      assert.are.equal("let", ast.body[1].declarations[1].name.name)
+    end)
+
+    it("strict: var static; is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; var static;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("strict: static in expression is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; static;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("strict: function static(){} is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; function static() {}')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+  end)
 end)

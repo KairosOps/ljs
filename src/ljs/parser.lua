@@ -57,7 +57,21 @@ local function check_escaped_reserved(tok, ctx)
 end
 
 local function consume_identifier(stream, ctx)
-  local tok = stream.consume(TOKEN.IDENTIFIER)
+  -- Accept strict-mode-only reserved keywords as identifiers in sloppy mode.
+  -- These tokenize as keyword tokens but per spec are valid identifiers outside strict mode.
+  local tok = stream.peek()
+  if tok.type == TOKEN.STATIC or tok.type == TOKEN.LET then
+    if ctx and ctx.in_strict then
+      parse_error(
+        string.format("Unexpected strict mode reserved word '%s'", tok.value),
+        tok.line,
+        tok.col
+      )
+    end
+    stream.advance()
+    return tok
+  end
+  tok = stream.consume(TOKEN.IDENTIFIER)
   check_escaped_reserved(tok, ctx)
   return tok
 end
@@ -1745,6 +1759,13 @@ nuds[TOKEN.LET] = function(ctx, stream, tok)
     parse_error("Unexpected strict mode reserved word", tok.line, tok.col)
   end
   return ast.identifier("let", tok)
+end
+
+nuds[TOKEN.STATIC] = function(ctx, stream, tok)
+  if ctx and ctx.in_strict then
+    parse_error("Unexpected strict mode reserved word", tok.line, tok.col)
+  end
+  return ast.identifier("static", tok)
 end
 
 pratt_expr = function(ctx, stream, min_prec, no_in)
