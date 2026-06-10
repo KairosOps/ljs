@@ -592,6 +592,15 @@ describe("Strict Mode tests", function()
       assert.are.equal("let", ast.body[1].declarations[1].name.name)
     end)
 
+    it("strict: var let; is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; var let;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
     it("strict: var static; is SyntaxError", function()
       local ast, err = parser.parse('"use strict"; var static;')
       assert.is_nil(ast)
