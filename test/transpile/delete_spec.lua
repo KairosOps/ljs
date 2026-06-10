@@ -340,11 +340,11 @@ describe("Unit tests — delete expression", function()
     end)
 
     it("delete super.x (statement) throws ReferenceError at runtime", function()
-      local ok, err = pcall(function()
-        run_js("class C extends Object { m() { delete super.x; } }; new C().m();")
-      end)
-      assert.is_false(ok, "expected an error to be thrown")
-      assert(err:find("ReferenceError", 1, true), "expected ReferenceError in error message")
+      local output = run_js([[
+        class C extends Object { m() { try { delete super.x; } catch(e) { console.log(e instanceof ReferenceError); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
     end)
 
     it("delete super['x'] (computed string literal, statement) throws ReferenceError", function()

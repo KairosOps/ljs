@@ -2945,6 +2945,19 @@ local function delete_key_and_obj(arg, indent, ctx)
 end
 
 gen.DeleteExpression = function(node, indent, ctx)
+  -- delete super.prop / delete super[expr] — always throws ReferenceError (§13.5.1.2 step 4.b)
+  local arg = node.argument
+  if arg.type == ast.TYPE_MEMBER_EXPRESSION and arg.object.type == ast.TYPE_SUPER_EXPRESSION then
+    if arg.computed then
+      -- Evaluate key for side effects, then throw ReferenceError
+      local key_expr = emit(arg.property, indent, ctx)
+      return cg.iife({
+        cg.local_inline(fresh_tmp(), key_expr),
+        cg.return_inline(cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' })),
+      })
+    end
+    return cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' })
+  end
   local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
   if base_or_obj then
     local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
@@ -3683,6 +3696,17 @@ end
 
 -- Statement-context delete: just rawset, no need for the `and true` wrapper.
 gen_stmt.DeleteExpression = function(node, indent, ctx)
+  -- delete super.prop / delete super[expr] — always throws ReferenceError (§13.5.1.2 step 4.b)
+  local arg = node.argument
+  if arg.type == ast.TYPE_MEMBER_EXPRESSION and arg.object.type == ast.TYPE_SUPER_EXPRESSION then
+    if arg.computed then
+      -- Evaluate key for side effects, then throw ReferenceError
+      local key_expr = emit(arg.property, indent, ctx)
+      return cg.discard_stmt(key_expr, indent)
+        .. cg.expr_stmt(cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' }), indent)
+    end
+    return cg.expr_stmt(cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' }), indent)
+  end
   local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
   if base_or_obj then
     local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
