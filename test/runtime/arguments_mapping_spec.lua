@@ -520,6 +520,20 @@ it("getOwnPropertyDescriptor on arguments indexed property returns full descript
   )
 end)
 
+it("for..in skips non-enumerable indexed property after defineProperty enumerable=false", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      var keys = [];
+      (function(a, b) {
+        Object.defineProperty(arguments, "0", {enumerable: false});
+        for (var k in arguments) { keys.push(k); }
+      })(10, 20);
+      return keys.length === 1 && keys[0] === "1";
+    ]])
+  )
+end)
+
 it("for..in on plain object with numeric key yields the key", function()
   assert.are.equal(
     true,
