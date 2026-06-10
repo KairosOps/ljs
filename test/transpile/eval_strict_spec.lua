@@ -138,4 +138,28 @@ describe("transpile — eval this propagation (#906)", function()
     ]])
     assert.are.equal("true", output:gsub("%s+", ""))
   end)
+
+  it("eval() with no args and no scope vars returns undefined in strict mode", function()
+    local output = run_js([[
+      "use strict";
+      console.log(eval() === undefined);
+    ]])
+    assert.are.equal("true", output:gsub("%s+", ""))
+  end)
+
+  it("eval('this') in sloppy mode returns global object", function()
+    local output = run_js([[
+      console.log(eval("this") === (typeof globalThis !== 'undefined' ? globalThis : this));
+    ]])
+    assert.are.equal("true", output:gsub("%s+", ""))
+  end)
+
+  it("eval('this') in strict method preserves bound this", function()
+    local output = run_js([[
+      var obj = {};
+      function getThis() { "use strict"; return eval("this"); }
+      console.log(getThis.call(obj) === obj);
+    ]])
+    assert.are.equal("true", output:gsub("%s+", ""))
+  end)
 end)
