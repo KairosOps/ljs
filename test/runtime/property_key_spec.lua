@@ -58,3 +58,17 @@ it("ToPropertyKey handles toString returning a number", function()
   ]])
   assert.are.equal("three", result)
 end)
+
+-- ============================================================================
+-- Error propagation
+-- ============================================================================
+
+it("ToPropertyKey error propagation: toString that throws", function()
+  local ok, err = pcall(exec_js, [[
+    var o = {};
+    var key = { toString: function() { throw "boom"; } };
+    o[key];
+  ]])
+  assert.is_false(ok)
+  assert.is_not_nil(err)
+end)
