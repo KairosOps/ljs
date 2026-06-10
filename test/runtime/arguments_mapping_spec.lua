@@ -474,3 +474,75 @@ it("strict mode: arguments not mapped to params (known gap — currently mapped)
     ]])
   )
 end)
+
+it("for..in on non-mapped arguments yields indexed keys", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      var keys = [];
+      (function() { for (var k in arguments) { keys.push(k); } })(10, 20, 30);
+      return keys.length === 3 && keys[0] === "0" && keys[1] === "1" && keys[2] === "2";
+    ]])
+  )
+end)
+
+it("for..in on mapped arguments yields indexed keys", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      var keys = [];
+      (function(a, b, c) { for (var k in arguments) { keys.push(k); } })(10, 20, 30);
+      return keys.length === 3 && keys[0] === "0" && keys[1] === "1" && keys[2] === "2";
+    ]])
+  )
+end)
+
+it("for..in on strict-mode arguments yields indexed keys", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      var keys = [];
+      (function() { "use strict"; for (var k in arguments) { keys.push(k); } })(10, 20, 30);
+      return keys.length === 3 && keys[0] === "0" && keys[1] === "1" && keys[2] === "2";
+    ]])
+  )
+end)
+
+it("getOwnPropertyDescriptor on arguments indexed property returns full descriptor", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function(a) {
+        var d = Object.getOwnPropertyDescriptor(arguments, "0");
+        return d.value === 10 && d.writable === true && d.enumerable === true && d.configurable === true;
+      })(10)
+    ]])
+  )
+end)
+
+it("for..in skips non-enumerable indexed property after defineProperty enumerable=false", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      var keys = [];
+      (function(a, b) {
+        Object.defineProperty(arguments, "0", {enumerable: false});
+        for (var k in arguments) { keys.push(k); }
+      })(10, 20);
+      return keys.length === 1 && keys[0] === "1";
+    ]])
+  )
+end)
+
+it("for..in on plain object with numeric key yields the key", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      var obj = {};
+      obj[0] = 5;
+      var keys = [];
+      for (var k in obj) { keys.push(k); }
+      return keys.length === 1 && keys[0] === "0";
+    ]])
+  )
+end)

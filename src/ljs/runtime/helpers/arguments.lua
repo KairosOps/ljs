@@ -2,7 +2,14 @@ local function _ljs_make_args(...)
   local args = _ljs_object({})
   local n = select("#", ...)
   for i = 1, n do
-    args[i] = select(i, ...)
+    local val = select(i, ...)
+    args[i] = val
+    _ljs_set_desc(args, i, {
+      value = val,
+      writable = true,
+      enumerable = true,
+      configurable = true,
+    })
   end
   _ljs_set_desc(args, "length", {
     value = n,
