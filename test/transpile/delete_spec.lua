@@ -12,14 +12,8 @@ describe("Unit tests — delete expression", function()
 
   it("delete obj[key] (statement)", function()
     local code = transpile_ok("delete obj[key];")
-    assert(
-      code:find("_ljs_delete(_ljs_d", 1, true),
-      "expected deferred _ljs_delete call"
-    )
-    assert(
-      code:find("_ljs_to_object(_ljs_d", 1, true),
-      "expected deferred _ljs_to_object"
-    )
+    assert(code:find("_ljs_delete(_ljs_d", 1, true), "expected deferred _ljs_delete call")
+    assert(code:find("_ljs_to_object(_ljs_d", 1, true), "expected deferred _ljs_to_object")
   end)
 
   it("delete obj['str'] (statement, string computed)", function()
@@ -203,7 +197,10 @@ describe("Unit tests — delete expression", function()
 
   it("delete in object value", function()
     local code = expr_code("({a: delete obj.prop})")
-    assert.are.equal('_ljs_object_ordered({"a"}, {a = _ljs_delete(_ljs_to_object(obj), "prop")})', code)
+    assert.are.equal(
+      '_ljs_object_ordered({"a"}, {a = _ljs_delete(_ljs_to_object(obj), "prop")})',
+      code
+    )
   end)
 
   it("!delete x (unary NOT of delete)", function()
@@ -333,5 +330,73 @@ describe("Unit tests — delete expression", function()
 
   it("delete arguments.length returns true (member expression)", function()
     assert.are.equal("true\n", run_js("(function(){ console.log(delete arguments.length); })()"))
+  end)
+
+  -- delete super.prop / delete super[expr] — must throw ReferenceError (ECMA-262 §13.5.1.2 step 4.b)
+  describe("delete super property", function()
+    it("delete super.x (statement) generates _ljs_ref_error", function()
+      local code = transpile_ok("class C extends Object { m() { delete super.x; } }")
+      assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
+    end)
+
+    it("delete super.x (statement) throws ReferenceError at runtime", function()
+      local output = run_js([[
+        class C extends Object { m() { try { delete super.x; } catch(e) { console.log(e instanceof ReferenceError); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
+    end)
+
+    it("delete super[key] (statement) evaluates key side effect then throws ReferenceError", function()
+      local output = run_js([[
+        let sideEffect = false;
+        class C extends Object { m() { try { delete super[(sideEffect = true, 'x')]; } catch(e) { console.log(e instanceof ReferenceError && sideEffect); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
+    end)
+
+    it("delete super['x'] (computed string literal, statement) throws ReferenceError", function()
+      local code = transpile_ok("class C extends Object { m() { delete super['x']; } }")
+      assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
+    end)
+
+    it("delete super[key] (computed expression, statement) evaluates key then throws", function()
+      local code =
+        transpile_ok("class C extends Object { m() { var s = false; delete super[s = true]; } }")
+      assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
+      -- key expression must be evaluated before the throw
+      assert(code:find("s = true", 1, true), "expected key side effect evaluation")
+    end)
+
+    it("let r = delete super.x (expression) generates _ljs_ref_error", function()
+      local code = transpile_ok("class C extends Object { m() { let r = delete super.x; } }")
+      assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
+    end)
+
+    it("let r = delete super.x (expression) throws ReferenceError at runtime", function()
+      local output = run_js([[
+        class C extends Object { m() { try { let r = delete super.x; } catch(e) { console.log(e instanceof ReferenceError); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
+    end)
+
+    it("let r = delete super[key] (expression, computed) evaluates key then throws", function()
+      local code = transpile_ok(
+        "class C extends Object { m() { var s = false; let r = delete super[s = true]; } }"
+      )
+      assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
+      assert(code:find("s = true", 1, true), "expected key side effect evaluation")
+    end)
+
+    it("let r = delete super[key] (expression) evaluates key side effect then throws ReferenceError", function()
+      local output = run_js([[
+        let sideEffect = false;
+        class C extends Object { m() { try { let r = delete super[(sideEffect = true, 'x')]; } catch(e) { console.log(e instanceof ReferenceError && sideEffect); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
+    end)
   end)
 end)

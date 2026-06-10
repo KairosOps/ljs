@@ -189,6 +189,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_is_nilish = _ljs_is_nilish,
     _ljs_type_error = _ljs_type_error,
     _ljs_range_error = _ljs_range_error,
+    _ljs_ref_error = _ljs_ref_error,
     _ljs_require_object_coercible = _ljs_require_object_coercible,
     _ljs_to_primitive = _ljs_to_primitive,
     _ljs_to_number = _ljs_to_number,
