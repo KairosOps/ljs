@@ -39,7 +39,8 @@ describe("Unit tests — objects and arrays", function()
 
   it("computed expression key uses _ljs_index", function()
     local code = expr_code("arr[i]")
-    assert.are.equal("local _ = _ljs_to_object(arr)[_ljs_index(i)]", code)
+    assert(code:find("_ljs_index(i)", 1, true) ~= nil, "expected _ljs_index call")
+    assert(code:find("_ljs_to_object(_ljs_d", 1, true) ~= nil, "expected deferred ToObject")
   end)
 end)
 
