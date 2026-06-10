@@ -120,7 +120,14 @@ Function = _ljs_ctor(function(_ljs_this, ...)
     error(SyntaxError(tostring(err)), 0)
   end
   local transpile = require("ljs.transpile")
-  local lua_code = transpile.emit(ast)
+  local emit_ok, lua_code_or_err = pcall(transpile.emit, ast)
+  if not emit_ok then
+    local msg = tostring(lua_code_or_err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  local lua_code = lua_code_or_err
   if not _ljs_dynamic_env then
     _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end
