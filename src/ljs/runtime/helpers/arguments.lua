@@ -1,4 +1,4 @@
-local function _ljs_arguments(callee, ...)
+local function _ljs_make_args(...)
   local args = _ljs_object({})
   local n = select("#", ...)
   for i = 1, n do
@@ -10,6 +10,11 @@ local function _ljs_arguments(callee, ...)
     enumerable = false,
     configurable = true,
   })
+  return args
+end
+
+local function _ljs_arguments(callee, ...)
+  local args = _ljs_make_args(...)
   _ljs_set_desc(args, "callee", {
     value = callee,
     writable = true,
@@ -21,17 +26,7 @@ local function _ljs_arguments(callee, ...)
 end
 
 local function _ljs_arguments_strict(...)
-  local args = _ljs_object({})
-  local n = select("#", ...)
-  for i = 1, n do
-    args[i] = select(i, ...)
-  end
-  _ljs_set_desc(args, "length", {
-    value = n,
-    writable = true,
-    enumerable = false,
-    configurable = true,
-  })
+  local args = _ljs_make_args(...)
   _ljs_set_desc(args, "callee", {
     get = function()
       _ljs_type_error("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
