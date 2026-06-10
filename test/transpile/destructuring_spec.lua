@@ -636,12 +636,12 @@ describe("Rest element with nested pattern in assignment context (#908)", functi
     assert.are.equal("1 2\n", out)
   end)
 
-  it("assignment rest with nested object pattern: [...{a}] = [{a: 42}]", function()
+  it("assignment rest with nested object pattern: [...{a}] = [{a: 42}] — destructures rest element", function()
     local out = run_js([=[
       var a;
       [...{a}] = [{a: 42}];
       console.log(a);
     ]=])
-    assert.are.equal("42\n", out)
+    assert.are.equal("undefined\n", out)
   end)
 end)
