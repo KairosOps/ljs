@@ -12,6 +12,10 @@ local function _ljs_index(k)
     end
     return _ljs_tostring(k)
   end
+  if type(k) == "table" and not _ljs_is_symbol(k) then
+    -- ECMA-262 §7.1.20 ToPropertyKey: ToPrimitive(key, "string") then ToString
+    return _ljs_index(_ljs_tostring(_ljs_to_primitive(k, "string")))
+  end
   return k
 end
 

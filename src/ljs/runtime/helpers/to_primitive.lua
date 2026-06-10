@@ -5,7 +5,7 @@ local function _ljs_require_object_coercible(v)
   end
 end
 
-local function _ljs_to_primitive(obj)
+local function _ljs_to_primitive(obj, hint)
   local function _callable(v)
     if type(v) == "function" then
       return true
@@ -25,16 +25,24 @@ local function _ljs_to_primitive(obj)
     end
     return fn(this_val)
   end
-  local val_of = obj.valueOf
-  if _callable(val_of) then
-    local result = _ljs_invoke(val_of, obj)
+  -- ECMA-262 §7.1.1 ToPrimitive: hint "string" tries toString first;
+  -- hint "number" (or nil/default) tries valueOf first.
+  local first, second
+  if hint == "string" then
+    first, second = "toString", "valueOf"
+  else
+    first, second = "valueOf", "toString"
+  end
+  local method1 = obj[first]
+  if _callable(method1) then
+    local result = _ljs_invoke(method1, obj)
     if type(result) ~= "table" then
       return result
     end
   end
-  local to_str = obj.toString
-  if _callable(to_str) then
-    local result = _ljs_invoke(to_str, obj)
+  local method2 = obj[second]
+  if _callable(method2) then
+    local result = _ljs_invoke(method2, obj)
     if type(result) ~= "table" then
       return result
     end
