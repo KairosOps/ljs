@@ -3543,7 +3543,7 @@ gen.ObjectExpression = function(node, indent, ctx)
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      if prop.key.name:find("%$") or LUA_RESERVED[prop.key.name] then
+      if prop.key.name:find("%$") or LUA_RESERVED[prop.key.name] or not prop.key.name:find("^[%a_]") then
         key = cg.bracket_key(cg.string(prop.key.name))
       else
         key = prop.key.name
