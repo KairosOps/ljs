@@ -1599,7 +1599,7 @@ nuds[TOKEN.NEW] = function(ctx, stream, tok)
   local args = {}
   if stream.is(TOKEN.LPAREN) then
     stream.advance()
-    args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+    args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
     stream.consume(TOKEN.RPAREN)
   end
   return ast.new_expression(callee, args, tok)
@@ -2047,7 +2047,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
     chain[#chain + 1] = { kind = "optional-member", property = prop, computed = true }
   elseif next_tok.type == TOKEN.LPAREN then
     stream.advance()
-    local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+    local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
     stream.consume(TOKEN.RPAREN)
     chain[#chain + 1] = { kind = "optional-call", arguments = args }
   else
@@ -2071,7 +2071,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
         chain[#chain + 1] = { kind = "optional-member", property = prop, computed = true }
       elseif next.type == TOKEN.LPAREN then
         stream.advance()
-        local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+        local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
         stream.consume(TOKEN.RPAREN)
         chain[#chain + 1] = { kind = "optional-call", arguments = args }
       else
@@ -2097,7 +2097,7 @@ leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
       chain[#chain + 1] = { kind = "member", property = prop, computed = true }
     elseif peek.type == TOKEN.LPAREN then
       stream.advance()
-      local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+      local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
       stream.consume(TOKEN.RPAREN)
       chain[#chain + 1] = { kind = "call", arguments = args }
     else
@@ -2125,7 +2125,7 @@ leds[TOKEN.LBRACKET] = function(ctx, stream, tok, left)
 end
 
 leds[TOKEN.LPAREN] = function(ctx, stream, tok, left)
-  local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread)
+  local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
   stream.consume(TOKEN.RPAREN)
   return ast.call_expression(left, args, tok)
 end
