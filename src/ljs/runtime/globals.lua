@@ -8,6 +8,9 @@ local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
 eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap, _ljs_caller_strict)
+  if x == nil then
+    return _ljs_undefined
+  end
   if type(x) ~= "string" then
     return x
   end

@@ -875,7 +875,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local uses_this = analysis.body_uses_this(fn_node.body) or analysis.body_uses_this(fn_node.params)
+  local uses_this = analysis.body_uses_this(fn_node.body) or analysis.body_uses_this(fn_node.params) or analysis.body_has_direct_eval(fn_node.body)
   local stmts = fn_node.body.body
   local effective_last
   for _, s in ipairs(stmts) do
@@ -3265,6 +3265,7 @@ gen.CallExpression = function(node, indent, ctx)
     and not scope_resolve(ctx, node, "eval")
   then
     local scope_names = collect_eval_scope(ctx, node)
+    local arrow_this_guard = "(_ljs_arrow_this ~= nil and _ljs_arrow_this or _ljs_undefined)"
     if scope_names then
       local all_fields = {}
       local mutable = {}
@@ -3275,11 +3276,15 @@ gen.CallExpression = function(node, indent, ctx)
           mutable[#mutable + 1] = mangled
         end
       end
+      all_fields[#all_fields + 1] = { key = "_ljs_arrow_this", value = arrow_this_guard }
       local scope_table = cg.object(all_fields)
       if #mutable > 0 then
         local eval_args = { "eval" }
         for _, a in ipairs(args) do
           eval_args[#eval_args + 1] = a
+        end
+        if #args == 0 then
+          eval_args[#eval_args + 1] = "nil"
         end
         eval_args[#eval_args + 1] = "_ljs_scope_snap"
         if ctx.strict then
@@ -3298,18 +3303,23 @@ gen.CallExpression = function(node, indent, ctx)
       for _, a in ipairs(args) do
         call_args[#call_args + 1] = a
       end
+      if #args == 0 then
+        call_args[#call_args + 1] = "nil"
+      end
       call_args[#call_args + 1] = scope_table
       if ctx.strict then
         call_args[#call_args + 1] = "true"
       end
       return cg.call("_ljs_call", call_args)
     elseif ctx.strict then
-      -- Direct eval in strict mode, no scope vars to capture
       local call_args = { "eval" }
       for _, a in ipairs(args) do
         call_args[#call_args + 1] = a
       end
-      call_args[#call_args + 1] = "nil"
+      if #args == 0 then
+        call_args[#call_args + 1] = "nil"
+      end
+      call_args[#call_args + 1] = cg.object({ { key = "_ljs_arrow_this", value = arrow_this_guard } })
       call_args[#call_args + 1] = "true"
       return cg.call("_ljs_call", call_args)
     end
