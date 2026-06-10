@@ -91,7 +91,7 @@ end)
 it("fn.name assignment is ignored (non-writable)", function()
   assert.are.equal(
     "foo",
-    eval_js([[
+    exec_js([[
     function foo() {}; foo.name = "bar"; return foo.name;
   ]])
   )
@@ -100,7 +100,7 @@ end)
 it("fn.length assignment is ignored (non-writable)", function()
   assert.are.equal(
     2,
-    eval_js([[
+    exec_js([[
     function foo(a, b) {}; foo.length = 99; return foo.length;
   ]])
   )
