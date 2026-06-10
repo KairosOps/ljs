@@ -104,3 +104,26 @@ end)
 it("Function constructor: well-formed comments in body are allowed", function()
   assert.are.equal(6, eval_js([[Function("a", "return a /* comment */ + 1")(5)]]))
 end)
+
+describe("Function constructor transpiler errors are proper Error objects (#900)", function()
+  it("new Function('let x; let x;') throws SyntaxError object", function()
+    local ok, err = pcall(eval_js, 'new Function("let x; let x;")')
+    assert(not ok, "expected error from duplicate let in Function constructor")
+    assert(type(err) == "table", "expected error object, got: " .. type(err))
+    assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+  end)
+
+  it("caught Function constructor error is instanceof SyntaxError", function()
+    local result = exec_js([[
+      try { new Function("let x; let x;") } catch(e) { return e instanceof SyntaxError; }
+    ]])
+    assert.are.equal(true, result)
+  end)
+
+  it("caught Function constructor error typeof is 'object'", function()
+    local result = exec_js([[
+      try { new Function("let x; let x;") } catch(e) { return typeof e; }
+    ]])
+    assert.are.equal("object", result)
+  end)
+end)
