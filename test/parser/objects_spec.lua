@@ -574,19 +574,13 @@ describe("Computed property keys (#866)", function()
 
   it("multiple computed keys in object literal", function()
     assert_parse_ok('let o = { ["a"]: 1, ["b"]: 2 };', {
-      A.let(
-        "o",
-        A.obj({ A.prop_c(A.str("a"), A.num(1)), A.prop_c(A.str("b"), A.num(2)) })
-      ),
+      A.let("o", A.obj({ A.prop_c(A.str("a"), A.num(1)), A.prop_c(A.str("b"), A.num(2)) })),
     })
   end)
 
   it("mixed computed and regular keys in object literal", function()
     assert_parse_ok('let o = { x: 1, ["y"]: 2 };', {
-      A.let(
-        "o",
-        A.obj({ A.prop(A.id("x"), A.num(1)), A.prop_c(A.str("y"), A.num(2)) })
-      ),
+      A.let("o", A.obj({ A.prop(A.id("x"), A.num(1)), A.prop_c(A.str("y"), A.num(2)) })),
     })
   end)
 
@@ -596,5 +590,76 @@ describe("Computed property keys (#866)", function()
 
   it("computed key with expression shorthand without colon is parse error", function()
     assert_parse_fail("({ [a + b] })", "Expected ':', '(', ',', or '}' after property key")
+  end)
+end)
+
+describe("Numeric literal property keys", function()
+  it("object literal with numeric key {1: 'one'}", function()
+    assert_parse_ok('var o = {1: "one"};', {
+      A.var_decl("var", {
+        A.declarator(
+          A.id("o"),
+          A.obj({
+            A.prop(A.id("1"), A.str("one")),
+          })
+        ),
+      }),
+    })
+  end)
+
+  it("object literal with numeric key 0", function()
+    assert_parse_ok("var o = {0: false};", {
+      A.var_decl("var", {
+        A.declarator(
+          A.id("o"),
+          A.obj({
+            A.prop(A.id("0"), A.bool(false)),
+          })
+        ),
+      }),
+    })
+  end)
+
+  it("object literal with multiple numeric keys", function()
+    assert_parse_ok('var o = {0: "a", 1: "b", 2: "c"};', {
+      A.var_decl("var", {
+        A.declarator(
+          A.id("o"),
+          A.obj({
+            A.prop(A.id("0"), A.str("a")),
+            A.prop(A.id("1"), A.str("b")),
+            A.prop(A.id("2"), A.str("c")),
+          })
+        ),
+      }),
+    })
+  end)
+
+  it("object literal with numeric method shorthand", function()
+    assert_parse_ok("let o = {1() { return 'x'; }};", {
+      A.let(
+        "o",
+        A.obj({
+          A.prop(
+            A.id("1"),
+            A.method_expr(
+              "1",
+              {},
+              A.block({
+                A.ret(A.str("x")),
+              })
+            )
+          ),
+        })
+      ),
+    })
+  end)
+
+  it("numeric shorthand property without colon is parse error", function()
+    assert_parse_fail("var o = {1};", "Expected ':'")
+  end)
+
+  it("dot access with number is parse error", function()
+    assert_parse_fail("obj.1", "Expected property name")
   end)
 end)
