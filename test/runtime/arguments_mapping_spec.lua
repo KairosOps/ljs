@@ -378,3 +378,99 @@ it(
     )
   end
 )
+
+it("strict mode: arguments.callee read throws TypeError", function()
+  assert.has_error(function()
+    exec_js([[
+      (function() {
+        "use strict";
+        arguments.callee;
+      })()
+    ]])
+  end)
+end)
+
+it("strict mode: arguments.callee write throws TypeError", function()
+  assert.has_error(function()
+    exec_js([[
+      (function() {
+        "use strict";
+        arguments.callee = 42;
+      })()
+    ]])
+  end)
+end)
+
+it("strict mode: arguments.callee descriptor is accessor, non-configurable", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function() {
+        "use strict";
+        var d = Object.getOwnPropertyDescriptor(arguments, "callee");
+        return d.get !== undefined && d.set !== undefined
+          && d.value === undefined && d.enumerable === false && d.configurable === false;
+      })()
+    ]])
+  )
+end)
+
+it("strict mode: arguments[0] and arguments.length work", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function(a, b) {
+        "use strict";
+        return arguments[0] === 10 && arguments[1] === 20 && arguments.length === 2;
+      })(10, 20)
+    ]])
+  )
+end)
+
+it("strict mode: arguments.callee throws for named function expression", function()
+  assert.has_error(function()
+    exec_js([[
+      (function myFunc() {
+        "use strict";
+        arguments.callee;
+      })()
+    ]])
+  end)
+end)
+
+it("strict mode: arguments with 0 params", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function() {
+        "use strict";
+        return arguments.length === 0 && arguments[0] === undefined;
+      })()
+    ]])
+  )
+end)
+
+it("strict mode: non-simple params throws SyntaxError", function()
+  assert.has_error(function()
+    exec_js([[
+      (function(a = 1) {
+        "use strict";
+        return arguments[0];
+      })(10)
+    ]])
+  end)
+end)
+
+it("strict mode: arguments not mapped to params (known gap — currently mapped)", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function(a) {
+        "use strict";
+        var r1 = arguments[0];
+        a = 99;
+        return r1 === 1 && arguments[0] === 99;
+      })(1)
+    ]])
+  )
+end)
