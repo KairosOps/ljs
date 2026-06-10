@@ -44,6 +44,60 @@ describe(
       assert.are.equal("key\n", throws_key_error("--base[prop()]"))
     end)
 
+    -- === Expression-context eval order: literal null with let ===
+
+    local function pcall_js(js)
+      local code = transpile_ok(js)
+      local fn, load_err = load(code)
+      if not fn then error("load failed: " .. tostring(load_err)) end
+      return pcall(fn)
+    end
+
+    it("let x = null[prop()]++ throws prop() error before TypeError", function()
+      local ok, err = pcall_js([[
+        function prop() { throw "DummyError"; }
+        var x = null[prop()]++;
+      ]])
+      assert.is_false(ok)
+      assert.match("DummyError", tostring(err))
+    end)
+
+    it("let x = null[prop()]-- throws prop() error before TypeError", function()
+      local ok, err = pcall_js([[
+        function prop() { throw "DummyError"; }
+        var x = null[prop()]--;
+      ]])
+      assert.is_false(ok)
+      assert.match("DummyError", tostring(err))
+    end)
+
+    it("let x = ++null[prop()] throws prop() error before TypeError", function()
+      local ok, err = pcall_js([[
+        function prop() { throw "DummyError"; }
+        var x = ++null[prop()];
+      ]])
+      assert.is_false(ok)
+      assert.match("DummyError", tostring(err))
+    end)
+
+    it("let x = --null[prop()] throws prop() error before TypeError", function()
+      local ok, err = pcall_js([[
+        function prop() { throw "DummyError"; }
+        var x = --null[prop()];
+      ]])
+      assert.is_false(ok)
+      assert.match("DummyError", tostring(err))
+    end)
+
+    it("let x = delete null[prop()] throws prop() error before TypeError", function()
+      local ok, err = pcall_js([[
+        function prop() { throw "DummyError"; }
+        var x = delete null[prop()];
+      ]])
+      assert.is_false(ok)
+      assert.match("DummyError", tostring(err))
+    end)
+
     -- === Update expressions (statement context) ===
 
     it("stmt postfix ++: null[prop()]++ throws key error", function()
