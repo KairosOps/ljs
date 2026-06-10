@@ -347,6 +347,15 @@ describe("Unit tests — delete expression", function()
       assert.are.equal("true\n", output)
     end)
 
+    it("delete super[key] (statement) evaluates key side effect then throws ReferenceError", function()
+      local output = run_js([[
+        let sideEffect = false;
+        class C extends Object { m() { try { delete super[(sideEffect = true, 'x')]; } catch(e) { console.log(e instanceof ReferenceError && sideEffect); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
+    end)
+
     it("delete super['x'] (computed string literal, statement) throws ReferenceError", function()
       local code = transpile_ok("class C extends Object { m() { delete super['x']; } }")
       assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
@@ -365,12 +374,29 @@ describe("Unit tests — delete expression", function()
       assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
     end)
 
+    it("let r = delete super.x (expression) throws ReferenceError at runtime", function()
+      local output = run_js([[
+        class C extends Object { m() { try { let r = delete super.x; } catch(e) { console.log(e instanceof ReferenceError); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
+    end)
+
     it("let r = delete super[key] (expression, computed) evaluates key then throws", function()
       local code = transpile_ok(
         "class C extends Object { m() { var s = false; let r = delete super[s = true]; } }"
       )
       assert(code:find("_ljs_ref_error", 1, true), "expected _ljs_ref_error call")
       assert(code:find("s = true", 1, true), "expected key side effect evaluation")
+    end)
+
+    it("let r = delete super[key] (expression) evaluates key side effect then throws ReferenceError", function()
+      local output = run_js([[
+        let sideEffect = false;
+        class C extends Object { m() { try { let r = delete super[(sideEffect = true, 'x')]; } catch(e) { console.log(e instanceof ReferenceError && sideEffect); } } }
+        new C().m();
+      ]])
+      assert.are.equal("true\n", output)
     end)
   end)
 end)
