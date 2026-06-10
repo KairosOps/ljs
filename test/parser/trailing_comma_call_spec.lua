@@ -45,14 +45,14 @@ describe("trailing comma in call arguments", function()
     })
   end)
 
-  it("a?.b(c,) — optional chaining call with trailing comma", function()
+  it("a?.b(c,) — optional member then call with trailing comma", function()
     assert_parse_ok("a?.b(c,);", {
       A.expr_stmt({
         type = "ChainExpression",
         expression = A.id("a"),
         chain = {
           { kind = "optional-member", property = A.id("b"), computed = false },
-          { kind = "optional-call", arguments = { A.id("c") } },
+          { kind = "call", arguments = { A.id("c") } },
         },
       }),
     })
