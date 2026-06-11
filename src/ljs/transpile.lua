@@ -1323,8 +1323,19 @@ local function resolve_obj_key(prop_node, indent, ctx)
   if prop_node.computed then
     return cg.call("_ljs_tostring", { emit(prop_node.key, indent, ctx) })
   elseif prop_node.key.type == ast.TYPE_IDENTIFIER then
+    -- Numeric identifier names (e.g. {0: v}) must resolve to the 1-based
+    -- integer Lua key so that destructuring finds the value.
+    local num = tonumber(prop_node.key.name)
+    if num and math.floor(num) == num then
+      return cg.call("_ljs_index", { cg.string(prop_node.key.name) })
+    end
     return cg.string(prop_node.key.name)
   else
+    -- Numeric literal keys must resolve to the 1-based integer Lua key
+    -- (matching object storage and the +1 member access convention).
+    if prop_node.key.type == ast.TYPE_NUMBER_LITERAL then
+      return cg.call("_ljs_index", { cg.string(tostring(prop_node.key.value)) })
+    end
     return emit(prop_node.key, indent, ctx)
   end
 end
@@ -3684,7 +3695,12 @@ gen.ObjectExpression = function(node, indent, ctx)
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      if
+      -- Numeric identifier names (e.g. {1: value}) are stored at 1-based
+      -- integer Lua keys so that member access with +1 offset finds them.
+      local num = tonumber(prop.key.name)
+      if num and math.floor(num) == num then
+        key = cg.bracket_key(tostring(num + 1))
+      elseif
         prop.key.name:find("%$")
         or LUA_RESERVED[prop.key.name]
         or not prop.key.name:find("^[%a_]")
@@ -3694,7 +3710,13 @@ gen.ObjectExpression = function(node, indent, ctx)
         key = prop.key.name
       end
     else
-      key = cg.bracket_key(cg.string(prop.key.value))
+      -- Numeric literal keys use 1-based integer Lua keys (matching array
+      -- convention) so that member access with +1 offset finds the value.
+      if prop.key.type == ast.TYPE_NUMBER_LITERAL then
+        key = cg.bracket_key(tostring(tonumber(prop.key.value) + 1))
+      else
+        key = cg.bracket_key(cg.string(prop.key.value))
+      end
     end
     if is_anon_fn_def(prop.value) and not prop.computed then
       local prop_name
