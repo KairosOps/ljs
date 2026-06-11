@@ -77,6 +77,17 @@ local function consume_identifier(stream, ctx)
   end
   tok = stream.consume(TOKEN.IDENTIFIER)
   check_escaped_reserved(tok, ctx)
+  -- Reject strict-mode-only reserved words that tokenize as IDENTIFIER
+  -- (implements, interface, package, private, protected, public, yield)
+  -- when in strict mode. Per spec sec-identifiers-static-semantics-early-errors,
+  -- these are Syntax Errors as identifiers in strict mode.
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error(
+      string.format("Unexpected strict mode reserved word '%s'", tok.value),
+      tok.line,
+      tok.col
+    )
+  end
   return tok
 end
 
@@ -1659,6 +1670,14 @@ end
 
 nuds[TOKEN.IDENTIFIER] = function(ctx, stream, tok)
   check_escaped_reserved(tok, ctx)
+  -- Reject strict-mode-only reserved words in expression position when in strict mode
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error(
+      string.format("Unexpected strict mode reserved word '%s'", tok.value),
+      tok.line,
+      tok.col
+    )
+  end
 
   local expr = ast.identifier(tok.value, tok)
 

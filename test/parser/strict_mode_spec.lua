@@ -628,4 +628,174 @@ describe("Strict Mode tests", function()
       )
     end)
   end)
+
+  -- #930: strict-mode-only reserved words in binding positions
+  describe("#930: strict reserved words as identifiers", function()
+    local strict_reserved = {
+      "implements",
+      "interface",
+      "package",
+      "private",
+      "protected",
+      "public",
+      "yield",
+    }
+
+    for _, word in ipairs(strict_reserved) do
+      it(("strict: var %s; is SyntaxError"):format(word), function()
+        local ast, err = parser.parse(('"use strict"; var %s;'):format(word))
+        assert.is_nil(ast)
+        assert(
+          tostring(err):find("strict mode reserved word"),
+          ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+        )
+      end)
+
+      it(("strict: %s in expression is SyntaxError"):format(word), function()
+        local ast, err = parser.parse(('"use strict"; %s;'):format(word))
+        assert.is_nil(ast)
+        assert(
+          tostring(err):find("strict mode reserved word"),
+          ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+        )
+      end)
+
+      it(("strict: function %s(){} is SyntaxError"):format(word), function()
+        local ast, err = parser.parse(('"use strict"; function %s() {}'):format(word))
+        assert.is_nil(ast)
+        assert(
+          tostring(err):find("strict mode reserved word"),
+          ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+        )
+      end)
+
+      it(("strict: %s as parameter is SyntaxError"):format(word), function()
+        local ast, err = parser.parse(('"use strict"; function f(%s) {}'):format(word))
+        assert.is_nil(ast)
+        assert(
+          tostring(err):find("strict mode reserved word"),
+          ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+        )
+      end)
+
+      it(("sloppy: var %s; is OK"):format(word), function()
+        local ast = parser.parse(("var %s;"):format(word))
+        assert.are.equal("VariableDeclaration", ast.body[1].type)
+        assert.are.equal(word, ast.body[1].declarations[1].name.name)
+      end)
+
+      it(("sloppy: %s in expression is OK"):format(word), function()
+        local ast = parser.parse(("%s;"):format(word))
+        assert.are.equal("Identifier", ast.body[1].expression.type)
+        assert.are.equal(word, ast.body[1].expression.name)
+      end)
+
+      it(("sloppy: function %s(){} is OK"):format(word), function()
+        local ast = parser.parse(("function %s() {}"):format(word))
+        assert.are.equal("FunctionDeclaration", ast.body[1].type)
+        assert.are.equal(word, ast.body[1].name)
+      end)
+    end
+
+    it("strict: var yield; is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; var yield;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("sloppy: var yield; is OK", function()
+      local ast = parser.parse("var yield;")
+      assert.are.equal("VariableDeclaration", ast.body[1].type)
+      assert.are.equal("yield", ast.body[1].declarations[1].name.name)
+    end)
+
+    it("strict: yield as assignment target is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; yield = 1;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("strict: let as binding in strict mode is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; var let;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("strict: static as binding in strict mode is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; var static;')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("strict: package in object shorthand is SyntaxError", function()
+      local ast, err = parser.parse('"use strict"; var x = {package};')
+      assert.is_nil(ast)
+      assert(
+        tostring(err):find("strict mode reserved word"),
+        "expected strict mode reserved word error, got: " .. tostring(err)
+      )
+    end)
+
+    it("sloppy: package in object shorthand is OK", function()
+      local ast = parser.parse("var x = {package};")
+      assert.are.equal("ObjectExpression", ast.body[1].declarations[1].init.type)
+      assert.are.equal("package", ast.body[1].declarations[1].init.properties[1].key.name)
+    end)
+
+    describe("inherited strict mode (class bodies)", function()
+      for _, word in ipairs(strict_reserved) do
+        it(("class body: var %s; is SyntaxError"):format(word), function()
+          local ast, err = parser.parse(("class A { foo() { var %s; } }"):format(word))
+          assert.is_nil(ast)
+          assert(
+            tostring(err):find("strict mode reserved word"),
+            ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+          )
+        end)
+
+        it(("class body: %s in expression is SyntaxError"):format(word), function()
+          local ast, err = parser.parse(("class A { foo() { %s; } }"):format(word))
+          assert.is_nil(ast)
+          assert(
+            tostring(err):find("strict mode reserved word"),
+            ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+          )
+        end)
+      end
+    end)
+
+    describe("property names are NOT rejected in strict mode", function()
+      for _, word in ipairs(strict_reserved) do
+        it(("strict: {%s: 1} is OK"):format(word), function()
+          local ast = parser.parse(('"use strict"; var x = {%s: 1};'):format(word))
+          assert.are.equal("ObjectExpression", ast.body[2].declarations[1].init.type)
+          assert.are.equal(word, ast.body[2].declarations[1].init.properties[1].key.name)
+        end)
+
+        it(("strict: {%s() {}} is OK"):format(word), function()
+          local ast = parser.parse(('"use strict"; var x = {%s() {}};'):format(word))
+          assert.are.equal("ObjectExpression", ast.body[2].declarations[1].init.type)
+          assert.are.equal(word, ast.body[2].declarations[1].init.properties[1].key.name)
+        end)
+
+        it(("strict: obj.%s is OK"):format(word), function()
+          local ast = parser.parse(('"use strict"; var obj = {}; obj.%s;'):format(word))
+          assert.are.equal("MemberExpression", ast.body[3].expression.type)
+          assert.are.equal(word, ast.body[3].expression.property.name)
+        end)
+      end
+    end)
+  end)
 end)
