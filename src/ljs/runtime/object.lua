@@ -84,9 +84,11 @@ function _ljs_install_descriptor_hooks(obj)
     local d = _ljs_get_desc(t, k)
     if d then
       if d.get then
-        local raw = rawget(d.get, "_ljs_raw")
-        if raw then
-          return raw(t)
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(t)
+          end
         end
         return d.get(t)
       end
@@ -103,10 +105,12 @@ function _ljs_install_descriptor_hooks(obj)
     local d = _ljs_get_desc(t, k)
     if d then
       if d.set then
-        local raw = rawget(d.set, "_ljs_raw")
-        if raw then
-          raw(t, v)
-          return
+        if type(d.set) == "table" then
+          local raw = rawget(d.set, "_ljs_raw")
+          if raw then
+            raw(t, v)
+            return
+          end
         end
         d.set(t, v)
         return
@@ -291,9 +295,11 @@ local function _ljs_own_entries(obj, enumerable_only)
         return pm[lua_key].get()
       end
       if d.get then
-        local raw = rawget(d.get, "_ljs_raw")
-        if raw then
-          return raw(o)
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(o)
+          end
         end
         return d.get(o)
       end
