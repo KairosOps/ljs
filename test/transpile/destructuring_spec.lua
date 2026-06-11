@@ -771,5 +771,23 @@ describe("Rest element with nested pattern in assignment context (#908)", functi
     ]=])
       assert.are.equal("99\n", out)
     end)
+
+    it("__proto__ dot member target with default, undefined value", function()
+      local out = run_js([=[
+      var obj = {};
+      [obj.__proto__ = Array.prototype] = [undefined];
+      console.log(obj instanceof Array);
+    ]=])
+      assert.are.equal("true\n", out)
+    end)
+
+    it('__proto__ computed member target with default, undefined value', function()
+      local out = run_js([=[
+      var obj = {};
+      [obj["__proto__"] = Array.prototype] = [undefined];
+      console.log(obj instanceof Array);
+    ]=])
+      assert.are.equal("true\n", out)
+    end)
   end)
 end)
