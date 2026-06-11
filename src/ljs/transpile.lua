@@ -908,6 +908,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
     parts[#parts + 1] = cg.local_decl("_ljs_arrow_this", save_src, fn_indent)
   end
+  if ctx.in_derived_ctor then
+    parts[#parts + 1] = cg.local_decl("_ljs_this_init", "false", fn_indent)
+  end
   if needs_arguments then
     local args_fn, args_list
     if fn_node.strict then
@@ -1787,7 +1790,10 @@ local function lower_class(node, indent, ctx, opts)
 
   local ctor_fn
   if constructor_method then
+    local prev_derived_ctor = ctx.in_derived_ctor
+    ctx.in_derived_ctor = has_super
     ctor_fn = emit_fn(constructor_method.value, indent, ctx, extra_scope, true)
+    ctx.in_derived_ctor = prev_derived_ctor
   elseif has_super then
     local params = { "_ljs_this", "..." }
     local body_code =
@@ -2936,6 +2942,15 @@ build_member_ref = function(lhs, indent, ctx)
   if base_code then
     entry.base_code = base_code
   end
+  -- Mark super[key] / super.prop in derived constructors so that the
+  -- uninitialized-this check can be emitted before key evaluation.
+  if
+    lhs.type == ast.TYPE_MEMBER_EXPRESSION
+    and lhs.object.type == ast.TYPE_SUPER_EXPRESSION
+    and ctx.in_derived_ctor
+  then
+    entry.is_super_derived = true
+  end
   return entry
 end
 
@@ -2951,6 +2966,11 @@ end
 
 emit_ref_inits = function(refs, stmts)
   for _, r in ipairs(refs) do
+    -- For super[key] / super.prop in derived constructors, check that
+    -- this is initialized before evaluating the key expression (§13.3.7.1).
+    if r.is_super_derived then
+      stmts[#stmts + 1] = "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
+    end
     if r.obj_code then
       stmts[#stmts + 1] = cg.local_inline(r.tmp, r.obj_code)
     end
@@ -2972,6 +2992,9 @@ end
 --- Used in simple `=` assignment paths where ToObject must be deferred until after RHS.
 emit_ref_inits_raw = function(refs, stmts)
   for _, r in ipairs(refs) do
+    if r.is_super_derived then
+      stmts[#stmts + 1] = "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
+    end
     if r.obj_code then
       stmts[#stmts + 1] = cg.local_inline(r.tmp, r.obj_code)
     end
@@ -3318,11 +3341,19 @@ gen.CallExpression = function(node, indent, ctx)
 
     if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
       local super_parent = ctx.super_stack[#ctx.super_stack]
+      local call_code = cg.call("_ljs_call_this", { super_parent, "_ljs_arrow_this", unpack_call })
+      if ctx.in_derived_ctor then
+        local result_tmp = fresh_tmp()
+        return cg.iife({
+          cg.local_inline("_s", build_call),
+          cg.local_inline(result_tmp, call_code),
+          cg.binop("=", "_ljs_this_init", "true"),
+          cg.return_inline(result_tmp),
+        })
+      end
       return cg.iife({
         cg.local_inline("_s", build_call),
-        cg.return_inline(
-          cg.call("_ljs_call_this", { super_parent, "_ljs_arrow_this", unpack_call })
-        ),
+        cg.return_inline(call_code),
       })
     end
 
@@ -3447,6 +3478,14 @@ gen.CallExpression = function(node, indent, ctx)
     for _, a in ipairs(args) do
       call_args[#call_args + 1] = a
     end
+    if ctx.in_derived_ctor then
+      local result_tmp = fresh_tmp()
+      return cg.iife({
+        cg.local_inline(result_tmp, cg.call("_ljs_call_this", call_args)),
+        cg.binop("=", "_ljs_this_init", "true"),
+        cg.return_inline(result_tmp),
+      })
+    end
     return cg.call("_ljs_call_this", call_args)
   end
 
@@ -3509,13 +3548,17 @@ end
 
 gen.MemberExpression = function(node, indent, ctx)
   local obj
-  if node.object.type == ast.TYPE_SUPER_EXPRESSION then
+  local is_super = node.object.type == ast.TYPE_SUPER_EXPRESSION
+  if is_super then
     local super_parent = ctx.super_stack[#ctx.super_stack]
     obj = cg.member_dot(super_parent, "prototype")
   else
     obj = emit(node.object, indent, ctx)
   end
   local is_proto = analysis.is_proto_member(node)
+  -- For super[key] in derived constructors, check _ljs_this_init before
+  -- evaluating the key expression (spec §13.3.7.1 steps 1-2 before step 3).
+  local this_guard = is_super and ctx.in_derived_ctor
   if node.computed then
     local key = member_key(node, indent, ctx)
     -- Optimization: skip IIFE for literal keys (can't throw, so eval order
@@ -3525,21 +3568,30 @@ gen.MemberExpression = function(node, indent, ctx)
       or node.property.type == ast.TYPE_NUMBER_LITERAL
     then
       obj = cg.call("_ljs_to_object", { obj })
+      if this_guard then
+        return cg.iife({
+          "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end",
+          cg.return_inline(is_proto and cg.call("_ljs_get_proto", { obj }) or cg.member_index(obj, key)),
+        })
+      end
       if is_proto then
         return cg.call("_ljs_get_proto", { obj })
       end
       return cg.member_index(obj, key)
     end
     -- Non-trivial key expression: defer ToObject to preserve JS evaluation
-    -- order (base → key → ToObject).  An IIFE saves the raw base and key
-    -- into temps, applies ToObject on the base temp, then returns the access.
+    -- order (this check → base → key → ToObject).  An IIFE saves the raw
+    -- base and key into temps, applies ToObject on the base temp, then
+    -- returns the access.
     local base_tmp = fresh_tmp()
     local key_tmp = fresh_tmp()
-    local stmts = {
-      cg.local_inline(base_tmp, obj),
-      cg.local_inline(key_tmp, key),
-      cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp })),
-    }
+    local stmts = {}
+    if this_guard then
+      stmts[#stmts + 1] = "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
+    end
+    stmts[#stmts + 1] = cg.local_inline(base_tmp, obj)
+    stmts[#stmts + 1] = cg.local_inline(key_tmp, key)
+    stmts[#stmts + 1] = cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp }))
     if is_proto then
       stmts[#stmts + 1] = cg.return_inline(cg.call("_ljs_get_proto", { base_tmp }))
     else
@@ -3548,6 +3600,12 @@ gen.MemberExpression = function(node, indent, ctx)
     return cg.iife(stmts)
   end
   obj = cg.call("_ljs_to_object", { obj })
+  if this_guard then
+    return cg.iife({
+      "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end",
+      cg.return_inline(is_proto and cg.call("_ljs_get_proto", { obj }) or cg.member_dot(obj, node.property.name)),
+    })
+  end
   if is_proto then
     return cg.call("_ljs_get_proto", { obj })
   end
