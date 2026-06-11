@@ -53,8 +53,12 @@ local function _ljs_for_in_keys(obj)
     local ordered = mt and mt.__ljs_keys
     if ordered then
       for _, k in ipairs(ordered) do
-        if rawget(obj, k) ~= nil then
-          local d = descs and descs[k]
+        -- Numeric string keys are stored at 1-based integer Lua keys,
+        -- matching array convention.  Convert before rawget so iteration
+        -- finds values created by object literals with numeric keys.
+        local lk = _ljs_index(k)
+        if rawget(obj, lk) ~= nil then
+          local d = descs and descs[lk]
           if not (d and d.enumerable == false) then
             keys[#keys + 1] = k
           end
