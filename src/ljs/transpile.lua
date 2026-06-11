@@ -1411,6 +1411,13 @@ emit_destructure = function(pattern, rhs, indent, ctx, out, kind)
 end
 
 local emit_assign_binding
+local member_ref
+local build_member_ref
+local ref_lhs
+local emit_ref_inits
+local emit_ref_assign
+local emit_ref_inits_raw
+local emit_ref_box
 
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
@@ -1423,13 +1430,20 @@ local function emit_assign_target(target, access, indent, ctx, out)
       local obj = emit(target.object, indent, ctx)
       out[#out + 1] = cg.expr_stmt(cg.call("_ljs_set_proto", { obj, access }), indent)
     else
-      local refs = { build_member_ref(target, indent, ctx) }
-      local stmts = {}
-      emit_ref_inits(refs, stmts)
-      stmts[#stmts + 1] = cg.expr_stmt(emit_ref_assign(refs[#refs], access, ctx.strict), indent)
-      for _, s in ipairs(stmts) do
-        out[#out + 1] = s
+      local r = build_member_ref(target, indent, ctx)
+      if r.obj_code then
+        out[#out + 1] = cg.local_decl(r.tmp, r.obj_code, indent)
       end
+      if r.key_tmp then
+        out[#out + 1] = cg.local_decl(r.key_tmp, r.key_code, indent)
+      end
+      if r.base_code then
+        out[#out + 1] = cg.expr_stmt(
+          cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp })),
+          indent
+        )
+      end
+      out[#out + 1] = cg.expr_stmt(emit_ref_assign(r, access, ctx.strict), indent)
     end
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
@@ -2412,14 +2426,6 @@ local COMPOUND_OPS = {
   [">>="] = "_ljs_shr",
   [">>>="] = "_ljs_usr",
 }
-
-local member_ref
-local build_member_ref
-local ref_lhs
-local emit_ref_inits
-local emit_ref_assign
-local emit_ref_inits_raw
-local emit_ref_box
 
 --- Emit a compound assignment (e.g., `b += 5`) as a Lua expression.
 --- Returns an IIFE that evaluates the compound op, assigns to the LHS, and
