@@ -636,14 +636,17 @@ describe("Rest element with nested pattern in assignment context (#908)", functi
     assert.are.equal("1 2\n", out)
   end)
 
-  it("assignment rest with nested object pattern: [...{length: len}] = [1, 2, 3] — extracts rest length", function()
-    local out = run_js([=[
+  it(
+    "assignment rest with nested object pattern: [...{length: len}] = [1, 2, 3] — extracts rest length",
+    function()
+      local out = run_js([=[
       var len;
       [...{length: len}] = [1, 2, 3];
       console.log(len);
     ]=])
-    assert.are.equal("3\n", out)
-  end)
+      assert.are.equal("3\n", out)
+    end
+  )
 
   it("assignment object rest with nested object pattern: ({...{a}} = {a: 42})", function()
     local out = run_js([=[
@@ -652,5 +655,65 @@ describe("Rest element with nested pattern in assignment context (#908)", functi
       console.log(a);
     ]=])
     assert.are.equal("42\n", out)
+  end)
+
+  -- #891: emit_assign_target 1-based index adjustment for computed numeric members
+  describe("computed numeric member targets (#891)", function()
+    it("destructuring into computed numeric member: [obj[0]] = [42]", function()
+      local out = run_js([=[
+        var obj = {};
+        [obj[0]] = [42];
+        console.log(obj[0]);
+      ]=])
+      assert.are.equal("42\n", out)
+    end)
+
+    it("destructuring into computed numeric member with multiple elements", function()
+      local out = run_js([=[
+        var obj = {};
+        [obj[0], obj[1]] = [10, 20];
+        console.log(obj[0], obj[1]);
+      ]=])
+      assert.are.equal("10 20\n", out)
+    end)
+
+    it("destructuring into computed numeric member with default", function()
+      -- Note: default propagation to member expression targets is a
+      -- separate pre-existing issue (not specific to numeric indices).
+      -- Here we verify the non-undefined case works correctly.
+      local out = run_js([=[
+        var obj = {};
+        [obj[0] = 99] = [7];
+        console.log(obj[0]);
+      ]=])
+      assert.are.equal("7\n", out)
+    end)
+
+    it("object destructuring into computed numeric member", function()
+      local out = run_js([=[
+        var obj = {};
+        ({x: obj[0]} = {x: 7});
+        console.log(obj[0]);
+      ]=])
+      assert.are.equal("7\n", out)
+    end)
+
+    it("compound assignment on computed numeric member: arr[0] += 10", function()
+      local out = run_js([=[
+        var arr = [1, 2, 3];
+        arr[0] += 10;
+        console.log(arr[0], arr[1], arr[2]);
+      ]=])
+      assert.are.equal("11 2 3\n", out)
+    end)
+
+    it("simple assignment to computed numeric member", function()
+      local out = run_js([=[
+        var obj = {};
+        obj[0] = 42;
+        console.log(obj[0]);
+      ]=])
+      assert.are.equal("42\n", out)
+    end)
   end)
 end)
