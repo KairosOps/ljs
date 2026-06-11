@@ -210,7 +210,9 @@ describe("Strict mode undeclared assignment — tests", function()
   end)
 
   it("strict mode function inside function: var+fn same name is allowed", function()
-    local out = run_js('"use strict"; function outer() { var y; function y() {} return typeof y; } console.log(outer());')
+    local out = run_js(
+      '"use strict"; function outer() { var y; function y() {} return typeof y; } console.log(outer());'
+    )
     assert.are.equal("function\n", out)
   end)
 
@@ -319,5 +321,168 @@ describe("Strict mode undeclared assignment — tests", function()
   it("sloppy mode: for-of with undeclared target creates global (#744)", function()
     local out = run_js("for (sloppyForOf of [7]) {} console.log(sloppyForOf);")
     assert.are.equal("7\n", out)
+  end)
+end)
+
+-- #896: TypeError for non-writable property assignment in strict mode
+describe("Strict mode non-writable assignment (#896)", function()
+  it("strict: assignment to non-writable data property throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      obj.x = 20;
+    ]]
+    )
+    assert(not ok, "expected TypeError")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+    assert(tostring(err):find("read only"), "expected 'read only' in: " .. tostring(err))
+  end)
+
+  it("strict: non-writable value unchanged after failed assignment", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x = 20; } catch(e) {}
+      console.log(obj.x);
+    ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("strict: assignment to accessor without setter throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { get: function() { return 10; } });
+      obj.x = 20;
+    ]]
+    )
+    assert(not ok, "expected TypeError")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("non-strict: assignment to non-writable silently ignored", function()
+    local out = run_js([[
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      obj.x = 20;
+      console.log(obj.x);
+    ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("strict: compound assignment (+=) on non-writable throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      obj.x += 5;
+    ]]
+    )
+    assert(not ok, "expected TypeError for +=")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: compound assignment (*=) on non-writable throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      obj.x *= 2;
+    ]]
+    )
+    assert(not ok, "expected TypeError for *=")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: prefix ++ on non-writable throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      ++obj.x;
+    ]]
+    )
+    assert(not ok, "expected TypeError for prefix ++")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: postfix ++ on non-writable throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      obj.x++;
+    ]]
+    )
+    assert(not ok, "expected TypeError for postfix ++")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: named function expression name reassignment throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var f = function myFunc() { myFunc = 42; };
+      f();
+    ]]
+    )
+    assert(not ok, "expected TypeError for fn expr name assign")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: arguments.callee get throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      function f() { return arguments.callee; }
+      f();
+    ]]
+    )
+    assert(not ok, "expected TypeError for arguments.callee get")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: arguments.callee set throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      function f() { arguments.callee = 42; }
+      f();
+    ]]
+    )
+    assert(not ok, "expected TypeError for arguments.callee set")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: destructuring to non-writable property throws TypeError", function()
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      var { x } = obj;
+      x = 20;
+    ]]
+    )
+    assert(not ok, "expected TypeError for destructuring to non-writable")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
   end)
 end)
