@@ -1126,6 +1126,19 @@ local function tokenize(source)
                 if current() then
                   advance()
                 end
+              elseif ec == "/" then
+                if skip_single_line_comment() then
+                  -- consumed
+                else
+                  local ok, err = skip_multi_line_comment()
+                  if not ok then
+                    if err then
+                      return nil, err
+                    end
+                    -- not a comment, it's a division operator
+                    advance()
+                  end
+                end
               elseif ec == "`" then
                 advance()
                 local inner_depth = 0
