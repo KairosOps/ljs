@@ -268,4 +268,54 @@ describe("Template Literals tests", function()
     assert.are.equal(" b", tokens[1].value.quasis[2])
     assert.are.equal('"} not end"', tokens[1].value.expression_sources[1])
   end)
+
+  it("tokenize template with object literal expression", function()
+    local tokens, err = parser.tokenize("`result: ${{a: 1}}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("result: ", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("{a: 1}", tokens[1].value.expression_sources[1])
+  end)
+
+  it("tokenize template with empty object expression", function()
+    local tokens, err = parser.tokenize("`result: ${{}}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("result: ", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("{}", tokens[1].value.expression_sources[1])
+  end)
+
+  it("tokenize template with function expression with braces", function()
+    local tokens, err = parser.tokenize("`${function() { return 1; }()}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("function() { return 1; }()", tokens[1].value.expression_sources[1])
+  end)
+
+  it("tokenize template with nested braces in expression", function()
+    local tokens, err = parser.tokenize("`${{x: {y: 1}}}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("{x: {y: 1}}", tokens[1].value.expression_sources[1])
+  end)
+
+  it("tokenize template with block in IIFE expression", function()
+    local tokens, err = parser.tokenize("`${(() => { let x = 1; return x; })()}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("(() => { let x = 1; return x; })()", tokens[1].value.expression_sources[1])
+  end)
 end)
