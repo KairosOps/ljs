@@ -463,4 +463,47 @@ describe("Strict mode non-writable assignment (#896)", function()
     ]])
     assert.are.equal("caught:true\n", out)
   end)
+
+  it("strict: prefix -- on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { --obj.x; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: postfix -- on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x--; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: statement-context obj.x++ on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x++; } catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: computed member obj[\"x\"] = val on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj["x"] = 20; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
 end)
