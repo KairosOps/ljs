@@ -461,7 +461,7 @@ it("strict mode: non-simple params throws SyntaxError", function()
   end)
 end)
 
-it("strict mode: arguments not mapped to params (known gap — currently mapped)", function()
+it("strict mode: arguments not mapped to params", function()
   assert.are.equal(
     true,
     exec_js([[
@@ -469,8 +469,48 @@ it("strict mode: arguments not mapped to params (known gap — currently mapped)
         "use strict";
         var r1 = arguments[0];
         a = 99;
-        return r1 === 1 && arguments[0] === 99;
+        return r1 === 1 && arguments[0] === 1;
       })(1)
+    ]])
+  )
+end)
+
+it("strict mode: setting arguments does not update param", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function(a) {
+        "use strict";
+        arguments[0] = 99;
+        return a === 1;
+      })(1)
+    ]])
+  )
+end)
+
+it("strict mode: multiple params unmapped", function()
+  assert.are.equal(
+    true,
+    exec_js([[
+      return (function(a, b) {
+        "use strict";
+        a = 10;
+        b = 20;
+        return arguments[0] === 1 && arguments[1] === 2;
+      })(1, 2)
+    ]])
+  )
+end)
+
+it("strict mode: extra arguments preserved", function()
+  assert.are.equal(
+    2,
+    exec_js([[
+      return (function(a) {
+        "use strict";
+        a = 99;
+        return arguments[1];
+      })(1, 2)
     ]])
   )
 end)
