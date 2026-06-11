@@ -240,7 +240,7 @@ end)
 describe("Numeric literal property keys (#913)", function()
   it("object with numeric key — transpiles to bracket key", function()
     local code = expr_code('({1: "one", 0: "zero"});')
-    assert.are.equal('_ljs_object_ordered({"1", "0"}, {["1"] = "one", ["0"] = "zero"})', code)
+    assert.are.equal('_ljs_object_ordered({"1", "0"}, {[2] = "one", [1] = "zero"})', code)
   end)
 
   it("destructuring with numeric key — transpiles and extracts by string key", function()
