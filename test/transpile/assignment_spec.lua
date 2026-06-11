@@ -324,3 +324,25 @@ describe(
     end)
   end
 )
+
+describe("Simple assignment evaluates RHS before ToObject (#923)", function()
+  it("dot member: base.prop = count += 1 evaluates count+=1 before TypeError", function()
+    local output = run_js([[
+      let count = 0;
+      let base = null;
+      try { base.prop = count += 1; } catch(e) {}
+      console.log(count);
+    ]])
+    assert.are.equal("1\n", output)
+  end)
+
+  it("computed member: base[key] = count += 1 evaluates count+=1 before TypeError", function()
+    local output = run_js([[
+      let count = 0;
+      let base = null;
+      try { base["prop"] = count += 1; } catch(e) {}
+      console.log(count);
+    ]])
+    assert.are.equal("1\n", output)
+  end)
+end)
