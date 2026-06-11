@@ -318,4 +318,14 @@ describe("Template Literals tests", function()
     assert.are.equal("", tokens[1].value.quasis[2])
     assert.are.equal("(() => { let x = 1; return x; })()", tokens[1].value.expression_sources[1])
   end)
+
+  it("tokenize template with arrow function containing braces", function()
+    local tokens, err = parser.tokenize("`${() => { return 1; }}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("() => { return 1; }", tokens[1].value.expression_sources[1])
+  end)
 end)
