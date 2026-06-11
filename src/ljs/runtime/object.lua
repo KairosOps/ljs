@@ -19,8 +19,43 @@ local function _ljs_get_desc(obj, lua_key)
   if not descs then
     return nil
   end
-  return descs[lua_key]
 end
+
+function _ljs_put_strict(t, k, v)
+  local result = _ljs_set_property(t, k, v)
+  if result == true then
+    return
+  end
+  if result == false then
+    local d = _ljs_get_desc(t, k)
+    if d and d.get then
+      error(
+        _ljs_type_error(
+          "Cannot set property '"
+            .. tostring(k)
+            .. "' of object '#<Object>' which has only a getter"
+        )
+      )
+    else
+      error(
+        _ljs_type_error(
+          "Cannot assign to read only property '" .. tostring(k) .. "' of object '#<Object>'"
+        )
+      )
+    end
+  end
+  -- No descriptor — check non-extensible
+  local mt2 = getmetatable(t)
+  if mt2 and rawget(mt2, "_ljs_nonextensible") then
+    if rawget(t, k) == nil then
+      error(_ljs_type_error("Cannot add property '" .. tostring(k) .. "' to non-extensible object"))
+    end
+    rawset(t, k, v)
+    return
+  end
+  rawset(t, k, v)
+end
+
 
 function _ljs_set_desc(obj, lua_key, desc)
   local descs = _ljs_prop_descs[obj]
@@ -60,6 +95,38 @@ end)
 _ljs_object_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_call_member(_ljs_this, "toString")
 end)
+
+local function _ljs_set_property(t, k, v)
+  local d = _ljs_get_desc(t, k)
+  if d then
+    if d.set then
+      if type(d.set) == "table" then
+        local raw = rawget(d.set, "_ljs_raw")
+        if raw then
+          raw(t, v)
+          return true
+        end
+      end
+      d.set(t, v)
+      return true
+    end
+    if d.get then
+      -- Accessor without setter
+      return false
+    end
+    -- Data descriptor
+    if not d.writable then
+      return false
+    end
+    local pm = rawget(t, "_ljs_param_map")
+    if pm and pm[k] then
+      pm[k].set(v)
+    end
+    d.value = v
+    return true
+  end
+  return nil
+end
 
 function _ljs_install_descriptor_hooks(obj)
   local mt = getmetatable(obj)
@@ -102,29 +169,11 @@ function _ljs_install_descriptor_hooks(obj)
     return nil
   end
   mt.__newindex = function(t, k, v)
-    local d = _ljs_get_desc(t, k)
-    if d then
-      if d.set then
-        if type(d.set) == "table" then
-          local raw = rawget(d.set, "_ljs_raw")
-          if raw then
-            raw(t, v)
-            return
-          end
-        end
-        d.set(t, v)
-        return
-      end
-      if not d.writable then
-        return
-      end
-      local pm = rawget(t, "_ljs_param_map")
-      if pm and pm[k] then
-        pm[k].set(v)
-      end
-      d.value = v
-      return
+    local result = _ljs_set_property(t, k, v)
+    if result ~= nil then
+      return -- true: succeeded, false: silently ignore (non-strict)
     end
+    -- No descriptor — fallthrough
     local mt2 = getmetatable(t)
     if mt2 and rawget(mt2, "_ljs_nonextensible") then
       if rawget(t, k) == nil then

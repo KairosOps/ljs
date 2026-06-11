@@ -260,6 +260,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_ge = _ljs_ge,
     _ljs_has_property = _ljs_has_property,
     _ljs_index = _ljs_index,
+    _ljs_put_strict = _ljs_put_strict,
     TypeError = TypeError,
     RangeError = RangeError,
     SyntaxError = SyntaxError,
