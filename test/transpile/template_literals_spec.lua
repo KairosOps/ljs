@@ -77,4 +77,21 @@ describe("Template Literals tests", function()
     local output = run_js("console.log(`value: ${true}`);")
     assert.are.equal("value: true\n", output)
   end)
+
+  it("run template with object property access expression", function()
+    local output = run_js("console.log(`${({a: 1}).a}`);")
+    assert.are.equal("1\n", output)
+  end)
+
+  it("run template with empty object expression", function()
+    local output = run_js("console.log(`${({})}`);")
+    assert.are.equal("[object Object]\n", output)
+  end)
+
+  it("run template with function call containing object", function()
+    local output = run_js(
+      "function f(o) { return o.x; }; console.log(`${f({x: 42})}`);"
+    )
+    assert.are.equal("42\n", output)
+  end)
 end)
