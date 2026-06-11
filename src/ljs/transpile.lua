@@ -1469,19 +1469,58 @@ local function emit_assign_target(target, access, indent, ctx, out)
     elseif inner.type == ast.TYPE_MEMBER_EXPRESSION then
       var_name = fresh_tmp()
       out[#out + 1] = cg.local_decl(var_name, access, indent)
-      emit_assign_target(inner, var_name, indent, ctx, out)
+      -- Build member ref and apply default BEFORE writing to member,
+      -- so the final value (with default) reaches the target in one write.
+      local is_proto = analysis.is_proto_member(inner)
+      if is_proto then
+        local obj = emit(inner.object, indent, ctx)
+        out[#out + 1] = cg.if_stmt(
+          "_ljs_is_undef(" .. var_name .. ")",
+          cg.expr_stmt(cg.binop("=", var_name, default_expr), indent + 1),
+          nil,
+          nil,
+          indent
+        )
+        out[#out + 1] = cg.expr_stmt(cg.call("_ljs_set_proto", { obj, var_name }), indent)
+      else
+        local r = build_member_ref(inner, indent, ctx)
+        if r.obj_code then
+          out[#out + 1] = cg.local_decl(r.tmp, r.obj_code, indent)
+        end
+        if r.key_tmp then
+          out[#out + 1] = cg.local_decl(r.key_tmp, r.key_code, indent)
+        end
+        if r.base_code then
+          out[#out + 1] = cg.expr_stmt(
+            cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp })),
+            indent
+          )
+        end
+        out[#out + 1] = cg.if_stmt(
+          "_ljs_is_undef(" .. var_name .. ")",
+          cg.expr_stmt(cg.binop("=", var_name, default_expr), indent + 1),
+          nil,
+          nil,
+          indent
+        )
+        out[#out + 1] = cg.expr_stmt(emit_ref_assign(r, var_name, ctx.strict), indent)
+      end
+      -- Default already applied above; skip the generic if_stmt.
+      var_name = nil
     else
       var_name = fresh_tmp()
       out[#out + 1] = cg.local_decl(var_name, access, indent)
       emit_assign_binding(inner, var_name, indent, ctx, out)
     end
-    out[#out + 1] = cg.if_stmt(
-      "_ljs_is_undef(" .. var_name .. ")",
-      cg.expr_stmt(cg.binop("=", var_name, default_expr), indent + 1),
-      nil,
-      nil,
-      indent
-    )
+    if var_name then
+      out[#out + 1] = cg.if_stmt(
+        "_ljs_is_undef(" .. var_name .. ")",
+        cg.expr_stmt(cg.binop("=", var_name, default_expr), indent + 1),
+        nil,
+        nil,
+        indent
+      )
+    end
   elseif target.type == ast.TYPE_OBJECT_PATTERN or target.type == ast.TYPE_ARRAY_PATTERN then
     if is_simple_expr(access) then
       emit_assign_binding(target, access, indent, ctx, out)
