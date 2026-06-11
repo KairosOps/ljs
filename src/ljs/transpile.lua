@@ -1416,18 +1416,18 @@ local function emit_assign_target(target, access, indent, ctx, out)
       out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
     end
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
-    local obj = emit(target.object, indent, ctx)
     local is_proto = analysis.is_proto_member(target)
     if is_proto then
+      local obj = emit(target.object, indent, ctx)
       out[#out + 1] = cg.expr_stmt(cg.call("_ljs_set_proto", { obj, access }), indent)
     else
-      local prop
-      if target.computed then
-        prop = emit(target.property, indent, ctx)
-      else
-        prop = cg.string(target.property.name)
+      local refs = { build_member_ref(target, indent, ctx) }
+      local stmts = {}
+      emit_ref_inits(refs, stmts)
+      stmts[#stmts + 1] = cg.expr_stmt(emit_ref_assign(refs[#refs], access, ctx.strict), indent)
+      for _, s in ipairs(stmts) do
+        out[#out + 1] = s
       end
-      out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.member_index(obj, prop), access), indent)
     end
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
@@ -2415,6 +2415,7 @@ local member_ref
 local build_member_ref
 local ref_lhs
 local emit_ref_inits
+local emit_ref_assign
 
 --- Emit a compound assignment (e.g., `b += 5`) as a Lua expression.
 --- Returns an IIFE that evaluates the compound op, assigns to the LHS, and
@@ -2462,7 +2463,7 @@ local function emit_compound_expr(node, indent, ctx)
   stmts[#stmts + 1] = cg.local_inline(vtmp, value)
   if can_assign then
     for i = #refs, 1, -1 do
-      stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), vtmp)
+      stmts[#stmts + 1] = emit_ref_assign(refs[i], vtmp, ctx.strict)
     end
   end
   stmts[#stmts + 1] = cg.return_inline(vtmp)
@@ -2541,7 +2542,7 @@ gen.BinaryExpression = function(node, indent, ctx)
           emit_assign_binding(targets[i], tmp, indent, ctx, stmts)
         else
           local r = refs[i]
-          stmts[#stmts + 1] = cg.binop("=", ref_lhs(r), tmp)
+          stmts[#stmts + 1] = emit_ref_assign(r, tmp, ctx.strict)
         end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
@@ -2590,7 +2591,7 @@ gen.BinaryExpression = function(node, indent, ctx)
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
       for i = #refs, 1, -1 do
         if can_assign[i] then
-          stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), tmp)
+          stmts[#stmts + 1] = emit_ref_assign(refs[i], tmp, ctx.strict)
         end
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
@@ -2628,11 +2629,28 @@ gen.BinaryExpression = function(node, indent, ctx)
       local stmts = {}
       emit_ref_inits(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
-      stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[1]), tmp)
+      stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, ctx.strict)
       if ctx.force_expr then
         stmts[#stmts + 1] = cg.return_inline(tmp)
       end
       return cg.iife(stmts)
+    end
+    -- Strict mode: use _ljs_put_strict for all remaining member = assignments
+    -- (dot members and computed members with literal keys)
+    if ctx.strict then
+      local refs = { build_member_ref(node.left, indent, ctx) }
+      local right_val = emit(node.right, indent, ctx)
+      local tmp = fresh_tmp()
+      local stmts = {}
+      emit_ref_inits(refs, stmts)
+      stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
+      stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, true)
+      if ctx.force_expr then
+        stmts[#stmts + 1] = cg.return_inline(tmp)
+        return cg.iife(stmts)
+      else
+        return table.concat(stmts, "\n")
+      end
     end
   end
   local expr_ctx = {}
@@ -2796,7 +2814,7 @@ gen.BinaryExpression = function(node, indent, ctx)
       stmts[#stmts + 1] = cg.local_inline("_ljs_v", right_val)
       if can_assign then
         for i = #refs, 1, -1 do
-          stmts[#stmts + 1] = cg.binop("=", ref_lhs(refs[i]), "_ljs_v")
+          stmts[#stmts + 1] = emit_ref_assign(refs[i], "_ljs_v", ctx.strict)
         end
       end
       stmts[#stmts + 1] = cg.return_inline("_ljs_v")
@@ -2927,6 +2945,22 @@ emit_ref_inits = function(refs, stmts)
       stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
     end
   end
+end
+
+--- Emit a property write. In strict mode, uses _ljs_put_strict to throw
+--- on non-writable / no-setter properties. For identifier refs, always uses
+--- direct Lua assignment (no descriptor check needed).
+emit_ref_assign = function(r, value, strict)
+  if strict and not r.name then
+    local key
+    if r.key_tmp then
+      key = r.key_tmp
+    else
+      key = cg.string(r.prop_name)
+    end
+    return cg.call("_ljs_put_strict", { r.tmp, key, value })
+  end
+  return cg.binop("=", ref_lhs(r), value)
 end
 
 local function delete_key_and_obj(arg, indent, ctx)
@@ -3085,12 +3119,46 @@ gen.UpdateExpression = function(node, indent, ctx)
     if node.prefix then
       local vtmp = fresh_tmp()
       stmts[#stmts + 1] = cg.local_inline(vtmp, val)
-      stmts[#stmts + 1] = cg.binop("=", ref_lhs(inner_ref), vtmp)
+      stmts[#stmts + 1] = emit_ref_assign(inner_ref, vtmp, ctx.strict)
       stmts[#stmts + 1] = cg.return_inline(vtmp)
     else
       local old_tmp = fresh_tmp()
       stmts[#stmts + 1] = cg.local_inline(old_tmp, cg.call("_ljs_to_number", { inner_val }))
-      stmts[#stmts + 1] = cg.binop("=", ref_lhs(inner_ref), val)
+      stmts[#stmts + 1] = emit_ref_assign(inner_ref, val, ctx.strict)
+      stmts[#stmts + 1] = cg.return_inline(old_tmp)
+    end
+    return cg.iife(stmts)
+  end
+
+  -- Strict mode: member expression (non-computed or computed-literal) update
+  -- must use _ljs_put_strict to throw on non-writable
+  if ctx.strict and node.argument.type == ast.TYPE_MEMBER_EXPRESSION and not is_ident then
+    local refs = { build_member_ref(node.argument, indent, ctx) }
+    local inner_ref = refs[#refs]
+    local inner_val = ref_lhs(inner_ref)
+    local val
+    if node.operator == "++" then
+      val = cg.binop("+", cg.call("_ljs_to_number", { inner_val }), "1")
+    else
+      val = cg.call("_ljs_sub", { inner_val, "1" })
+    end
+    if not can_assign then
+      if node.prefix then
+        return val
+      end
+      return cg.call("_ljs_to_number", { inner_val })
+    end
+    local stmts = {}
+    emit_ref_inits(refs, stmts)
+    if node.prefix then
+      local vtmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(vtmp, val)
+      stmts[#stmts + 1] = emit_ref_assign(inner_ref, vtmp, true)
+      stmts[#stmts + 1] = cg.return_inline(vtmp)
+    else
+      local old_tmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(old_tmp, cg.call("_ljs_to_number", { inner_val }))
+      stmts[#stmts + 1] = emit_ref_assign(inner_ref, val, true)
       stmts[#stmts + 1] = cg.return_inline(old_tmp)
     end
     return cg.iife(stmts)
@@ -3685,7 +3753,25 @@ gen_stmt.UpdateExpression = function(node, indent, ctx)
     end
     local stmts = {}
     emit_ref_inits(refs, stmts)
-    stmts[#stmts + 1] = cg.expr_stmt(cg.binop("=", ref_lhs(inner_ref), val), indent)
+    stmts[#stmts + 1] = cg.expr_stmt(emit_ref_assign(inner_ref, val, ctx.strict), indent)
+    return table.concat(stmts, "\n")
+  end
+
+  -- Strict mode: member expression (non-computed or computed-literal) update
+  -- must use _ljs_put_strict to throw on non-writable
+  if ctx.strict and node.argument.type == ast.TYPE_MEMBER_EXPRESSION then
+    local refs = { build_member_ref(node.argument, indent, ctx) }
+    local inner_ref = refs[#refs]
+    local inner_val = ref_lhs(inner_ref)
+    local val
+    if node.operator == "++" then
+      val = cg.binop("+", cg.call("_ljs_to_number", { inner_val }), "1")
+    else
+      val = cg.call("_ljs_sub", { inner_val, "1" })
+    end
+    local stmts = {}
+    emit_ref_inits(refs, stmts)
+    stmts[#stmts + 1] = cg.expr_stmt(emit_ref_assign(inner_ref, val, true), indent)
     return table.concat(stmts, "\n")
   end
 

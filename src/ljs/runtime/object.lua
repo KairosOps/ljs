@@ -19,6 +19,55 @@ local function _ljs_get_desc(obj, lua_key)
   if not descs then
     return nil
   end
+  return descs[lua_key]
+end
+
+function _ljs_set_desc(obj, lua_key, desc)
+  local descs = _ljs_prop_descs[obj]
+  if not descs then
+    descs = {}
+    _ljs_prop_descs[obj] = descs
+  end
+  descs[lua_key] = desc
+end
+
+local function _ljs_remove_desc(obj, lua_key)
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    descs[lua_key] = nil
+  end
+end
+
+local function _ljs_set_property(t, k, v)
+  local d = _ljs_get_desc(t, k)
+  if d then
+    if d.set then
+      if type(d.set) == "table" then
+        local raw = rawget(d.set, "_ljs_raw")
+        if raw then
+          raw(t, v)
+          return true
+        end
+      end
+      d.set(t, v)
+      return true
+    end
+    if d.get then
+      -- Accessor without setter
+      return false
+    end
+    -- Data descriptor
+    if not d.writable then
+      return false
+    end
+    local pm = rawget(t, "_ljs_param_map")
+    if pm and pm[k] then
+      pm[k].set(v)
+    end
+    d.value = v
+    return true
+  end
+  return nil
 end
 
 function _ljs_put_strict(t, k, v)
@@ -56,22 +105,6 @@ function _ljs_put_strict(t, k, v)
   rawset(t, k, v)
 end
 
-
-function _ljs_set_desc(obj, lua_key, desc)
-  local descs = _ljs_prop_descs[obj]
-  if not descs then
-    descs = {}
-    _ljs_prop_descs[obj] = descs
-  end
-  descs[lua_key] = desc
-end
-
-local function _ljs_remove_desc(obj, lua_key)
-  local descs = _ljs_prop_descs[obj]
-  if descs then
-    descs[lua_key] = nil
-  end
-end
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
