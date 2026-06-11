@@ -878,7 +878,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     end
   end
-  local uses_this = analysis.body_uses_this(fn_node.body) or analysis.body_uses_this(fn_node.params) or analysis.body_has_direct_eval(fn_node.body)
+  local uses_this = analysis.body_uses_this(fn_node.body)
+    or analysis.body_uses_this(fn_node.params)
+    or analysis.body_has_direct_eval(fn_node.body)
   local stmts = fn_node.body.body
   local effective_last
   for _, s in ipairs(stmts) do
@@ -2416,6 +2418,8 @@ local build_member_ref
 local ref_lhs
 local emit_ref_inits
 local emit_ref_assign
+local emit_ref_inits_raw
+local emit_ref_box
 
 --- Emit a compound assignment (e.g., `b += 5`) as a Lua expression.
 --- Returns an IIFE that evaluates the compound op, assigns to the LHS, and
@@ -2523,7 +2527,7 @@ gen.BinaryExpression = function(node, indent, ctx)
           refs_init[#refs_init + 1] = r
         end
       end
-      emit_ref_inits(refs_init, stmts)
+      emit_ref_inits_raw(refs_init, stmts)
       local value
       if
         current.type == ast.TYPE_BINARY_EXPRESSION
@@ -2535,6 +2539,8 @@ gen.BinaryExpression = function(node, indent, ctx)
       end
       local tmp = fresh_tmp()
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
+      -- Assign innermost-first. For each target, box (ToObject) then PutValue,
+      -- matching spec: each PutValue calls ToObject on its base just before writing.
       for i = #targets, 1, -1 do
         if not can_assign[i] then
           -- skip
@@ -2542,6 +2548,9 @@ gen.BinaryExpression = function(node, indent, ctx)
           emit_assign_binding(targets[i], tmp, indent, ctx, stmts)
         else
           local r = refs[i]
+          if r.base_code then
+            stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
+          end
           stmts[#stmts + 1] = emit_ref_assign(r, tmp, ctx.strict)
         end
       end
@@ -2587,12 +2596,27 @@ gen.BinaryExpression = function(node, indent, ctx)
       end
       local tmp = fresh_tmp()
       local stmts = {}
-      emit_ref_inits(refs, stmts)
+      emit_ref_inits_raw(refs, stmts)
+      -- Box inner refs with immediate ToObject (needed for compound GetValue)
+      for i = #refs, 2 do
+        if refs[i].base_code then
+          stmts[#stmts + 1] = cg.binop("=", refs[i].tmp, cg.call("_ljs_to_object", { refs[i].tmp }))
+        end
+      end
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
-      for i = #refs, 1, -1 do
+      -- Assign inner target(s) first (PutValue for compound)
+      for i = #refs, 2, -1 do
         if can_assign[i] then
           stmts[#stmts + 1] = emit_ref_assign(refs[i], tmp, ctx.strict)
         end
+      end
+      -- Box outer ref (deferred ToObject for simple = PutValue)
+      if refs[1].base_code then
+        stmts[#stmts + 1] = cg.binop("=", refs[1].tmp, cg.call("_ljs_to_object", { refs[1].tmp }))
+      end
+      -- Assign outer target (PutValue for simple =)
+      if can_assign[1] then
+        stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, ctx.strict)
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
       return cg.iife(stmts)
@@ -2615,42 +2639,38 @@ gen.BinaryExpression = function(node, indent, ctx)
     end
     -- Computed member LHS with non-literal key: use deferred ToObject to
     -- preserve JS evaluation order (base → key → ToObject → assign).
-    if lhs.computed
+    if
+      lhs.computed
       and lhs.property.type ~= ast.TYPE_STRING_LITERAL
-      and lhs.property.type ~= ast.TYPE_NUMBER_LITERAL then
+      and lhs.property.type ~= ast.TYPE_NUMBER_LITERAL
+    then
       local refs = { build_member_ref(lhs, indent, ctx) }
       local right_val = emit(node.right, indent, ctx)
       local tmp = fresh_tmp()
-      local expr_ctx2 = {}
-      for k, v in pairs(ctx) do
-        expr_ctx2[k] = v
-      end
-      expr_ctx2.force_expr = true
       local stmts = {}
-      emit_ref_inits(refs, stmts)
+      emit_ref_inits_raw(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
+      emit_ref_box(refs, stmts)
       stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, ctx.strict)
       if ctx.force_expr then
         stmts[#stmts + 1] = cg.return_inline(tmp)
       end
       return cg.iife(stmts)
     end
-    -- Strict mode: use _ljs_put_strict for all remaining member = assignments
-    -- (dot members and computed members with literal keys)
-    if ctx.strict then
-      local refs = { build_member_ref(node.left, indent, ctx) }
-      local right_val = emit(node.right, indent, ctx)
-      local tmp = fresh_tmp()
-      local stmts = {}
-      emit_ref_inits(refs, stmts)
-      stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
-      stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, true)
-      if ctx.force_expr then
-        stmts[#stmts + 1] = cg.return_inline(tmp)
-        return cg.iife(stmts)
-      else
-        return table.concat(stmts, "\n")
-      end
+    -- Member `=`: defer ToObject until after RHS, per §13.15.2.
+    local refs = { build_member_ref(node.left, indent, ctx) }
+    local right_val = emit(node.right, indent, ctx)
+    local tmp = fresh_tmp()
+    local stmts = {}
+    emit_ref_inits_raw(refs, stmts)
+    stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
+    emit_ref_box(refs, stmts)
+    stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, ctx.strict)
+    if ctx.force_expr then
+      stmts[#stmts + 1] = cg.return_inline(tmp)
+      return cg.iife(stmts)
+    else
+      return table.concat(stmts, "\n")
     end
   end
   local expr_ctx = {}
@@ -2898,8 +2918,7 @@ member_ref = function(node, indent, ctx)
     local key = member_key(node, indent, ctx)
     return obj, nil, key, obj -- obj_code = raw base, fourth ret = base_code
   end
-  obj = cg.call("_ljs_to_object", { obj })
-  return obj, node.property.name, nil, nil
+  return obj, node.property.name, nil, obj -- 4th value = raw base_code for deferred ToObject
 end
 
 build_member_ref = function(lhs, indent, ctx)
@@ -2911,9 +2930,11 @@ build_member_ref = function(lhs, indent, ctx)
   if key_code then
     entry.key_tmp = fresh_tmp()
     entry.key_code = key_code
-    entry.base_code = base_code
   else
     entry.prop_name = prop_name
+  end
+  if base_code then
+    entry.base_code = base_code
   end
   return entry
 end
@@ -2937,11 +2958,34 @@ emit_ref_inits = function(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(r.key_tmp, r.key_code)
     end
   end
-  -- After all ref inits, box the object for computed refs.
+  -- After all ref inits, box the object for member refs.
   -- _ljs_to_object is deferred so key evaluation happens first,
   -- matching spec order: evaluate base → evaluate key → ToObject.
   for _, r in ipairs(refs) do
-    if r.key_tmp and r.obj_code then
+    if r.base_code then
+      stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
+    end
+  end
+end
+
+--- Saves raw base and key without applying ToObject.
+--- Used in simple `=` assignment paths where ToObject must be deferred until after RHS.
+emit_ref_inits_raw = function(refs, stmts)
+  for _, r in ipairs(refs) do
+    if r.obj_code then
+      stmts[#stmts + 1] = cg.local_inline(r.tmp, r.obj_code)
+    end
+    if r.key_tmp then
+      stmts[#stmts + 1] = cg.local_inline(r.key_tmp, r.key_code)
+    end
+  end
+end
+
+--- Applies _ljs_to_object to all refs that have base_code (i.e. need deferred boxing).
+--- Called AFTER RHS evaluation in simple `=` assignment paths.
+emit_ref_box = function(refs, stmts)
+  for _, r in ipairs(refs) do
+    if r.base_code then
       stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
     end
   end
@@ -2990,10 +3034,10 @@ gen.DeleteExpression = function(node, indent, ctx)
       local key_expr = emit(arg.property, indent, ctx)
       return cg.iife({
         cg.local_inline(fresh_tmp(), key_expr),
-        cg.return_inline(cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' })),
+        cg.return_inline(cg.call("_ljs_ref_error", { "\"Unsupported reference to 'super'\"" })),
       })
     end
-    return cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' })
+    return cg.call("_ljs_ref_error", { "\"Unsupported reference to 'super'\"" })
   end
   local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
   if base_or_obj then
@@ -3390,7 +3434,8 @@ gen.CallExpression = function(node, indent, ctx)
       if #args == 0 then
         call_args[#call_args + 1] = "nil"
       end
-      call_args[#call_args + 1] = cg.object({ { key = "_ljs_arrow_this", value = arrow_this_guard } })
+      call_args[#call_args + 1] =
+        cg.object({ { key = "_ljs_arrow_this", value = arrow_this_guard } })
       call_args[#call_args + 1] = "true"
       return cg.call("_ljs_call", call_args)
     end
@@ -3475,8 +3520,10 @@ gen.MemberExpression = function(node, indent, ctx)
     local key = member_key(node, indent, ctx)
     -- Optimization: skip IIFE for literal keys (can't throw, so eval order
     -- doesn't matter). String/number literals produce no side effects.
-    if node.property.type == ast.TYPE_STRING_LITERAL
-      or node.property.type == ast.TYPE_NUMBER_LITERAL then
+    if
+      node.property.type == ast.TYPE_STRING_LITERAL
+      or node.property.type == ast.TYPE_NUMBER_LITERAL
+    then
       obj = cg.call("_ljs_to_object", { obj })
       if is_proto then
         return cg.call("_ljs_get_proto", { obj })
@@ -3637,7 +3684,11 @@ gen.ObjectExpression = function(node, indent, ctx)
   for _, prop in ipairs(node.properties) do
     local key
     if prop.key.type == ast.TYPE_IDENTIFIER then
-      if prop.key.name:find("%$") or LUA_RESERVED[prop.key.name] or not prop.key.name:find("^[%a_]") then
+      if
+        prop.key.name:find("%$")
+        or LUA_RESERVED[prop.key.name]
+        or not prop.key.name:find("^[%a_]")
+      then
         key = cg.bracket_key(cg.string(prop.key.name))
       else
         key = prop.key.name
@@ -3802,9 +3853,15 @@ gen_stmt.DeleteExpression = function(node, indent, ctx)
       -- Evaluate key for side effects, then throw ReferenceError
       local key_expr = emit(arg.property, indent, ctx)
       return cg.discard_stmt(key_expr, indent)
-        .. cg.expr_stmt(cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' }), indent)
+        .. cg.expr_stmt(
+          cg.call("_ljs_ref_error", { "\"Unsupported reference to 'super'\"" }),
+          indent
+        )
     end
-    return cg.expr_stmt(cg.call("_ljs_ref_error", { '"Unsupported reference to \'super\'"' }), indent)
+    return cg.expr_stmt(
+      cg.call("_ljs_ref_error", { "\"Unsupported reference to 'super'\"" }),
+      indent
+    )
   end
   local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
   if base_or_obj then

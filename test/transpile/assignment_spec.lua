@@ -324,3 +324,57 @@ describe(
     end)
   end
 )
+
+describe("Simple assignment evaluates RHS before ToObject (#923)", function()
+  it("dot member: base.prop = count += 1 evaluates count+=1 before TypeError", function()
+    local output = run_js([[
+      let count = 0;
+      let base = null;
+      try { base.prop = count += 1; } catch(e) {}
+      console.log(count);
+    ]])
+    assert.are.equal("1\n", output)
+  end)
+
+  it("computed member: base[key] = count += 1 evaluates count+=1 before TypeError", function()
+    local output = run_js([[
+      let count = 0;
+      let base = null;
+      try { base["prop"] = count += 1; } catch(e) {}
+      console.log(count);
+    ]])
+    assert.are.equal("1\n", output)
+  end)
+
+  it("undefined base: undefined.prop = count += 1 evaluates RHS before TypeError", function()
+    local output = run_js([[
+      let count = 0;
+      let base = undefined;
+      try { base.prop = count += 1; } catch(e) {}
+      console.log(count);
+    ]])
+    assert.are.equal("1\n", output)
+  end)
+
+  it("computed non-literal key: base[getKey()] = count += 1 evaluates RHS before TypeError", function()
+    local output = run_js([[
+      let count = 0;
+      let base = null;
+      function getKey() { return "prop"; }
+      try { base[getKey()] = count += 1; } catch(e) {}
+      console.log(count);
+    ]])
+    assert.are.equal("1\n", output)
+  end)
+
+  it("= chain with null base: a.x = b.y = 5 where b is null evaluates RHS before TypeError", function()
+    local output = run_js([[
+      let a = {};
+      let b = null;
+      let val = 0;
+      try { a.x = b.y = (val = 42); } catch(e) {}
+      console.log(val);
+    ]])
+    assert.are.equal("42\n", output)
+  end)
+end)
