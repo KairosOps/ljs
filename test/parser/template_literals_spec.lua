@@ -259,6 +259,39 @@ describe("Template Literals tests", function()
     P.assert_tokenize_fail("`${x`", "Unterminated template")
   end)
 
+  it("tokenize template with object literal expression", function()
+    local bt = string.char(96)
+    local src = bt .. "${" .. "({a: 1})}" .. bt
+    local tokens, err = parser.tokenize(src)
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("TemplateLiteral", tokens[1].type)
+    assert.are.equal("({a: 1})", tokens[1].value.expression_sources[1])
+  end)
+
+  it("tokenize template with empty object expression", function()
+    local bt = string.char(96)
+    local src = bt .. "${" .. "({})}" .. bt
+    local tokens, err = parser.tokenize(src)
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("TemplateLiteral", tokens[1].type)
+    assert.are.equal("({})", tokens[1].value.expression_sources[1])
+  end)
+
+  it("tokenize template with nested braces in expression", function()
+    local bt = string.char(96)
+    local src = bt .. "${" .. "({x: ({y: 1})})}" .. bt
+    local tokens, err = parser.tokenize(src)
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("TemplateLiteral", tokens[1].type)
+    assert.are.equal("({x: ({y: 1})})", tokens[1].value.expression_sources[1])
+  end)
+
   it("template with expression containing string", function()
     local tokens, err = parser.tokenize('`a ${"} not end"} b`')
     if not tokens then
