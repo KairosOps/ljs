@@ -371,4 +371,49 @@ describe("Template Literals tests", function()
     assert.are.equal("", tokens[1].value.quasis[2])
     assert.are.equal("1 + /* } */ 2", tokens[1].value.expression_sources[1])
   end)
+
+  it("skips block comment with opening brace in template expression", function()
+    local tokens, err = parser.tokenize("`${1 + /* { */ 2}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("1 + /* { */ 2", tokens[1].value.expression_sources[1])
+  end)
+
+  it("skips line comment with closing brace in template expression", function()
+    local src = "`${1 + // }\n2}`"
+    local tokens, err = parser.tokenize(src)
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("1 + // }\n2", tokens[1].value.expression_sources[1])
+  end)
+
+  it("skips block comment without braces in template expression", function()
+    local tokens, err = parser.tokenize("`${1 + /* comment */ 2}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("1 + /* comment */ 2", tokens[1].value.expression_sources[1])
+  end)
+
+  it("skips multiple comments in one template expression", function()
+    local tokens, err = parser.tokenize("`${1 + /* a */ 2 + /* b */ 3}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("1 + /* a */ 2 + /* b */ 3", tokens[1].value.expression_sources[1])
+  end)
+
+  it("handles division operator in template expression", function()
+    local tokens, err = parser.tokenize("`${a / b}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("a / b", tokens[1].value.expression_sources[1])
+  end)
+
+  it("errors on unterminated block comment in template expression", function()
+    P.assert_tokenize_fail("`${1 + /* }`", "Unterminated multi-line comment")
+  end)
 end)
