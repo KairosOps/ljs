@@ -246,6 +246,9 @@ local function check_assign(ctx, node, name)
     error("TypeError: Assignment to constant variable '" .. name .. "'", 0)
   end
   if binding.kind == "function" and binding.node.type == "FunctionExpression" then
+    if ctx.strict then
+      error("TypeError: Assignment to constant variable '" .. name .. "'", 0)
+    end
     return false
   end
   return true
