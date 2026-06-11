@@ -340,4 +340,87 @@ describe("Class tests", function()
   ]])
     assert.are.equal("42\n", out)
   end)
+
+  it("super[key] checks uninitialized this before key evaluation — GetValue (#929)", function()
+    local out = run_js([[
+      var keyEvaluated = false;
+      class Base {
+        constructor() { throw new Error("base ctor"); }
+      }
+      class Derived extends Base {
+        constructor() { return super[(keyEvaluated = true, super())]; }
+      }
+      try { new Derived(); } catch(e) {
+        var isRefError = e instanceof ReferenceError;
+        console.log(isRefError, keyEvaluated);
+      }
+    ]])
+    assert.are.equal("true false\n", out)
+  end)
+
+  it("super[key] checks uninitialized this before key evaluation — PutValue (#929)", function()
+    local out = run_js([[
+      var keyEvaluated = false;
+      class Base {
+        constructor() { throw new Error("base ctor"); }
+      }
+      class Derived extends Base {
+        constructor() { super[(keyEvaluated = true, super())] = 0; }
+      }
+      try { new Derived(); } catch(e) {
+        console.log(e instanceof ReferenceError, keyEvaluated);
+      }
+    ]])
+    assert.are.equal("true false\n", out)
+  end)
+
+  it("super[key] checks uninitialized this before key evaluation — compound assign (#929)", function()
+    local out = run_js([[
+      var keyEvaluated = false;
+      class Base {
+        constructor() { throw new Error("base ctor"); }
+      }
+      class Derived extends Base {
+        constructor() { super[(keyEvaluated = true, super())] += 0; }
+      }
+      try { new Derived(); } catch(e) {
+        console.log(e instanceof ReferenceError, keyEvaluated);
+      }
+    ]])
+    assert.are.equal("true false\n", out)
+  end)
+
+  it("super[key] checks uninitialized this before key evaluation — increment (#929)", function()
+    local out = run_js([[
+      var keyEvaluated = false;
+      class Base {
+        constructor() { throw new Error("base ctor"); }
+      }
+      class Derived extends Base {
+        constructor() { super[(keyEvaluated = true, super())]++; }
+      }
+      try { new Derived(); } catch(e) {
+        console.log(e instanceof ReferenceError, keyEvaluated);
+      }
+    ]])
+    assert.are.equal("true false\n", out)
+  end)
+
+  it("super[key] works after super() is called (#929)", function()
+    local out = run_js([[
+      class Base {
+        constructor() {}
+      }
+      Base.prototype.x = 1;
+      class Derived extends Base {
+        constructor() {
+          super();
+          let key = "x";
+          console.log(super[key]);
+        }
+      }
+      new Derived();
+    ]])
+    assert.are.equal("1\n", out)
+  end)
 end)
