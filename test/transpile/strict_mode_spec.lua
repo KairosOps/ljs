@@ -210,7 +210,9 @@ describe("Strict mode undeclared assignment — tests", function()
   end)
 
   it("strict mode function inside function: var+fn same name is allowed", function()
-    local out = run_js('"use strict"; function outer() { var y; function y() {} return typeof y; } console.log(outer());')
+    local out = run_js(
+      '"use strict"; function outer() { var y; function y() {} return typeof y; } console.log(outer());'
+    )
     assert.are.equal("function\n", out)
   end)
 
@@ -319,5 +321,189 @@ describe("Strict mode undeclared assignment — tests", function()
   it("sloppy mode: for-of with undeclared target creates global (#744)", function()
     local out = run_js("for (sloppyForOf of [7]) {} console.log(sloppyForOf);")
     assert.are.equal("7\n", out)
+  end)
+end)
+
+-- #896: TypeError for non-writable property assignment in strict mode
+describe("Strict mode non-writable assignment (#896)", function()
+  it("strict: assignment to non-writable data property throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x = 20; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: non-writable value unchanged after failed assignment", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x = 20; } catch(e) {}
+      console.log(obj.x);
+    ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("strict: assignment to accessor without setter throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { get: function() { return 10; } });
+      try { obj.x = 20; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("non-strict: assignment to non-writable silently ignored", function()
+    local out = run_js([[
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      obj.x = 20;
+      console.log(obj.x);
+    ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("strict: compound assignment (+=) on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x += 5; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: compound assignment (*=) on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x *= 2; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: prefix ++ on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { ++obj.x; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: postfix ++ on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x++; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: named function expression name reassignment throws TypeError", function()
+    -- Function expression name binding is immutable in strict mode —
+    -- check_assign throws at transpile time
+    local ok, err = pcall(
+      run_js,
+      [[
+      "use strict";
+      var f = function myFunc() { myFunc = 42; };
+      f();
+    ]]
+    )
+    assert(not ok, "expected TypeError for fn expr name assign")
+    assert(tostring(err):find("TypeError"), "expected TypeError, got: " .. tostring(err))
+  end)
+
+  it("strict: arguments.callee get throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      function f() {
+        try { return arguments.callee; }
+        catch(e) { return "caught:" + (e instanceof TypeError); }
+      }
+      console.log(f());
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: arguments.callee set throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      function f() {
+        try { arguments.callee = 42; }
+        catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+      }
+      f();
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: destructuring assignment to non-writable member throws TypeError", function()
+    -- ({x: obj.x} = {x: 20}) — writing to obj.x which is non-writable
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { ({x: obj.x} = {x: 20}); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: prefix -- on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { --obj.x; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: postfix -- on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x--; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: statement-context obj.x++ on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj.x++; } catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: computed member obj[\"x\"] = val on non-writable throws TypeError", function()
+    local out = run_js([[
+      "use strict";
+      var obj = {};
+      Object.defineProperty(obj, "x", { value: 10, writable: false });
+      try { obj["x"] = 20; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof TypeError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
   end)
 end)
