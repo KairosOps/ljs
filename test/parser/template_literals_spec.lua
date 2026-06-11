@@ -361,4 +361,14 @@ describe("Template Literals tests", function()
     assert.are.equal("", tokens[1].value.quasis[2])
     assert.are.equal("() => { return 1; }", tokens[1].value.expression_sources[1])
   end)
+
+  it("skips block comment with closing brace in template expression", function()
+    local tokens, err = parser.tokenize("`${1 + /* } */ 2}`")
+    if not tokens then
+      error("tokenize failed: " .. tostring(err))
+    end
+    assert.are.equal("", tokens[1].value.quasis[1])
+    assert.are.equal("", tokens[1].value.quasis[2])
+    assert.are.equal("1 + /* } */ 2", tokens[1].value.expression_sources[1])
+  end)
 end)
