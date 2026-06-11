@@ -753,5 +753,49 @@ describe("Strict Mode tests", function()
       assert.are.equal("ObjectExpression", ast.body[1].declarations[1].init.type)
       assert.are.equal("package", ast.body[1].declarations[1].init.properties[1].key.name)
     end)
+
+    describe("inherited strict mode (class bodies)", function()
+      for _, word in ipairs(strict_reserved) do
+        it(("class body: var %s; is SyntaxError"):format(word), function()
+          local ast, err = parser.parse(("class A { foo() { var %s; } }"):format(word))
+          assert.is_nil(ast)
+          assert(
+            tostring(err):find("strict mode reserved word"),
+            ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+          )
+        end)
+
+        it(("class body: %s in expression is SyntaxError"):format(word), function()
+          local ast, err = parser.parse(("class A { foo() { %s; } }"):format(word))
+          assert.is_nil(ast)
+          assert(
+            tostring(err):find("strict mode reserved word"),
+            ("expected strict mode reserved word error for '%s', got: %s"):format(word, tostring(err))
+          )
+        end)
+      end
+    end)
+
+    describe("property names are NOT rejected in strict mode", function()
+      for _, word in ipairs(strict_reserved) do
+        it(("strict: {%s: 1} is OK"):format(word), function()
+          local ast = parser.parse(('"use strict"; var x = {%s: 1};'):format(word))
+          assert.are.equal("ObjectExpression", ast.body[2].declarations[1].init.type)
+          assert.are.equal(word, ast.body[2].declarations[1].init.properties[1].key.name)
+        end)
+
+        it(("strict: {%s() {}} is OK"):format(word), function()
+          local ast = parser.parse(('"use strict"; var x = {%s() {}};'):format(word))
+          assert.are.equal("ObjectExpression", ast.body[2].declarations[1].init.type)
+          assert.are.equal(word, ast.body[2].declarations[1].init.properties[1].key.name)
+        end)
+
+        it(("strict: obj.%s is OK"):format(word), function()
+          local ast = parser.parse(('"use strict"; var obj = {}; obj.%s;'):format(word))
+          assert.are.equal("MemberExpression", ast.body[3].expression.type)
+          assert.are.equal(word, ast.body[3].expression.property.name)
+        end)
+      end
+    end)
   end)
 end)
