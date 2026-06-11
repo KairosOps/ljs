@@ -716,4 +716,78 @@ describe("Rest element with nested pattern in assignment context (#908)", functi
       assert.are.equal("42\n", out)
     end)
   end)
+
+  describe("Default values with member expression targets (#947)", function()
+    it("dot member with default, undefined value", function()
+      local out = run_js([=[
+      var obj = {};
+      [obj.x = 99] = [undefined];
+      console.log(obj.x);
+    ]=])
+      assert.are.equal("99\n", out)
+    end)
+
+    it("dot member with default, defined value", function()
+      local out = run_js([=[
+      var obj = {};
+      [obj.x = 99] = [7];
+      console.log(obj.x);
+    ]=])
+      assert.are.equal("7\n", out)
+    end)
+
+    it("computed member with default, undefined value", function()
+      local out = run_js([=[
+      var obj = {};
+      [obj[0] = 99] = [undefined];
+      console.log(obj[0]);
+    ]=])
+      assert.are.equal("99\n", out)
+    end)
+
+    it("computed member with default, defined value", function()
+      local out = run_js([=[
+      var obj = {};
+      [obj[0] = 99] = [7];
+      console.log(obj[0]);
+    ]=])
+      assert.are.equal("7\n", out)
+    end)
+
+    it("object destructuring with member target and default", function()
+      local out = run_js([=[
+      var obj = {};
+      ({x: obj.y = 42} = {x: undefined});
+      console.log(obj.y);
+    ]=])
+      assert.are.equal("42\n", out)
+    end)
+
+    it("existing property overwritten by default", function()
+      local out = run_js([=[
+      var obj = {x: 42};
+      [obj.x = 99] = [undefined];
+      console.log(obj.x);
+    ]=])
+      assert.are.equal("99\n", out)
+    end)
+
+    it("__proto__ dot member target with default, undefined value", function()
+      local out = run_js([=[
+      var obj = {};
+      [obj.__proto__ = Array.prototype] = [undefined];
+      console.log(obj instanceof Array);
+    ]=])
+      assert.are.equal("true\n", out)
+    end)
+
+    it('__proto__ computed member target with default, undefined value', function()
+      local out = run_js([=[
+      var obj = {};
+      [obj["__proto__"] = Array.prototype] = [undefined];
+      console.log(obj instanceof Array);
+    ]=])
+      assert.are.equal("true\n", out)
+    end)
+  end)
 end)
