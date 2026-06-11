@@ -857,7 +857,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     end
   end
   if needs_arguments then
-    if all_simple_params then
+    if all_simple_params and not fn_node.strict then
       local seen = {}
       for i = #fn_node.params, 1, -1 do
         local p = fn_node.params[i]
