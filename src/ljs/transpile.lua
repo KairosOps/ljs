@@ -1427,6 +1427,7 @@ end
 local emit_assign_binding
 local member_ref
 local build_member_ref
+local emit_member_ref_inits
 local ref_lhs
 local emit_ref_inits
 local emit_ref_assign
@@ -1445,18 +1446,7 @@ local function emit_assign_target(target, access, indent, ctx, out)
       out[#out + 1] = cg.expr_stmt(cg.call("_ljs_set_proto", { obj, access }), indent)
     else
       local r = build_member_ref(target, indent, ctx)
-      if r.obj_code then
-        out[#out + 1] = cg.local_decl(r.tmp, r.obj_code, indent)
-      end
-      if r.key_tmp then
-        out[#out + 1] = cg.local_decl(r.key_tmp, r.key_code, indent)
-      end
-      if r.base_code then
-        out[#out + 1] = cg.expr_stmt(
-          cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp })),
-          indent
-        )
-      end
+      emit_member_ref_inits(r, indent, out)
       out[#out + 1] = cg.expr_stmt(emit_ref_assign(r, access, ctx.strict), indent)
     end
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
@@ -1484,18 +1474,7 @@ local function emit_assign_target(target, access, indent, ctx, out)
         out[#out + 1] = cg.expr_stmt(cg.call("_ljs_set_proto", { obj, var_name }), indent)
       else
         local r = build_member_ref(inner, indent, ctx)
-        if r.obj_code then
-          out[#out + 1] = cg.local_decl(r.tmp, r.obj_code, indent)
-        end
-        if r.key_tmp then
-          out[#out + 1] = cg.local_decl(r.key_tmp, r.key_code, indent)
-        end
-        if r.base_code then
-          out[#out + 1] = cg.expr_stmt(
-            cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp })),
-            indent
-          )
-        end
+        emit_member_ref_inits(r, indent, out)
         out[#out + 1] = cg.if_stmt(
           "_ljs_is_undef(" .. var_name .. ")",
           cg.expr_stmt(cg.binop("=", var_name, default_expr), indent + 1),
@@ -3021,6 +3000,18 @@ build_member_ref = function(lhs, indent, ctx)
   return entry
 end
 
+emit_member_ref_inits = function(r, indent, out)
+  if r.obj_code then
+    out[#out + 1] = cg.local_decl(r.tmp, r.obj_code, indent)
+  end
+  if r.key_tmp then
+    out[#out + 1] = cg.local_decl(r.key_tmp, r.key_code, indent)
+  end
+  if r.base_code then
+    out[#out + 1] = cg.expr_stmt(cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp })), indent)
+  end
+end
+
 ref_lhs = function(r)
   if r.name then
     return cg.mangle_ident(r.name)
@@ -3036,7 +3027,8 @@ emit_ref_inits = function(refs, stmts)
     -- For super[key] / super.prop in derived constructors, check that
     -- this is initialized before evaluating the key expression (§13.3.7.1).
     if r.is_super_derived then
-      stmts[#stmts + 1] = "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
+      stmts[#stmts + 1] =
+        "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
     end
     if r.obj_code then
       stmts[#stmts + 1] = cg.local_inline(r.tmp, r.obj_code)
@@ -3060,7 +3052,8 @@ end
 emit_ref_inits_raw = function(refs, stmts)
   for _, r in ipairs(refs) do
     if r.is_super_derived then
-      stmts[#stmts + 1] = "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
+      stmts[#stmts + 1] =
+        "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
     end
     if r.obj_code then
       stmts[#stmts + 1] = cg.local_inline(r.tmp, r.obj_code)
@@ -3638,7 +3631,9 @@ gen.MemberExpression = function(node, indent, ctx)
       if this_guard then
         return cg.iife({
           "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end",
-          cg.return_inline(is_proto and cg.call("_ljs_get_proto", { obj }) or cg.member_index(obj, key)),
+          cg.return_inline(
+            is_proto and cg.call("_ljs_get_proto", { obj }) or cg.member_index(obj, key)
+          ),
         })
       end
       if is_proto then
@@ -3654,7 +3649,8 @@ gen.MemberExpression = function(node, indent, ctx)
     local key_tmp = fresh_tmp()
     local stmts = {}
     if this_guard then
-      stmts[#stmts + 1] = "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
+      stmts[#stmts + 1] =
+        "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end"
     end
     stmts[#stmts + 1] = cg.local_inline(base_tmp, obj)
     stmts[#stmts + 1] = cg.local_inline(key_tmp, key)
@@ -3670,7 +3666,9 @@ gen.MemberExpression = function(node, indent, ctx)
   if this_guard then
     return cg.iife({
       "if not _ljs_this_init then _ljs_ref_error(\"Must call super() before accessing 'this'\") end",
-      cg.return_inline(is_proto and cg.call("_ljs_get_proto", { obj }) or cg.member_dot(obj, node.property.name)),
+      cg.return_inline(
+        is_proto and cg.call("_ljs_get_proto", { obj }) or cg.member_dot(obj, node.property.name)
+      ),
     })
   end
   if is_proto then
