@@ -1105,11 +1105,13 @@ local function tokenize(source)
               local ec = current()
               if ec == "{" then
                 depth = depth + 1
+                advance()
               elseif ec == "}" then
                 depth = depth - 1
                 if depth == 0 then
                   break
                 end
+                advance()
               elseif ec == '"' or ec == "'" then
                 local quote = ec
                 advance()
