@@ -111,11 +111,11 @@ describe("Strict mode this — integration tests", function()
 end)
 
 describe("Strict mode undeclared assignment — tests", function()
-  it("strict mode assignment to undeclared throws ReferenceError", function()
-    local ok, err = pcall(run_js, '"use strict"; x = 1;')
-    assert(not ok, "expected error")
-    assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
-    assert(tostring(err):find("x"), "expected error to mention 'x', got: " .. tostring(err))
+  it("strict mode assignment to undeclared throws ReferenceError at runtime", function()
+    -- Per ECMA-262 §6.2.5.6 PutValue step 2: unresolvable strict ref → ReferenceError at runtime
+    local out = run_js('"use strict"; x = 1;')
+    assert(out:find("ReferenceError"), "expected ReferenceError, got: " .. out)
+    assert(out:find("x"), "expected error to mention 'x', got: " .. out)
   end)
 
   it("strict function assignment to undeclared throws ReferenceError", function()
@@ -496,7 +496,7 @@ describe("Strict mode non-writable assignment (#896)", function()
     assert.are.equal("caught:true\n", out)
   end)
 
-  it("strict: computed member obj[\"x\"] = val on non-writable throws TypeError", function()
+  it('strict: computed member obj["x"] = val on non-writable throws TypeError', function()
     local out = run_js([[
       "use strict";
       var obj = {};
