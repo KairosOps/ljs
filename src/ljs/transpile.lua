@@ -2855,7 +2855,13 @@ gen.BinaryExpression = function(node, indent, ctx)
   elseif op == "in" then
     local key_code
     if node.left.type == ast.TYPE_STRING_LITERAL then
-      key_code = left
+      local sv = node.left.value
+      local n = tonumber(sv)
+      if n and math.floor(n) == n and n >= 0 and tostring(n) == sv then
+        key_code = cg.call("_ljs_index", { left })
+      else
+        key_code = left
+      end
     elseif node.left.type == ast.TYPE_NUMBER_LITERAL then
       key_code = cg.binop("+", cg.paren(left), "1")
     else
@@ -2904,6 +2910,11 @@ end
 local function member_key(node, indent, ctx)
   if node.computed then
     if node.property.type == ast.TYPE_STRING_LITERAL then
+      local sv = node.property.value
+      local n = tonumber(sv)
+      if n and math.floor(n) == n and n >= 0 and tostring(n) == sv then
+        return cg.call("_ljs_index", { emit(node.property, indent, ctx) })
+      end
       return emit(node.property, indent, ctx)
     end
     if node.property.type == ast.TYPE_NUMBER_LITERAL then
