@@ -2418,6 +2418,8 @@ local build_member_ref
 local ref_lhs
 local emit_ref_inits
 local emit_ref_assign
+local emit_ref_inits_raw
+local emit_ref_box
 
 --- Emit a compound assignment (e.g., `b += 5`) as a Lua expression.
 --- Returns an IIFE that evaluates the compound op, assigns to the LHS, and
@@ -2645,11 +2647,6 @@ gen.BinaryExpression = function(node, indent, ctx)
       local refs = { build_member_ref(lhs, indent, ctx) }
       local right_val = emit(node.right, indent, ctx)
       local tmp = fresh_tmp()
-      local expr_ctx2 = {}
-      for k, v in pairs(ctx) do
-        expr_ctx2[k] = v
-      end
-      expr_ctx2.force_expr = true
       local stmts = {}
       emit_ref_inits_raw(refs, stmts)
       stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
@@ -2660,25 +2657,7 @@ gen.BinaryExpression = function(node, indent, ctx)
       end
       return cg.iife(stmts)
     end
-    -- Strict mode: use _ljs_put_strict for all remaining member = assignments
-    -- (dot members and computed members with literal keys)
-    if ctx.strict then
-      local refs = { build_member_ref(node.left, indent, ctx) }
-      local right_val = emit(node.right, indent, ctx)
-      local tmp = fresh_tmp()
-      local stmts = {}
-      emit_ref_inits_raw(refs, stmts)
-      stmts[#stmts + 1] = cg.local_inline(tmp, right_val)
-      emit_ref_box(refs, stmts)
-      stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, true)
-      if ctx.force_expr then
-        stmts[#stmts + 1] = cg.return_inline(tmp)
-        return cg.iife(stmts)
-      else
-        return table.concat(stmts, "\n")
-      end
-    end
-    -- Non-strict member `=`: defer ToObject until after RHS, per §13.15.2.
+    -- Member `=`: defer ToObject until after RHS, per §13.15.2.
     local refs = { build_member_ref(node.left, indent, ctx) }
     local right_val = emit(node.right, indent, ctx)
     local tmp = fresh_tmp()
