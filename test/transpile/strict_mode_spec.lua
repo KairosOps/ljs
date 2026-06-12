@@ -148,6 +148,75 @@ describe("Strict mode undeclared assignment — tests", function()
     assert.are.equal("caught:true\n", out)
   end)
 
+  -- #902: compound assignment to undeclared in strict mode
+
+  it("strict: compound += on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { x += 1; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: compound *= on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { y *= 2; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  -- #902: update expression on undeclared in strict mode
+
+  it("strict: postfix x++ on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { z++; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: prefix ++x on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { ++w; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: postfix x-- on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { v--; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: prefix --x on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { --u; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  -- #902: logical assignment on undeclared in strict mode
+
+  it("strict: ||= on undeclared throws ReferenceError at runtime (#902)", function()
+    local out = run_js([[
+      "use strict";
+      try { q ||= 1; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
   it("sloppy mode assignment to undeclared creates global", function()
     local out = run_js("sloppyTestVar = 42; console.log(sloppyTestVar);")
     assert.are.equal("42\n", out)
