@@ -545,6 +545,10 @@ it("escape with non-ASCII encodes as %uXXXX", function()
   assert_js("escape('\\u0100')", "%u0100")
 end)
 
+it("escape with U+00E9 (multi-byte UTF-8, cp < 256) encodes as %XX", function()
+  assert_js("escape(String.fromCharCode(0xE9))", "%E9")
+end)
+
 it("escape with no args returns 'undefined'", function()
   assert_js("escape()", "undefined")
 end)

@@ -214,22 +214,24 @@ local escape = _ljs_fn(function(_ljs_this, string)
     elseif b >= 192 then
       w = 2
     end
-    if w == 1 and _is_unescaped(b) then
-      result[#result + 1] = string.char(b)
-    elseif w == 1 then
-      result[#result + 1] = "%" .. string.format("%02X", b)
+    local cp
+    if w == 1 then
+      cp = b
+    elseif w == 2 then
+      cp = (b % 32) * 64 + (string:byte(i + 1) % 64)
+    elseif w == 3 then
+      cp = (b % 16) * 4096 + (string:byte(i + 1) % 64) * 64 + (string:byte(i + 2) % 64)
     else
-      local cp
-      if w == 2 then
-        cp = (b % 32) * 64 + (string:byte(i + 1) % 64)
-      elseif w == 3 then
-        cp = (b % 16) * 4096 + (string:byte(i + 1) % 64) * 64 + (string:byte(i + 2) % 64)
-      else
-        cp = (b % 8) * 262144
-          + (string:byte(i + 1) % 64) * 4096
-          + (string:byte(i + 2) % 64) * 64
-          + (string:byte(i + 3) % 64)
-      end
+      cp = (b % 8) * 262144
+        + (string:byte(i + 1) % 64) * 4096
+        + (string:byte(i + 2) % 64) * 64
+        + (string:byte(i + 3) % 64)
+    end
+    if cp < 128 and _is_unescaped(cp) then
+      result[#result + 1] = string.char(cp)
+    elseif cp < 256 then
+      result[#result + 1] = "%" .. string.format("%02X", cp)
+    else
       result[#result + 1] = "%u" .. string.format("%04X", cp)
     end
     i = i + w
