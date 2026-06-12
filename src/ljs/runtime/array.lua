@@ -79,8 +79,9 @@ Array.prototype.map = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   local len = _ljs_to_length(_ljs_this.length)
   local result = _ljs_new(Array)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local mapped = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       rawset(result, i, mapped)
     end
@@ -98,8 +99,9 @@ Array.prototype.forEach = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   end
   local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
     end
   end
@@ -117,8 +119,9 @@ Array.prototype.filter = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   local result = _ljs_new(Array)
   local to = 1
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local selected = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       if _ljs_to_boolean(selected) then
         rawset(result, to, v)
@@ -148,8 +151,9 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     end
     local found = false
     while k <= len do
-      local v = rawget(_ljs_this, k)
-      if v ~= nil then
+      if _ljs_has_property(_ljs_this, k) then
+        local v = _ljs_this[k]
+        if v == nil then v = _ljs_undefined end
         accumulator = v
         found = true
         k = k + 1
@@ -162,8 +166,9 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     end
   end
   while k <= len do
-    local v = rawget(_ljs_this, k)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, k) then
+      local v = _ljs_this[k]
+      if v == nil then v = _ljs_undefined end
       accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, _ljs_this)
     end
     k = k + 1
@@ -189,8 +194,9 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     end
     local found = false
     while k >= 1 do
-      local v = rawget(_ljs_this, k)
-      if v ~= nil then
+      if _ljs_has_property(_ljs_this, k) then
+        local v = _ljs_this[k]
+        if v == nil then v = _ljs_undefined end
         accumulator = v
         found = true
         k = k - 1
@@ -203,8 +209,9 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     end
   end
   while k >= 1 do
-    local v = rawget(_ljs_this, k)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, k) then
+      local v = _ljs_this[k]
+      if v == nil then v = _ljs_undefined end
       accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, _ljs_this)
     end
     k = k - 1
@@ -354,8 +361,9 @@ Array.prototype.some = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   end
   local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       if _ljs_to_boolean(testResult) then
         return true
@@ -374,8 +382,9 @@ Array.prototype.every = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   end
   local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       if not _ljs_to_boolean(testResult) then
         return false
