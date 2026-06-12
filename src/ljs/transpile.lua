@@ -829,7 +829,11 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
       end
     elseif p.type == ast.TYPE_ASSIGNMENT_PATTERN and not analysis.is_pattern(p.left) then
       local pname = cg.mangle_ident(p.left.name)
+      if is_anon_fn_def(p.right) then
+        ctx.inferred_name = p.left.name
+      end
       local default_code = emit(p.right, indent + 1, ctx)
+      ctx.inferred_name = nil
       preamble = preamble
         .. cg.if_stmt(
           "_ljs_is_undef(" .. pname .. ")",
@@ -1279,7 +1283,11 @@ local function emit_binding(target, access, indent, ctx, out, kind)
     end
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
+    if inner.type == ast.TYPE_IDENTIFIER and is_anon_fn_def(target.right) then
+      ctx.inferred_name = inner.name
+    end
     local default_expr = emit(target.right, indent, ctx)
+    ctx.inferred_name = nil
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
@@ -1462,7 +1470,11 @@ local function emit_assign_target(target, access, indent, ctx, out)
     end
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
+    if inner.type == ast.TYPE_IDENTIFIER and is_anon_fn_def(target.right) then
+      ctx.inferred_name = inner.name
+    end
     local default_expr = emit(target.right, indent, ctx)
+    ctx.inferred_name = nil
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
@@ -2688,7 +2700,8 @@ gen.BinaryExpression = function(node, indent, ctx)
           stmts[#stmts + 1] = cg.binop("=", refs[i].tmp, cg.call("_ljs_to_object", { refs[i].tmp }))
         end
         if refs[i].key_tmp then
-          stmts[#stmts + 1] = cg.binop("=", refs[i].key_tmp, cg.call("_ljs_index", { refs[i].key_tmp }))
+          stmts[#stmts + 1] =
+            cg.binop("=", refs[i].key_tmp, cg.call("_ljs_index", { refs[i].key_tmp }))
         end
       end
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
@@ -2709,7 +2722,8 @@ gen.BinaryExpression = function(node, indent, ctx)
         stmts[#stmts + 1] = cg.binop("=", refs[1].tmp, cg.call("_ljs_to_object", { refs[1].tmp }))
       end
       if refs[1].key_tmp then
-        stmts[#stmts + 1] = cg.binop("=", refs[1].key_tmp, cg.call("_ljs_index", { refs[1].key_tmp }))
+        stmts[#stmts + 1] =
+          cg.binop("=", refs[1].key_tmp, cg.call("_ljs_index", { refs[1].key_tmp }))
       end
       -- Assign outer target (PutValue for simple =)
       if strict_ref[1] then
@@ -3093,7 +3107,8 @@ emit_member_ref_inits = function(r, indent, out)
   end
   -- Apply _ljs_index (ToPropertyKey) after ToObject, matching spec order.
   if r.key_tmp then
-    out[#out + 1] = cg.expr_stmt(cg.binop("=", r.key_tmp, cg.call("_ljs_index", { r.key_tmp })), indent)
+    out[#out + 1] =
+      cg.expr_stmt(cg.binop("=", r.key_tmp, cg.call("_ljs_index", { r.key_tmp })), indent)
   end
 end
 

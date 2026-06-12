@@ -401,4 +401,120 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("value\n", out)
   end)
+
+  -- #899: function name inference for destructuring parameter defaults
+
+  it("arrow param: object destructuring default with anonymous function (#899)", function()
+    local out = run_js([[
+    var f = ({ fn = function() {} }) => fn;
+    console.log(f({}).name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
+
+  it("arrow param: array destructuring default with anonymous function (#899)", function()
+    local out = run_js([[
+    var f = ([fn = function() {}]) => fn;
+    console.log(f([]).name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
+
+  it("arrow param: object destructuring default with arrow (#899)", function()
+    local out = run_js([[
+    var f = ({ arrow = () => {} }) => arrow;
+    console.log(f({}).name);
+  ]])
+    assert.are.equal("arrow\n", out)
+  end)
+
+  it("arrow param: object destructuring default with class (#899)", function()
+    local out = run_js([[
+    var f = ({ cls = class {} }) => cls;
+    console.log(f({}).name);
+  ]])
+    assert.are.equal("cls\n", out)
+  end)
+
+  it("simple param default gets inferred name (#899)", function()
+    local out = run_js([[
+    var f = (x = function() {}) => x;
+    console.log(f().name);
+  ]])
+    assert.are.equal("x\n", out)
+  end)
+
+  it("simple param default with arrow gets inferred name (#899)", function()
+    local out = run_js([[
+    var f = (arrow = () => {}) => arrow;
+    console.log(f().name);
+  ]])
+    assert.are.equal("arrow\n", out)
+  end)
+
+  it("simple param default with class gets inferred name (#899)", function()
+    local out = run_js([[
+    var f = (cls = class {}) => cls;
+    console.log(f().name);
+  ]])
+    assert.are.equal("cls\n", out)
+  end)
+
+  it("var declaration: object destructuring default gets inferred name (#899)", function()
+    local out = run_js([[
+    var { fn = function() {} } = {};
+    console.log(fn.name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
+
+  it("let declaration: array destructuring default gets inferred name (#899)", function()
+    local out = run_js([[
+    let [arrow = () => {}] = [];
+    console.log(arrow.name);
+  ]])
+    assert.are.equal("arrow\n", out)
+  end)
+
+  it("const declaration: object destructuring default with class (#899)", function()
+    local out = run_js([[
+    const { cls = class {} } = {};
+    console.log(cls.name);
+  ]])
+    assert.are.equal("cls\n", out)
+  end)
+
+  pending("assignment destructuring: object default gets inferred name (#899) — parser limitation, see #977", function()
+    local out = run_js([[
+    var fn;
+    ({fn = function() {}} = {});
+    console.log(fn.name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
+
+  it("assignment destructuring: array default with arrow (#899)", function()
+    local out = run_js([[
+    var arrow;
+    [arrow = () => {}] = [];
+    console.log(arrow.name);
+  ]])
+    assert.are.equal("arrow\n", out)
+  end)
+
+  it("named function in destructuring default is NOT renamed (#899)", function()
+    local out = run_js([[
+    let { x = function myFn() {} } = {};
+    console.log(x.name);
+  ]])
+    assert.are.equal("myFn\n", out)
+  end)
+
+  it("comma expression in destructuring default has empty name (#899)", function()
+    local out = run_js([[
+    let { x = (0, function() {}) } = {};
+    console.log(x.name === "");
+  ]])
+    assert.are.equal("true\n", out)
+  end)
 end)
