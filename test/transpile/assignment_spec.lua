@@ -356,25 +356,71 @@ describe("Simple assignment evaluates RHS before ToObject (#923)", function()
     assert.are.equal("1\n", output)
   end)
 
-  it("computed non-literal key: base[getKey()] = count += 1 evaluates RHS before TypeError", function()
-    local output = run_js([[
+  it(
+    "computed non-literal key: base[getKey()] = count += 1 evaluates RHS before TypeError",
+    function()
+      local output = run_js([[
       let count = 0;
       let base = null;
       function getKey() { return "prop"; }
       try { base[getKey()] = count += 1; } catch(e) {}
       console.log(count);
     ]])
-    assert.are.equal("1\n", output)
-  end)
+      assert.are.equal("1\n", output)
+    end
+  )
 
-  it("= chain with null base: a.x = b.y = 5 where b is null evaluates RHS before TypeError", function()
-    local output = run_js([[
+  it(
+    "= chain with null base: a.x = b.y = 5 where b is null evaluates RHS before TypeError",
+    function()
+      local output = run_js([[
       let a = {};
       let b = null;
       let val = 0;
       try { a.x = b.y = (val = 42); } catch(e) {}
       console.log(val);
     ]])
-    assert.are.equal("42\n", output)
+      assert.are.equal("42\n", output)
+    end
+  )
+end)
+
+describe("ToPropertyKey deferred until after RHS for simple = assignment (#897)", function()
+  it("null[key] = expr() where key.toString throws, expr throws → rhs error wins", function()
+    local output = run_js([[
+      var key = {toString(){ throw new Error("key-err"); }};
+      try { null[key] = (function(){ throw new Error("rhs-err"); })(); } catch(e) { console.log(e.message); }
+    ]])
+    assert.are.equal("rhs-err\n", output)
+  end)
+
+  it("obj[key] = expr() where key.toString throws, expr throws → rhs error wins", function()
+    local output = run_js([[
+      var obj = {};
+      var key = {toString(){ throw new Error("key-err"); }};
+      try { obj[key] = (function(){ throw new Error("rhs-err"); })(); } catch(e) { console.log(e.message); }
+    ]])
+    assert.are.equal("rhs-err\n", output)
+  end)
+end)
+
+describe("ToPropertyKey deferred until after ToObject for compound assignment (#897)", function()
+  it(
+    "null[key] *= 1 where key.toString throws → TypeError from ToObject, not toString error",
+    function()
+      local output = run_js([[
+      var key = {toString(){ throw new Error("key-err"); }};
+      try { null[key] *= 1; } catch(e) { console.log(e.message); }
+    ]])
+      assert.are.equal("Cannot convert undefined or null to object\n", output)
+    end
+  )
+
+  it("undefined[key] *= 1 where key.toString throws → TypeError from ToObject", function()
+    local output = run_js([[
+      var key = {toString(){ throw new Error("key-err"); }};
+      try { undefined[key] *= 1; } catch(e) { console.log(e.message); }
+    ]])
+    assert.are.equal("Cannot convert undefined or null to object\n", output)
   end)
 end)
