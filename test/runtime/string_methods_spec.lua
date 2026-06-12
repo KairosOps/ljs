@@ -197,3 +197,147 @@ end)
 it("substr no args returns full string", function()
   assert_js('"hello".substr()', "hello")
 end)
+
+-- String.prototype.anchor
+it("anchor basic", function()
+  assert_js('"foo".anchor("bar")', '<a name="bar">foo</a>')
+end)
+
+it("anchor with no arg", function()
+  assert_js('"foo".anchor()', '<a name="undefined">foo</a>')
+end)
+
+it("anchor escapes quotes in argument", function()
+  assert_js('"foo".anchor(\'a"b\')', '<a name="a&quot;b">foo</a>')
+end)
+
+it("anchor with number argument", function()
+  assert_js('"foo".anchor(42)', '<a name="42">foo</a>')
+end)
+
+it("anchor with non-string this", function()
+  assert_js('String.prototype.anchor.call(42, "x")', '<a name="x">42</a>')
+end)
+
+-- String.prototype.big
+it("big basic", function()
+  assert_js('"foo".big()', "<big>foo</big>")
+end)
+
+it("big with non-string this", function()
+  assert_js('String.prototype.big.call(42)', "<big>42</big>")
+end)
+
+it("big throws on null this", function()
+  local ok, _ = pcall(R.eval_js, 'String.prototype.big.call(null)')
+  assert.is.False(ok)
+end)
+
+-- String.prototype.blink
+it("blink basic", function()
+  assert_js('"foo".blink()', "<blink>foo</blink>")
+end)
+
+-- String.prototype.bold
+it("bold basic", function()
+  assert_js('"foo".bold()', "<b>foo</b>")
+end)
+
+-- String.prototype.fixed
+it("fixed basic", function()
+  assert_js('"foo".fixed()', "<tt>foo</tt>")
+end)
+
+-- String.prototype.fontcolor
+it("fontcolor basic", function()
+  assert_js('"foo".fontcolor("red")', '<font color="red">foo</font>')
+end)
+
+it("fontcolor escapes quotes", function()
+  assert_js('"foo".fontcolor(\'a"b\')', '<font color="a&quot;b">foo</font>')
+end)
+
+it("fontcolor with number argument", function()
+  assert_js('"foo".fontcolor(0x2A)', '<font color="42">foo</font>')
+end)
+
+-- String.prototype.fontsize
+it("fontsize basic", function()
+  assert_js('"foo".fontsize(3)', '<font size="3">foo</font>')
+end)
+
+it("fontsize escapes quotes", function()
+  assert_js('"foo".fontsize(\'a"b\')', '<font size="a&quot;b">foo</font>')
+end)
+
+-- String.prototype.italics
+it("italics basic", function()
+  assert_js('"foo".italics()', "<i>foo</i>")
+end)
+
+-- String.prototype.link
+it("link basic", function()
+  assert_js('"foo".link("http://example.com")', '<a href="http://example.com">foo</a>')
+end)
+
+it("link escapes quotes", function()
+  assert_js('"foo".link(\'a"b\')', '<a href="a&quot;b">foo</a>')
+end)
+
+-- String.prototype.small
+it("small basic", function()
+  assert_js('"foo".small()', "<small>foo</small>")
+end)
+
+-- String.prototype.strike
+it("strike basic", function()
+  assert_js('"foo".strike()', "<strike>foo</strike>")
+end)
+
+-- String.prototype.sub
+it("sub basic", function()
+  assert_js('"foo".sub()', "<sub>foo</sub>")
+end)
+
+-- String.prototype.sup
+it("sup basic", function()
+  assert_js('"foo".sup()', "<sup>foo</sup>")
+end)
+
+-- Property descriptor tests
+it("HTML wrapper methods are writable and configurable", function()
+  assert_js('Object.getOwnPropertyDescriptor(String.prototype, "big").writable', true)
+  assert_js('Object.getOwnPropertyDescriptor(String.prototype, "big").configurable', true)
+end)
+
+it("HTML wrapper method names", function()
+  assert_js('String.prototype.anchor.name', "anchor")
+  assert_js('String.prototype.big.name', "big")
+  assert_js('String.prototype.blink.name', "blink")
+  assert_js('String.prototype.bold.name', "bold")
+  assert_js('String.prototype.fixed.name', "fixed")
+  assert_js('String.prototype.fontcolor.name', "fontcolor")
+  assert_js('String.prototype.fontsize.name', "fontsize")
+  assert_js('String.prototype.italics.name', "italics")
+  assert_js('String.prototype.link.name', "link")
+  assert_js('String.prototype.small.name', "small")
+  assert_js('String.prototype.strike.name', "strike")
+  assert_js('String.prototype.sub.name', "sub")
+  assert_js('String.prototype.sup.name', "sup")
+end)
+
+it("HTML wrapper method lengths", function()
+  assert_js('String.prototype.anchor.length', 1)
+  assert_js('String.prototype.big.length', 0)
+  assert_js('String.prototype.blink.length', 0)
+  assert_js('String.prototype.bold.length', 0)
+  assert_js('String.prototype.fixed.length', 0)
+  assert_js('String.prototype.fontcolor.length', 1)
+  assert_js('String.prototype.fontsize.length', 1)
+  assert_js('String.prototype.italics.length', 0)
+  assert_js('String.prototype.link.length', 1)
+  assert_js('String.prototype.small.length', 0)
+  assert_js('String.prototype.strike.length', 0)
+  assert_js('String.prototype.sub.length', 0)
+  assert_js('String.prototype.sup.length', 0)
+end)
