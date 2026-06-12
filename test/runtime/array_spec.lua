@@ -735,6 +735,62 @@ it("concat result is independent of originals", function()
   assert.are.equal(4, arr[4])
 end)
 
+it("concat spreads array-like with Symbol.isConcatSpreadable (#986)", function()
+  local arr = exec_js([=[
+    var obj = {};
+    obj[Symbol.isConcatSpreadable] = true;
+    obj[0] = "a";
+    obj[1] = "b";
+    obj.length = 2;
+    return [].concat(obj);
+  ]=])
+  assert.are.equal(2, arr.length)
+  assert.are.equal("a", arr[1])
+  assert.are.equal("b", arr[2])
+end)
+
+it("concat does not spread array-like without Symbol.isConcatSpreadable (#986)", function()
+  local arr = exec_js([=[
+    var obj = {0: "a", 1: "b", length: 2};
+    return [].concat(obj);
+  ]=])
+  assert.are.equal(1, arr.length)
+  assert.are.equal("table", type(arr[1]))
+end)
+
+it("concat respects Symbol.isConcatSpreadable = false on arrays (#986)", function()
+  local arr = exec_js([=[
+    var arr = [1, 2];
+    arr[Symbol.isConcatSpreadable] = false;
+    return [].concat(arr);
+  ]=])
+  assert.are.equal(1, arr.length)
+  assert.are.equal("table", type(arr[1]))
+end)
+
+it("concat spreads this value when spreadable (#986)", function()
+  local arr = exec_js([=[
+    var obj = {};
+    obj[Symbol.isConcatSpreadable] = true;
+    obj[0] = "x";
+    obj[1] = "y";
+    obj.length = 2;
+    return Array.prototype.concat.call(obj, [3]);
+  ]=])
+  assert.are.equal(3, arr.length)
+  assert.are.equal("x", arr[1])
+  assert.are.equal("y", arr[2])
+  assert.are.equal(3, arr[3])
+end)
+
+it("concat does not spread primitives (#986)", function()
+  local arr = exec_js('return [].concat(1, "hi", true);')
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+  assert.are.equal("hi", arr[2])
+  assert.are.equal(true, arr[3])
+end)
+
 -- ============================================================================
 -- Array.prototype.at
 -- ============================================================================
