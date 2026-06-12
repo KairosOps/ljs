@@ -412,7 +412,7 @@ describe("ToPropertyKey deferred until after ToObject for compound assignment (#
       var key = {toString(){ throw new Error("key-err"); }};
       try { null[key] *= 1; } catch(e) { console.log(e.message); }
     ]])
-      assert.are.equal("attempt to index a nil value\n", output)
+      assert.are.equal("Cannot convert undefined or null to object\n", output)
     end
   )
 
@@ -421,6 +421,6 @@ describe("ToPropertyKey deferred until after ToObject for compound assignment (#
       var key = {toString(){ throw new Error("key-err"); }};
       try { undefined[key] *= 1; } catch(e) { console.log(e.message); }
     ]])
-    assert.are.equal("attempt to index a nil value\n", output)
+    assert.are.equal("Cannot convert undefined or null to object\n", output)
   end)
 end)

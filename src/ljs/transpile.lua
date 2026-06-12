@@ -2627,6 +2627,9 @@ gen.BinaryExpression = function(node, indent, ctx)
           if r.base_code then
             stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
           end
+          if r.key_tmp then
+            stmts[#stmts + 1] = cg.binop("=", r.key_tmp, cg.call("_ljs_index", { r.key_tmp }))
+          end
           stmts[#stmts + 1] = emit_ref_assign(r, tmp, ctx.strict)
         end
       end
@@ -2675,10 +2678,13 @@ gen.BinaryExpression = function(node, indent, ctx)
       local tmp = fresh_tmp()
       local stmts = {}
       emit_ref_inits_raw(refs, stmts)
-      -- Box inner refs with immediate ToObject (needed for compound GetValue)
+      -- Box inner refs with immediate ToObject then _ljs_index (needed for compound GetValue)
       for i = #refs, 2 do
         if refs[i].base_code then
           stmts[#stmts + 1] = cg.binop("=", refs[i].tmp, cg.call("_ljs_to_object", { refs[i].tmp }))
+        end
+        if refs[i].key_tmp then
+          stmts[#stmts + 1] = cg.binop("=", refs[i].key_tmp, cg.call("_ljs_index", { refs[i].key_tmp }))
         end
       end
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
@@ -2694,9 +2700,12 @@ gen.BinaryExpression = function(node, indent, ctx)
           stmts[#stmts + 1] = emit_ref_assign(refs[i], tmp, ctx.strict)
         end
       end
-      -- Box outer ref (deferred ToObject for simple = PutValue)
+      -- Box outer ref (deferred ToObject then _ljs_index for simple = PutValue)
       if refs[1].base_code then
         stmts[#stmts + 1] = cg.binop("=", refs[1].tmp, cg.call("_ljs_to_object", { refs[1].tmp }))
+      end
+      if refs[1].key_tmp then
+        stmts[#stmts + 1] = cg.binop("=", refs[1].key_tmp, cg.call("_ljs_index", { refs[1].key_tmp }))
       end
       -- Assign outer target (PutValue for simple =)
       if strict_ref[1] then
@@ -3035,20 +3044,21 @@ member_ref = function(node, indent, ctx)
   end
   if node.computed then
     local key = member_key(node, indent, ctx)
-    return obj, nil, key, obj -- obj_code = raw base, fourth ret = base_code
+    local raw_key = emit(node.property, indent, ctx)
+    return obj, nil, key, obj, raw_key -- 5th value = raw key without _ljs_index
   end
   return obj, node.property.name, nil, obj -- 4th value = raw base_code for deferred ToObject
 end
 
 build_member_ref = function(lhs, indent, ctx)
-  local obj_code, prop_name, key_code, base_code = member_ref(lhs, indent, ctx)
+  local obj_code, prop_name, key_code, base_code, raw_key_code = member_ref(lhs, indent, ctx)
   if not obj_code then
     return { name = lhs.name }
   end
   local entry = { tmp = fresh_tmp(), obj_code = obj_code }
   if key_code then
     entry.key_tmp = fresh_tmp()
-    entry.key_code = key_code
+    entry.key_code = raw_key_code or key_code -- use raw key when available (defer _ljs_index)
   else
     entry.prop_name = prop_name
   end
@@ -3076,6 +3086,10 @@ emit_member_ref_inits = function(r, indent, out)
   end
   if r.base_code then
     out[#out + 1] = cg.expr_stmt(cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp })), indent)
+  end
+  -- Apply _ljs_index (ToPropertyKey) after ToObject, matching spec order.
+  if r.key_tmp then
+    out[#out + 1] = cg.expr_stmt(cg.binop("=", r.key_tmp, cg.call("_ljs_index", { r.key_tmp })), indent)
   end
 end
 
@@ -3106,10 +3120,13 @@ emit_ref_inits = function(refs, stmts)
   end
   -- After all ref inits, box the object for member refs.
   -- _ljs_to_object is deferred so key evaluation happens first,
-  -- matching spec order: evaluate base → evaluate key → ToObject.
+  -- matching spec order: evaluate base → evaluate key → ToObject → ToPropertyKey.
   for _, r in ipairs(refs) do
     if r.base_code then
       stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
+    end
+    if r.key_tmp then
+      stmts[#stmts + 1] = cg.binop("=", r.key_tmp, cg.call("_ljs_index", { r.key_tmp }))
     end
   end
 end
@@ -3131,12 +3148,16 @@ emit_ref_inits_raw = function(refs, stmts)
   end
 end
 
---- Applies _ljs_to_object to all refs that have base_code (i.e. need deferred boxing).
+--- Applies _ljs_to_object and _ljs_index to all refs that have base_code/key_tmp.
 --- Called AFTER RHS evaluation in simple `=` assignment paths.
+--- Spec order for PutValue: ToObject → ToPropertyKey.
 emit_ref_box = function(refs, stmts)
   for _, r in ipairs(refs) do
     if r.base_code then
       stmts[#stmts + 1] = cg.binop("=", r.tmp, cg.call("_ljs_to_object", { r.tmp }))
+    end
+    if r.key_tmp then
+      stmts[#stmts + 1] = cg.binop("=", r.key_tmp, cg.call("_ljs_index", { r.key_tmp }))
     end
   end
 end
