@@ -471,6 +471,75 @@ _ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString
   return s .. padding
 end)
 
+local function _ljs_create_html(contents, tag, attribute, attrValue)
+  _ljs_require_object_coercible(contents)
+  local contentsStr
+  if type(contents) == "table" and contents._ljs_string_data then
+    contentsStr = contents._ljs_string_data
+  else
+    contentsStr = _ljs_tostring(contents)
+  end
+  local p1 = "<" .. tag
+  if attribute ~= "" then
+    local attrValueStr = _ljs_tostring(attrValue)
+    local escaped = attrValueStr:gsub('"', '&quot;')
+    p1 = p1 .. ' ' .. attribute .. '="' .. escaped .. '"'
+  end
+  return p1 .. ">" .. contentsStr .. "</" .. tag .. ">"
+end
+
+_ljs_string_prototype.anchor = _ljs_fn(function(_ljs_this, name)
+  return _ljs_create_html(_ljs_this, "a", "name", name)
+end, "anchor", 1)
+
+_ljs_string_prototype.big = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "big", "", "")
+end, "big", 0)
+
+_ljs_string_prototype.blink = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "blink", "", "")
+end, "blink", 0)
+
+_ljs_string_prototype.bold = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "b", "", "")
+end, "bold", 0)
+
+_ljs_string_prototype.fixed = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "tt", "", "")
+end, "fixed", 0)
+
+_ljs_string_prototype.fontcolor = _ljs_fn(function(_ljs_this, colour)
+  return _ljs_create_html(_ljs_this, "font", "color", colour)
+end, "fontcolor", 1)
+
+_ljs_string_prototype.fontsize = _ljs_fn(function(_ljs_this, size)
+  return _ljs_create_html(_ljs_this, "font", "size", size)
+end, "fontsize", 1)
+
+_ljs_string_prototype.italics = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "i", "", "")
+end, "italics", 0)
+
+_ljs_string_prototype.link = _ljs_fn(function(_ljs_this, url)
+  return _ljs_create_html(_ljs_this, "a", "href", url)
+end, "link", 1)
+
+_ljs_string_prototype.small = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "small", "", "")
+end, "small", 0)
+
+_ljs_string_prototype.strike = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "strike", "", "")
+end, "strike", 0)
+
+_ljs_string_prototype.sub = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "sub", "", "")
+end, "sub", 0)
+
+_ljs_string_prototype.sup = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "sup", "", "")
+end, "sup", 0)
+
 _ljs_string_prototype.substr = _ljs_fn(function(_ljs_this, start, length)
   _ljs_require_object_coercible(_ljs_this)
   local s = _ljs_this._ljs_string_data
