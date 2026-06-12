@@ -337,6 +337,34 @@ describe("Strict mode undeclared assignment — tests", function()
     assert.are.equal("caught:true\n", out)
   end)
 
+  it("strict: RestElement-only undeclared in array pattern throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { [...rest_arr] = [1, 2, 3]; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: RestElement-only undeclared in object pattern throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { ({ ...rest_obj } = { a: 1 }); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: RestElement with pre-declared variable succeeds (#955)", function()
+    local out = run_js([[
+      "use strict";
+      var rest_ok;
+      [...rest_ok] = [10, 20];
+      console.log(rest_ok[0] + "," + rest_ok[1]);
+    ]])
+    assert.are.equal("10,20\n", out)
+  end)
+
   -- Sloppy global + strict compound assignment write-back (covers bug #1)
 
   it("strict: compound += on sloppy global writes back correctly", function()
