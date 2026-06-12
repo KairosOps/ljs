@@ -534,10 +534,38 @@ local function path_to_tags(suite_path)
   return table.concat(segments, " ")
 end
 
+local SKIP_STATS = {}
+
 -- Use a sentinel so the helper only registers tests once, even if busted
 -- reloads the module (e.g. during --repeat runs).
 if not _TEST262_HELPER_LOADED then
   _TEST262_HELPER_LOADED = true
+
+  busted.subscribe({ "suite", "end" }, function()
+    local total = 0
+    for _, count in pairs(SKIP_STATS) do
+      total = total + count
+    end
+    if total == 0 then
+      return nil, true
+    end
+
+    local sorted = {}
+    for reason, count in pairs(SKIP_STATS) do
+      sorted[#sorted + 1] = { reason = reason, count = count }
+    end
+    table.sort(sorted, function(a, b)
+      return a.count > b.count
+    end)
+
+    local lines = { "\n--- test262 skip summary (" .. total .. " skipped) ---" }
+    for _, entry in ipairs(sorted) do
+      lines[#lines + 1] = string.format("  %-40s %d", entry.reason, entry.count)
+    end
+    lines[#lines + 1] = "--- end skip summary ---\n"
+    io.stderr:write(table.concat(lines, "\n") .. "\n")
+    return nil, true
+  end)
 
   busted.describe("test262", function()
     local suites = discover_suites()
@@ -559,7 +587,9 @@ if not _TEST262_HELPER_LOADED then
             local status, detail = run_single_test(test)
 
             if status == "skip" then
-              busted.pending(detail or "skipped by feature/flag")
+              local reason = detail or "skipped by feature/flag"
+              SKIP_STATS[reason] = (SKIP_STATS[reason] or 0) + 1
+              busted.pending(reason)
             elseif status == "pass" then
               -- No assertion needed — returning without error means success.
               return
