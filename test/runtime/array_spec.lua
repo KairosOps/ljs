@@ -2958,7 +2958,7 @@ describe("sparse array holes / prototype chain (#988)", function()
   end)
 
   it("reduce on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(99, exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       return Array.prototype.reduce.call(obj, function(a, v) { return a + v; }, 0);
@@ -2966,7 +2966,7 @@ describe("sparse array holes / prototype chain (#988)", function()
   end)
 
   it("reduceRight on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(99, exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       return Array.prototype.reduceRight.call(obj, function(a, v) { return a + v; }, 0);
