@@ -187,6 +187,110 @@ end)
 
 Number.parseFloat = parseFloat
 
+local function _is_unescaped(b)
+  return (b >= 48 and b <= 57)
+    or (b >= 65 and b <= 90)
+    or (b >= 97 and b <= 122)
+    or b == 95
+    or b == 64
+    or b == 42
+    or b == 43
+    or b == 45
+    or b == 46
+    or b == 47
+end
+
+local escape = _ljs_fn(function(_ljs_this, string)
+  string = _ljs_tostring(string)
+  local result = {}
+  local i = 1
+  while i <= #string do
+    local b = string:byte(i)
+    local w = 1
+    if b >= 240 then
+      w = 4
+    elseif b >= 224 then
+      w = 3
+    elseif b >= 192 then
+      w = 2
+    end
+    local cp
+    if w == 1 then
+      cp = b
+    elseif w == 2 then
+      cp = (b % 32) * 64 + (string:byte(i + 1) % 64)
+    elseif w == 3 then
+      cp = (b % 16) * 4096 + (string:byte(i + 1) % 64) * 64 + (string:byte(i + 2) % 64)
+    else
+      cp = (b % 8) * 262144
+        + (string:byte(i + 1) % 64) * 4096
+        + (string:byte(i + 2) % 64) * 64
+        + (string:byte(i + 3) % 64)
+    end
+    if cp < 128 and _is_unescaped(cp) then
+      result[#result + 1] = string.char(cp)
+    elseif cp < 256 then
+      result[#result + 1] = "%" .. string.format("%02X", cp)
+    else
+      result[#result + 1] = "%u" .. string.format("%04X", cp)
+    end
+    i = i + w
+  end
+  return table.concat(result)
+end)
+
+local unescape = _ljs_fn(function(_ljs_this, string)
+  string = _ljs_tostring(string)
+  local result = {}
+  local k = 1
+  while k <= #string do
+    local b = string:byte(k)
+    if b == 37 and k < #string then
+      local hex_digits
+      local advance = 0
+      if string:byte(k + 1) == 117 and k + 5 <= #string then
+        hex_digits = string:sub(k + 2, k + 5)
+        advance = 5
+      elseif k + 2 <= #string then
+        hex_digits = string:sub(k + 1, k + 2)
+        advance = 2
+      end
+      if hex_digits and hex_digits:match("^[0-9A-Fa-f]+$") then
+        local n = tonumber(hex_digits, 16)
+        if n < 128 then
+          result[#result + 1] = string.char(n)
+        elseif n < 2048 then
+          result[#result + 1] = string.char(
+            192 + math.floor(n / 64),
+            128 + n % 64
+          )
+        elseif n < 65536 then
+          result[#result + 1] = string.char(
+            224 + math.floor(n / 4096),
+            128 + math.floor(n / 64) % 64,
+            128 + n % 64
+          )
+        else
+          result[#result + 1] = string.char(
+            240 + math.floor(n / 262144),
+            128 + math.floor(n / 4096) % 64,
+            128 + math.floor(n / 64) % 64,
+            128 + n % 64
+          )
+        end
+        k = k + advance + 1
+      else
+        result[#result + 1] = string.char(b)
+        k = k + 1
+      end
+    else
+      result[#result + 1] = string.char(b)
+      k = k + 1
+    end
+  end
+  return table.concat(result)
+end)
+
 _ljs_populate_dynamic_env = function()
   return setmetatable({
     _ljs_undefined = _ljs_undefined,
@@ -286,6 +390,8 @@ _ljs_populate_dynamic_env = function()
     parseInt = parseInt,
     isNaN = isNaN,
     isFinite = isFinite,
+    escape = escape,
+    unescape = unescape,
     NaN = NaN,
     Infinity = Infinity,
     undefined = _ljs_undefined,

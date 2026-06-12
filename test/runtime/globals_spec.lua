@@ -1,5 +1,5 @@
 local R = require("test.helpers.runtime")
-local eval_js, exec_js = R.eval_js, R.exec_js
+local eval_js, exec_js, assert_js = R.eval_js, R.exec_js, R.assert_js
 
 -- ============================================================================
 -- NaN global constant
@@ -511,4 +511,84 @@ end)
 
 it("globalThis is the same object as .call(null) this", function()
   assert.are.equal(true, eval_js("globalThis === (function() { return this; }).call(null)"))
+end)
+
+-- ============================================================================
+-- escape global function
+-- ============================================================================
+
+it("typeof escape is 'function'", function()
+  assert.are.equal("function", eval_js("typeof escape"))
+end)
+
+it("escape with ASCII alphanumeric passes through", function()
+  assert_js("escape('abc123')", "abc123")
+end)
+
+it("escape with unescaped special chars passes through", function()
+  assert_js("escape('hello_world')", "hello_world")
+end)
+
+it("escape with @*+-./ passes through", function()
+  assert_js("escape('@*+-./')", "@*+-./")
+end)
+
+it("escape with space encodes as %XX", function()
+  assert_js("escape(' ')", "%20")
+end)
+
+it("escape with tilde encodes as %XX", function()
+  assert_js("escape('~')", "%7E")
+end)
+
+it("escape with non-ASCII encodes as %uXXXX", function()
+  assert_js("escape('\\u0100')", "%u0100")
+end)
+
+it("escape with U+00E9 (multi-byte UTF-8, cp < 256) encodes as %XX", function()
+  assert_js("escape(String.fromCharCode(0xE9))", "%E9")
+end)
+
+it("escape with no args returns 'undefined'", function()
+  assert_js("escape()", "undefined")
+end)
+
+it("escape with number coerces to string", function()
+  assert_js("escape(42)", "42")
+end)
+
+-- ============================================================================
+-- unescape global function
+-- ============================================================================
+
+it("typeof unescape is 'function'", function()
+  assert.are.equal("function", eval_js("typeof unescape"))
+end)
+
+it("unescape with plain string passes through", function()
+  assert_js("unescape('hello')", "hello")
+end)
+
+it("unescape decodes %XX", function()
+  assert_js("unescape('%20')", " ")
+end)
+
+it("unescape decodes %uXXXX", function()
+  assert_js("unescape('%u0100')", "\xc4\x80")
+end)
+
+it("unescape with invalid hex passes % through", function()
+  assert_js("unescape('%GG')", "%GG")
+end)
+
+it("unescape with incomplete %u passes through", function()
+  assert_js("unescape('%u0')", "%u0")
+end)
+
+it("escape/unescape roundtrip", function()
+  assert_js("unescape(escape('hello world'))", "hello world")
+end)
+
+it("unescape with no args returns 'undefined'", function()
+  assert_js("unescape()", "undefined")
 end)

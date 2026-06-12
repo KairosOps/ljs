@@ -774,6 +774,68 @@ Array.prototype.fill = _ljs_fn(function(_ljs_this, value, start_val, end_val)
 end)
 
 -- ---------------------------------------------------------------------------
+-- Array.prototype.copyWithin
+-- ---------------------------------------------------------------------------
+Array.prototype.copyWithin = _ljs_fn(function(_ljs_this, target, start, end_val)
+  local len = _ljs_this.length or 0
+  local relativeTarget = _to_integer_or_inf(target)
+  local to_
+  if relativeTarget == -math.huge then
+    to_ = 0
+  elseif relativeTarget < 0 then
+    to_ = math.max(len + relativeTarget, 0)
+  else
+    to_ = math.min(relativeTarget, len)
+  end
+  local relativeStart = _to_integer_or_inf(start)
+  local from_
+  if relativeStart == -math.huge then
+    from_ = 0
+  elseif relativeStart < 0 then
+    from_ = math.max(len + relativeStart, 0)
+  else
+    from_ = math.min(relativeStart, len)
+  end
+  local relativeEnd
+  if end_val == nil then
+    relativeEnd = len
+  else
+    relativeEnd = _to_integer_or_inf(end_val)
+  end
+  local final_
+  if relativeEnd == -math.huge then
+    final_ = 0
+  elseif relativeEnd < 0 then
+    final_ = math.max(len + relativeEnd, 0)
+  else
+    final_ = math.min(relativeEnd, len)
+  end
+  local count = math.min(final_ - from_, len - to_)
+  local direction
+  if from_ < to_ and to_ < from_ + count then
+    direction = -1
+    from_ = from_ + count - 1
+    to_ = to_ + count - 1
+  else
+    direction = 1
+  end
+  while count > 0 do
+    local from_lua = from_ + 1
+    local to_lua = to_ + 1
+    local from_present = rawget(_ljs_this, from_lua) ~= nil
+    if from_present then
+      rawset(_ljs_this, to_lua, rawget(_ljs_this, from_lua))
+    else
+      rawset(_ljs_this, to_lua, nil)
+    end
+    from_ = from_ + direction
+    to_ = to_ + direction
+    count = count - 1
+  end
+  return _ljs_this
+end)
+
+-- ---------------------------------------------------------------------------
 -- Array.prototype.shift
 -- ---------------------------------------------------------------------------
 Array.prototype.shift = _ljs_fn(function(_ljs_this)
