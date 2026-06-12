@@ -2800,3 +2800,191 @@ describe("array-like objects (#987)", function()
     ]]))
   end)
 end)
+
+describe("sparse array holes / prototype chain (#988)", function()
+  it("every visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var visited = [];
+      var result = [, , ,].every(function(v, i) { visited.push(v); return true; });
+      var ok = visited.length === 1 && visited[0] === 42;
+      delete Array.prototype[1];
+      return ok && result;
+    ]=]))
+  end)
+
+  it("every skips holes without inherited property", function()
+    assert.are.equal(true, exec_js([=[
+      var visited = [];
+      [1, , 3].every(function(v) { visited.push(v); return true; });
+      return visited.length === 2 && visited[0] === 1 && visited[1] === 3;
+    ]=]))
+  end)
+
+  it("some visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var visited = [];
+      var result = [, , ,].some(function(v) { visited.push(v); return v === 42; });
+      var ok = visited.length === 1 && visited[0] === 42;
+      delete Array.prototype[1];
+      return ok && result;
+    ]=]))
+  end)
+
+  it("forEach visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var visited = [];
+      [, , ,].forEach(function(v) { visited.push(v); });
+      var ok = visited.length === 1 && visited[0] === 42;
+      delete Array.prototype[1];
+      return ok;
+    ]=]))
+  end)
+
+  it("map visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var result = [, , ,].map(function(v) { return v * 2; });
+      var ok = result.length === 3 && result[0] === undefined && result[1] === 84 && result[2] === undefined;
+      delete Array.prototype[1];
+      return ok;
+    ]=]))
+  end)
+
+  it("filter visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var visited = [];
+      var result = [, , ,].filter(function(v) { visited.push(v); return v > 0; });
+      var ok = visited.length === 1 && visited[0] === 42 && result.length === 1 && result[0] === 42;
+      delete Array.prototype[1];
+      return ok;
+    ]=]))
+  end)
+
+  it("reduce visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var result = [, , ,].reduce(function(acc, v) { return acc + v; }, 0);
+      delete Array.prototype[1];
+      return result === 42;
+    ]=]))
+  end)
+
+  it("reduce without initialValue uses inherited property as accumulator", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[0] = 10;
+      var result = [, , ,].reduce(function(acc, v) { return acc + v; });
+      delete Array.prototype[0];
+      return result === 10;
+    ]=]))
+  end)
+
+  it("reduceRight visits inherited Array.prototype property", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[1] = 42;
+      var result = [, , ,].reduceRight(function(acc, v) { return acc + v; }, 0);
+      delete Array.prototype[1];
+      return result === 42;
+    ]=]))
+  end)
+
+  it("reduceRight without initialValue uses inherited property as accumulator", function()
+    assert.are.equal(true, exec_js([=[
+      Array.prototype[2] = 10;
+      var result = [, , ,].reduceRight(function(acc, v) { return acc + v; });
+      delete Array.prototype[2];
+      return result === 10;
+    ]=]))
+  end)
+
+  it("every on array-like with inherited properties", function()
+    assert.are.equal(true, exec_js([=[
+      var proto = {0: "a", 1: "b"};
+      var obj = Object.create(proto);
+      obj.length = 2;
+      var visited = [];
+      Array.prototype.every.call(obj, function(v) { visited.push(v); return true; });
+      return visited.length === 2 && visited[0] === "a" && visited[1] === "b";
+    ]=]))
+  end)
+
+  it("every on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      var visited = [];
+      Array.prototype.every.call(obj, function(v) { visited.push(v); return true; });
+      return visited.length === 1 && visited[0] === 99;
+    ]=]))
+  end)
+
+  it("forEach on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      var visited = [];
+      Array.prototype.forEach.call(obj, function(v) { visited.push(v); });
+      return visited.length === 1 && visited[0] === 99;
+    ]=]))
+  end)
+
+  it("map on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      var result = Array.prototype.map.call(obj, function(v) { return v * 2; });
+      return result.length === 1 && result[0] === 198;
+    ]=]))
+  end)
+
+  it("filter on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      var result = Array.prototype.filter.call(obj, function(v) { return v > 50; });
+      return result.length === 1 && result[0] === 99;
+    ]=]))
+  end)
+
+  it("some on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      return Array.prototype.some.call(obj, function(v) { return v > 50; });
+    ]=]))
+  end)
+
+  it("reduce on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      return Array.prototype.reduce.call(obj, function(a, v) { return a + v; }, 0);
+    ]=]))
+  end)
+
+  it("reduceRight on array-like via Object.defineProperty getter", function()
+    assert.are.equal(true, exec_js([=[
+      var obj = {length: 1};
+      Object.defineProperty(obj, "0", { get: function() { return 99; } });
+      return Array.prototype.reduceRight.call(obj, function(a, v) { return a + v; }, 0);
+    ]=]))
+  end)
+
+  it("every still returns true for empty array", function()
+    assert.are.equal(true, exec_js("return [].every(function() { return false; });"))
+  end)
+
+  it("some still returns false for empty array", function()
+    assert.are.equal(false, exec_js("return [].some(function() { return true; });"))
+  end)
+
+  it("map still preserves holes in output", function()
+    assert.are.equal(true, exec_js([=[
+      var result = [1,,3].map(function(x) { return x * 2; });
+      return result.length === 3 && result[0] === 2 && result[1] === undefined && result[2] === 6;
+    ]=]))
+  end)
+end)
