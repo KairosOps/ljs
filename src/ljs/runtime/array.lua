@@ -451,12 +451,24 @@ Array.prototype.concat = _ljs_fn(function(_ljs_this, ...)
   local result = _ljs_new(Array)
   local next_idx = 1
 
+  local function is_concat_spreadable(item)
+    if type(item) ~= "table" or item == _ljs_null or _ljs_is_undef(item) then
+      return false
+    end
+    local spreadable = item[Symbol.isConcatSpreadable]
+    if not _ljs_is_undef(spreadable) then
+      return _ljs_to_boolean(spreadable)
+    end
+    return _ljs_instanceof(item, Array)
+  end
+
   local function append_item(item)
-    if _ljs_instanceof(item, Array) then
+    if is_concat_spreadable(item) then
       local item_len = _ljs_to_length(item.length)
       for i = 1, item_len do
-        local v = rawget(item, i)
-        if v ~= nil then
+        if _ljs_has_property(item, i) then
+          local v = item[i]
+          if v == nil then v = _ljs_undefined end
           rawset(result, next_idx, v)
         end
         next_idx = next_idx + 1
