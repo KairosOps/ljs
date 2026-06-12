@@ -29,8 +29,12 @@ install: rock
 uninstall:
   @luarocks remove ljs
 
-# Run test262 conformance suite
+# Run test262 conformance suite (custom runner)
 test262 *ARGS:
+  @LUA_PATH="src/?.lua;test/?.lua;${LUA_PATH:-};" lua test/test262_runner.lua {{ ARGS }}
+
+# Run test262 via busted (legacy, for comparison)
+test262-busted *ARGS:
   @LUA_PATH="src/?.lua;test/?.lua;${LUA_PATH:-};" busted --output=gtest --helper=test/test262_helper.lua --pattern=never {{ ARGS }}
 
 # Generate examples
