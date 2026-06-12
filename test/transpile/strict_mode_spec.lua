@@ -237,17 +237,20 @@ describe("Strict mode undeclared assignment — tests", function()
 
   -- &&= and ??= on undeclared in strict mode
 
-  it("strict: &&= on undeclared short-circuits without error (ljs returns undefined for undeclared reads)", function()
-    -- In real JS, GetValue on unresolvable reference throws ReferenceError.
-    -- ljs does not throw on undeclared reads (returns undefined), so &&= short-circuits
-    -- because undefined is falsy and never reaches PutValue. This is a known limitation.
-    local out = run_js([[
+  it(
+    "strict: &&= on undeclared short-circuits without error (ljs returns undefined for undeclared reads)",
+    function()
+      -- In real JS, GetValue on unresolvable reference throws ReferenceError.
+      -- ljs does not throw on undeclared reads (returns undefined), so &&= short-circuits
+      -- because undefined is falsy and never reaches PutValue. This is a known limitation.
+      local out = run_js([[
       "use strict";
       try { r &&= 1; console.log("no error"); }
       catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
     ]])
-    assert.are.equal("no error\n", out)
-  end)
+      assert.are.equal("no error\n", out)
+    end
+  )
 
   it("strict: ??= on undeclared throws ReferenceError at runtime", function()
     local out = run_js([[
@@ -270,16 +273,96 @@ describe("Strict mode undeclared assignment — tests", function()
     assert.are.equal("no error\n", out)
   end)
 
-  it("strict: object destructuring to undeclared — scope builder doesn't map pattern value identifiers", function()
-    -- TODO: scope builder doesn't populate scope_map for Property value identifiers
-    -- in assignment-context ObjectPattern/ArrayPattern, so check_assign can't
-    -- detect them as strict refs. This test documents current behavior.
+  it("strict: object destructuring to undeclared throws ReferenceError (#955)", function()
     local out = run_js([[
       "use strict";
       try { ({ b_destruct } = { b_destruct: 1 }); console.log("no error"); }
       catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
     ]])
-    assert.are.equal("no error\n", out)
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: array destructuring to undeclared throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { [a_destruct] = [1]; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: object destructuring with pre-declared variable succeeds (#955)", function()
+    local out = run_js([[
+      "use strict";
+      var b_destruct;
+      ({ b_destruct } = { b_destruct: 1 });
+      console.log(b_destruct);
+    ]])
+    assert.are.equal("1\n", out)
+  end)
+
+  it("strict: array destructuring with pre-declared variable succeeds (#955)", function()
+    local out = run_js([[
+      "use strict";
+      var a_destruct;
+      [a_destruct] = [42];
+      console.log(a_destruct);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("sloppy: object destructuring to undeclared creates global (#955)", function()
+    local out = run_js([[
+      ({ b_sloppy } = { b_sloppy: 1 });
+      console.log(b_sloppy);
+    ]])
+    assert.are.equal("1\n", out)
+  end)
+
+  it("strict: nested object destructuring to undeclared throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { ({ a: { b } } = { a: { b: 1 } }); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: mixed array+object destructuring to undeclared throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { ([a, { b }] = [1, { b: 2 }]); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: RestElement-only undeclared in array pattern throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { [...rest_arr] = [1, 2, 3]; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: RestElement-only undeclared in object pattern throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { ({ ...rest_obj } = { a: 1 }); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: RestElement with pre-declared variable succeeds (#955)", function()
+    local out = run_js([[
+      "use strict";
+      var rest_ok;
+      [...rest_ok] = [10, 20];
+      console.log(rest_ok[0] + "," + rest_ok[1]);
+    ]])
+    assert.are.equal("10,20\n", out)
   end)
 
   -- Sloppy global + strict compound assignment write-back (covers bug #1)
@@ -501,14 +584,17 @@ describe("Strict mode undeclared assignment — tests", function()
 
   -- Compound chained a = b += 5 with undeclared in strict mode (lines 2626-2700)
 
-  it("strict: compound chained a = b += 5 with undeclared b throws ReferenceError at runtime", function()
-    local out = run_js([[
+  it(
+    "strict: compound chained a = b += 5 with undeclared b throws ReferenceError at runtime",
+    function()
+      local out = run_js([[
       "use strict";
       try { a_compound = b_compound += 5; console.log("no error"); }
       catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
     ]])
-    assert.are.equal("caught:true\n", out)
-  end)
+      assert.are.equal("caught:true\n", out)
+    end
+  )
 end)
 
 -- #896: TypeError for non-writable property assignment in strict mode
