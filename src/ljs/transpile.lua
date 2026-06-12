@@ -112,7 +112,9 @@ local function fwd_declare(ctx, name, kind)
   local scope = ctx.fwd[#ctx.fwd]
   local existing = scope[name]
   if existing then
-    if not (existing == "var" and kind == "var") then
+    if not (existing == "var" and kind == "var")
+      and not (existing == "__implicit_arguments" and (kind == "__hoisted_var" or kind == "__hoisted_func"))
+    then
       error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
     end
   end
@@ -705,7 +707,7 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
     and not has_arguments_param
     and fn_node.type ~= ast.TYPE_ARROW_FUNCTION_EXPRESSION
   if needs_arguments then
-    fwd_declare(ctx, "arguments", "let")
+    fwd_declare(ctx, "arguments", "__implicit_arguments")
   end
   local hoisted_fns
   if not fn_node.strict then
@@ -963,7 +965,9 @@ local function emit_fn(fn_node, indent, ctx, extra_scope_names, unique_params, c
   do
     local hvnames = {}
     for name in pairs(hoisted_vars) do
-      hvnames[#hvnames + 1] = cg.mangle_ident(name)
+      if not (name == "arguments" and needs_arguments) then
+        hvnames[#hvnames + 1] = cg.mangle_ident(name)
+      end
     end
     if #hvnames > 0 then
       table.sort(hvnames)
