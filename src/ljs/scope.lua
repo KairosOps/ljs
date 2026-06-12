@@ -680,6 +680,11 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     return
   end
 
+  if t == "RestElement" then
+    walk(node.argument, current_scope, node)
+    return
+  end
+
   if t == "Identifier" then
     if parent_node then
       -- Skip non-computed property keys — they're not variable references,
