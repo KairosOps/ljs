@@ -1466,7 +1466,11 @@ local function emit_assign_target(target, access, indent, ctx, out)
     end
   elseif target.type == ast.TYPE_ASSIGNMENT_PATTERN then
     local inner = target.left
+    if inner.type == ast.TYPE_IDENTIFIER and is_anon_fn_def(target.right) then
+      ctx.inferred_name = inner.name
+    end
     local default_expr = emit(target.right, indent, ctx)
+    ctx.inferred_name = nil
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
