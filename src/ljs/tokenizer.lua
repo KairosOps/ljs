@@ -32,6 +32,8 @@ local UNICODE_WS = {
   [0x2008] = true,
   [0x2009] = true,
   [0x200A] = true,
+  -- Note: U+2028 (LS) and U+2029 (PS) are LineTerminator, not WhiteSpace
+  -- per ECMA-262 §12.2/§12.3. Handled by skip_trivia() line terminator logic.
   [0x202F] = true,
   [0x205F] = true,
   [0x3000] = true,
@@ -89,6 +91,7 @@ local TOKEN = {
   DOT = ".",
   ELLIPSIS = "...",
   QUESTION = "?",
+  OPTIONAL_CHAIN = "?.",
 
   -- Arithmetic
   PLUS = "+",
@@ -132,6 +135,10 @@ local TOKEN = {
   LEFT_SHIFT_ASSIGN = "<<=",
   RIGHT_SHIFT_ASSIGN = ">>=",
   UNSIGNED_RIGHT_SHIFT_ASSIGN = ">>>=",
+  -- Logical assignment
+  AND_ASSIGN = "&&=",
+  OR_ASSIGN = "||=",
+  NULLISH_ASSIGN = "??=",
   -- Unary
   NOT = "!",
   TILDE = "~",
@@ -148,6 +155,7 @@ local TOKEN = {
 
   UNDEFINED = "Undefined",
   TEMPLATE_LITERAL = "TemplateLiteral",
+  REGEX = "Regex",
   DELETE = "delete",
   -- Contextual and operator keywords
   THIS = "this",
@@ -204,6 +212,61 @@ local KEYWORDS = {
 
 M.KEYWORDS = KEYWORDS
 
+local RESERVED_WORDS = {
+  ["await"] = true,
+  ["break"] = true,
+  ["case"] = true,
+  ["catch"] = true,
+  ["class"] = true,
+  ["const"] = true,
+  ["continue"] = true,
+  ["debugger"] = true,
+  ["default"] = true,
+  ["delete"] = true,
+  ["do"] = true,
+  ["else"] = true,
+  ["enum"] = true,
+  ["export"] = true,
+  ["extends"] = true,
+  ["false"] = true,
+  ["finally"] = true,
+  ["for"] = true,
+  ["function"] = true,
+  ["if"] = true,
+  ["import"] = true,
+  ["in"] = true,
+  ["instanceof"] = true,
+  ["new"] = true,
+  ["null"] = true,
+  ["return"] = true,
+  ["super"] = true,
+  ["switch"] = true,
+  ["this"] = true,
+  ["throw"] = true,
+  ["true"] = true,
+  ["try"] = true,
+  ["typeof"] = true,
+  ["var"] = true,
+  ["void"] = true,
+  ["while"] = true,
+  ["with"] = true,
+}
+
+local STRICT_RESERVED_WORDS = {
+  ["implements"] = true,
+  ["interface"] = true,
+  ["let"] = true,
+  ["package"] = true,
+  ["private"] = true,
+  ["protected"] = true,
+  ["public"] = true,
+  ["static"] = true,
+  ["yield"] = true,
+}
+
+M.RESERVED_WORDS = RESERVED_WORDS
+M.STRICT_RESERVED_WORDS = STRICT_RESERVED_WORDS
+
 -- Reverse set of all unique token types produced by KEYWORDS.
 -- Used by is_property_name() to accept keywords as property names (obj.return, {class: 1}).
 local KEYWORD_TOKEN_TYPES = {}
@@ -231,6 +294,7 @@ local OP_TABLE = {
     { s = ".", n = 1, tok = TOKEN.DOT },
   },
   ["?"] = {
+    { s = "??=", n = 3, tok = TOKEN.NULLISH_ASSIGN },
     { s = "??", n = 2, tok = TOKEN.NULLISH },
     { s = "?", n = 1, tok = TOKEN.QUESTION },
   },
@@ -289,11 +353,13 @@ local OP_TABLE = {
     { s = ">", n = 1, tok = TOKEN.GT },
   },
   ["&"] = {
+    { s = "&&=", n = 3, tok = TOKEN.AND_ASSIGN },
     { s = "&&", n = 2, tok = TOKEN.AND },
     { s = "&=", n = 2, tok = TOKEN.BITWISE_AND_ASSIGN },
     { s = "&", n = 1, tok = TOKEN.BITWISE_AND },
   },
   ["|"] = {
+    { s = "||=", n = 3, tok = TOKEN.OR_ASSIGN },
     { s = "||", n = 2, tok = TOKEN.OR },
     { s = "|=", n = 2, tok = TOKEN.BITWISE_OR_ASSIGN },
     { s = "|", n = 1, tok = TOKEN.BITWISE_OR },
@@ -366,19 +432,43 @@ local function tokenize(source)
     return pos + n - 1 <= len and source:sub(pos, pos + n - 1) or nil
   end
 
-  -- Moves position forward by n characters, tracking line/col.
+  local last_was_cr = false
+
+  -- Moves position forward by n bytes, tracking line/col.
+  -- Handles <LF>, <CR>, and <CR><LF> (counts as one line terminator).
+  -- U+2028/LS and U+2029/PS must be consumed by skip_trivia() callers.
   local function advance(n)
     n = n or 1
     for i = 1, n do
       local c = source:sub(pos, pos)
       pos = pos + 1
       if c == "\n" then
+        if not last_was_cr then
+          line = line + 1
+        end
+        last_was_cr = false
+        col = 1
+      elseif c == "\r" then
         line = line + 1
+        last_was_cr = true
         col = 1
       else
+        last_was_cr = false
         col = col + 1
       end
     end
+  end
+
+  local function is_line_terminator_at(p)
+    local c = source:sub(p, p)
+    if c == "\n" or c == "\r" then
+      return true
+    end
+    if c == "\xE2" and p + 2 <= len then
+      local rest = source:sub(p + 1, p + 2)
+      return rest == "\x80\xA8" or rest == "\x80\xA9"
+    end
+    return false
   end
 
   local function skip_whitespace()
@@ -409,12 +499,34 @@ local function tokenize(source)
   local function skip_single_line_comment()
     if lookahead(2) == "//" then
       advance(2)
-      while current() and current() ~= "\n" do
+      while current() and not is_line_terminator_at(pos) do
         advance()
       end
       return true
     end
     return false
+  end
+
+  -- Consumes a line terminator at current position, handling all 4 types:
+  -- <LF>, <CR>, <CR><LF>, <LS>, <PS>. Increments line, resets col.
+  -- Not part of advance() because advance() must remain byte-by-byte for
+  -- callers like the identifier scanner that iterate byte-by-byte.
+  local function consume_line_terminator()
+    local c = source:sub(pos, pos)
+    if c == "\n" or c == "\r" then
+      advance()
+    elseif c == "\xE2" and pos + 2 <= len then
+      local rest = source:sub(pos + 1, pos + 2)
+      if rest == "\x80\xA8" or rest == "\x80\xA9" then
+        pos = pos + 3
+        line = line + 1
+        col = 1
+      else
+        advance()
+      end
+    else
+      advance()
+    end
   end
 
   -- Returns true if a /* */ comment was consumed, false + error if unterminated.
@@ -426,19 +538,26 @@ local function tokenize(source)
           advance(2)
           return true
         end
-        advance()
+        if is_line_terminator_at(pos) then
+          consume_line_terminator()
+        else
+          advance()
+        end
       end
       return false, make_parse_error("Unterminated multi-line comment", line, col)
     end
     return false
   end
 
-  -- Skips all whitespace and comments, looping because comments can be
-  -- adjacent to each other or to whitespace.
+  -- Skips all whitespace, line terminators, and comments, looping because
+  -- adjacent trivia can follow.
   local function skip_trivia()
     skip_whitespace()
     while current() do
-      if skip_single_line_comment() then
+      if is_line_terminator_at(pos) then
+        consume_line_terminator()
+        skip_whitespace()
+      elseif skip_single_line_comment() then
         skip_whitespace()
       else
         local ok, err = skip_multi_line_comment()
@@ -530,6 +649,16 @@ local function tokenize(source)
     elseif esc_ch == "'" then
       return "'"
     elseif esc_ch:match("[0-7]") then
+      if context == "template" then
+        if esc_ch ~= "0" then
+          return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+        end
+        local next_ch = pos < len and source:sub(pos + 1, pos + 1) or nil
+        if next_ch and next_ch:match("[0-9]") then
+          return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+        end
+        return string.char(0)
+      end
       local max_digits = (tonumber(esc_ch) <= 3) and 3 or 2
       local octal = esc_ch
       local extra_to_consume = 0
@@ -550,6 +679,9 @@ local function tokenize(source)
       end
       return string.char(tonumber(octal, 8))
     elseif esc_ch == "8" or esc_ch == "9" then
+      if context == "template" then
+        return nil, make_parse_error("Invalid escape sequence in template literal", line, col)
+      end
       return esc_ch
     elseif esc_ch == "x" then
       advance()
@@ -575,6 +707,159 @@ local function tokenize(source)
         or "Invalid escape sequence"
       return nil, make_parse_error(msg, line, col)
     end
+  end
+
+  local VALUE_PRODUCING_TYPES = {
+    [TOKEN.NUMBER] = true,
+    [TOKEN.STRING] = true,
+    [TOKEN.BOOLEAN] = true,
+    [TOKEN.NULL] = true,
+    [TOKEN.UNDEFINED] = true,
+    [TOKEN.IDENTIFIER] = true,
+    [TOKEN.RPAREN] = true,
+    [TOKEN.RBRACKET] = true,
+    [TOKEN.INCREMENT] = true,
+    [TOKEN.DECREMENT] = true,
+    [TOKEN.TEMPLATE_LITERAL] = true,
+  }
+
+  local VALID_REGEX_FLAGS =
+    { d = true, g = true, i = true, m = true, s = true, u = true, v = true, y = true }
+
+  local function is_regex_context(prev_type)
+    if not prev_type then
+      return true
+    end
+    return not VALUE_PRODUCING_TYPES[prev_type]
+  end
+
+  local function scan_char_class(body_chars, start_line, start_col)
+    body_chars[#body_chars + 1] = "["
+    advance()
+    local class_closed = false
+    while current() and not is_line_terminator_at(pos) do
+      local ch = current()
+      if ch == "]" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        class_closed = true
+        break
+      elseif ch == "\\" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        if not current() or is_line_terminator_at(pos) then
+          return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+        end
+        body_chars[#body_chars + 1] = current()
+        advance()
+      else
+        body_chars[#body_chars + 1] = ch
+        advance()
+      end
+    end
+    if not class_closed then
+      return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+    end
+    return true
+  end
+
+  local function scan_regex()
+    local start_col = col
+    local start_line = line
+    advance()
+    local body_chars = {}
+
+    if not current() then
+      return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+    end
+
+    local c = current()
+    if c == "*" or c == "/" or is_line_terminator_at(pos) then
+      return nil, make_parse_error("Invalid regular expression", start_line, start_col)
+    end
+
+    if c == "\\" then
+      advance()
+      if not current() or is_line_terminator_at(pos) then
+        return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+      end
+      body_chars[#body_chars + 1] = "\\"
+      body_chars[#body_chars + 1] = current()
+      advance()
+    elseif c == "[" then
+      local ok, err = scan_char_class(body_chars, start_line, start_col)
+      if not ok then
+        return nil, err
+      end
+    else
+      body_chars[#body_chars + 1] = c
+      advance()
+    end
+
+    while current() do
+      local ch = current()
+      if is_line_terminator_at(pos) then
+        return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+      end
+      if ch == "/" then
+        break
+      end
+      if ch == "\\" then
+        body_chars[#body_chars + 1] = ch
+        advance()
+        if not current() or is_line_terminator_at(pos) then
+          return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+        end
+        body_chars[#body_chars + 1] = current()
+        advance()
+      elseif ch == "[" then
+        local ok, err = scan_char_class(body_chars, start_line, start_col)
+        if not ok then
+          return nil, err
+        end
+      else
+        body_chars[#body_chars + 1] = ch
+        advance()
+      end
+    end
+
+    if not current() or current() ~= "/" then
+      return nil, make_parse_error("Unterminated regular expression", start_line, start_col)
+    end
+    advance()
+
+    local body = table.concat(body_chars)
+
+    local flags_chars = {}
+    local seen_flags = {}
+    while current() and is_alnum(current()) do
+      local fc = current()
+      if not VALID_REGEX_FLAGS[fc] then
+        return nil, make_parse_error("Invalid regular expression flags", start_line, start_col)
+      end
+      if seen_flags[fc] then
+        return nil,
+          make_parse_error("Duplicate regular expression flag: " .. fc, start_line, start_col)
+      end
+      seen_flags[fc] = true
+      flags_chars[#flags_chars + 1] = fc
+      advance()
+    end
+
+    local flags = table.concat(flags_chars)
+    return make_token(TOKEN.REGEX, body, start_line, start_col, flags)
+  end
+
+  local prev_token_type = nil
+
+  local make_token_orig = make_token
+  make_token = function(type, value, p_line, p_col, ...)
+    local tok = make_token_orig(type, value, p_line, p_col)
+    if ... then
+      tok.flags = select(1, ...)
+    end
+    prev_token_type = type
+    return tok
   end
 
   while pos <= len do
@@ -650,6 +935,9 @@ local function tokenize(source)
     elseif is_digit(c) then
       local start_pos = pos
       local start_col = col
+      local num_value
+      local legacy_octal
+      local non_octal_decimal
       if c == "0" and (lookahead(2) == "0x" or lookahead(2) == "0X") then
         advance()
         advance()
@@ -659,35 +947,78 @@ local function tokenize(source)
         while current() and current():match("%x") do
           advance()
         end
+      elseif c == "0" and (lookahead(2) == "0o" or lookahead(2) == "0O") then
+        advance()
+        advance()
+        if not current() or not current():match("[0-7]") then
+          return nil, make_parse_error("Invalid octal literal", line, start_col)
+        end
+        while current() and current():match("[0-7]") do
+          advance()
+        end
+        local digits = source:sub(start_pos + 2, pos - 1)
+        num_value = tonumber(digits, 8)
+      elseif c == "0" and (lookahead(2) == "0b" or lookahead(2) == "0B") then
+        advance()
+        advance()
+        if not current() or not current():match("[01]") then
+          return nil, make_parse_error("Invalid binary literal", line, start_col)
+        end
+        while current() and current():match("[01]") do
+          advance()
+        end
+        local digits = source:sub(start_pos + 2, pos - 1)
+        num_value = tonumber(digits, 2)
       else
         while current() and is_digit(current()) do
           advance()
         end
-        if current() == "." and is_digit(lookahead(2)) then
-          advance()
-          while current() and is_digit(current()) do
+        local text_so_far = source:sub(start_pos, pos - 1)
+
+        -- Annotate legacy octal and non-octal decimal for strict mode check
+        -- ECMA-262 §12.9 early errors
+        legacy_octal = c == "0" and #text_so_far > 1 and text_so_far:match("^0[0-7]+$")
+        non_octal_decimal = c == "0" and #text_so_far > 1 and not text_so_far:match("^0[0-7]+$")
+
+        if legacy_octal then
+          local digits = source:sub(start_pos + 1, pos - 1)
+          num_value = tonumber(digits, 8)
+        else
+          if current() == "." and is_digit(lookahead(2)) then
             advance()
+            while current() and is_digit(current()) do
+              advance()
+            end
           end
-        end
-        if current() and (current() == "e" or current() == "E") then
-          advance()
-          if current() == "+" or current() == "-" then
+          if current() and (current() == "e" or current() == "E") then
             advance()
-          end
-          if not current() or not is_digit(current()) then
-            return nil, make_parse_error("Invalid number literal", line, start_col)
-          end
-          while current() and is_digit(current()) do
-            advance()
+            if current() == "+" or current() == "-" then
+              advance()
+            end
+            if not current() or not is_digit(current()) then
+              return nil, make_parse_error("Invalid number literal", line, start_col)
+            end
+            while current() and is_digit(current()) do
+              advance()
+            end
           end
         end
       end
-      local text = source:sub(start_pos, pos - 1)
-      local num = tonumber(text)
-      if not num then
+      if not num_value then
+        local text = source:sub(start_pos, pos - 1)
+        num_value = tonumber(text)
+      end
+      if not num_value then
         return nil, make_parse_error("Invalid number literal", line, start_col)
       end
-      table.insert(tokens, make_token(TOKEN.NUMBER, num, line, start_col))
+      local tok = make_token(TOKEN.NUMBER, num_value, line, start_col)
+      if legacy_octal then
+        tok.legacy_octal = true
+      end
+      if non_octal_decimal then
+        tok.non_octal_decimal = true
+      end
+      table.insert(tokens, tok)
 
     -- Strings: double or single quoted with escape sequences.
     -- Newlines inside strings are errors (no template literals).
@@ -700,6 +1031,7 @@ local function tokenize(source)
       advance()
       local chars = {}
       local escaped = false
+      local has_escape = false
       local found_closing = false
       while current() do
         local ch = current()
@@ -707,17 +1039,20 @@ local function tokenize(source)
           escaped = false
           if ch == "\n" then
             advance()
+            has_escape = true
           elseif ch == "\r" then
             advance()
             if current() == "\n" then
               advance()
             end
+            has_escape = true
           else
             local decoded, err = decode_escape(ch, "string")
             if not decoded then
               return nil, err
             end
             table.insert(chars, decoded)
+            has_escape = true
             advance()
           end
         elseif ch == "\\" then
@@ -738,7 +1073,11 @@ local function tokenize(source)
         return nil, make_parse_error("Unterminated string literal", line, start_col)
       end
       local str = table.concat(chars, "")
-      table.insert(tokens, make_token(TOKEN.STRING, str, start_line, start_col))
+      local tok = make_token(TOKEN.STRING, str, start_line, start_col)
+      if has_escape then
+        tok.escaped = true
+      end
+      table.insert(tokens, tok)
     elseif c == "`" then
       local start_col = col
       advance()
@@ -766,11 +1105,13 @@ local function tokenize(source)
               local ec = current()
               if ec == "{" then
                 depth = depth + 1
+                advance()
               elseif ec == "}" then
                 depth = depth - 1
                 if depth == 0 then
                   break
                 end
+                advance()
               elseif ec == '"' or ec == "'" then
                 local quote = ec
                 advance()
@@ -784,6 +1125,19 @@ local function tokenize(source)
                 end
                 if current() then
                   advance()
+                end
+              elseif ec == "/" then
+                if skip_single_line_comment() then
+                  -- consumed
+                else
+                  local ok, err = skip_multi_line_comment()
+                  if not ok then
+                    if err then
+                      return nil, err
+                    end
+                    -- not a comment, it's a division operator
+                    advance()
+                  end
                 end
               elseif ec == "`" then
                 advance()
@@ -859,7 +1213,29 @@ local function tokenize(source)
         )
       )
 
+    -- Optional chaining: ?. (must disambiguate from ? followed by .5 number)
+    elseif c == "?" and lookahead(2) == "?." then
+      local third = pos + 2 <= len and source:sub(pos + 2, pos + 2) or nil
+      if not (third and is_digit(third)) then
+        table.insert(tokens, make_token(TOKEN.OPTIONAL_CHAIN))
+        advance(2)
+      else
+        table.insert(tokens, make_token(TOKEN.QUESTION))
+        advance(1)
+      end
+
     -- Punctuation and operators (table-driven dispatch).
+    elseif c == "/" and lookahead(2) ~= "//" and lookahead(2) ~= "/*" and lookahead(2) ~= "/=" then
+      if is_regex_context(prev_token_type) then
+        local regex_tok, regex_err = scan_regex()
+        if not regex_tok then
+          return nil, regex_err
+        end
+        table.insert(tokens, regex_tok)
+      else
+        table.insert(tokens, make_token(TOKEN.SLASH))
+        advance(1)
+      end
     else
       local op_group = OP_TABLE[c]
       if op_group then
@@ -985,12 +1361,35 @@ local function make_token_stream(tokens)
     return stream.peek().type == TOKEN.EOF
   end
 
+  --- Check if current token can appear after `.` in member expressions.
+  -- Accepts identifiers and all keywords (obj.return is valid).
+  -- Does NOT accept NUMBER tokens (obj.1 is a SyntaxError).
+  -- @return boolean
+  function stream.is_member_name()
+    local t = stream.peek().type
+    return t == TOKEN.IDENTIFIER or KEYWORD_TOKEN_TYPES[t] ~= nil
+  end
+
+  --- Consume current token as a member name after `.`, erroring if not valid.
+  -- @return (table) The consumed token
+  function stream.consume_member_name()
+    if not stream.is_member_name() then
+      local current = stream.peek()
+      parse_error(
+        string.format("Expected property name, got %s", current.type),
+        current.line,
+        current.col
+      )
+    end
+    return stream.advance()
+  end
+
   --- Check if current token can be an object/class property name.
-  -- Accepts identifiers and all keywords (JS allows keywords as property names: obj.return).
+  -- Accepts identifiers, keywords, and numeric literals (per ECMA-262 §13.2.5 LiteralPropertyName).
   -- @return boolean
   function stream.is_property_name()
     local t = stream.peek().type
-    return t == TOKEN.IDENTIFIER or KEYWORD_TOKEN_TYPES[t] ~= nil
+    return t == TOKEN.IDENTIFIER or KEYWORD_TOKEN_TYPES[t] ~= nil or t == TOKEN.NUMBER
   end
 
   --- Consume current token as a property name, erroring if not valid.

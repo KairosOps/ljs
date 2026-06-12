@@ -90,6 +90,25 @@ Multi-line content is supported. Escape sequences follow the same rules as `Stri
 }
 ```
 
+### RegexLiteral
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"RegexLiteral"` | |
+| `pattern` | `string` | Regex body (between the `/` delimiters) |
+| `flags` | `string` | Flag characters (e.g. `"g"`, `"gi"`, `""`) |
+
+**Source:** `/abc/`, `/[a-z]+/gi`, `/\\//`
+
+**Example:** `/test/gi` produces:
+```lua
+{
+  type = "RegexLiteral",
+  pattern = "test",
+  flags = "gi"
+}
+```
+
 ### BooleanLiteral
 
 | Field | Type | Description |
@@ -218,25 +237,26 @@ Default parameter value.
 
 ### RestElement
 
-Rest parameter (must be the last parameter).
+Rest parameter (must be the last parameter). Per ECMA-262 `BindingRestElement`, the argument
+can be either a `BindingIdentifier` or a `BindingPattern` (ObjectPattern or ArrayPattern).
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"RestElement"` | |
-| `argument` | `Identifier` | Parameter name |
+| `argument` | `Identifier \| ObjectPattern \| ArrayPattern` | Parameter binding |
 
-**Source:** `function f(...args) {}`, `(...rest) => rest`
+**Source:** `function f(...args) {}`, `(...rest) => rest`, `function f(...[a, b]) {}`, `function f(...{x, y}) {}`
 
 ### SpreadElement
 
-Spread element in array literals or function call arguments.
+Spread element in array literals, object literals, or function call arguments.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"SpreadElement"` | |
 | `argument` | `node` | Expression to spread |
 
-**Source:** `[...a]`, `fn(...args)`, `new F(...a)`
+**Source:** `[...a]`, `{...obj}`, `fn(...args)`, `new F(...a)`
 
 ### ObjectPattern
 
@@ -297,7 +317,7 @@ Holes are represented as `nil` (Lua sparse table). The `count` field tracks the 
 | 2 | `&&` | Left |
 | 1 | `\|\|` `??` | Left |
 | 0.75 | `? :` (ternary) | Right |
-| 0.5 | `=` `+=` `-=` `*=` `/=` `%=` `**=` `&=` `\|=` `^=` `<<=` `>>=` `>>>=` | Right |
+| 0.5 | `=` `+=` `-=` `*=` `/=` `%=` `**=` `&=` `\|=` `^=` `<<=` `>>=` `>>>=` `&&=` `\|\|=` `??=` | Right |
 
 Assignment (`=`) and compound assignment operators are right-associative: `a = b = c` parses as `a = (b = c)`; `x += y += 1` parses as `x += (y += 1)`.  
 `**` (exponentiation) is also right-associative: `2 ** 3 ** 4` parses as `2 ** (3 ** 4)`.  
@@ -439,6 +459,43 @@ new Foo().bar
 
 Member access chains are left-nested: `a.b.c` parses as `(a.b).c`.
 
+### ChainExpression
+
+Represents an optional chaining expression (`?.`). The entire chain from the first `?.` to the end is captured in a single node, including subsequent non-optional `.`, `[]`, and `()` operations.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `"ChainExpression"` | |
+| `expression` | `node` | The base expression before the first `?.` |
+| `chain` | `elem[]` | Array of chain elements (see below) |
+
+Each chain element is one of:
+
+| `kind` | Fields | Description |
+|--------|--------|-------------|
+| `"optional-member"` | `property`, `computed` | `?.prop` or `?.[expr]` — nilish check before access |
+| `"optional-call"` | `arguments` | `?.(args)` — nilish check before call |
+| `"member"` | `property`, `computed` | `.prop` or `[expr]` — normal access (after first `?.`) |
+| `"call"` | `arguments` | `(args)` — normal call (after first `?.`) |
+
+**Source:** `a?.b`, `a?.[0]`, `a?.()`, `a?.b?.c`, `a?.b.c?.d()`
+
+**Example:**
+```js
+a?.b.c?.d
+```
+```lua
+{
+  type = "ChainExpression",
+  expression = { type = "Identifier", name = "a" },
+  chain = {
+    { kind = "optional-member", property = { type = "Identifier", name = "b" }, computed = false },
+    { kind = "member", property = { type = "Identifier", name = "c" }, computed = false },
+    { kind = "optional-member", property = { type = "Identifier", name = "d" }, computed = false },
+  }
+}
+```
+
 ### ExpressionStatement
 
 | Field | Type | Description |
@@ -469,20 +526,21 @@ A bare semicolon. No-op at runtime — the transpiler emits nothing.
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"ObjectExpression"` | |
-| `properties` | `Property[]` | Property list (can be empty) |
+| `properties` | `(Property \| SpreadElement)[]` | Property list (can be empty) |
 
-**Source:** `{}`, `{a: 1, b: 2}`
+**Source:** `{}`, `{a: 1, b: 2}`, `{...obj}`, `{a: 1, ...obj, b: 2}`
 
 ### Property
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | `"Property"` | |
-| `key` | `Identifier` or `StringLiteral` | Property key |
+| `key` | `Identifier`, `StringLiteral`, or `node` | Property key; any expression when `computed=true` |
 | `value` | `node` | Property value expression |
-| `computed` | `boolean` | Always `false` in the current parser |
+| `computed` | `boolean` | `true` for computed property keys (`{[expr]: value}`) |
+| `shorthand` | `boolean` | `true` for shorthand properties (`{x}`) |
 
-**Source:** `{a: 1}` (key is Identifier), `{"key": 2}` (key is StringLiteral)
+**Source:** `{a: 1}` (key is Identifier), `{"key": 2}` (key is StringLiteral), `{[expr]: val}` (key is expression, computed=true), `{x}` (shorthand=true)
 
 ### ArrayExpression
 
@@ -490,8 +548,9 @@ A bare semicolon. No-op at runtime — the transpiler emits nothing.
 |-------|------|-------------|
 | `type` | `"ArrayExpression"` | |
 | `elements` | `(node | SpreadElement)[]` | Element list (can be empty) |
+| `count` | `number` | Element count including holes |
 
-**Source:** `[]`, `[1, 2, 3]`, `[...a, 1]`
+**Source:** `[]`, `[1, 2, 3]`, `[1, , 3]`, `[...a, 1]`
 
 ---
 

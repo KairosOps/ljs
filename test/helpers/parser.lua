@@ -1,15 +1,30 @@
 -- Parser test helpers module
 local parser = require("ljs.parser")
-local T = require("test.ljs_test") -- ljs_test is at root
+local assert = require("luassert")
 
-local test, assert_eq, assert_table_eq = T.test, T.assert_eq, T.assert_table_eq
+local function assert_contains(actual, expected, path)
+  path = path or "root"
+  if type(actual) ~= type(expected) then
+    error(string.format("%s: type mismatch, expected %s got %s", path, type(expected), type(actual)))
+  end
+  if type(expected) == "table" then
+    for k, v in pairs(expected) do
+      local kstr = type(k) == "number" and ("[" .. k .. "]") or tostring(k)
+      assert_contains(actual[k], v, path .. "." .. kstr)
+    end
+  else
+    if actual ~= expected then
+      error(string.format("%s: expected %s, got %s", path, tostring(expected), tostring(actual)))
+    end
+  end
+end
 
 local function assert_parse_ok(source, expected_body, msg)
   local ast, err = parser.parse(source)
   if not ast then
     error(string.format("%s: parse failed: %s", msg or source, tostring(err)))
   end
-  assert_table_eq(ast, { type = "Program", body = expected_body }, msg or source)
+  assert_contains(ast, { type = "Program", body = expected_body }, msg or source)
 end
 
 local function assert_parse_fail(source, substr, msg)
@@ -39,9 +54,9 @@ end
 
 local function assert_tok(source, idx, ttype, tvalue, msg)
   local t = tok(source, idx)
-  assert_eq(t.type, ttype, msg or ("token " .. idx .. " type"))
+  assert.are.equal(ttype, t.type, msg or ("token " .. idx .. " type"))
   if tvalue ~= nil then
-    assert_eq(t.value, tvalue, msg or ("token " .. idx .. " value"))
+    assert.are.equal(tvalue, t.value, msg or ("token " .. idx .. " value"))
   end
 end
 
@@ -71,9 +86,9 @@ local function assert_parse_error(source, expected_line, expected_col, msg)
     error(string.format("%s: expected ParseError, got %s", msg or source, type(err)))
   end
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.line, expected_line, string.format("%s: error line", msg or source))
+  assert.are.equal(expected_line, err.line, string.format("%s: error line", msg or source))
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.col, expected_col, string.format("%s: error col", msg or source))
+  assert.are.equal(expected_col, err.col, string.format("%s: error col", msg or source))
 end
 
 local function assert_tokenize_error(source, expected_line, expected_col, msg)
@@ -85,16 +100,14 @@ local function assert_tokenize_error(source, expected_line, expected_col, msg)
     error(string.format("%s: expected ParseError, got %s", msg or source, type(err)))
   end
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.line, expected_line, string.format("%s: error line", msg or source))
+  assert.are.equal(expected_line, err.line, string.format("%s: error line", msg or source))
   ---@diagnostic disable-next-line: undefined-field, need-check-nil
-  assert_eq(err.col, expected_col, string.format("%s: error col", msg or source))
+  assert.are.equal(expected_col, err.col, string.format("%s: error col", msg or source))
 end
 
 return {
   parser = parser,
-  test = test,
-  assert_eq = assert_eq,
-  assert_table_eq = assert_table_eq,
+  assert_contains = assert_contains,
   assert_parse_ok = assert_parse_ok,
   assert_parse_fail = assert_parse_fail,
   tok = tok,

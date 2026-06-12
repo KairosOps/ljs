@@ -1,8 +1,15 @@
-local function _ljs_arguments(callee, ...)
+local function _ljs_make_args(...)
   local args = _ljs_object({})
   local n = select("#", ...)
   for i = 1, n do
-    args[i] = select(i, ...)
+    local val = select(i, ...)
+    args[i] = val
+    _ljs_set_desc(args, i, {
+      value = val,
+      writable = true,
+      enumerable = true,
+      configurable = true,
+    })
   end
   _ljs_set_desc(args, "length", {
     value = n,
@@ -10,11 +17,36 @@ local function _ljs_arguments(callee, ...)
     enumerable = false,
     configurable = true,
   })
+  return args
+end
+
+local function _ljs_arguments(callee, ...)
+  local args = _ljs_make_args(...)
   _ljs_set_desc(args, "callee", {
     value = callee,
     writable = true,
     enumerable = false,
     configurable = true,
+  })
+  _ljs_install_descriptor_hooks(args)
+  return args
+end
+
+local function _ljs_arguments_strict(...)
+  local args = _ljs_make_args(...)
+  _ljs_set_desc(args, "callee", {
+    get = function()
+      _ljs_type_error(
+        "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them"
+      )
+    end,
+    set = function()
+      _ljs_type_error(
+        "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them"
+      )
+    end,
+    enumerable = false,
+    configurable = false,
   })
   _ljs_install_descriptor_hooks(args)
   return args
@@ -72,4 +104,28 @@ local function _ljs_rest(obj, excluded)
     end
   end
   return setmetatable(result, { __index = _ljs_object_prototype })
+end
+
+local function _ljs_object_spread(target, source)
+  if _ljs_is_nilish(source) then
+    return target
+  end
+  if type(source) == "string" then
+    for i = 1, #source do
+      rawset(target, i, source:sub(i, i))
+    end
+    return target
+  end
+  if type(source) ~= "table" then
+    return target -- primitives (number, boolean, etc.) have no own enumerable properties
+  end
+  for k, v in pairs(source) do
+    if type(k) == "string" then
+      local descs = _ljs_prop_descs[source]
+      if not descs or not descs[k] or descs[k].enumerable ~= false then
+        rawset(target, k, v)
+      end
+    end
+  end
+  return target
 end

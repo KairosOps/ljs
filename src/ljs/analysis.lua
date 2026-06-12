@@ -48,6 +48,7 @@ M.DEFAULT_GLOBALS = {
   parseInt = true,
   isNaN = true,
   isFinite = true,
+  eval = true,
   Math = true,
   console = true,
   JSON = true,
@@ -58,6 +59,9 @@ M.DEFAULT_GLOBALS = {
   Number = true,
   String = true,
   Boolean = true,
+  Symbol = true,
+  Date = true,
+  RegExp = true,
   require = true,
   print = true,
   tostring = true,
@@ -708,6 +712,33 @@ function M.body_uses_this(node)
   for _, v in pairs(node) do
     if type(v) == "table" then
       if M.body_uses_this(v) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+--- Check whether a function body contains a direct eval call
+--- (an unshadowed `eval(...)` call, not inside a nested function).
+--- Eval can access `this`, so the caller must bind _ljs_arrow_this.
+--- @param node table  AST node
+--- @return boolean
+function M.body_has_direct_eval(node)
+  if not node or type(node) ~= "table" then
+    return false
+  end
+  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION then
+    return false
+  end
+  if node.type == ast.TYPE_CALL_EXPRESSION then
+    if node.callee and node.callee.type == ast.TYPE_IDENTIFIER and node.callee.name == "eval" then
+      return true
+    end
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      if M.body_has_direct_eval(v) then
         return true
       end
     end

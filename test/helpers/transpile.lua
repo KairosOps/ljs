@@ -1,9 +1,7 @@
 -- Transpile test helpers module
 local transpile = require("ljs.transpile")
 local parser = require("ljs.parser")
-local T = require("test.ljs_test") -- ljs_test is at root
-
-local test, assert_eq = T.test, T.assert_eq
+local assert = require("luassert")
 
 -- Unit test helpers
 
@@ -109,6 +107,26 @@ local function run_js(js)
   return run_lua_source(transpile_ok(js))
 end
 
+local function eval_js(js)
+  local ast, err = parser.parse(js)
+  if not ast then
+    error("parse failed: " .. tostring(err))
+  end
+  local code, err2 = transpile.transpile(ast, { mode = "eval" })
+  if not code then
+    error("transpile failed: " .. tostring(err2))
+  end
+  local fn, load_err = load(code)
+  if not fn then
+    error("load failed: " .. tostring(load_err))
+  end
+  local ok, result = pcall(fn)
+  if not ok then
+    error("runtime error: " .. tostring(result))
+  end
+  return result
+end
+
 local function read_file(path)
   local f = io.open(path, "r")
   if not f then
@@ -122,8 +140,6 @@ end
 return {
   transpile = transpile,
   parser = parser,
-  test = test,
-  assert_eq = assert_eq,
   transpile_ast = transpile_ast,
   transpile_ok = transpile_ok,
   emit_ok = emit_ok,
@@ -131,5 +147,6 @@ return {
   expr_code = expr_code,
   run_lua_source = run_lua_source,
   run_js = run_js,
+  eval_js = eval_js,
   read_file = read_file,
 }

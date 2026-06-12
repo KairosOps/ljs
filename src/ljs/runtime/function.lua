@@ -39,6 +39,11 @@ _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
   local boundArgsCount = select("#", ...)
   local targetName = target.name or ""
   local boundName = "bound " .. targetName
+  local targetLen = target.length
+  local boundLen = 0
+  if type(targetLen) == "number" and targetLen >= 0 then
+    boundLen = math.max(math.floor(targetLen) - boundArgsCount, 0)
+  end
   local boundFn = _ljs_fn(function(_, ...)
     local _unpack = unpack or table.unpack
     local args = {}
@@ -53,13 +58,7 @@ _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
       return raw(thisArg, _unpack(args))
     end
     return target(thisArg, _unpack(args))
-  end, boundName)
-  local targetLen = target.length
-  if type(targetLen) == "number" and targetLen >= 0 then
-    rawset(boundFn, "length", math.max(math.floor(targetLen) - boundArgsCount, 0))
-  else
-    rawset(boundFn, "length", 0)
-  end
+  end, boundName, boundLen)
   rawset(boundFn, "_ljs_bound_target", target)
   rawset(boundFn, "_ljs_bound_args", boundArgs)
   rawset(boundFn, "_ljs_bound_args_count", boundArgsCount)
@@ -85,6 +84,8 @@ setmetatable(_ljs_function_prototype, {
   end,
   __ljs_proto = _ljs_object_prototype,
 })
+_ljs_set_desc(_ljs_function_prototype, "name", { value = "", writable = false, enumerable = false, configurable = true })
+_ljs_set_desc(_ljs_function_prototype, "length", { value = 0, writable = false, enumerable = false, configurable = true })
 
 local _ljs_dynamic_env
 local _ljs_populate_dynamic_env
@@ -119,7 +120,11 @@ Function = _ljs_ctor(function(_ljs_this, ...)
     error(SyntaxError(tostring(err)), 0)
   end
   local transpile = require("ljs.transpile")
-  local lua_code = transpile.emit(ast)
+  local emit_ok, lua_code_or_err = pcall(transpile.emit, ast)
+  if not emit_ok then
+    error(SyntaxError(tostring(lua_code_or_err)), 0)
+  end
+  local lua_code = lua_code_or_err
   if not _ljs_dynamic_env then
     _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end

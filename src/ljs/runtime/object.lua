@@ -38,6 +38,74 @@ local function _ljs_remove_desc(obj, lua_key)
   end
 end
 
+local function _ljs_set_property(t, k, v)
+  local d = _ljs_get_desc(t, k)
+  if d then
+    if d.set then
+      if type(d.set) == "table" then
+        local raw = rawget(d.set, "_ljs_raw")
+        if raw then
+          raw(t, v)
+          return true
+        end
+      end
+      d.set(t, v)
+      return true
+    end
+    if d.get then
+      -- Accessor without setter
+      return false
+    end
+    -- Data descriptor
+    if not d.writable then
+      return false
+    end
+    local pm = rawget(t, "_ljs_param_map")
+    if pm and pm[k] then
+      pm[k].set(v)
+    end
+    d.value = v
+    return true
+  end
+  return nil
+end
+
+function _ljs_put_strict(t, k, v)
+  local result = _ljs_set_property(t, k, v)
+  if result == true then
+    return
+  end
+  if result == false then
+    local d = _ljs_get_desc(t, k)
+    if d and d.get then
+      error(
+        _ljs_type_error(
+          "Cannot set property '"
+            .. tostring(k)
+            .. "' of object '#<Object>' which has only a getter"
+        )
+      )
+    else
+      error(
+        _ljs_type_error(
+          "Cannot assign to read only property '" .. tostring(k) .. "' of object '#<Object>'"
+        )
+      )
+    end
+  end
+  -- No descriptor — check non-extensible
+  local mt2 = getmetatable(t)
+  if mt2 and rawget(mt2, "_ljs_nonextensible") then
+    if rawget(t, k) == nil then
+      error(_ljs_type_error("Cannot add property '" .. tostring(k) .. "' to non-extensible object"))
+    end
+    rawset(t, k, v)
+    return
+  end
+  rawset(t, k, v)
+end
+
+
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
   local sdata = rawget(_ljs_this, "_ljs_string_data")
@@ -60,7 +128,6 @@ end)
 _ljs_object_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_call_member(_ljs_this, "toString")
 end)
-
 function _ljs_install_descriptor_hooks(obj)
   local mt = getmetatable(obj)
   if not mt then
@@ -74,12 +141,21 @@ function _ljs_install_descriptor_hooks(obj)
   local orig_index = mt.__index
   local orig_newindex = mt.__newindex
   mt.__index = function(t, k)
+    local pm = rawget(t, "_ljs_param_map")
+    if pm then
+      local mapping = pm[k]
+      if mapping then
+        return mapping.get()
+      end
+    end
     local d = _ljs_get_desc(t, k)
     if d then
       if d.get then
-        local raw = rawget(d.get, "_ljs_raw")
-        if raw then
-          return raw(t)
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(t)
+          end
         end
         return d.get(t)
       end
@@ -93,23 +169,11 @@ function _ljs_install_descriptor_hooks(obj)
     return nil
   end
   mt.__newindex = function(t, k, v)
-    local d = _ljs_get_desc(t, k)
-    if d then
-      if d.set then
-        local raw = rawget(d.set, "_ljs_raw")
-        if raw then
-          raw(t, v)
-          return
-        end
-        d.set(t, v)
-        return
-      end
-      if not d.writable then
-        return
-      end
-      d.value = v
-      return
+    local result = _ljs_set_property(t, k, v)
+    if result ~= nil then
+      return -- true: succeeded, false: silently ignore (non-strict)
     end
+    -- No descriptor — fallthrough
     local mt2 = getmetatable(t)
     if mt2 and rawget(mt2, "_ljs_nonextensible") then
       if rawget(t, k) == nil then
@@ -144,18 +208,8 @@ function _ljs_map_param(args, lua_idx, getter, setter)
   pm[lua_idx] = { get = getter, set = setter }
   rawset(args, lua_idx, nil)
   local desc = {
-    get = setmetatable({}, {
-      __index = _ljs_object_prototype,
-      __call = function()
-        return getter()
-      end,
-    }),
-    set = setmetatable({}, {
-      __index = _ljs_object_prototype,
-      __call = function(_, _t, v)
-        setter(v)
-      end,
-    }),
+    value = getter(),
+    writable = true,
     enumerable = true,
     configurable = true,
   }
@@ -188,6 +242,14 @@ function _ljs_delete(obj, lua_key)
   end
   rawset(obj, lua_key, nil)
   return true
+end
+
+function _ljs_delete_strict(obj, lua_key)
+  local result = _ljs_delete(obj, lua_key)
+  if not result then
+    error(_ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)), 0)
+  end
+  return result
 end
 
 local function _ljs_own_keys(obj, enumerable_only)
@@ -277,10 +339,16 @@ end
 local function _ljs_own_entries(obj, enumerable_only)
   local function get_own_value(o, lua_key, d)
     if d then
+      local pm = rawget(o, "_ljs_param_map")
+      if pm and pm[lua_key] then
+        return pm[lua_key].get()
+      end
       if d.get then
-        local raw = rawget(d.get, "_ljs_raw")
-        if raw then
-          return raw(o)
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(o)
+          end
         end
         return d.get(o)
       end
@@ -832,10 +900,10 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   else
     if has_value then
       desc.value = rawget(descriptor, "value")
-    elseif old and old.has_value then
-      desc.value = old.value
     elseif mapped then
       desc.value = mapped.get()
+    elseif old and old.has_value then
+      desc.value = old.value
     else
       desc.value = rawget(obj, lua_key)
     end
@@ -939,9 +1007,9 @@ Object.getOwnPropertyDescriptor = _ljs_fn(function(_ljs_this, obj, prop)
   local pm = rawget(o, "_ljs_param_map")
   local is_mapped = pm and pm[lua_key]
   local result = _ljs_object({})
-  if is_mapped and (d.get or d.set) then
-    rawset(result, "value", d.get())
-    rawset(result, "writable", true)
+  if is_mapped then
+    rawset(result, "value", pm[lua_key].get())
+    rawset(result, "writable", d.writable)
     rawset(result, "enumerable", d.enumerable)
     rawset(result, "configurable", d.configurable)
   elseif d.get or d.set then

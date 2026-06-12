@@ -7,6 +7,49 @@ local Infinity = math.huge
 local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
+eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap, _ljs_caller_strict)
+  if x == nil then
+    return _ljs_undefined
+  end
+  if type(x) ~= "string" then
+    return x
+  end
+  local parser = require("ljs.parser")
+  local transpile_mod = require("ljs.transpile")
+  local ast, err = parser.parse(x, { strict = _ljs_caller_strict })
+  if not ast then
+    local msg = tostring(err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  local emit_ok, lua_code_or_err = pcall(transpile_mod.emit, ast, { mode = "eval", runtime_ref_check = true })
+  if not emit_ok then
+    local msg = tostring(lua_code_or_err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  local lua_code = lua_code_or_err
+  if not _ljs_dynamic_env then
+    _ljs_dynamic_env = _ljs_populate_dynamic_env()
+  end
+  local env
+  if _ljs_scope_snap then
+    env = setmetatable(_ljs_scope_snap, { __index = _ljs_dynamic_env })
+  else
+    env = _ljs_dynamic_env
+  end
+  local fn, load_err = load(lua_code, "eval", "t", env)
+  if not fn then
+    local msg = tostring(load_err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  return fn()
+end)
+
 local isNaN = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
   return x ~= x
@@ -153,9 +196,11 @@ _ljs_populate_dynamic_env = function()
     _ljs_function_prototype = _ljs_function_prototype,
     _ljs_is_undef = _ljs_is_undef,
     _ljs_ref = _ljs_ref,
+    _ljs_strict_write = _ljs_strict_write,
     _ljs_is_nilish = _ljs_is_nilish,
     _ljs_type_error = _ljs_type_error,
     _ljs_range_error = _ljs_range_error,
+    _ljs_ref_error = _ljs_ref_error,
     _ljs_require_object_coercible = _ljs_require_object_coercible,
     _ljs_to_primitive = _ljs_to_primitive,
     _ljs_to_number = _ljs_to_number,
@@ -192,11 +237,13 @@ _ljs_populate_dynamic_env = function()
     _ljs_get_proto = _ljs_get_proto,
     _ljs_set_proto = _ljs_set_proto,
     _ljs_object = _ljs_object,
+    _ljs_object_ordered = _ljs_object_ordered,
     _ljs_object_create = _ljs_object_create,
     _ljs_ctor = _ljs_ctor,
     _ljs_new = _ljs_new,
     _ljs_arr_lit = _ljs_arr_lit,
     _ljs_arguments = _ljs_arguments,
+    _ljs_arguments_strict = _ljs_arguments_strict,
     _ljs_call_this = _ljs_call_this,
     _ljs_instanceof = _ljs_instanceof,
     _ljs_for_in_keys = _ljs_for_in_keys,
@@ -205,6 +252,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_spread_build = _ljs_spread_build,
     _ljs_unpack = _ljs_unpack,
     _ljs_rest = _ljs_rest,
+    _ljs_object_spread = _ljs_object_spread,
     _ljs_eq = _ljs_eq,
     _ljs_strict_eq = _ljs_strict_eq,
     _ljs_lt = _ljs_lt,
@@ -213,6 +261,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_ge = _ljs_ge,
     _ljs_has_property = _ljs_has_property,
     _ljs_index = _ljs_index,
+    _ljs_put_strict = _ljs_put_strict,
     TypeError = TypeError,
     RangeError = RangeError,
     SyntaxError = SyntaxError,
@@ -228,8 +277,11 @@ _ljs_populate_dynamic_env = function()
     Number = Number,
     String = String,
     Boolean = Boolean,
+    Symbol = Symbol,
     Error = Error,
     Date = Date,
+    RegExp = RegExp,
+    eval = eval,
     parseFloat = parseFloat,
     parseInt = parseInt,
     isNaN = isNaN,

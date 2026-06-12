@@ -15,10 +15,7 @@ local function _ljs_fn(fn, name, len)
       return _ljs_function_prototype[k]
     end,
     __newindex = function(self, k, v)
-      if k == "name" then
-        return
-      end
-      if k == "length" then
+      if k == "name" or k == "length" then
         return
       end
       rawset(self, k, v)
@@ -26,6 +23,8 @@ local function _ljs_fn(fn, name, len)
     __ljs_proto = _ljs_function_prototype,
   })
   rawset(t, "_ljs_raw", fn)
+  _ljs_set_desc(t, "name", { value = _name, writable = false, enumerable = false, configurable = true })
+  _ljs_set_desc(t, "length", { value = _len, writable = false, enumerable = false, configurable = true })
   return t
 end
 
@@ -64,6 +63,8 @@ local function _ljs_arrow_fn(fn, name, len)
     __ljs_proto = _ljs_function_prototype,
   })
   rawset(t, "_ljs_raw", fn)
+  _ljs_set_desc(t, "name", { value = _name, writable = false, enumerable = false, configurable = true })
+  _ljs_set_desc(t, "length", { value = _len, writable = false, enumerable = false, configurable = true })
   return t
 end
 

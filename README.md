@@ -13,17 +13,20 @@ local fn = ljs.load("[1,2,3].map(x => x * 2)")
 local doubled = fn()             -- → { 2, 4, 6 }
 
 -- under the hood, that JS becomes:
--- _ljs_call_member(_ljs_new(Array, 1, 2, 3), "map", _ljs_fn(function(_ljs_this, x)
+-- _ljs_call_member(_ljs_arr_lit(1, 2, 3), "map", _ljs_arrow_fn(function(_ljs_this, x)
+--   if x == nil then
+--     x = _ljs_undefined
+--   end
 --   return _ljs_mul(x, 2)
--- end))
--- (preceded by a ~1.5k-line preamble that provides JS runtime semantics)
+-- end, nil, 1))
+-- (preceded by a ~6.5k-line preamble that provides JS runtime semantics)
 ```
 
 ## Install
 
 ```sh
 git clone https://github.com/podikoglou/ljs.git
-cd ljs && make install
+cd ljs && just install
 ```
 
 ## API
@@ -96,7 +99,7 @@ end
 
 ## CLI tools
 
-After installing with `make install`, the CLI tools are available on your PATH:
+After installing with `just install`, the CLI tools are available on your PATH:
 
 ```sh
 # dump AST as JSON
@@ -119,10 +122,10 @@ lua src/ljs/transpile_dump.lua file.js
 ## Development
 
 ```sh
-make test    # run tests
-make lint    # lua-language-server check
-make rock    # local luarocks install
-make pack    # create .rock file
+just test    # run tests
+just lint    # lua-language-server check
+just rock    # local luarocks install
+just pack    # create .rock file
 ```
 
 ## License

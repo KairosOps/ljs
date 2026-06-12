@@ -3,8 +3,8 @@ local function _ljs_eq(a, b)
   local b_is_null = (b == _ljs_null)
   local a_is_undef = _ljs_is_undef(a)
   local b_is_undef = _ljs_is_undef(b)
-  local ta = a_is_null and "null" or a_is_undef and "undefined" or type(a)
-  local tb = b_is_null and "null" or b_is_undef and "undefined" or type(b)
+  local ta = a_is_null and "null" or a_is_undef and "undefined" or _ljs_is_symbol(a) and "symbol" or type(a)
+  local tb = b_is_null and "null" or b_is_undef and "undefined" or _ljs_is_symbol(b) and "symbol" or type(b)
   if ta == tb then
     if ta == "number" then
       if a ~= a or b ~= b then

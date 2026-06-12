@@ -1,0 +1,558 @@
+local R = require("test.helpers.runtime")
+local eval_js, exec_js, assert_js = R.eval_js, R.exec_js, R.assert_js
+
+it("string .length returns correct length", function()
+  assert_js('"hello".length', 5)
+end)
+
+it("empty string .length is 0", function()
+  assert_js('"".length', 0)
+end)
+
+it("string bracket indexing returns character", function()
+  assert_js('"hello"[0]', "h")
+end)
+
+it("string bracket indexing last character", function()
+  assert_js('"hello"[4]', "o")
+end)
+
+it("string bracket indexing with string numeric key", function()
+  assert.are.equal("h", exec_js('var s = "hello"; return s["0"];'))
+end)
+
+it("string bracket indexing string numeric key mid-string", function()
+  assert.are.equal("l", exec_js('var s = "hello"; return s["2"];'))
+end)
+
+it("string bracket indexing string numeric key OOB returns undefined", function()
+  assert.are.equal(true, exec_js('var s = "hello"; return s["5"] === undefined;'))
+end)
+
+it("string bracket indexing string numeric key negative returns undefined", function()
+  assert.are.equal(true, exec_js('var s = "hello"; return s["-1"] === undefined;'))
+end)
+
+it("string bracket indexing OOB returns undefined", function()
+  assert.are.equal(true, exec_js('return "hello"[5] === undefined;'))
+end)
+
+it("string bracket indexing negative returns undefined", function()
+  assert.are.equal(true, exec_js('return "hello"[-1] === undefined;'))
+end)
+
+it("string bracket indexing ASCII returns character", function()
+  assert_js('"hello"[1]', "e")
+end)
+
+it("string bracket indexing returns code point for 2-byte UTF-8 char", function()
+  assert_js('"caf\\u00e9"[3]', "\xc3\xa9")
+end)
+
+it("string bracket indexing returns code point for 3-byte UTF-8 char", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e"[0]', "\xe6\x97\xa5")
+end)
+
+it("string bracket indexing returns code point for second 3-byte char", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e"[1]', "\xe6\x9c\xac")
+end)
+
+it("string bracket indexing OOB with multi-byte returns undefined", function()
+  assert_js('"\\u65e5\\u672c"[10] === undefined', true)
+end)
+
+it("string bracket indexing single char returns itself", function()
+  assert_js('"a"[0]', "a")
+end)
+
+it("string bracket indexing with string key returns UTF-8 code point", function()
+  assert.are.equal("\xc3\xa9", exec_js('var s = "caf\\u00e9"; return s["3"];'))
+end)
+
+it("string toString still works", function()
+  assert_js('"hello".toString()', "hello")
+end)
+
+it("string valueOf still works", function()
+  assert_js('"hello".valueOf()', "hello")
+end)
+
+it("string length via variable", function()
+  assert.are.equal(5, exec_js('var s = "hello"; return s.length;'))
+end)
+
+it("string bracket access via variable", function()
+  assert.are.equal("h", exec_js('var s = "hello"; return s[0];'))
+end)
+
+it("string .length via bracket notation", function()
+  assert_js('"hello"["length"]', 5)
+end)
+
+it("string charCodeAt returns code at index", function()
+  assert_js('"A".charCodeAt(0)', 65)
+end)
+
+it("string charCodeAt mid-string", function()
+  assert_js('"ABC".charCodeAt(2)', 67)
+end)
+
+it("string charCodeAt last char", function()
+  assert_js('"hello".charCodeAt(4)', 111)
+end)
+
+it("string charCodeAt out of range returns NaN", function()
+  local result = exec_js('return "hello".charCodeAt(10);')
+  assert.are.equal(true, result ~= result)
+end)
+
+it("string charCodeAt negative index returns NaN", function()
+  local result = exec_js('return "hello".charCodeAt(-1);')
+  assert.are.equal(true, result ~= result)
+end)
+
+it("String.fromCharCode single char", function()
+  assert_js("String.fromCharCode(65)", "A")
+end)
+
+it("String.fromCharCode multiple chars", function()
+  assert_js("String.fromCharCode(72, 101, 108, 108, 111)", "Hello")
+end)
+
+it("String.fromCharCode no args returns empty string", function()
+  assert_js("String.fromCharCode()", "")
+end)
+
+it("string charCodeAt 2-byte UTF-8 char returns code point", function()
+  assert_js('"caf\\u00e9".charCodeAt(3)', 233)
+end)
+
+it("string charCodeAt 3-byte UTF-8 char returns code point", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".charCodeAt(0)', 26085)
+end)
+
+it("string charCodeAt 3-byte UTF-8 char second position", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".charCodeAt(1)', 26412)
+end)
+
+it("string charCodeAt OOB on multibyte returns NaN", function()
+  local result = exec_js('return "caf\\u00e9".charCodeAt(4);')
+  assert.are.equal(true, result ~= result)
+end)
+
+it("string charCodeAt ASCII before multibyte char", function()
+  assert_js('"caf\\u00e9".charCodeAt(0)', 99)
+end)
+
+it("string charCodeAt NaN returns first char", function()
+  assert_js('"hello".charCodeAt(NaN)', 104)
+end)
+
+it("string charCodeAt negative fraction truncates toward zero", function()
+  assert_js('"hello".charCodeAt(-0.5)', 104)
+end)
+
+it("string charCodeAt positive fraction truncates toward zero", function()
+  assert_js('"hello".charCodeAt(0.9)', 104)
+end)
+
+it("String.fromCharCode NaN returns null char", function()
+  assert_js("String.fromCharCode(NaN)", "\0")
+end)
+
+it("String.fromCharCode negative fraction truncates toward zero", function()
+  assert_js("String.fromCharCode(-0.5)", "\0")
+end)
+
+it("String.fromCharCode(128) produces UTF-8 two-byte encoding", function()
+  assert_js("String.fromCharCode(128)", "\xc2\x80")
+end)
+
+it("String.fromCharCode(256) produces correct UTF-8", function()
+  assert_js("String.fromCharCode(256)", "\xc4\x80")
+end)
+
+it("String.fromCharCode(0x4E16) produces three-byte UTF-8", function()
+  assert_js("String.fromCharCode(0x4E16)", "\xe4\xb8\x96")
+end)
+
+it("String.fromCharCode(65535) produces correct UTF-8", function()
+  assert_js("String.fromCharCode(65535)", "\xef\xbf\xbf")
+end)
+
+it("String.fromCharCode(-1) wraps via modulo 65536", function()
+  assert_js("String.fromCharCode(-1)", "\xef\xbf\xbf")
+end)
+
+it("String.fromCharCode(65536) wraps to 0", function()
+  assert_js("String.fromCharCode(65536)", "\0")
+end)
+
+it("String.fromCharCode(Infinity) returns null char", function()
+  assert_js("String.fromCharCode(Infinity)", "\0")
+end)
+
+it("String.fromCharCode(-Infinity) returns null char", function()
+  assert_js("String.fromCharCode(-Infinity)", "\0")
+end)
+
+it("string bracket rejects whitespace-padded index", function()
+  assert_js('"hello"[" 1"] === undefined', true)
+end)
+
+it("string bracket rejects hex index", function()
+  assert_js('"hello"["0x0"] === undefined', true)
+end)
+
+it("string bracket rejects exponential index", function()
+  assert_js('"hello"["1e0"] === undefined', true)
+end)
+
+it("string bracket rejects leading plus index", function()
+  assert_js('"hello"["+1"] === undefined', true)
+end)
+
+it("string bracket rejects leading zero index", function()
+  assert_js('"hello"["01"] === undefined', true)
+end)
+
+it("string bracket rejects negative zero index", function()
+  assert_js('"hello"["-0"] === undefined', true)
+end)
+
+it("string bracket rejects decimal integer index", function()
+  assert_js('"hello"["1.0"] === undefined', true)
+end)
+
+it("string .length counts UTF-8 code points for 2-byte chars", function()
+  assert_js('"caf\\u00e9".length', 4)
+end)
+
+it("string .length counts UTF-8 code points for 3-byte chars", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".length', 3)
+end)
+
+it("string .length counts mixed ASCII and multibyte", function()
+  assert_js('"h\\u00e9llo".length', 5)
+end)
+
+it("string .length for empty string is still 0", function()
+  assert_js('"".length', 0)
+end)
+
+it('"hello world".indexOf("world") returns 6', function()
+  assert_js('"hello world".indexOf("world")', 6)
+end)
+
+it('"hello world".indexOf("o") returns 4', function()
+  assert_js('"hello world".indexOf("o")', 4)
+end)
+
+it('"hello world".indexOf("o", 5) returns 7', function()
+  assert_js('"hello world".indexOf("o", 5)', 7)
+end)
+
+it('"hello".indexOf("x") returns -1', function()
+  assert_js('"hello".indexOf("x")', -1)
+end)
+
+it('"hello".indexOf("") returns 0', function()
+  assert_js('"hello".indexOf("")', 0)
+end)
+
+it('"hello".indexOf("", 5) returns 5', function()
+  assert_js('"hello".indexOf("", 5)', 5)
+end)
+
+it('"hello".indexOf("hello") returns 0', function()
+  assert_js('"hello".indexOf("hello")', 0)
+end)
+
+it('"hello".indexOf("Hello") returns -1 (case sensitive)', function()
+  assert_js('"hello".indexOf("Hello")', -1)
+end)
+
+it('"abc".indexOf("abc", 1) returns -1', function()
+  assert_js('"abc".indexOf("abc", 1)', -1)
+end)
+
+it("indexOf within multibyte string", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".indexOf("\\u672c")', 1)
+end)
+
+it("indexOf with position offset into multibyte string", function()
+  assert_js('"a\\u00e9b\\u00e9c".indexOf("\\u00e9", 2)', 3)
+end)
+
+it("indexOf with no arguments coerces undefined to string", function()
+  assert_js('"undefined".indexOf()', 0)
+end)
+
+it("indexOf negative position clamped to 0", function()
+  assert_js('"hello".indexOf("h", -5)', 0)
+end)
+
+it("indexOf NaN position treated as 0", function()
+  assert_js('"hello".indexOf("h", NaN)', 0)
+end)
+
+it("indexOf Infinity position clamped to length", function()
+  assert_js('"hello".indexOf("o", Infinity)', -1)
+end)
+
+it("indexOf -Infinity position clamped to 0", function()
+  assert_js('"hello".indexOf("h", -Infinity)', 0)
+end)
+
+it("indexOf fractional position truncated toward zero", function()
+  assert_js('"hello".indexOf("o", 3.9)', 4)
+end)
+
+-- String.prototype.slice
+it("slice basic", function()
+  assert_js('"hello world".slice(0, 5)', "hello")
+end)
+
+it("slice no end", function()
+  assert_js('"hello world".slice(6)', "world")
+end)
+
+it("slice negative start", function()
+  assert_js('"hello world".slice(-5)', "world")
+end)
+
+it("slice negative end", function()
+  assert_js('"hello world".slice(0, -6)', "hello")
+end)
+
+it("slice both negative", function()
+  assert_js('"hello world".slice(-5, -1)', "worl")
+end)
+
+it("slice from >= to returns empty", function()
+  assert_js('"hello".slice(3, 1)', "")
+end)
+
+it("slice no args returns whole string", function()
+  assert_js('"hello".slice()', "hello")
+end)
+
+it("slice with undefined end", function()
+  assert_js('"hello".slice(1, undefined)', "ello")
+end)
+
+it("slice NaN start treated as 0", function()
+  assert_js('"hello".slice(NaN)', "hello")
+end)
+
+it("slice -Infinity start treated as 0", function()
+  assert_js('"hello".slice(-Infinity)', "hello")
+end)
+
+it("slice Infinity start clamped to length", function()
+  assert_js('"hello".slice(Infinity)', "")
+end)
+
+-- String.prototype.trim
+it("trim both sides", function()
+  assert_js('"  hi  ".trim()', "hi")
+end)
+
+it("trim leading only", function()
+  assert_js('"  hi".trim()', "hi")
+end)
+
+it("trim trailing only", function()
+  assert_js('"hi  ".trim()', "hi")
+end)
+
+it("trim tabs and newlines", function()
+  assert_js('"\\thi\\n".trim()', "hi")
+end)
+
+it("trim empty after trim", function()
+  assert_js('"   ".trim()', "")
+end)
+
+it("trim no whitespace", function()
+  assert_js('"hello".trim()', "hello")
+end)
+
+it("trim empty string", function()
+  assert_js('"".trim()', "")
+end)
+
+-- String.prototype.toUpperCase
+it("toUpperCase basic", function()
+  assert_js('"hello".toUpperCase()', "HELLO")
+end)
+
+it("toUpperCase already upper", function()
+  assert_js('"HELLO".toUpperCase()', "HELLO")
+end)
+
+it("toUpperCase mixed", function()
+  assert_js('"Hello World".toUpperCase()', "HELLO WORLD")
+end)
+
+it("toUpperCase with numbers", function()
+  assert_js('"abc123".toUpperCase()', "ABC123")
+end)
+
+it("toUpperCase empty string", function()
+  assert_js('"".toUpperCase()', "")
+end)
+
+-- String.prototype.toLowerCase
+it("toLowerCase basic", function()
+  assert_js('"HELLO".toLowerCase()', "hello")
+end)
+
+it("toLowerCase already lower", function()
+  assert_js('"hello".toLowerCase()', "hello")
+end)
+
+it("toLowerCase mixed", function()
+  assert_js('"Hello World".toLowerCase()', "hello world")
+end)
+
+it("toLowerCase with numbers", function()
+  assert_js('"ABC123".toLowerCase()', "abc123")
+end)
+
+it("toLowerCase empty string", function()
+  assert_js('"".toLowerCase()', "")
+end)
+
+-- String.prototype.split
+it("split by comma", function()
+  assert.are.equal(3, exec_js('return "a,b,c".split(",").length;'))
+  assert.are.equal("a", exec_js('return "a,b,c".split(",")[0];'))
+  assert.are.equal("b", exec_js('return "a,b,c".split(",")[1];'))
+  assert.are.equal("c", exec_js('return "a,b,c".split(",")[2];'))
+end)
+
+it("split by empty string", function()
+  assert.are.equal(3, exec_js('return "abc".split("").length;'))
+  assert.are.equal("a", exec_js('return "abc".split("")[0];'))
+  assert.are.equal("b", exec_js('return "abc".split("")[1];'))
+  assert.are.equal("c", exec_js('return "abc".split("")[2];'))
+end)
+
+it("split with limit", function()
+  assert.are.equal(2, exec_js('return "a,b,c,d".split(",", 2).length;'))
+  assert.are.equal("a", exec_js('return "a,b,c,d".split(",", 2)[0];'))
+  assert.are.equal("b", exec_js('return "a,b,c,d".split(",", 2)[1];'))
+end)
+
+it("split undefined separator", function()
+  assert.are.equal(1, exec_js('return "a,b,c".split(undefined).length;'))
+  assert.are.equal("a,b,c", exec_js('return "a,b,c".split(undefined)[0];'))
+end)
+
+it("split no match", function()
+  assert.are.equal(1, exec_js('return "abc".split("x").length;'))
+  assert.are.equal("abc", exec_js('return "abc".split("x")[0];'))
+end)
+
+it("split empty string with non-empty separator", function()
+  assert.are.equal(1, exec_js('return "".split(",").length;'))
+  assert.are.equal("", exec_js('return "".split(",")[0];'))
+end)
+
+it("split with empty string separator", function()
+  assert.are.equal(0, exec_js('return "".split("").length;'))
+end)
+
+it("split limit 0 returns empty array", function()
+  assert.are.equal(0, exec_js('return "a,b,c".split(",", 0).length;'))
+end)
+
+-- String.prototype.replace
+it("replace basic", function()
+  assert_js('"hello".replace("l", "r")', "herlo")
+end)
+
+it("replace no match", function()
+  assert_js('"hello".replace("x", "r")', "hello")
+end)
+
+it("replace replaces first occurrence only", function()
+  assert_js('"aaa".replace("a", "b")', "baa")
+end)
+
+it("replace with empty string", function()
+  assert_js('"hello".replace("l", "")', "helo")
+end)
+
+it("replace search is empty string", function()
+  assert_js('"abc".replace("", "x")', "xabc")
+end)
+
+it("replace no arguments returns original", function()
+  assert_js('"hello".replace()', "hello")
+end)
+
+-- slice edge cases
+it("slice(0, NaN) returns empty string", function()
+  assert_js('"hello".slice(0, NaN)', "")
+end)
+
+it("slice NaN start and NaN end both treated as 0", function()
+  assert_js('"hello".slice(NaN, NaN)', "")
+end)
+
+it("slice with UTF-8 multibyte", function()
+  assert_js('"caf\\u00e9".slice(0, 3)', "caf")
+end)
+
+it("slice with UTF-8 multibyte includes code point", function()
+  assert_js('"caf\\u00e9".slice(3)', "\xc3\xa9")
+end)
+
+it("slice with CJK characters", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".slice(1, 2)', "\xe6\x9c\xac")
+end)
+
+-- split ToUint32 limit edge cases
+it("split with negative limit returns all elements", function()
+  assert.are.equal(3, exec_js('return "a,b,c".split(",", -1).length;'))
+  assert.are.equal("a", exec_js('return "a,b,c".split(",", -1)[0];'))
+  assert.are.equal("c", exec_js('return "a,b,c".split(",", -1)[2];'))
+end)
+
+it("split with Infinity limit returns empty array", function()
+  assert.are.equal(0, exec_js('return "a,b,c".split(",", Infinity).length;'))
+end)
+
+it("split with -Infinity limit returns empty array", function()
+  assert.are.equal(0, exec_js('return "a,b,c".split(",", -Infinity).length;'))
+end)
+
+it("split with NaN limit returns empty array", function()
+  assert.are.equal(0, exec_js('return "a,b,c".split(",", NaN).length;'))
+end)
+
+it("split empty separator on UTF-8 multibyte", function()
+  assert.are.equal(4, exec_js('return "caf\\u00e9".split("").length;'))
+  assert.are.equal("\xc3\xa9", exec_js('return "caf\\u00e9".split("")[3];'))
+end)
+
+it("split by separator on UTF-8 multibyte", function()
+  assert.are.equal(2, exec_js('return "a\\u00e9b".split("\\u00e9").length;'))
+  assert.are.equal("a", exec_js('return "a\\u00e9b".split("\\u00e9")[0];'))
+  assert.are.equal("b", exec_js('return "a\\u00e9b".split("\\u00e9")[1];'))
+end)
+
+-- UTF-8 multibyte for indexOf, trim, toUpperCase, toLowerCase
+it("indexOf within CJK string", function()
+  assert_js('"\\u65e5\\u672c\\u8a9e".indexOf("\\u8a9e")', 2)
+end)
+
+it("trim with multibyte whitespace-like content preserved", function()
+  assert_js('"  \\u65e5\\u672c  ".trim()', "\xe6\x97\xa5\xe6\x9c\xac")
+end)
+
+it("toUpperCase preserves multibyte chars", function()
+  assert_js('"h\\u00e9llo".toUpperCase()', "H\xc3\xa9LLO")
+end)

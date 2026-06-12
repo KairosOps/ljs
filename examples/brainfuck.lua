@@ -18,9 +18,16 @@ local _ljs_string_box_index
 
 local _ljs_boolean_prototype = {}
 
-local _ljs_arrow_this = nil
+_ljs_symbol_prototype = {}
+
+local _ljs_prop_descs
+local _ljs_set_desc
+local _ljs_install_descriptor_hooks
+
 local _ljs_undefined = {}
 local _ljs_null = {}
+local _ljs_global = {}
+local _ljs_arrow_this = _ljs_global
 local TypeError, RangeError
 setmetatable(_ljs_object_prototype, { __index = function(t, k) return _ljs_undefined end })
 
@@ -97,12 +104,135 @@ local function _ljs_is_nilish(x)
   return x == nil or x == _ljs_null or x == _ljs_undefined
 end
 
+local function _ljs_ref(name, value)
+  if value == nil then
+    error(
+      setmetatable({ message = name .. " is not defined" }, { __index = ReferenceError.prototype }),
+      0
+    )
+  end
+  return value
+end
+
+function _ljs_is_symbol(x)
+  if type(x) ~= "table" then
+    return false
+  end
+  return rawget(x, "_ljs_symbol_id") ~= nil
+end
+
+local function _ljs_typeof(x)
+  if _ljs_is_undef(x) then
+    return "undefined"
+  elseif x == _ljs_null then
+    return "object"
+  elseif _ljs_is_symbol(x) then
+    return "symbol"
+  elseif type(x) == "table" then
+    local mt = getmetatable(x)
+    if mt and mt.__call then
+      return "function"
+    end
+    return "object"
+  else
+    return type(x)
+  end
+end
+
+local function _ljs_capture_stack(name, msg)
+  local header
+  if msg and msg ~= "" then
+    header = name .. ": " .. msg
+  else
+    header = name
+  end
+  local tb = debug.traceback("", 3)
+  tb = tb:gsub("^stack traceback:\n", "")
+  tb = tb:gsub("\t", "    ")
+  tb = tb:gsub("\n    %[C%]: in %?\n?$", "")
+  return header .. "\n" .. tb
+end
+
 local function _ljs_type_error(msg)
-  error(setmetatable({ message = msg }, { __index = TypeError.prototype }), 0)
+  local e = setmetatable({ message = msg }, { __index = TypeError.prototype })
+  e.stack = _ljs_capture_stack("TypeError", msg)
+  error(e, 0)
 end
 
 local function _ljs_range_error(msg)
-  error(setmetatable({ message = msg }, { __index = RangeError.prototype }), 0)
+  local e = setmetatable({ message = msg }, { __index = RangeError.prototype })
+  e.stack = _ljs_capture_stack("RangeError", msg)
+  error(e, 0)
+end
+
+local function _ljs_is_function(x)
+  if type(x) == "function" then
+    return true
+  end
+  if type(x) == "table" then
+    local raw = rawget(x, "_ljs_raw")
+    if raw then
+      return true
+    end
+    local mt = getmetatable(x)
+    if mt and mt.__call then
+      return true
+    end
+  end
+  return false
+end
+
+local function _ljs_is_constructor(x)
+  if type(x) == "table" then
+    local raw = rawget(x, "_ljs_raw")
+    if raw then
+      if rawget(x, "prototype") then
+        return true
+      end
+      local bound_target = rawget(x, "_ljs_bound_target")
+      if bound_target then
+        return _ljs_is_constructor(bound_target)
+      end
+    end
+  end
+  return false
+end
+
+local function _ljs_value_repr(x)
+  if _ljs_is_undef(x) then
+    return "undefined"
+  elseif x == _ljs_null then
+    return "null"
+  elseif type(x) == "number" then
+    if x ~= x then
+      return "NaN"
+    end
+    if x == math.huge then
+      return "Infinity"
+    end
+    if x == -math.huge then
+      return "-Infinity"
+    end
+    return tostring(x)
+  elseif type(x) == "string" then
+    return string.format("%q", x)
+  elseif type(x) == "boolean" then
+    return tostring(x)
+  elseif _ljs_is_symbol(x) then
+    local desc = rawget(x, "_ljs_symbol_desc")
+    if desc then
+      return "Symbol(" .. desc .. ")"
+    end
+    return "Symbol()"
+  elseif type(x) == "table" then
+    local raw = rawget(x, "_ljs_raw")
+    if raw then
+      return "[Function]"
+    end
+    return "{(intermediate value)}"
+  else
+    return tostring(x)
+  end
 end
 
 local function _ljs_require_object_coercible(v)
@@ -114,7 +244,9 @@ end
 
 local function _ljs_to_primitive(obj)
   local function _callable(v)
-    if type(v) == "function" then return true end
+    if type(v) == "function" then
+      return true
+    end
     if type(v) == "table" then
       local mt = getmetatable(v)
       return mt and mt.__call ~= nil
@@ -124,21 +256,68 @@ local function _ljs_to_primitive(obj)
   local function _ljs_invoke(fn, this_val)
     if type(fn) == "table" then
       local raw = rawget(fn, "_ljs_raw")
-      if raw then return raw(this_val) end
+      if raw then
+        return raw(this_val)
+      end
     end
     return fn(this_val)
   end
   local val_of = obj.valueOf
   if _callable(val_of) then
     local result = _ljs_invoke(val_of, obj)
-    if type(result) ~= "table" then return result end
+    if type(result) ~= "table" then
+      return result
+    end
   end
   local to_str = obj.toString
   if _callable(to_str) then
     local result = _ljs_invoke(to_str, obj)
-    if type(result) ~= "table" then return result end
+    if type(result) ~= "table" then
+      return result
+    end
   end
   _ljs_type_error("Cannot convert object to primitive value")
+end
+
+local function _ljs_str_to_num(s)
+  local t = s:match("^%s*(.-)%s*$")
+  if t == "" then
+    return 0
+  end
+  if t == "Infinity" or t == "+Infinity" then
+    return math.huge
+  end
+  if t == "-Infinity" then
+    return -math.huge
+  end
+  local s, p = t:match("^([+-]?)(0[bBoOxX])")
+  if p then
+    if s ~= "" then
+      return 0 / 0
+    end
+    local lo = p:lower()
+    local digits = t:sub(3)
+    if digits == "" then
+      return 0 / 0
+    end
+    if lo == "0x" then
+      if not digits:match("^%x+$") then
+        return 0 / 0
+      end
+      return tonumber(t)
+    elseif lo == "0o" then
+      if not digits:match("^[0-7]+$") then
+        return 0 / 0
+      end
+      return tonumber(digits, 8)
+    else
+      if not digits:match("^[01]+$") then
+        return 0 / 0
+      end
+      return tonumber(digits, 2)
+    end
+  end
+  return tonumber(t) or (0 / 0)
 end
 
 local function _ljs_to_number(x)
@@ -147,6 +326,9 @@ local function _ljs_to_number(x)
   end
   if _ljs_is_undef(x) then
     return 0 / 0
+  end
+  if _ljs_is_symbol(x) then
+    _ljs_type_error("Cannot convert a Symbol value to a number")
   end
   local tx = type(x)
   if tx == "boolean" then
@@ -168,18 +350,28 @@ local function _ljs_to_number(x)
     end
     local s, p = t:match("^([+-]?)(0[bBoOxX])")
     if p then
-      if s ~= "" then return 0 / 0 end
+      if s ~= "" then
+        return 0 / 0
+      end
       local lo = p:lower()
       local digits = t:sub(3)
-      if digits == "" then return 0 / 0 end
+      if digits == "" then
+        return 0 / 0
+      end
       if lo == "0x" then
-        if not digits:match("^%x+$") then return 0 / 0 end
+        if not digits:match("^%x+$") then
+          return 0 / 0
+        end
         return tonumber(t)
       elseif lo == "0o" then
-        if not digits:match("^[0-7]+$") then return 0 / 0 end
+        if not digits:match("^[0-7]+$") then
+          return 0 / 0
+        end
         return tonumber(digits, 8)
       else
-        if not digits:match("^[01]+$") then return 0 / 0 end
+        if not digits:match("^[01]+$") then
+          return 0 / 0
+        end
         return tonumber(digits, 2)
       end
     end
@@ -200,24 +392,21 @@ end
 
 local function _ljs_to_int32(x)
   x = _ljs_to_number(x)
-  if x ~= x then return 0 end
+  if x ~= x then
+    return 0
+  end
   x = math.floor(x) % 0x100000000
-  if x >= 0x80000000 then x = x - 0x100000000 end
+  if x >= 0x80000000 then
+    x = x - 0x100000000
+  end
   return x
 end
 
 local function _ljs_to_float(x)
-  if math.type(x) == "integer" then return x * 1.0 end
-  return x
-end
-
-local function _ljs_neg(x)
-  x = _ljs_to_number(x)
-  if x == 0 then
-    if 1/x == math.huge then return -0.0 end
-    return 0.0
+  if math.type(x) == "integer" then
+    return x * 1.0
   end
-  return -x
+  return x
 end
 
 local function _ljs_to_boolean(x)
@@ -236,39 +425,27 @@ local function _ljs_to_boolean(x)
   return true
 end
 
-local function _ljs_fn(fn, name, len)
-  local _name = name or ""
-  local _len = len or 0
-  local t = setmetatable({}, {
-    __call = function(_, ...)
-      return fn(nil, ...)
-    end,
-    __index = function(self, k)
-      if k == "name" then return _name end
-      if k == "length" then return _len end
-      return _ljs_function_prototype[k]
-    end,
-    __newindex = function(self, k, v)
-      if k == "name" then return end
-      if k == "length" then return end
-      rawset(self, k, v)
-    end,
-    __ljs_proto = _ljs_function_prototype,
-  })
-  rawset(t, "_ljs_raw", fn)
-  return t
-end
-
 local function _ljs_to_object(obj)
   local t = type(obj)
   if t == "number" then
     return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
   end
   if t == "string" then
-    return setmetatable({ _ljs_string_data = obj }, { __index = _ljs_string_box_index or _ljs_string_prototype })
+    return setmetatable(
+      { _ljs_string_data = obj },
+      { __index = _ljs_string_box_index or _ljs_string_prototype }
+    )
   end
   if t == "boolean" then
     return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
+  end
+  if _ljs_is_symbol(obj) then
+    local box = { _ljs_symbol_data = obj }
+    local desc = rawget(obj, "_ljs_symbol_desc")
+    if desc ~= nil then
+      box.description = desc
+    end
+    return setmetatable(box, { __index = _ljs_symbol_prototype })
   end
   return obj
 end
@@ -290,16 +467,36 @@ local function _ljs_iter_string(obj)
 end
 
 local function _ljs_tostring(x)
-  if x == _ljs_null then return "null"
-  elseif _ljs_is_undef(x) then return "undefined"
+  if x == _ljs_null then
+    return "null"
+  elseif _ljs_is_undef(x) then
+    return "undefined"
   elseif type(x) == "number" then
     return _ljs_number_to_string(x)
+  elseif _ljs_is_symbol(x) then
+    _ljs_type_error("Cannot convert a Symbol value to a string")
   elseif type(x) == "table" then
     return _ljs_tostring(_ljs_to_primitive(x))
-  else return tostring(x) end
+  else
+    return tostring(x)
+  end
+end
+
+local function _ljs_neg(x)
+  x = _ljs_to_number(x)
+  if x == 0 then
+    if 1 / x == math.huge then
+      return -0.0
+    end
+    return 0.0
+  end
+  return -x
 end
 
 local function _ljs_add(a, b)
+  if _ljs_is_symbol(a) or _ljs_is_symbol(b) then
+    _ljs_type_error("Cannot convert a Symbol value to a number")
+  end
   if type(a) == "table" and a ~= _ljs_null and not _ljs_is_undef(a) then
     a = _ljs_to_primitive(a)
   end
@@ -327,8 +524,12 @@ end
 local function _ljs_pow(a, b)
   a = _ljs_to_number(a)
   b = _ljs_to_number(b)
-  if b ~= b then return 0 / 0 end
-  if (a == 1 or a == -1) and (b == math.huge or b == -math.huge) then return 0 / 0 end
+  if b ~= b then
+    return 0 / 0
+  end
+  if (a == 1 or a == -1) and (b == math.huge or b == -math.huge) then
+    return 0 / 0
+  end
   return a ^ b
 end
 
@@ -341,7 +542,9 @@ local function _ljs_band(a, b)
   b = math.floor(_ljs_to_number(b)) % 0x100000000
   local r, m = 0, 1
   while a > 0 and b > 0 do
-    if a % 2 == 1 and b % 2 == 1 then r = r + m end
+    if a % 2 == 1 and b % 2 == 1 then
+      r = r + m
+    end
     a, b, m = math.floor(a / 2), math.floor(b / 2), m * 2
   end
   return _ljs_to_int32(r)
@@ -352,7 +555,9 @@ local function _ljs_bor(a, b)
   b = math.floor(_ljs_to_number(b)) % 0x100000000
   local r, m = 0, 1
   while a > 0 or b > 0 do
-    if a % 2 == 1 or b % 2 == 1 then r = r + m end
+    if a % 2 == 1 or b % 2 == 1 then
+      r = r + m
+    end
     a, b, m = math.floor(a / 2), math.floor(b / 2), m * 2
   end
   return _ljs_to_int32(r)
@@ -360,14 +565,24 @@ end
 
 local function _ljs_bxor(a, b)
   local an = _ljs_to_number(a)
-  if an ~= an then an = 0 else an = math.floor(an) % 0x100000000 end
+  if an ~= an then
+    an = 0
+  else
+    an = math.floor(an) % 0x100000000
+  end
   a = an
   local bn = _ljs_to_number(b)
-  if bn ~= bn then bn = 0 else bn = math.floor(bn) % 0x100000000 end
+  if bn ~= bn then
+    bn = 0
+  else
+    bn = math.floor(bn) % 0x100000000
+  end
   b = bn
   local r, m = 0, 1
   while a > 0 or b > 0 do
-    if a % 2 ~= b % 2 then r = r + m end
+    if a % 2 ~= b % 2 then
+      r = r + m
+    end
     a, b, m = math.floor(a / 2), math.floor(b / 2), m * 2
   end
   return _ljs_to_int32(r)
@@ -376,96 +591,217 @@ end
 local function _ljs_shl(a, b)
   a = _ljs_to_int32(a)
   local bn = _ljs_to_number(b)
-  if bn ~= bn then return a end
+  if bn ~= bn then
+    return a
+  end
   b = math.floor(bn) % 32
-  if b == 0 then return a end
-  return _ljs_to_int32(a * 2^b)
+  if b == 0 then
+    return a
+  end
+  return _ljs_to_int32(a * 2 ^ b)
 end
 
 local function _ljs_shr(a, b)
   a = _ljs_to_int32(a)
   local bn = _ljs_to_number(b)
-  if bn ~= bn then return a end
+  if bn ~= bn then
+    return a
+  end
   b = math.floor(bn) % 32
-  if b == 0 then return a end
-  return math.floor(a / 2^b)
+  if b == 0 then
+    return a
+  end
+  return math.floor(a / 2 ^ b)
 end
 
 local function _ljs_usr(a, b)
   local an = _ljs_to_number(a)
-  if an ~= an then an = 0 else an = math.floor(an) % 0x100000000 end
+  if an ~= an then
+    an = 0
+  else
+    an = math.floor(an) % 0x100000000
+  end
   a = an
   local bn = _ljs_to_number(b)
-  if bn ~= bn then b = 0 else b = math.floor(bn) % 32 end
-  if b == 0 then return a end
-  return math.floor(a / 2^b)
+  if bn ~= bn then
+    b = 0
+  else
+    b = math.floor(bn) % 32
+  end
+  if b == 0 then
+    return a
+  end
+  return math.floor(a / 2 ^ b)
 end
 
 local function _ljs_mod(n, d)
-  if n ~= n or d ~= d then return 0/0 end
-  if n == math.huge or n == -math.huge then return 0/0 end
-  if d == math.huge or d == -math.huge then return n end
-  if d == 0 then return 0/0 end
-  if n == 0 then return n end
+  if n ~= n or d ~= d then
+    return 0 / 0
+  end
+  if n == math.huge or n == -math.huge then
+    return 0 / 0
+  end
+  if d == math.huge or d == -math.huge then
+    return n
+  end
+  if d == 0 then
+    return 0 / 0
+  end
+  if n == 0 then
+    return n
+  end
   local q = n / d
   local t = q >= 0 and math.floor(q) or math.ceil(q)
   local r = n - t * d
-  if r == 0 and 1/n < 0 then return -0.0 end
+  if r == 0 and 1 / n < 0 then
+    return -0.0
+  end
   return r
 end
 
-local function _ljs_typeof(x)
-  if _ljs_is_undef(x) then return "undefined"
-  elseif x == _ljs_null then return "object"
-  elseif type(x) == "table" then
-    local mt = getmetatable(x)
-    if mt and mt.__call then return "function" end
-    return "object"
-  else return type(x) end
+local function _ljs_fn(fn, name, len)
+  local _name = name or ""
+  local _len = len or 0
+  local t = setmetatable({}, {
+    __call = function(_, ...)
+      return fn(nil, ...)
+    end,
+    __index = function(self, k)
+      if k == "name" then
+        return _name
+      end
+      if k == "length" then
+        return _len
+      end
+      return _ljs_function_prototype[k]
+    end,
+    __newindex = function(self, k, v)
+      if k == "name" then
+        return
+      end
+      if k == "length" then
+        return
+      end
+      rawset(self, k, v)
+    end,
+    __ljs_proto = _ljs_function_prototype,
+  })
+  rawset(t, "_ljs_raw", fn)
+  return t
 end
 
-local function _ljs_is_function(x)
-  if type(x) == "function" then return true end
-  if type(x) == "table" then
-    local raw = rawget(x, "_ljs_raw")
-    if raw then return true end
-    local mt = getmetatable(x)
-    if mt and mt.__call then return true end
-  end
-  return false
+local function _ljs_arrow_fn(fn, name, len)
+  local _name = name or ""
+  local _len = len or 0
+  local t = setmetatable({}, {
+    __call = function(_, ...)
+      return fn(nil, ...)
+    end,
+    __index = function(self, k)
+      if k == "caller" or k == "arguments" then
+        _ljs_type_error(
+          "'caller' and 'arguments' are restricted function properties that cannot be accessed in this context"
+        )
+      end
+      if k == "name" then
+        return _name
+      end
+      if k == "length" then
+        return _len
+      end
+      return _ljs_function_prototype[k]
+    end,
+    __newindex = function(self, k, v)
+      if k == "caller" or k == "arguments" then
+        _ljs_type_error(
+          "'caller' and 'arguments' are restricted function properties that cannot be accessed in this context"
+        )
+      end
+      if k == "name" or k == "length" then
+        return
+      end
+      rawset(self, k, v)
+    end,
+    __ljs_proto = _ljs_function_prototype,
+  })
+  rawset(t, "_ljs_raw", fn)
+  return t
 end
 
-local function _ljs_is_constructor(x)
-  if type(x) == "table" then
-    local raw = rawget(x, "_ljs_raw")
-    if raw then
-      if rawget(x, "prototype") then return true end
-      local bound_target = rawget(x, "_ljs_bound_target")
-      if bound_target then return _ljs_is_constructor(bound_target) end
-    end
-  end
-  return false
+local function _ljs_ctor(fn, name, len)
+  local ctor = _ljs_fn(fn, name, len)
+  ctor.prototype = setmetatable({ constructor = ctor }, { __index = _ljs_object_prototype })
+  return ctor
 end
 
-local function _ljs_value_repr(x)
-  if _ljs_is_undef(x) then return "undefined"
-  elseif x == _ljs_null then return "null"
-  elseif type(x) == "number" then
-    if x ~= x then return "NaN" end
-    if x == math.huge then return "Infinity" end
-    if x == -math.huge then return "-Infinity" end
-    return tostring(x)
-  elseif type(x) == "string" then
-    return string.format("%q", x)
-  elseif type(x) == "boolean" then
-    return tostring(x)
-  elseif type(x) == "table" then
-    local raw = rawget(x, "_ljs_raw")
-    if raw then return "[Function]" end
-    return "{(intermediate value)}"
-  else
-    return tostring(x)
+local function _ljs_get_proto(obj)
+  if type(obj) ~= "table" then
+    return _ljs_undefined
   end
+  local mt = getmetatable(obj)
+  if mt == nil then
+    return _ljs_null
+  end
+  local proto = mt.__index
+  if proto == _ljs_string_box_index then
+    return _ljs_string_prototype
+  end
+  if type(proto) ~= "table" then
+    proto = mt.__ljs_proto
+  end
+  if type(proto) ~= "table" then
+    return _ljs_null
+  end
+  return proto
+end
+
+local function _ljs_set_proto(obj, value)
+  if type(obj) ~= "table" then
+    return value
+  end
+  local mt = getmetatable(obj)
+  if mt == nil then
+    return value
+  end
+  rawset(mt, "__ljs_proto", nil)
+  if value == _ljs_null then
+    rawset(mt, "__index", function(t, k)
+      return _ljs_undefined
+    end)
+  elseif type(value) == "table" and not _ljs_is_undef(value) then
+    rawset(mt, "__index", value)
+  end
+  return value
+end
+
+local function _ljs_object(t)
+  return setmetatable(t, { __index = _ljs_object_prototype })
+end
+
+local function _ljs_object_ordered(keys, t)
+  return setmetatable(t, { __index = _ljs_object_prototype, __ljs_keys = keys })
+end
+
+local function _ljs_object_create(_ljs_this, proto)
+  if proto == nil or proto == _ljs_null then
+    return setmetatable({}, {
+      __index = function(t, k)
+        return _ljs_undefined
+      end,
+    })
+  end
+  return setmetatable({}, { __index = proto })
+end
+
+local function _ljs_bind_this(thisArg)
+  if thisArg == nil or thisArg == _ljs_null or thisArg == _ljs_undefined then
+    return _ljs_global
+  end
+  local t = type(thisArg)
+  if t == "number" or t == "string" or t == "boolean" then
+    return _ljs_to_object(thisArg)
+  end
+  return thisArg
 end
 
 local function _ljs_call(fn, ...)
@@ -474,7 +810,9 @@ local function _ljs_call(fn, ...)
   end
   if type(fn) == "table" then
     local raw = rawget(fn, "_ljs_raw")
-    if raw then return raw(nil, ...) end
+    if raw then
+      return raw(nil, ...)
+    end
   end
   return fn(nil, ...)
 end
@@ -491,54 +829,156 @@ local function _ljs_call_member(obj, key, ...)
   end
   if type(method) == "table" then
     local raw = rawget(method, "_ljs_raw")
-    if raw then return raw(boxed, ...) end
+    if raw then
+      return raw(boxed, ...)
+    end
   end
   return method(boxed, ...)
 end
 
-local function _ljs_get_proto(obj)
-  if type(obj) ~= "table" then return _ljs_undefined end
-  local mt = getmetatable(obj)
-  if mt == nil then return _ljs_null end
-  local proto = mt.__index
-  if proto == _ljs_string_box_index then
-    return _ljs_string_prototype
+local function _ljs_call_this(fn, this_val, ...)
+  if not _ljs_is_function(fn) then
+    _ljs_type_error(_ljs_value_repr(fn) .. " is not a function")
   end
-  if type(proto) ~= "table" then
-    proto = mt.__ljs_proto
+  if type(fn) == "table" then
+    local raw = rawget(fn, "_ljs_raw")
+    if raw then
+      raw(this_val, ...)
+      return this_val
+    end
   end
-  if type(proto) ~= "table" then return _ljs_null end
-  return proto
+  fn(this_val, ...)
+  return this_val
 end
 
-local function _ljs_set_proto(obj, value)
-  if type(obj) ~= "table" then return value end
-  local mt = getmetatable(obj)
-  if mt == nil then return value end
-  rawset(mt, "__ljs_proto", nil)
-  if value == _ljs_null then
-    rawset(mt, "__index", function(t, k) return _ljs_undefined end)
-  elseif type(value) == "table" and not _ljs_is_undef(value) then
-    rawset(mt, "__index", value)
+local function _ljs_eq(a, b)
+  local a_is_null = (a == _ljs_null)
+  local b_is_null = (b == _ljs_null)
+  local a_is_undef = _ljs_is_undef(a)
+  local b_is_undef = _ljs_is_undef(b)
+  local ta = a_is_null and "null" or a_is_undef and "undefined" or _ljs_is_symbol(a) and "symbol" or type(a)
+  local tb = b_is_null and "null" or b_is_undef and "undefined" or _ljs_is_symbol(b) and "symbol" or type(b)
+  if ta == tb then
+    if ta == "number" then
+      if a ~= a or b ~= b then
+        return false
+      end
+      return a == b
+    end
+    if ta == "undefined" then
+      return true
+    end
+    return a == b
   end
-  return value
-end
-
-local function _ljs_object(t)
-  return setmetatable(t, { __index = _ljs_object_prototype })
-end
-
-local function _ljs_object_create(_ljs_this, proto)
-  if proto == nil or proto == _ljs_null then
-    return setmetatable({}, { __index = function(t, k) return _ljs_undefined end })
+  if (ta == "null" and tb == "undefined") or (ta == "undefined" and tb == "null") then
+    return true
   end
-  return setmetatable({}, {__index = proto})
+  if ta == "number" and tb == "string" then
+    return _ljs_eq(a, _ljs_str_to_num(b))
+  end
+  if ta == "string" and tb == "number" then
+    return _ljs_eq(_ljs_str_to_num(a), b)
+  end
+  if ta == "boolean" then
+    return _ljs_eq(a and 1 or 0, b)
+  end
+  if tb == "boolean" then
+    return _ljs_eq(a, b and 1 or 0)
+  end
+  if (ta == "string" or ta == "number") and tb == "table" then
+    return _ljs_eq(a, _ljs_to_primitive(b))
+  end
+  if ta == "table" and (tb == "string" or tb == "number") then
+    return _ljs_eq(_ljs_to_primitive(a), b)
+  end
+  return false
 end
 
-local function _ljs_ctor(fn, name, len)
-  local ctor = _ljs_fn(fn, name, len)
-  ctor.prototype = setmetatable({ constructor = ctor }, { __index = _ljs_object_prototype })
-  return ctor
+local function _ljs_strict_eq(a, b)
+  if a == b then
+    return true
+  end
+  return (a == nil and b == _ljs_undefined) or (a == _ljs_undefined and b == nil)
+end
+
+local function _ljs_lt(a, b)
+  if type(a) == "string" and type(b) == "string" then
+    return a < b
+  end
+  return _ljs_to_number(a) < _ljs_to_number(b)
+end
+
+local function _ljs_gt(a, b)
+  if type(a) == "string" and type(b) == "string" then
+    return a > b
+  end
+  return _ljs_to_number(a) > _ljs_to_number(b)
+end
+
+local function _ljs_le(a, b)
+  if type(a) == "string" and type(b) == "string" then
+    return a <= b
+  end
+  return _ljs_to_number(a) <= _ljs_to_number(b)
+end
+
+local function _ljs_ge(a, b)
+  if type(a) == "string" and type(b) == "string" then
+    return a >= b
+  end
+  return _ljs_to_number(a) >= _ljs_to_number(b)
+end
+
+local function _ljs_index(k)
+  if type(k) == "string" then
+    local n = tonumber(k)
+    if n and math.floor(n) == n and n >= 0 and tostring(n) == k then
+      return n + 1
+    end
+    return k
+  end
+  if type(k) == "number" then
+    if math.floor(k) == k and k >= 0 then
+      return k + 1
+    end
+    return _ljs_tostring(k)
+  end
+  return k
+end
+
+local function _ljs_has_property(obj, key)
+  if type(obj) ~= "table" or obj == _ljs_null or _ljs_is_undef(obj) then
+    _ljs_type_error(
+      "Cannot use 'in' operator to search for " .. tostring(key) .. " in " .. _ljs_value_repr(obj)
+    )
+  end
+  local current = obj
+  while current ~= nil do
+    if rawget(current, key) ~= nil then
+      return true
+    end
+    local mt = getmetatable(current)
+    if mt == nil then
+      break
+    end
+    local idx = mt.__index
+    if type(idx) == "table" then
+      current = idx
+    else
+      if type(idx) == "function" then
+        local val = idx(current, key)
+        if val ~= nil and val ~= _ljs_undefined then
+          return true
+        end
+      end
+      local proto = mt.__ljs_proto
+      if type(proto) ~= "table" then
+        break
+      end
+      current = proto
+    end
+  end
+  return false
 end
 
 local function _ljs_new(ctor, ...)
@@ -551,12 +991,16 @@ local function _ljs_new(ctor, ...)
     local bound_args = rawget(ctor, "_ljs_bound_args") or {}
     local bound_args_count = rawget(ctor, "_ljs_bound_args_count") or 0
     local all_args = {}
-    for i = 1, bound_args_count do all_args[#all_args + 1] = bound_args[i] end
-    for i = 1, select("#", ...) do all_args[#all_args + 1] = select(i, ...) end
+    for i = 1, bound_args_count do
+      all_args[#all_args + 1] = bound_args[i]
+    end
+    for i = 1, select("#", ...) do
+      all_args[#all_args + 1] = select(i, ...)
+    end
     return _ljs_new(bound_target, _unpack(all_args))
   end
   local proto = ctor.prototype
-  local instance = setmetatable({}, {__index = proto})
+  local instance = setmetatable({}, { __index = proto })
   local raw = rawget(ctor, "_ljs_raw")
   local result
   if raw then
@@ -580,29 +1024,89 @@ local function _ljs_arr_lit(...)
   return _t
 end
 
-local function _ljs_arguments(...)
+local function _ljs_arguments(callee, ...)
   local args = _ljs_object({})
   local n = select("#", ...)
-  args.length = n
   for i = 1, n do
     args[i] = select(i, ...)
   end
+  _ljs_set_desc(args, "length", {
+    value = n,
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_set_desc(args, "callee", {
+    value = callee,
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_install_descriptor_hooks(args)
   return args
 end
 
-local function _ljs_call_this(fn, this_val, ...)
-  if not _ljs_is_function(fn) then
-    _ljs_type_error(_ljs_value_repr(fn) .. " is not a function")
+local function _ljs_spread_build(...)
+  local result = {}
+  result.n = 0
+  local nargs = select("#", ...)
+  local i = 1
+  while i <= nargs do
+    local val = select(i, ...)
+    local is_spread = select(i + 1, ...)
+    if is_spread then
+      if _ljs_is_nilish(val) then
+        _ljs_type_error("val is not iterable")
+      end
+      local vt = type(val)
+      if vt == "string" then
+        for j = 1, #val do
+          result.n = result.n + 1
+          result[result.n] = val:sub(j, j)
+        end
+      else
+        for j = 1, val.length do
+          result.n = result.n + 1
+          result[result.n] = val[j]
+        end
+      end
+    else
+      result.n = result.n + 1
+      result[result.n] = val
+    end
+    i = i + 2
   end
-  if type(fn) == "table" then
-    local raw = rawget(fn, "_ljs_raw")
-    if raw then raw(this_val, ...); return this_val end
+  return result
+end
+
+local function _ljs_unpack(arr)
+  return table.unpack(arr, 1, arr.n)
+end
+
+local function _ljs_rest(obj, excluded)
+  local result = {}
+  for k, v in pairs(obj) do
+    local skip = false
+    for _, e in ipairs(excluded) do
+      if k == e then
+        skip = true
+        break
+      end
+    end
+    if not skip then
+      result[k] = v
+    end
   end
-  fn(this_val, ...)
-  return this_val
+  return setmetatable(result, { __index = _ljs_object_prototype })
 end
 
 local function _ljs_instanceof(value, ctor)
+  if type(ctor) ~= "table" or ctor == _ljs_null or _ljs_is_undef(ctor) then
+    _ljs_type_error("Right-hand side of instanceof is not an object")
+  end
+  if not _ljs_is_function(ctor) then
+    _ljs_type_error("Right-hand side of instanceof is not callable")
+  end
   if type(value) ~= "table" then
     return false
   end
@@ -662,214 +1166,53 @@ local function _ljs_for_in_keys(obj)
         for i = 1, len do
           keys[#keys + 1] = tostring(i - 1)
         end
+        local descs = _ljs_prop_descs[obj]
         for k in pairs(obj) do
           if type(k) == "string" and k ~= "_ljs_string_data" then
-            keys[#keys + 1] = k
+            local d = descs and descs[k]
+            if not (d and d.enumerable == false) then
+              keys[#keys + 1] = k
+            end
           end
         end
         return keys
       end
     end
-    for k in pairs(obj) do
-      if type(k) == "string" then
-        keys[#keys + 1] = k
+    local descs = _ljs_prop_descs[obj]
+    local mt = getmetatable(obj)
+    local ordered = mt and mt.__ljs_keys
+    if ordered then
+      for _, k in ipairs(ordered) do
+        if rawget(obj, k) ~= nil then
+          local d = descs and descs[k]
+          if not (d and d.enumerable == false) then
+            keys[#keys + 1] = k
+          end
+        end
+      end
+    else
+      for k in pairs(obj) do
+        if type(k) == "string" then
+          local d = descs and descs[k]
+          if not (d and d.enumerable == false) then
+            keys[#keys + 1] = k
+          end
+        end
       end
     end
   end
   return keys
 end
 
-local function _ljs_str_to_num(s)
-  local t = s:match("^%s*(.-)%s*$")
-  if t == "" then return 0 end
-  if t == "Infinity" or t == "+Infinity" then return math.huge end
-  if t == "-Infinity" then return -math.huge end
-  local s, p = t:match("^([+-]?)(0[bBoOxX])")
-  if p then
-    if s ~= "" then return 0 / 0 end
-    local lo = p:lower()
-    local digits = t:sub(3)
-    if digits == "" then return 0 / 0 end
-    if lo == "0x" then
-      if not digits:match("^%x+$") then return 0 / 0 end
-      return tonumber(t)
-    elseif lo == "0o" then
-      if not digits:match("^[0-7]+$") then return 0 / 0 end
-      return tonumber(digits, 8)
-    else
-      if not digits:match("^[01]+$") then return 0 / 0 end
-      return tonumber(digits, 2)
-    end
-  end
-  return tonumber(t) or (0 / 0)
-end
-
 local function _ljs_super_call(proto, key, this_val, ...)
   local method = proto[key]
   if type(method) == "table" then
     local raw = rawget(method, "_ljs_raw")
-    if raw then return raw(this_val, ...) end
+    if raw then
+      return raw(this_val, ...)
+    end
   end
   return method(this_val, ...)
-end
-
-local function _ljs_spread_build(...)
-  local result = {}
-  result.n = 0
-  local nargs = select('#', ...)
-  local i = 1
-  while i <= nargs do
-    local val = select(i, ...)
-    local is_spread = select(i + 1, ...)
-    if is_spread then
-      local vt = type(val)
-      if vt == "string" then
-        for j = 1, #val do
-          result.n = result.n + 1
-          result[result.n] = val:sub(j, j)
-        end
-      else
-        for j = 1, val.length do
-          result.n = result.n + 1
-          result[result.n] = val[j]
-        end
-      end
-    else
-      result.n = result.n + 1
-      result[result.n] = val
-    end
-    i = i + 2
-  end
-  return result
-end
-
-local function _ljs_unpack(arr)
-  return table.unpack(arr, 1, arr.n)
-end
-
-local function _ljs_rest(obj, excluded)
-  local result = {}
-  for k, v in pairs(obj) do
-    local skip = false
-    for _, e in ipairs(excluded) do
-      if k == e then skip = true; break end
-    end
-    if not skip then result[k] = v end
-  end
-  return setmetatable(result, { __index = _ljs_object_prototype })
-end
-
-local function _ljs_eq(a, b)
-  local a_is_null = (a == _ljs_null)
-  local b_is_null = (b == _ljs_null)
-  local a_is_undef = _ljs_is_undef(a)
-  local b_is_undef = _ljs_is_undef(b)
-  local ta = a_is_null and "null" or a_is_undef and "undefined" or type(a)
-  local tb = b_is_null and "null" or b_is_undef and "undefined" or type(b)
-  if ta == tb then
-    if ta == "number" then
-      if a ~= a or b ~= b then return false end
-      return a == b
-    end
-    if ta == "undefined" then return true end
-    return a == b
-  end
-  if (ta == "null" and tb == "undefined") or (ta == "undefined" and tb == "null") then
-    return true
-  end
-  if ta == "number" and tb == "string" then
-    return _ljs_eq(a, _ljs_str_to_num(b))
-  end
-  if ta == "string" and tb == "number" then
-    return _ljs_eq(_ljs_str_to_num(a), b)
-  end
-  if ta == "boolean" then
-    return _ljs_eq(a and 1 or 0, b)
-  end
-  if tb == "boolean" then
-    return _ljs_eq(a, b and 1 or 0)
-  end
-  if (ta == "string" or ta == "number") and tb == "table" then
-    return _ljs_eq(a, _ljs_to_primitive(b))
-  end
-  if ta == "table" and (tb == "string" or tb == "number") then
-    return _ljs_eq(_ljs_to_primitive(a), b)
-  end
-  return false
-end
-
-local function _ljs_strict_eq(a, b)
-  if a == b then return true end
-  return (a == nil and b == _ljs_undefined) or (a == _ljs_undefined and b == nil)
-end
-
-local function _ljs_lt(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a < b
-  end
-  return _ljs_to_number(a) < _ljs_to_number(b)
-end
-
-local function _ljs_gt(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a > b
-  end
-  return _ljs_to_number(a) > _ljs_to_number(b)
-end
-
-local function _ljs_le(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a <= b
-  end
-  return _ljs_to_number(a) <= _ljs_to_number(b)
-end
-
-local function _ljs_ge(a, b)
-  if type(a) == "string" and type(b) == "string" then
-    return a >= b
-  end
-  return _ljs_to_number(a) >= _ljs_to_number(b)
-end
-
-local function _ljs_has_property(obj, key)
-  local current = obj
-  while current ~= nil do
-    if rawget(current, key) ~= nil then
-      return true
-    end
-    local mt = getmetatable(current)
-    if mt == nil then break end
-    local idx = mt.__index
-    if type(idx) == "table" then
-      current = idx
-    else
-      if type(idx) == "function" then
-        local val = idx(current, key)
-        if val ~= nil and val ~= _ljs_undefined then return true end
-      end
-      local proto = mt.__ljs_proto
-      if type(proto) ~= "table" then break end
-      current = proto
-    end
-  end
-  return false
-end
-
-local function _ljs_index(k)
-  if type(k) == "string" then
-    local n = tonumber(k)
-    if n and math.floor(n) == n and n >= 0 and tostring(n) == k then
-      return n + 1
-    end
-    return k
-  end
-  if type(k) == "number" then
-    if math.floor(k) == k and k >= 0 then
-      return k + 1
-    end
-    return _ljs_tostring(k)
-  end
-  return k
 end
 
 -- Object.prototype methods + Object constructor. Populates the root
@@ -882,10 +1225,11 @@ local _ljs_internal_keys = {
   _ljs_number_data = true,
   _ljs_string_data = true,
   _ljs_boolean_data = true,
+  _ljs_date_data = true,
   _ljs_param_map = true,
 }
 
-local _ljs_prop_descs = setmetatable({}, { __mode = "k" })
+_ljs_prop_descs = setmetatable({}, { __mode = "k" })
 
 local function _ljs_get_desc(obj, lua_key)
   local descs = _ljs_prop_descs[obj]
@@ -895,7 +1239,7 @@ local function _ljs_get_desc(obj, lua_key)
   return descs[lua_key]
 end
 
-local function _ljs_set_desc(obj, lua_key, desc)
+function _ljs_set_desc(obj, lua_key, desc)
   local descs = _ljs_prop_descs[obj]
   if not descs then
     descs = {}
@@ -913,6 +1257,15 @@ end
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
+  local sdata = rawget(_ljs_this, "_ljs_string_data")
+  if sdata ~= nil then
+    if lua_key == "length" then
+      return true
+    end
+    if type(lua_key) == "number" and lua_key >= 1 and lua_key == math.floor(lua_key) then
+      return lua_key <= utf8.len(sdata)
+    end
+  end
   if rawget(_ljs_this, lua_key) ~= nil then
     return true
   end
@@ -925,7 +1278,7 @@ _ljs_object_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_call_member(_ljs_this, "toString")
 end)
 
-local function _ljs_install_descriptor_hooks(obj)
+function _ljs_install_descriptor_hooks(obj)
   local mt = getmetatable(obj)
   if not mt then
     mt = { __index = _ljs_object_prototype }
@@ -938,6 +1291,13 @@ local function _ljs_install_descriptor_hooks(obj)
   local orig_index = mt.__index
   local orig_newindex = mt.__newindex
   mt.__index = function(t, k)
+    local pm = rawget(t, "_ljs_param_map")
+    if pm then
+      local mapping = pm[k]
+      if mapping then
+        return mapping.get()
+      end
+    end
     local d = _ljs_get_desc(t, k)
     if d then
       if d.get then
@@ -971,7 +1331,21 @@ local function _ljs_install_descriptor_hooks(obj)
       if not d.writable then
         return
       end
+      local pm = rawget(t, "_ljs_param_map")
+      if pm and pm[k] then
+        pm[k].set(v)
+      end
       d.value = v
+      return
+    end
+    local mt2 = getmetatable(t)
+    if mt2 and rawget(mt2, "_ljs_nonextensible") then
+      if rawget(t, k) == nil then
+        error(
+          _ljs_type_error("Cannot add property '" .. tostring(k) .. "' to non-extensible object")
+        )
+      end
+      rawset(t, k, v)
       return
     end
     if orig_newindex then
@@ -983,7 +1357,10 @@ local function _ljs_install_descriptor_hooks(obj)
 end
 
 function _ljs_map_param(args, lua_idx, getter, setter)
-  local n = rawget(args, "length")
+  local n = _ljs_get_desc(args, "length")
+  if n then
+    n = n.value
+  end
   if type(n) ~= "number" or lua_idx > n then
     return
   end
@@ -995,18 +1372,8 @@ function _ljs_map_param(args, lua_idx, getter, setter)
   pm[lua_idx] = { get = getter, set = setter }
   rawset(args, lua_idx, nil)
   local desc = {
-    get = setmetatable({}, {
-      __index = _ljs_object_prototype,
-      __call = function()
-        return getter()
-      end,
-    }),
-    set = setmetatable({}, {
-      __index = _ljs_object_prototype,
-      __call = function(_, _t, v)
-        setter(v)
-      end,
-    }),
+    value = getter(),
+    writable = true,
     enumerable = true,
     configurable = true,
   }
@@ -1039,6 +1406,14 @@ function _ljs_delete(obj, lua_key)
   end
   rawset(obj, lua_key, nil)
   return true
+end
+
+function _ljs_delete_strict(obj, lua_key)
+  local result = _ljs_delete(obj, lua_key)
+  if not result then
+    error(_ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)), 0)
+  end
+  return result
 end
 
 local function _ljs_own_keys(obj, enumerable_only)
@@ -1128,6 +1503,10 @@ end
 local function _ljs_own_entries(obj, enumerable_only)
   local function get_own_value(o, lua_key, d)
     if d then
+      local pm = rawget(o, "_ljs_param_map")
+      if pm and pm[lua_key] then
+        return pm[lua_key].get()
+      end
       if d.get then
         local raw = rawget(d.get, "_ljs_raw")
         if raw then
@@ -1341,63 +1720,172 @@ Object.getOwnPropertyNames = _ljs_fn(function(_ljs_this, obj)
 end)
 
 Object.freeze = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return obj
   end
-  if obj == _ljs_null then
-    return obj
-  end
-  local mt = getmetatable(obj)
-  local new_mt = {}
-  if mt then
-    for k, v in pairs(mt) do
-      new_mt[k] = v
+  local keys = {}
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      keys[#keys + 1] = k
     end
   end
-  new_mt.__newindex = function(_, k, v)
-    _ljs_type_error("Cannot assign to property '" .. tostring(k) .. "' of frozen object")
+  for _, k in ipairs(keys) do
+    local d = _ljs_get_desc(obj, k)
+    if d then
+      d.writable = false
+      d.configurable = false
+    else
+      local v = rawget(obj, k)
+      _ljs_set_desc(obj, k, {
+        value = v,
+        writable = false,
+        enumerable = true,
+        configurable = false,
+        has_value = true,
+      })
+      rawset(obj, k, nil)
+    end
   end
-  new_mt._ljs_integrity = "frozen"
-  setmetatable(obj, new_mt)
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        d.writable = false
+        d.configurable = false
+      end
+    end
+  end
+  _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  mt._ljs_nonextensible = true
+  mt._ljs_integrity = "frozen"
   return obj
 end)
 
 Object.isFrozen = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return true
   end
   local mt = getmetatable(obj)
-  return mt and mt._ljs_integrity == "frozen" or false
+  if not mt or not rawget(mt, "_ljs_nonextensible") then
+    return false
+  end
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      local d = _ljs_get_desc(obj, k)
+      if not d then
+        return false
+      end
+      if d.configurable then
+        return false
+      end
+      if not (d.get or d.set) and d.writable then
+        return false
+      end
+    end
+  end
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        if d.configurable then
+          return false
+        end
+        if not (d.get or d.set) and d.writable then
+          return false
+        end
+      end
+    end
+  end
+  return true
 end)
 
 Object.seal = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return obj
   end
-  if obj == _ljs_null then
-    return obj
-  end
-  local mt = getmetatable(obj)
-  local new_mt = {}
-  if mt then
-    for k, v in pairs(mt) do
-      new_mt[k] = v
+  local keys = {}
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      keys[#keys + 1] = k
     end
   end
-  new_mt.__newindex = function(_, k, v)
-    _ljs_type_error("Cannot add property '" .. tostring(k) .. "' to sealed object")
+  for _, k in ipairs(keys) do
+    local d = _ljs_get_desc(obj, k)
+    if d then
+      d.configurable = false
+    else
+      local v = rawget(obj, k)
+      _ljs_set_desc(obj, k, {
+        value = v,
+        writable = true,
+        enumerable = true,
+        configurable = false,
+        has_value = true,
+      })
+      rawset(obj, k, nil)
+    end
   end
-  new_mt._ljs_integrity = "sealed"
-  setmetatable(obj, new_mt)
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        d.configurable = false
+      end
+    end
+  end
+  _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  mt._ljs_nonextensible = true
+  mt._ljs_integrity = "sealed"
   return obj
 end)
 
 Object.isSealed = _ljs_fn(function(_ljs_this, obj)
-  if type(obj) ~= "table" then
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
     return true
   end
   local mt = getmetatable(obj)
-  return mt and (mt._ljs_integrity == "sealed" or mt._ljs_integrity == "frozen") or false
+  if not mt or not rawget(mt, "_ljs_nonextensible") then
+    return false
+  end
+  for k in pairs(obj) do
+    if not _ljs_internal_keys[k] then
+      local d = _ljs_get_desc(obj, k)
+      if not d or d.configurable then
+        return false
+      end
+    end
+  end
+  local descs = _ljs_prop_descs[obj]
+  if descs then
+    for k, d in pairs(descs) do
+      if not _ljs_internal_keys[k] then
+        if d.configurable then
+          return false
+        end
+      end
+    end
+  end
+  return true
+end)
+
+Object.preventExtensions = _ljs_fn(function(_ljs_this, obj)
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
+    return obj
+  end
+  _ljs_install_descriptor_hooks(obj)
+  local mt = getmetatable(obj)
+  mt._ljs_nonextensible = true
+  return obj
+end)
+
+Object.isExtensible = _ljs_fn(function(_ljs_this, obj)
+  if type(obj) ~= "table" or obj == _ljs_null or obj == _ljs_undefined then
+    return false
+  end
+  local mt = getmetatable(obj)
+  return not (mt and rawget(mt, "_ljs_nonextensible"))
 end)
 
 Object.getPrototypeOf = _ljs_fn(function(_ljs_this, obj)
@@ -1450,7 +1938,7 @@ Object.setPrototypeOf = _ljs_fn(function(_ljs_this, obj, proto)
   if current == proto then
     return obj
   end
-  if mt and type(mt.__newindex) == "function" then
+  if mt and rawget(mt, "_ljs_nonextensible") then
     _ljs_type_error("Cannot set prototype of non-extensible object")
   end
   if type(proto) == "table" then
@@ -1519,6 +2007,13 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   local mapped = pm and pm[lua_key]
 
   local old = _ljs_get_desc(obj, lua_key)
+  local mt = getmetatable(obj)
+  if not old and rawget(obj, lua_key) == nil and mt and rawget(mt, "_ljs_nonextensible") then
+    error(
+      _ljs_type_error("Cannot add property '" .. tostring(prop) .. "' to non-extensible object")
+    )
+  end
+
   local is_accessor
   if is_accessor_input then
     is_accessor = true
@@ -1567,10 +2062,10 @@ Object.defineProperty = _ljs_fn(function(_ljs_this, obj, prop, descriptor)
   else
     if has_value then
       desc.value = rawget(descriptor, "value")
-    elseif old and old.has_value then
-      desc.value = old.value
     elseif mapped then
       desc.value = mapped.get()
+    elseif old and old.has_value then
+      desc.value = old.value
     else
       desc.value = rawget(obj, lua_key)
     end
@@ -1674,9 +2169,9 @@ Object.getOwnPropertyDescriptor = _ljs_fn(function(_ljs_this, obj, prop)
   local pm = rawget(o, "_ljs_param_map")
   local is_mapped = pm and pm[lua_key]
   local result = _ljs_object({})
-  if is_mapped and (d.get or d.set) then
-    rawset(result, "value", d.get())
-    rawset(result, "writable", true)
+  if is_mapped then
+    rawset(result, "value", pm[lua_key].get())
+    rawset(result, "writable", d.writable)
     rawset(result, "enumerable", d.enumerable)
     rawset(result, "configurable", d.configurable)
   elseif d.get or d.set then
@@ -1695,7 +2190,7 @@ end)
 
 -- Function.prototype: call, apply, toString. Wires _ljs_function_prototype into
 -- the Object.prototype chain via __index so functions inherit Object methods too.
--- Function constructor is _ljs_ctor(nil) — no user-defined body.
+-- Function constructor parses/transpiles a dynamic function body per ECMA-262 §20.2.1.1.
 _ljs_function_prototype.call = _ljs_fn(function(_ljs_this, thisArg, ...)
   local raw = rawget(_ljs_this, "_ljs_raw")
   if raw then
@@ -1781,8 +2276,51 @@ setmetatable(_ljs_function_prototype, {
   __ljs_proto = _ljs_object_prototype,
 })
 
-local Function = _ljs_ctor(nil)
+local _ljs_dynamic_env
+local _ljs_populate_dynamic_env
+local Function
+Function = _ljs_ctor(function(_ljs_this, ...)
+  local args = { ... }
+  local n = select("#", ...)
+  local body_str = ""
+  local params_str = ""
+  if n >= 2 then
+    body_str = _ljs_tostring(args[n])
+    local parts = {}
+    for i = 1, n - 1 do
+      parts[#parts + 1] = _ljs_tostring(args[i])
+    end
+    params_str = table.concat(parts, ",")
+  elseif n == 1 then
+    body_str = _ljs_tostring(args[1])
+  end
+  local source = "return function anonymous(" .. params_str .. ") { " .. body_str .. " }"
+  local parser = require("ljs.parser")
+  local _, perr = parser.parse_formal_parameters(params_str)
+  if not _ then
+    error(SyntaxError(tostring(perr)), 0)
+  end
+  local _, berr = parser.parse_function_body(body_str)
+  if not _ then
+    error(SyntaxError(tostring(berr)), 0)
+  end
+  local ast, err = parser.parse(source)
+  if not ast then
+    error(SyntaxError(tostring(err)), 0)
+  end
+  local transpile = require("ljs.transpile")
+  local lua_code = transpile.emit(ast)
+  if not _ljs_dynamic_env then
+    _ljs_dynamic_env = _ljs_populate_dynamic_env()
+  end
+  local fn, load_err = load(lua_code, "anonymous", "t", _ljs_dynamic_env)
+  if not fn then
+    error(SyntaxError(tostring(load_err)), 0)
+  end
+  return fn()
+end, "Function", 1)
 Function.prototype = _ljs_function_prototype
+_ljs_function_prototype.constructor = Function
 
 local function _ljs_trunc(n)
   if n ~= n then
@@ -2910,6 +3448,98 @@ local Boolean = _ljs_fn(function(_ljs_this, value)
 end)
 Boolean.prototype = _ljs_boolean_prototype
 _ljs_boolean_prototype.constructor = Boolean
+
+_ljs_symbol_prototype.toString = _ljs_fn(function(_ljs_this)
+  local sym
+  if _ljs_is_symbol(_ljs_this) then
+    sym = _ljs_this
+  elseif type(_ljs_this) == "table" then
+    sym = rawget(_ljs_this, "_ljs_symbol_data")
+    if not (sym and _ljs_is_symbol(sym)) then
+      _ljs_type_error("this is not a Symbol")
+    end
+  else
+    _ljs_type_error("this is not a Symbol")
+  end
+  local desc = rawget(sym, "_ljs_symbol_desc") or ""
+  return "Symbol(" .. desc .. ")"
+end)
+_ljs_symbol_prototype.valueOf = _ljs_fn(function(_ljs_this)
+  if _ljs_is_symbol(_ljs_this) then
+    return _ljs_this
+  end
+  if type(_ljs_this) == "table" then
+    local val = rawget(_ljs_this, "_ljs_symbol_data")
+    if val ~= nil and _ljs_is_symbol(val) then
+      return val
+    end
+  end
+  _ljs_type_error("this is not a Symbol")
+end)
+
+setmetatable(_ljs_symbol_prototype, { __index = _ljs_object_prototype })
+
+Symbol = _ljs_fn(function(_ljs_this, description)
+  if _ljs_this ~= nil then
+    _ljs_type_error("Symbol is not a constructor")
+  end
+  local next_id = (rawget(Symbol, "_ljs_next_id") or 0) + 1
+  rawset(Symbol, "_ljs_next_id", next_id)
+  local desc
+  if description ~= nil and not _ljs_is_undef(description) then
+    desc = _ljs_tostring(description)
+  end
+  return setmetatable({
+    _ljs_symbol_id = next_id,
+    _ljs_symbol_desc = desc,
+  }, { __index = _ljs_symbol_prototype })
+end)
+Symbol.prototype = _ljs_symbol_prototype
+_ljs_symbol_prototype.constructor = Symbol
+
+rawset(Symbol, "_ljs_registry", {})
+Symbol["for"] = _ljs_fn(function(_ljs_this, key)
+  local stringKey = _ljs_tostring(key)
+  for _, entry in ipairs(rawget(Symbol, "_ljs_registry")) do
+    if entry.key == stringKey then
+      return entry.symbol
+    end
+  end
+  local sym = Symbol(nil, stringKey)
+  sym._ljs_symbol_registered = true
+  local reg = rawget(Symbol, "_ljs_registry")
+  reg[#reg + 1] = {
+    key = stringKey,
+    symbol = sym,
+  }
+  return sym
+end)
+
+Symbol.keyFor = _ljs_fn(function(_ljs_this, sym)
+  if not _ljs_is_symbol(sym) then
+    _ljs_type_error("Symbol.keyFor requires a symbol")
+  end
+  for _, entry in ipairs(rawget(Symbol, "_ljs_registry")) do
+    if entry.symbol == sym then
+      return entry.key
+    end
+  end
+  return _ljs_undefined
+end)
+
+Symbol.iterator = Symbol(nil, "Symbol.iterator")
+Symbol.toStringTag = Symbol(nil, "Symbol.toStringTag")
+Symbol.toPrimitive = Symbol(nil, "Symbol.toPrimitive")
+Symbol.hasInstance = Symbol(nil, "Symbol.hasInstance")
+Symbol.species = Symbol(nil, "Symbol.species")
+Symbol.isConcatSpreadable = Symbol(nil, "Symbol.isConcatSpreadable")
+Symbol.match = Symbol(nil, "Symbol.match")
+Symbol.matchAll = Symbol(nil, "Symbol.matchAll")
+Symbol.replace = Symbol(nil, "Symbol.replace")
+Symbol.search = Symbol(nil, "Symbol.search")
+Symbol.split = Symbol(nil, "Symbol.split")
+Symbol.unscopables = Symbol(nil, "Symbol.unscopables")
+Symbol.asyncIterator = Symbol(nil, "Symbol.asyncIterator")
 
 -- Array constructor + prototype methods + static methods.
 -- Array constructor stores elements at 1-based indices and sets .length.
@@ -4039,10 +4669,16 @@ end)
 -- Each subclass gets its own prototype inheriting from Error.prototype via __index.
 -- The constructor is built with _ljs_ctor(nil) then has .prototype replaced to point
 -- at the subclass prototype (not the default _ljs_object_prototype).
-local Error = _ljs_ctor(function(_ljs_this, message)
+local Error
+Error = _ljs_ctor(function(_ljs_this, message)
+  if _ljs_this == nil then
+    _ljs_this = setmetatable({}, { __index = Error.prototype })
+  end
   if not _ljs_is_undef(message) then
     _ljs_this.message = _ljs_tostring(message)
   end
+  _ljs_this.stack = _ljs_capture_stack("Error", _ljs_this.message or "")
+  return _ljs_this
 end)
 Error.prototype.name = "Error"
 Error.prototype.message = ""
@@ -4071,9 +4707,14 @@ local function _ljs_error_subclass(name)
   prototype.name = name
   prototype.message = ""
   local Ctor = _ljs_ctor(function(_ljs_this, message)
+    if _ljs_this == nil then
+      _ljs_this = setmetatable({}, { __index = prototype })
+    end
     if not _ljs_is_undef(message) then
       _ljs_this.message = _ljs_tostring(message)
     end
+    _ljs_this.stack = _ljs_capture_stack(name, _ljs_this.message or "")
+    return _ljs_this
   end)
   Ctor.prototype = prototype
   prototype.constructor = Ctor
@@ -4088,20 +4729,42 @@ EvalError = _ljs_error_subclass("EvalError")
 URIError = _ljs_error_subclass("URIError")
 
 _ljs_object_prototype.toString = _ljs_fn(function(_ljs_this)
-  if _ljs_is_undef(_ljs_this) then return "[object Undefined]" end
-  if _ljs_this == _ljs_null then return "[object Null]" end
+  if _ljs_is_undef(_ljs_this) then
+    return "[object Undefined]"
+  end
+  if _ljs_this == _ljs_null then
+    return "[object Null]"
+  end
   local t = type(_ljs_this)
-  if t == "number" then return "[object Number]" end
-  if t == "string" then return "[object String]" end
-  if t == "boolean" then return "[object Boolean]" end
+  if t == "number" then
+    return "[object Number]"
+  end
+  if t == "string" then
+    return "[object String]"
+  end
+  if t == "boolean" then
+    return "[object Boolean]"
+  end
   if t == "table" then
-    if _ljs_instanceof(_ljs_this, Array) then return "[object Array]" end
+    if _ljs_instanceof(_ljs_this, Array) then
+      return "[object Array]"
+    end
     local mt = getmetatable(_ljs_this)
-    if mt and mt.__call then return "[object Function]" end
-    if _ljs_instanceof(_ljs_this, Error) then return "[object Error]" end
-    if mt and mt.__index == _ljs_boolean_prototype then return "[object Boolean]" end
-    if mt and mt.__index == _ljs_number_prototype then return "[object Number]" end
-    if mt and (mt.__index == _ljs_string_prototype or mt.__index == _ljs_string_box_index) then return "[object String]" end
+    if mt and mt.__call then
+      return "[object Function]"
+    end
+    if _ljs_instanceof(_ljs_this, Error) then
+      return "[object Error]"
+    end
+    if mt and mt.__index == _ljs_boolean_prototype then
+      return "[object Boolean]"
+    end
+    if mt and mt.__index == _ljs_number_prototype then
+      return "[object Number]"
+    end
+    if mt and (mt.__index == _ljs_string_prototype or mt.__index == _ljs_string_box_index) then
+      return "[object String]"
+    end
   end
   return "[object Object]"
 end)
@@ -4430,6 +5093,22 @@ local function _console_write(handle, ...)
   end
 
   handle:write(table.concat(parts, " ") .. "\n")
+end
+
+function _ljs_console_log(...)
+  _console_write(io.stdout, ...)
+end
+
+function _ljs_console_error(...)
+  _console_write(io.stderr, ...)
+end
+
+function _ljs_console_warn(...)
+  _console_write(io.stderr, ...)
+end
+
+function _ljs_console_info(...)
+  _console_write(io.stdout, ...)
 end
 
 console.log = _ljs_fn(function(_ljs_this, ...)
@@ -4956,6 +5635,95 @@ JSON.stringify = _ljs_fn(function(_ljs_this, value)
   return _ljs_json_stringify(value)
 end)
 
+do
+  local mt = { __type = "RegExp" }
+
+  function mt:__tostring()
+    return "/" .. self.source .. "/" .. self.flags
+  end
+
+  function mt:test(str)
+    local s = _ljs_tostring(str)
+    return _ljs_strict_eq(string.match(s, self._lua_anchored), s) and true or false
+  end
+
+  function mt:exec(str)
+    local s = _ljs_tostring(str)
+    local matches = { string.match(s, self._lua_pattern) }
+    if #matches == 0 then
+      return _ljs_null
+    end
+    local result = { matches[1], index = string.find(s, self._lua_pattern) }
+    for k, v in ipairs(matches) do
+      result[k] = v
+    end
+    return result
+  end
+
+  _ljs_new_regexp = _ljs_fn(function(_ljs_this, pattern, flags)
+    local js_to_lua =
+      { ["d"] = "%d", ["D"] = "%D", ["s"] = "%s", ["S"] = "%S", ["w"] = "%w", ["W"] = "%W" }
+    local result = {}
+    local i = 1
+    local n = #pattern
+    while i <= n do
+      local c = pattern:sub(i, i)
+      if c == "\\" then
+        if i + 1 <= n then
+          local nc = pattern:sub(i + 1, i + 1)
+          local lc = js_to_lua[nc]
+          if lc then
+            result[#result + 1] = lc
+          else
+            result[#result + 1] = c
+            result[#result + 1] = nc
+          end
+          i = i + 2
+        else
+          result[#result + 1] = c
+          i = i + 1
+        end
+      elseif c == "[" then
+        result[#result + 1] = c
+        i = i + 1
+        if i <= n and pattern:sub(i, i) == "^" then
+          result[#result + 1] = "^"
+          i = i + 1
+        end
+        if i <= n and pattern:sub(i, i) == "]" then
+          result[#result + 1] = "]"
+          i = i + 1
+        end
+        while i <= n do
+          local cc = pattern:sub(i, i)
+          if cc == "]" then
+            result[#result + 1] = cc
+            i = i + 1
+            break
+          elseif cc == "%" then
+            result[#result + 1] = "%%"
+            i = i + 1
+          else
+            local lcc = js_to_lua[cc]
+            result[#result + 1] = lcc or cc
+            i = i + 1
+          end
+        end
+      else
+        result[#result + 1] = c:match("[%(%)%.%%%+%-%*%?%[%]%^%$]") and ("%" .. c) or c
+        i = i + 1
+      end
+    end
+    local lua_pat = table.concat(result)
+    return setmetatable({
+      source = pattern,
+      flags = flags or "",
+      _lua_pattern = lua_pat,
+      _lua_anchored = "^" .. lua_pat .. "$",
+    }, mt)
+  end)
+end
+
 -- Math object: mirrors JS Math API over Lua's math library.
 -- All methods wrapped in _ljs_fn (no .prototype — Math is not a constructor).
 -- Constants match JS values exactly.
@@ -5271,14 +6039,328 @@ Math.clz32 = _ljs_fn(function(_ljs_this, x)
   return count
 end)
 
+local _ljs_date_prototype = {}
+
+local function _ljs_this_date_value(_ljs_this)
+  if type(_ljs_this) == "table" then
+    local val = rawget(_ljs_this, "_ljs_date_data")
+    if val ~= nil then
+      return val
+    end
+  end
+  _ljs_type_error("this is not a Date")
+end
+
+local _ljs_day_names = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+local _ljs_month_names = {
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+}
+
+local function _ljs_pad2(n)
+  return string.format("%02d", n)
+end
+
+local function _ljs_pad4(n)
+  if n < 0 then
+    return "-" .. string.format("%04d", -n)
+  end
+  return string.format("%04d", n)
+end
+
+local function _ljs_days_since_epoch(y, m, d)
+  local t = os.time({ year = y, month = m + 1, day = d, hour = 0, min = 0, sec = 0 })
+  local t0 = os.time({ year = 1970, month = 1, day = 1, hour = 0, min = 0, sec = 0 })
+  return math.floor((t - t0) / 86400)
+end
+
+local function _ljs_local_offset_sec(utc_sec)
+  local utc_d = os.date("!*t", utc_sec)
+  local local_d = os.date("*t", utc_sec)
+  local utc_s = utc_d.hour * 3600 + utc_d.min * 60 + utc_d.sec
+  local local_s = local_d.hour * 3600 + local_d.min * 60 + local_d.sec
+  local offset = local_s - utc_s
+  if local_d.day ~= utc_d.day then
+    if local_d.day > utc_d.day or (local_d.day == 1 and utc_d.day > 1) then
+      offset = offset + 86400
+    else
+      offset = offset - 86400
+    end
+  end
+  return offset
+end
+
+local function _ljs_time_clip(t)
+  if t ~= t then
+    return 0 / 0
+  end
+  if math.abs(t) > 8.64e15 then
+    return 0 / 0
+  end
+  return t
+end
+
+local function _ljs_make_full_year(y)
+  if y >= 0 and y <= 99 then
+    return 1900 + y
+  end
+  return y
+end
+
+local function _ljs_date_to_string(tv)
+  if tv ~= tv then
+    return "Invalid Date"
+  end
+  local utc_sec = math.floor(tv / 1000)
+  local local_d = os.date("*t", utc_sec)
+  local offset_ms = _ljs_local_offset_sec(utc_sec) * 1000
+  local offset_sign = "+"
+  local abs_offset = offset_ms
+  if offset_ms < 0 then
+    offset_sign = "-"
+    abs_offset = -offset_ms
+  end
+  local offset_h = math.floor(abs_offset / 3600000)
+  local offset_min = math.floor((abs_offset % 3600000) / 60000)
+  return string.format(
+    "%s %s %s %s %s:%s:%s GMT%s%s%s",
+    _ljs_day_names[local_d.wday],
+    _ljs_month_names[local_d.month],
+    _ljs_pad2(local_d.day),
+    _ljs_pad4(local_d.year),
+    _ljs_pad2(local_d.hour),
+    _ljs_pad2(local_d.min),
+    _ljs_pad2(local_d.sec),
+    offset_sign,
+    _ljs_pad2(offset_h),
+    _ljs_pad2(offset_min)
+  )
+end
+
+local function _ljs_parse_iso_date(s)
+  local y, m, d = s:match("^(%-?%d+)%-(%d%d)%-(%d%d)$")
+  if not y then
+    return nil
+  end
+  return tonumber(y), tonumber(m) - 1, tonumber(d)
+end
+
+local function _ljs_parse_iso_time(s)
+  local h, min, sec, frac = s:match("^(%d%d):(%d%d):(%d%d)%.?(%d*)$")
+  if not h then
+    h, min = s:match("^(%d%d):(%d%d)$")
+    if not h then
+      return nil
+    end
+    return tonumber(h), tonumber(min), 0, 0
+  end
+  local ms = 0
+  if frac and #frac > 0 then
+    if #frac > 3 then
+      frac = frac:sub(1, 3)
+    end
+    ms = tonumber(frac) * math.pow(10, 3 - #frac)
+  end
+  return tonumber(h), tonumber(min), tonumber(sec), ms
+end
+
+local function _ljs_parse_iso_string(s)
+  s = s:match("^%s*(.-)%s*$")
+  local date_part, time_part
+  local tz_specified = false
+  local tz_offset = 0
+  if s:find("T") then
+    date_part, time_part = s:match("^(.-)T(.*)$")
+  else
+    date_part = s
+    time_part = nil
+  end
+  local y, mo, d = _ljs_parse_iso_date(date_part)
+  if not y then
+    return nil
+  end
+  local h, min, sec, ms = 0, 0, 0, 0
+  if time_part then
+    local tz_sign
+    local tz_part
+    if time_part:match("[Zz]$") then
+      time_part = time_part:sub(1, -2)
+      tz_specified = true
+    elseif time_part:match("%+%d%d:?%d%d$") then
+      time_part, tz_part = time_part:match("^(.-)%+(%d%d:?%d%d)$")
+      tz_sign = -1
+      tz_specified = true
+    elseif time_part:match("%-%d%d:?%d%d$") then
+      time_part, tz_part = time_part:match("^(.-)%-(%d%d:?%d%d)$")
+      tz_sign = 1
+      tz_specified = true
+    end
+    h, min, sec, ms = _ljs_parse_iso_time(time_part)
+    if not h then
+      return nil
+    end
+    if tz_part then
+      local th, tm = tz_part:match("^(%d%d):?(%d%d)$")
+      tz_offset = tz_sign * (tonumber(th) * 3600 + tonumber(tm) * 60) * 1000
+    end
+  end
+  if tz_specified then
+    local days = _ljs_days_since_epoch(y, mo, d)
+    local ms_epoch = days * 86400000 + h * 3600000 + min * 60000 + sec * 1000 + ms
+    return ms_epoch + tz_offset
+  else
+    local t = os.time({ year = y, month = mo + 1, day = d, hour = h, min = min, sec = sec })
+    return t * 1000 + ms
+  end
+end
+
+local function _ljs_get_now_ms()
+  local t = os.time()
+  return t * 1000
+end
+
+_ljs_date_prototype.getTime = _ljs_fn(function(_ljs_this)
+  return _ljs_this_date_value(_ljs_this)
+end)
+
+_ljs_date_prototype.valueOf = _ljs_fn(function(_ljs_this)
+  return _ljs_this_date_value(_ljs_this)
+end)
+
+_ljs_date_prototype.toString = _ljs_fn(function(_ljs_this)
+  local tv = _ljs_this_date_value(_ljs_this)
+  return _ljs_date_to_string(tv)
+end)
+
+_ljs_date_prototype.toISOString = _ljs_fn(function(_ljs_this)
+  local tv = _ljs_this_date_value(_ljs_this)
+  if tv ~= tv then
+    _ljs_range_error("Invalid time value")
+  end
+  local utc_sec = math.floor(tv / 1000)
+  local utc_frac = tv - utc_sec * 1000
+  if utc_frac < 0 then
+    utc_frac = utc_frac + 1000
+  end
+  local d = os.date("!*t", utc_sec)
+  return string.format(
+    "%s-%s-%sT%s:%s:%s.%sZ",
+    _ljs_pad4(d.year),
+    _ljs_pad2(d.month),
+    _ljs_pad2(d.day),
+    _ljs_pad2(d.hour),
+    _ljs_pad2(d.min),
+    _ljs_pad2(d.sec),
+    string.format("%03d", utc_frac)
+  )
+end)
+
+setmetatable(_ljs_date_prototype, { __index = _ljs_object_prototype })
+
+local Date = _ljs_fn(function(_ljs_this, ...)
+  local nargs = select("#", ...)
+  if _ljs_this == nil then
+    local now = _ljs_get_now_ms()
+    return _ljs_date_to_string(now)
+  end
+  local dv
+  if nargs == 0 then
+    dv = _ljs_get_now_ms()
+  elseif nargs == 1 then
+    local value = ...
+    if type(value) == "table" and rawget(value, "_ljs_date_data") ~= nil then
+      dv = rawget(value, "_ljs_date_data")
+    elseif type(value) == "string" then
+      dv = _ljs_parse_iso_string(value)
+      if dv == nil then
+        dv = 0 / 0
+      end
+    else
+      dv = _ljs_to_number(value)
+    end
+    dv = _ljs_time_clip(dv)
+  else
+    local y = _ljs_to_number(select(1, ...))
+    local mo = _ljs_to_number(select(2, ...))
+    local dt = nargs > 2 and _ljs_to_number(select(3, ...)) or 1
+    local h = nargs > 3 and _ljs_to_number(select(4, ...)) or 0
+    local min = nargs > 4 and _ljs_to_number(select(5, ...)) or 0
+    local s = nargs > 5 and _ljs_to_number(select(6, ...)) or 0
+    local milli = nargs > 6 and _ljs_to_number(select(7, ...)) or 0
+    y = _ljs_make_full_year(y)
+    local t = os.time({ year = y, month = mo + 1, day = dt, hour = h, min = min, sec = s })
+    dv = _ljs_time_clip(t * 1000 + milli)
+  end
+  _ljs_this._ljs_date_data = dv
+  return _ljs_this
+end)
+Date.prototype = _ljs_date_prototype
+_ljs_date_prototype.constructor = Date
+
+Date.now = _ljs_fn(function()
+  return _ljs_get_now_ms()
+end)
+
+Date.parse = _ljs_fn(function(_ljs_this, s)
+  local result = _ljs_parse_iso_string(s)
+  if result == nil then
+    return 0 / 0
+  end
+  return result
+end)
+
 -- Global value properties (ECMA-262 §19.1): NaN, Infinity.
 -- Global function properties (ECMA-262 §19.2): isNaN, isFinite, parseInt, parseFloat.
 -- isNaN/isFinite coerce via _ljs_to_number (preamble helper, ECMA-262 §7.1.4).
 
 local NaN = (0 / 0)
 local Infinity = math.huge
+local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
+eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap)
+  if type(x) ~= "string" then
+    return x
+  end
+  local parser = require("ljs.parser")
+  local transpile_mod = require("ljs.transpile")
+  local ast, err = parser.parse(x)
+  if not ast then
+    local msg = tostring(err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  local lua_code = transpile_mod.emit(ast, { mode = "eval", runtime_ref_check = true })
+  if not _ljs_dynamic_env then
+    _ljs_dynamic_env = _ljs_populate_dynamic_env()
+  end
+  local env
+  if _ljs_scope_snap then
+    env = setmetatable(_ljs_scope_snap, { __index = _ljs_dynamic_env })
+  else
+    env = _ljs_dynamic_env
+  end
+  local fn, load_err = load(lua_code, "eval", "t", env)
+  if not fn then
+    local msg = tostring(load_err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  return fn()
+end)
+
 local isNaN = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
   return x ~= x
@@ -5416,41 +6498,145 @@ end)
 
 Number.parseFloat = parseFloat
 
-local adder, brainfuck, cat, helloWorld, hi
+_ljs_populate_dynamic_env = function()
+  return setmetatable({
+    _ljs_undefined = _ljs_undefined,
+    _ljs_null = _ljs_null,
+    _ljs_arrow_this = _ljs_arrow_this,
+    _ljs_object_prototype = _ljs_object_prototype,
+    _ljs_function_prototype = _ljs_function_prototype,
+    _ljs_is_undef = _ljs_is_undef,
+    _ljs_ref = _ljs_ref,
+    _ljs_is_nilish = _ljs_is_nilish,
+    _ljs_type_error = _ljs_type_error,
+    _ljs_range_error = _ljs_range_error,
+    _ljs_require_object_coercible = _ljs_require_object_coercible,
+    _ljs_to_primitive = _ljs_to_primitive,
+    _ljs_to_number = _ljs_to_number,
+    _ljs_to_int32 = _ljs_to_int32,
+    _ljs_to_float = _ljs_to_float,
+    _ljs_neg = _ljs_neg,
+    _ljs_to_boolean = _ljs_to_boolean,
+    _ljs_fn = _ljs_fn,
+    _ljs_arrow_fn = _ljs_arrow_fn,
+    _ljs_to_object = _ljs_to_object,
+    _ljs_iter_string = _ljs_iter_string,
+    _ljs_tostring = _ljs_tostring,
+    _ljs_add = _ljs_add,
+    _ljs_sub = _ljs_sub,
+    _ljs_mul = _ljs_mul,
+    _ljs_div = _ljs_div,
+    _ljs_pow = _ljs_pow,
+    _ljs_bnot = _ljs_bnot,
+    _ljs_band = _ljs_band,
+    _ljs_bor = _ljs_bor,
+    _ljs_bxor = _ljs_bxor,
+    _ljs_shl = _ljs_shl,
+    _ljs_shr = _ljs_shr,
+    _ljs_usr = _ljs_usr,
+    _ljs_mod = _ljs_mod,
+    _ljs_typeof = _ljs_typeof,
+    _ljs_is_function = _ljs_is_function,
+    _ljs_is_constructor = _ljs_is_constructor,
+    _ljs_value_repr = _ljs_value_repr,
+    _ljs_call = _ljs_call,
+    _ljs_call_member = _ljs_call_member,
+    _ljs_global = _ljs_global,
+    _ljs_bind_this = _ljs_bind_this,
+    _ljs_get_proto = _ljs_get_proto,
+    _ljs_set_proto = _ljs_set_proto,
+    _ljs_object = _ljs_object,
+    _ljs_object_ordered = _ljs_object_ordered,
+    _ljs_object_create = _ljs_object_create,
+    _ljs_ctor = _ljs_ctor,
+    _ljs_new = _ljs_new,
+    _ljs_arr_lit = _ljs_arr_lit,
+    _ljs_arguments = _ljs_arguments,
+    _ljs_call_this = _ljs_call_this,
+    _ljs_instanceof = _ljs_instanceof,
+    _ljs_for_in_keys = _ljs_for_in_keys,
+    _ljs_str_to_num = _ljs_str_to_num,
+    _ljs_super_call = _ljs_super_call,
+    _ljs_spread_build = _ljs_spread_build,
+    _ljs_unpack = _ljs_unpack,
+    _ljs_rest = _ljs_rest,
+    _ljs_eq = _ljs_eq,
+    _ljs_strict_eq = _ljs_strict_eq,
+    _ljs_lt = _ljs_lt,
+    _ljs_gt = _ljs_gt,
+    _ljs_le = _ljs_le,
+    _ljs_ge = _ljs_ge,
+    _ljs_has_property = _ljs_has_property,
+    _ljs_index = _ljs_index,
+    TypeError = TypeError,
+    RangeError = RangeError,
+    SyntaxError = SyntaxError,
+    ReferenceError = ReferenceError,
+    EvalError = EvalError,
+    URIError = URIError,
+    Math = Math,
+    console = console,
+    JSON = JSON,
+    Object = Object,
+    Function = Function,
+    Array = Array,
+    Number = Number,
+    String = String,
+    Boolean = Boolean,
+    Symbol = Symbol,
+    Error = Error,
+    Date = Date,
+    eval = eval,
+    parseFloat = parseFloat,
+    parseInt = parseInt,
+    isNaN = isNaN,
+    isFinite = isFinite,
+    NaN = NaN,
+    Infinity = Infinity,
+    undefined = _ljs_undefined,
+    globalThis = _ljs_global,
+    null = _ljs_null,
+  }, { __index = _G })
+end
+
+local adder, cat, helloWorld, hi = _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined
+;
+local brainfuck
 brainfuck = _ljs_ctor(function(_ljs_this, program, input)
-  local _ljs_arrow_this = _ljs_this
+  local brainfuck = brainfuck
   if program == nil then
     program = _ljs_undefined
   end
   if input == nil then
     input = _ljs_undefined
   end
-  local TAPE_SIZE = 30000
-  local tape = _ljs_arr_lit()
+  local TAPE_SIZE, bracketMap, cmd, dp, inputPos, ip, open, output, stack, tape = _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined, _ljs_undefined
+  TAPE_SIZE = 30000
+  tape = _ljs_arr_lit()
   local i = 0
   while _ljs_to_boolean(_ljs_lt(i, TAPE_SIZE)) do
   _ljs_to_object(tape)[_ljs_index(i)] = 0
     i = _ljs_to_number(i) + 1
   end
-  local dp = 0
-  local ip = 0
-  local inputPos = 0
-  local output = ""
-  local bracketMap = _ljs_object({})
-  local stack = _ljs_arr_lit()
+  dp = 0
+  ip = 0
+  inputPos = 0
+  output = ""
+  bracketMap = _ljs_object({})
+  stack = _ljs_arr_lit()
   local i = 0
   while _ljs_to_boolean(_ljs_lt(i, _ljs_to_object(program).length)) do
     if _ljs_to_boolean(_ljs_strict_eq(_ljs_to_object(program)[_ljs_index(i)], "[")) then
       _ljs_call_member(stack, "push", i)
     elseif _ljs_to_boolean(_ljs_strict_eq(_ljs_to_object(program)[_ljs_index(i)], "]")) then
-      local open = _ljs_call_member(stack, "pop")
+      open = _ljs_call_member(stack, "pop")
       _ljs_to_object(bracketMap)[_ljs_index(open)] = i
       _ljs_to_object(bracketMap)[_ljs_index(i)] = open
     end
     i = _ljs_to_number(i) + 1
   end
   while _ljs_to_boolean(_ljs_lt(ip, _ljs_to_object(program).length)) do
-    local cmd = _ljs_to_object(program)[_ljs_index(ip)]
+    cmd = _ljs_to_object(program)[_ljs_index(ip)]
     local _ljs_sw = cmd
     local _ljs_matched = false
     for _ = 1, 1 do
@@ -5508,14 +6694,14 @@ brainfuck = _ljs_ctor(function(_ljs_this, program, input)
   return output
 end, "brainfuck", 2)
 helloWorld = _ljs_add("++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.", ">---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.")
-_ljs_call_member(console, "log", "Hello World:")
-_ljs_call_member(console, "log", _ljs_call(brainfuck, helloWorld))
+_ljs_console_log("Hello World:")
+_ljs_console_log(_ljs_call(brainfuck, helloWorld))
 hi = _ljs_add("++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++.", "+++++++++++++++++++++++++++++++++.")
-_ljs_call_member(console, "log", "Hi:")
-_ljs_call_member(console, "log", _ljs_call(brainfuck, hi))
+_ljs_console_log("Hi:")
+_ljs_console_log(_ljs_call(brainfuck, hi))
 cat = ",."
-_ljs_call_member(console, "log", "Cat (input 'A'):")
-_ljs_call_member(console, "log", _ljs_call(brainfuck, cat, "A"))
+_ljs_console_log("Cat (input 'A'):")
+_ljs_console_log(_ljs_call(brainfuck, cat, "A"))
 adder = ",>,.<.>"
-_ljs_call_member(console, "log", "Adder (input '23'):")
-_ljs_call_member(console, "log", _ljs_call(brainfuck, adder, "23"))
+_ljs_console_log("Adder (input '23'):")
+_ljs_console_log(_ljs_call(brainfuck, adder, "23"))

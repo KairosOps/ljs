@@ -1,7 +1,7 @@
 local function _ljs_index(k)
   if type(k) == "string" then
     local n = tonumber(k)
-    if n and math.floor(n) == n and n >= 0 and tostring(n) == k then
+    if n and math.floor(n) == n and n >= 0 and k:find("^%d+$") then
       return n + 1
     end
     return k
@@ -11,6 +11,10 @@ local function _ljs_index(k)
       return k + 1
     end
     return _ljs_tostring(k)
+  end
+  if type(k) == "table" and not _ljs_is_symbol(k) then
+    -- ECMA-262 §7.1.20 ToPropertyKey: ToPrimitive(key, "string") then ToString
+    return _ljs_index(_ljs_tostring(_ljs_to_primitive(k, "string")))
   end
   return k
 end

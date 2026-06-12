@@ -58,7 +58,9 @@ M.TYPE_OBJECT_PATTERN = "ObjectPattern"
 M.TYPE_ARRAY_PATTERN = "ArrayPattern"
 M.TYPE_TEMPLATE_LITERAL = "TemplateLiteral"
 M.TYPE_TEMPLATE_ELEMENT = "TemplateElement"
+M.TYPE_REGEX_LITERAL = "RegexLiteral"
 M.TYPE_SEQUENCE_EXPRESSION = "SequenceExpression"
+M.TYPE_CHAIN_EXPRESSION = "ChainExpression"
 M.TYPE_EMPTY_STATEMENT = "EmptyStatement"
 M.TYPE_LABELLED_STATEMENT = "LabelledStatement"
 
@@ -93,7 +95,13 @@ end
 --- @param value (string) Unescaped string content
 --- @return table {type=M.TYPE_STRING_LITERAL, value=value}
 function M.string_literal(value, token)
-  return { type = M.TYPE_STRING_LITERAL, value = value, line = token.line, col = token.col }
+  return {
+    type = M.TYPE_STRING_LITERAL,
+    value = value,
+    escaped = token.escaped or false,
+    line = token.line,
+    col = token.col,
+  }
 end
 
 --- @param value (boolean) true or false
@@ -415,6 +423,16 @@ function M.template_element(value, tail, token)
   }
 end
 
+function M.regex_literal(pattern, flags, token)
+  return {
+    type = M.TYPE_REGEX_LITERAL,
+    pattern = pattern,
+    flags = flags,
+    line = token.line,
+    col = token.col,
+  }
+end
+
 function M.object_pattern(properties, token)
   return {
     type = M.TYPE_OBJECT_PATTERN,
@@ -547,6 +565,16 @@ function M.sequence_expression(expressions, token)
   }
 end
 
+function M.chain_expression(expression, chain, token)
+  return {
+    type = M.TYPE_CHAIN_EXPRESSION,
+    expression = expression,
+    chain = chain,
+    line = token.line,
+    col = token.col,
+  }
+end
+
 --- Empty statement (bare semicolon). No-op at runtime.
 --- @param token (table) The semicolon token
 --- @return table {type=M.TYPE_EMPTY_STATEMENT}
@@ -575,7 +603,7 @@ function M.try_statement(block, handler, finalizer, token)
   }
 end
 
---- @param param (table) Identifier node for the caught error
+--- @param param (table|nil) Identifier or pattern node for the caught error, nil for optional catch binding
 --- @param body (table) BlockStatement for catch body
 --- @return table {type=M.TYPE_CATCH_CLAUSE, param, body}
 function M.catch_clause(param, body, token)

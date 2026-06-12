@@ -5,6 +5,9 @@ local function _ljs_to_number(x)
   if _ljs_is_undef(x) then
     return 0 / 0
   end
+  if _ljs_is_symbol(x) then
+    _ljs_type_error("Cannot convert a Symbol value to a number")
+  end
   local tx = type(x)
   if tx == "boolean" then
     return x and 1 or 0
@@ -101,6 +104,9 @@ local function _ljs_to_boolean(x)
 end
 
 local function _ljs_to_object(obj)
+  if obj == nil or obj == _ljs_null or obj == _ljs_undefined then
+    _ljs_type_error("Cannot convert undefined or null to object")
+  end
   local t = type(obj)
   if t == "number" then
     return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
@@ -113,6 +119,14 @@ local function _ljs_to_object(obj)
   end
   if t == "boolean" then
     return setmetatable({ _ljs_boolean_data = obj }, { __index = _ljs_boolean_prototype })
+  end
+  if _ljs_is_symbol(obj) then
+    local box = { _ljs_symbol_data = obj }
+    local desc = rawget(obj, "_ljs_symbol_desc")
+    if desc ~= nil then
+      box.description = desc
+    end
+    return setmetatable(box, { __index = _ljs_symbol_prototype })
   end
   return obj
 end
@@ -140,8 +154,10 @@ local function _ljs_tostring(x)
     return "undefined"
   elseif type(x) == "number" then
     return _ljs_number_to_string(x)
+  elseif _ljs_is_symbol(x) then
+    _ljs_type_error("Cannot convert a Symbol value to a string")
   elseif type(x) == "table" then
-    return _ljs_tostring(_ljs_to_primitive(x))
+    return _ljs_tostring(_ljs_to_primitive(x, "string"))
   else
     return tostring(x)
   end

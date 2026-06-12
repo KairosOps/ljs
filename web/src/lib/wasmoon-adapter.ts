@@ -25,6 +25,7 @@ import runtimeHelpersIntrospectSource from "@ljs/src/ljs/runtime/helpers/introsp
 import runtimeHelpersIterationSource from "@ljs/src/ljs/runtime/helpers/iteration.lua?raw";
 import runtimeHelpersPropertySource from "@ljs/src/ljs/runtime/helpers/property.lua?raw";
 import runtimeHelpersPrototypeSource from "@ljs/src/ljs/runtime/helpers/prototype.lua?raw";
+import runtimeHelpersRegexpSource from "@ljs/src/ljs/runtime/helpers/regexp.lua?raw";
 import runtimeHelpersSuperSource from "@ljs/src/ljs/runtime/helpers/super.lua?raw";
 import runtimeHelpersToPrimitiveSource from "@ljs/src/ljs/runtime/helpers/to_primitive.lua?raw";
 import runtimeHelpersTypeCheckSource from "@ljs/src/ljs/runtime/helpers/type_check.lua?raw";
@@ -42,6 +43,7 @@ import runtimeNumberSource from "@ljs/src/ljs/runtime/number.lua?raw";
 import runtimeObjectSource from "@ljs/src/ljs/runtime/object.lua?raw";
 import runtimeProtoSource from "@ljs/src/ljs/runtime/proto.lua?raw";
 import runtimeStringSource from "@ljs/src/ljs/runtime/string.lua?raw";
+import runtimeSymbolSource from "@ljs/src/ljs/runtime/symbol.lua?raw";
 import runtimeNumberTostringSource from "@ljs/src/ljs/runtime/number_tostring.lua?raw";
 import runtimeObjectTostringSource from "@ljs/src/ljs/runtime/object_tostring.lua?raw";
 
@@ -108,6 +110,10 @@ export class WasmoonAdapter implements LuaVM {
       "ljs/runtime/helpers/prototype.lua",
       runtimeHelpersPrototypeSource,
     );
+    await this.factory.mountFile(
+      "ljs/runtime/helpers/regexp.lua",
+      runtimeHelpersRegexpSource,
+    );
     await this.factory.mountFile("ljs/runtime/helpers/super.lua", runtimeHelpersSuperSource);
     await this.factory.mountFile(
       "ljs/runtime/helpers/to_primitive.lua",
@@ -131,6 +137,7 @@ export class WasmoonAdapter implements LuaVM {
     await this.factory.mountFile("ljs/runtime/object.lua", runtimeObjectSource);
     await this.factory.mountFile("ljs/runtime/proto.lua", runtimeProtoSource);
     await this.factory.mountFile("ljs/runtime/string.lua", runtimeStringSource);
+    await this.factory.mountFile("ljs/runtime/symbol.lua", runtimeSymbolSource);
     await this.factory.mountFile("ljs/runtime/number_tostring.lua", runtimeNumberTostringSource);
     await this.factory.mountFile("ljs/runtime/object_tostring.lua", runtimeObjectTostringSource);
 

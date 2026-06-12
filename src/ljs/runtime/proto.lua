@@ -15,6 +15,8 @@ local _ljs_string_box_index
 
 local _ljs_boolean_prototype = {}
 
+_ljs_symbol_prototype = {}
+
 local _ljs_prop_descs
 local _ljs_set_desc
 local _ljs_install_descriptor_hooks

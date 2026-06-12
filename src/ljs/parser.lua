@@ -11,7 +11,7 @@
 -- do...while, for...of/in/(;;), switch/case, throw/try/catch/finally, this,
 -- console.log, comments.
 --
--- Rejected (parse error): async/await, regex literals.
+-- Rejected (parse error): async/await.
 --
 -- Usage:
 --   local parser = require("ljs.parser")
@@ -25,6 +25,8 @@ local tokenizer = require("ljs.tokenizer")
 
 local TOKEN = tokenizer.TOKEN
 local KEYWORDS = tokenizer.KEYWORDS
+local RESERVED_WORDS = tokenizer.RESERVED_WORDS
+local STRICT_RESERVED_WORDS = tokenizer.STRICT_RESERVED_WORDS
 local tokenize = tokenizer.tokenize
 local make_token_stream = tokenizer.make_token_stream
 local parse_error = tokenizer.parse_error
@@ -38,14 +40,53 @@ local function property_name_value(tok)
     return "null"
   elseif tok.type == TOKEN.UNDEFINED then
     return "undefined"
+  elseif tok.type == TOKEN.NUMBER then
+    local s = tostring(tok.value)
+    -- Lua 5.4+ appends ".0" to integer-valued floats; JS ToString does not
+    return s:gsub("%.0+$", "")
   end
   return tok.value
 end
 
-local function consume_identifier(stream)
-  local tok = stream.consume(TOKEN.IDENTIFIER)
-  if tok.escaped and KEYWORDS[tok.value] then
+local function check_escaped_reserved(tok, ctx)
+  if not tok.escaped then
+    return
+  end
+  if RESERVED_WORDS[tok.value] then
     parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+  end
+end
+
+local function consume_identifier(stream, ctx)
+  -- Accept strict-mode-only reserved keywords as identifiers in sloppy mode.
+  -- These tokenize as keyword tokens but per spec are valid identifiers outside strict mode.
+  local tok = stream.peek()
+  if tok.type == TOKEN.STATIC or tok.type == TOKEN.LET then
+    if ctx and ctx.in_strict then
+      parse_error(
+        string.format("Unexpected strict mode reserved word '%s'", tok.value),
+        tok.line,
+        tok.col
+      )
+    end
+    stream.advance()
+    return tok
+  end
+  tok = stream.consume(TOKEN.IDENTIFIER)
+  check_escaped_reserved(tok, ctx)
+  -- Reject strict-mode-only reserved words that tokenize as IDENTIFIER
+  -- (implements, interface, package, private, protected, public, yield)
+  -- when in strict mode. Per spec sec-identifiers-static-semantics-early-errors,
+  -- these are Syntax Errors as identifiers in strict mode.
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error(
+      string.format("Unexpected strict mode reserved word '%s'", tok.value),
+      tok.line,
+      tok.col
+    )
   end
   return tok
 end
@@ -118,76 +159,84 @@ end
 
 local P = {}
 
-local loop_depth = 0
-local switch_depth = 0
-local label_stack = {}
-local in_strict = false
-
-local function label_push(name, is_iteration)
-  label_stack[#label_stack + 1] = { name = name, is_iteration = is_iteration }
+local function make_context()
+  return {
+    loop_depth = 0,
+    switch_depth = 0,
+    label_stack = {},
+    in_strict = false,
+  }
 end
 
-local function label_pop()
-  label_stack[#label_stack] = nil
+local function label_push(ctx, name, is_iteration)
+  ctx.label_stack[#ctx.label_stack + 1] = { name = name, is_iteration = is_iteration }
 end
 
-local function label_find(name)
-  for i = #label_stack, 1, -1 do
-    if label_stack[i].boundary then
+local function label_pop(ctx)
+  ctx.label_stack[#ctx.label_stack] = nil
+end
+
+local function label_find(ctx, name)
+  for i = #ctx.label_stack, 1, -1 do
+    if ctx.label_stack[i].boundary then
       return nil
     end
-    if label_stack[i].name == name then
-      return label_stack[i]
+    if ctx.label_stack[i].name == name then
+      return ctx.label_stack[i]
     end
   end
   return nil
 end
 
-local function label_has_duplicate(name)
-  for i = #label_stack, 1, -1 do
-    if label_stack[i].boundary then
+local function label_has_duplicate(ctx, name)
+  for i = #ctx.label_stack, 1, -1 do
+    if ctx.label_stack[i].boundary then
       return false
     end
-    if label_stack[i].name == name then
+    if ctx.label_stack[i].name == name then
       return true
     end
   end
   return false
 end
 
-local function label_push_boundary()
-  label_stack[#label_stack + 1] = { boundary = true }
+local function label_push_boundary(ctx)
+  ctx.label_stack[#ctx.label_stack + 1] = { boundary = true }
 end
 
-local function label_pop_boundary()
-  for i = #label_stack, 1, -1 do
-    if label_stack[i].boundary then
-      label_stack[i] = nil
+local function label_pop_boundary(ctx)
+  for i = #ctx.label_stack, 1, -1 do
+    if ctx.label_stack[i].boundary then
+      ctx.label_stack[i] = nil
       -- also remove any nil entries at the end
-      while #label_stack > 0 and label_stack[#label_stack] == nil do
-        label_stack[#label_stack] = nil
+      while #ctx.label_stack > 0 and ctx.label_stack[#ctx.label_stack] == nil do
+        ctx.label_stack[#ctx.label_stack] = nil
       end
       return
     end
   end
 end
 
-local function parse_function_body(stream)
+local function parse_function_body(ctx, stream)
   local lbrace = stream.consume(TOKEN.LBRACE)
   local body = {}
   local found_strict = false
   local in_prologue = true
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
-    local stmt = P.statement(stream)
+    local stmt = P.statement(ctx, stream)
     table.insert(body, stmt)
     if in_prologue then
       if
         stmt.type == ast.TYPE_EXPRESSION_STATEMENT
         and stmt.expression.type == ast.TYPE_STRING_LITERAL
       then
-        if stmt.expression.value == "use strict" and not found_strict then
+        if
+          stmt.expression.value == "use strict"
+          and not found_strict
+          and not stmt.expression.escaped
+        then
           found_strict = true
-          in_strict = true
+          ctx.in_strict = true
         end
       else
         in_prologue = false
@@ -218,21 +267,25 @@ end
 -- @param source (string) JavaScript source code
 -- @return ast (table) The AST root node (Program)
 -- @return err (string) Error message if parsing failed
-local function parse_program_body(stream)
+local function parse_program_body(ctx, stream)
   local stmts = {}
   local in_prologue = true
   local found_strict = false
   while not stream.eof() do
-    local stmt = P.statement(stream)
+    local stmt = P.statement(ctx, stream)
     table.insert(stmts, stmt)
     if in_prologue then
       if
         stmt.type == ast.TYPE_EXPRESSION_STATEMENT
         and stmt.expression.type == ast.TYPE_STRING_LITERAL
       then
-        if stmt.expression.value == "use strict" and not found_strict then
+        if
+          stmt.expression.value == "use strict"
+          and not found_strict
+          and not stmt.expression.escaped
+        then
           found_strict = true
-          in_strict = true
+          ctx.in_strict = true
         end
       else
         in_prologue = false
@@ -240,25 +293,25 @@ local function parse_program_body(stream)
     end
   end
   local program = { type = ast.TYPE_PROGRAM, body = stmts, line = 1, col = 1 }
-  program.strict = found_strict
+  program.strict = found_strict or ctx.in_strict
   return program
 end
 
-function M.parse(source)
+function M.parse(source, opts)
+  opts = opts or {}
   local tokens, tokenize_err = tokenize(source)
   if not tokens then
     return nil, tokenize_err
   end
 
   local stream = make_token_stream(tokens)
-
-  loop_depth = 0
-  switch_depth = 0
-  label_stack = {}
-  in_strict = false
+  local ctx = make_context()
+  if opts.strict then
+    ctx.in_strict = true
+  end
 
   local ok, result = pcall(function()
-    return parse_program_body(stream)
+    return parse_program_body(ctx, stream)
   end)
 
   if ok then
@@ -279,14 +332,10 @@ end
 -- @return err (string) Error message if parsing failed
 function M.parse_tokens(tokens)
   local stream = make_token_stream(tokens)
-
-  loop_depth = 0
-  switch_depth = 0
-  label_stack = {}
-  in_strict = false
+  local ctx = make_context()
 
   local ok, result = pcall(function()
-    return parse_program_body(stream)
+    return parse_program_body(ctx, stream)
   end)
 
   if ok then
@@ -333,47 +382,47 @@ local consume_asi_semicolon
 -- @param stream (table) Token stream
 -- @return (table|nil) AST node, or nil on error
 -- @return (string|nil) Error message if parsing failed
-function P.statement(stream)
+function P.statement(ctx, stream)
   if stream.is(TOKEN.LET) or stream.is(TOKEN.VAR) or stream.is(TOKEN.CONST) then
-    return P.variable_declaration(stream)
+    return P.variable_declaration(ctx, stream)
   elseif stream.is(TOKEN.IF) then
-    return P.if_statement(stream)
+    return P.if_statement(ctx, stream)
   elseif stream.is(TOKEN.WHILE) then
-    return P.while_statement(stream)
+    return P.while_statement(ctx, stream)
   elseif stream.is(TOKEN.DO) then
-    return P.do_while_statement(stream)
+    return P.do_while_statement(ctx, stream)
   elseif stream.is(TOKEN.FOR) then
-    return P.for_statement(stream)
+    return P.for_statement(ctx, stream)
   elseif stream.is(TOKEN.THROW) then
-    return P.throw_statement(stream)
+    return P.throw_statement(ctx, stream)
   elseif stream.is(TOKEN.TRY) then
-    return P.try_statement(stream)
+    return P.try_statement(ctx, stream)
   elseif stream.is(TOKEN.FUNCTION) then
-    return P.function_declaration(stream)
+    return P.function_declaration(ctx, stream)
   elseif stream.is(TOKEN.CLASS) then
-    return P.class_declaration(stream)
+    return P.class_declaration(ctx, stream)
   elseif stream.is(TOKEN.RETURN) then
-    return P.return_statement(stream)
+    return P.return_statement(ctx, stream)
   elseif stream.is(TOKEN.SWITCH) then
-    return P.switch_statement(stream)
+    return P.switch_statement(ctx, stream)
   elseif stream.is(TOKEN.BREAK) then
-    return P.break_statement(stream)
+    return P.break_statement(ctx, stream)
   elseif stream.is(TOKEN.CONTINUE) then
-    return P.continue_statement(stream)
+    return P.continue_statement(ctx, stream)
   elseif stream.is(TOKEN.LBRACE) then
-    return P.block_statement(stream)
+    return P.block_statement(ctx, stream)
   elseif stream.is(TOKEN.SEMICOLON) then
     local tok = stream.advance()
     return ast.empty_statement(tok)
   elseif stream.is(TOKEN.IDENTIFIER) and stream.peek_n(2).type == TOKEN.COLON then
-    return P.labelled_statement(stream)
+    return P.labelled_statement(ctx, stream)
   else
     local banned_err = check_banned(stream)
     if banned_err then
       error(banned_err, 0)
     end
     local expr_token = stream.peek()
-    local expr = P.expression(stream)
+    local expr = P.expression(ctx, stream)
     consume_asi_semicolon(stream)
     return ast.expression_statement(expr, expr_token)
   end
@@ -381,11 +430,11 @@ end
 
 --- Parse a block: { stmt1; stmt2; ... }
 -- Consumes the opening and closing braces.
-function P.block_statement(stream)
+function P.block_statement(ctx, stream)
   local lbrace = stream.consume(TOKEN.LBRACE)
   local body = {}
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
-    table.insert(body, P.statement(stream))
+    table.insert(body, P.statement(ctx, stream))
   end
   stream.consume(TOKEN.RBRACE)
   return ast.block_statement(body, lbrace)
@@ -396,7 +445,7 @@ end
 -- Semicolon is optional.
 -- @param stream (table) Token stream
 -- @param no_in (boolean|nil) If true, suppress 'in' in initializer expressions
-function P.variable_declaration(stream, no_in, for_loop)
+function P.variable_declaration(ctx, stream, no_in, for_loop)
   local kind_token = stream.peek()
   local kind
   if kind_token.type == TOKEN.LET then
@@ -415,7 +464,7 @@ function P.variable_declaration(stream, no_in, for_loop)
 
   local declarations = {}
   while true do
-    local decl = P.variable_declarator(stream, no_in, for_loop)
+    local decl = P.variable_declarator(ctx, stream, no_in, for_loop)
     table.insert(declarations, decl)
     if not stream.is(TOKEN.COMMA) then
       break
@@ -434,22 +483,22 @@ end
 -- Supports destructuring: let [a, b] = arr; let {x, y} = obj;
 -- @param stream (table) Token stream
 -- @param no_in (boolean|nil) If true, suppress 'in' in initializer expression
-function P.variable_declarator(stream, no_in, for_loop)
+function P.variable_declarator(ctx, stream, no_in, for_loop)
   local token = stream.peek()
   local name
   if token.type == TOKEN.LBRACE then
-    name = P.object_pattern(stream)
+    name = P.object_pattern(ctx, stream)
   elseif token.type == TOKEN.LBRACKET then
-    name = P.array_pattern(stream)
+    name = P.array_pattern(ctx, stream)
   else
-    consume_identifier(stream)
+    consume_identifier(stream, ctx)
     name = ast.identifier(token.value, token)
   end
 
   local init = nil
   if stream.is(TOKEN.ASSIGN) then
     stream.advance()
-    init = P.assignment_expression(stream, no_in)
+    init = P.assignment_expression(ctx, stream, no_in)
   end
 
   if
@@ -463,14 +512,14 @@ function P.variable_declarator(stream, no_in, for_loop)
   return ast.variable_declarator(name, init, token)
 end
 
-function P.object_pattern(stream)
+function P.object_pattern(ctx, stream)
   local lbrace = stream.consume(TOKEN.LBRACE)
   local properties = {}
 
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
     if stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = consume_identifier(stream)
+      local id_token = consume_identifier(stream, ctx)
       properties[#properties + 1] =
         ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
       if not stream.is(TOKEN.RBRACE) then
@@ -478,19 +527,28 @@ function P.object_pattern(stream)
       end
       break
     else
-      local key_token = stream.consume_property_name()
-      local key = ast.identifier(property_name_value(key_token), key_token)
+      local key, computed, key_token
+      if stream.is(TOKEN.LBRACKET) then
+        stream.advance()
+        key = P.assignment_expression(ctx, stream)
+        stream.consume(TOKEN.RBRACKET)
+        computed = true
+      else
+        key_token = stream.consume_property_name()
+        key = ast.identifier(property_name_value(key_token), key_token)
+        computed = false
+      end
 
       if stream.is(TOKEN.COLON) then
         stream.advance()
-        local value = P.binding_element(stream)
-        properties[#properties + 1] = ast.property(key, value, false, key_token, false)
-      elseif stream.is(TOKEN.ASSIGN) then
-        if key_token.escaped and KEYWORDS[key_token.value] then
-          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
-        end
+        local value = P.binding_element(ctx, stream)
+        properties[#properties + 1] = ast.property(key, value, computed, key_token or key, false)
+      elseif key_token and key_token.type == TOKEN.NUMBER then
+        parse_error("Expected ':' after numeric property key", stream.peek().line, stream.peek().col)
+      elseif not computed and stream.is(TOKEN.ASSIGN) then
+        check_escaped_reserved(key_token, ctx)
         stream.advance()
-        local default_expr = P.assignment_expression(stream)
+        local default_expr = P.assignment_expression(ctx, stream)
         properties[#properties + 1] = ast.property(
           key,
           ast.assignment_pattern(ast.identifier(key.name, key_token), default_expr, key_token),
@@ -498,12 +556,12 @@ function P.object_pattern(stream)
           key_token,
           true
         )
-      else
-        if key_token.escaped and KEYWORDS[key_token.value] then
-          parse_error("Keyword must not contain escaped characters", key_token.line, key_token.col)
-        end
+      elseif not computed then
+        check_escaped_reserved(key_token, ctx)
         properties[#properties + 1] =
           ast.property(key, ast.identifier(key.name, key_token), false, key_token, true)
+      else
+        parse_error("Expected ':' after computed property", stream.peek().line, stream.peek().col)
       end
     end
 
@@ -517,7 +575,7 @@ function P.object_pattern(stream)
   return ast.object_pattern(properties, lbrace)
 end
 
-function P.array_pattern(stream)
+function P.array_pattern(ctx, stream)
   local lbracket = stream.consume(TOKEN.LBRACKET)
   local elements = {}
   local idx = 1
@@ -529,14 +587,14 @@ function P.array_pattern(stream)
       stream.advance()
     elseif stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local id_token = consume_identifier(stream)
-      elements[idx] = ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+      local argument = P.binding_element(ctx, stream)
+      elements[idx] = ast.rest_element(argument, ellipsis)
       idx = idx + 1
       if not stream.is(TOKEN.RBRACKET) then
         parse_error("Rest element must be last element", stream.peek().line, stream.peek().col)
       end
     else
-      local elem = P.binding_element(stream)
+      local elem = P.binding_element(ctx, stream)
       elements[idx] = elem
       idx = idx + 1
       if stream.is(TOKEN.COMMA) then
@@ -551,39 +609,49 @@ function P.array_pattern(stream)
   return result
 end
 
-function P.binding_element(stream)
+function P.binding_element(ctx, stream)
   local token = stream.peek()
   if token.type == TOKEN.LBRACE then
-    return P.object_pattern(stream)
+    return P.object_pattern(ctx, stream)
   elseif token.type == TOKEN.LBRACKET then
-    return P.array_pattern(stream)
+    return P.array_pattern(ctx, stream)
   else
-    consume_identifier(stream)
+    consume_identifier(stream, ctx)
     local name = ast.identifier(token.value, token)
     if stream.is(TOKEN.ASSIGN) then
       local assign_tok = stream.advance()
-      local default_expr = P.assignment_expression(stream)
+      local default_expr = P.assignment_expression(ctx, stream)
       return ast.assignment_pattern(name, default_expr, assign_tok)
     end
     return name
   end
 end
 
+local function labelled_function_decl(stmt)
+  if stmt.type == ast.TYPE_LABELLED_STATEMENT then
+    return labelled_function_decl(stmt.body)
+  end
+  if stmt.type == ast.TYPE_FUNCTION_DECLARATION then
+    return stmt
+  end
+  return nil
+end
+
 --- Parse if/else: if (test) consequent [else alternate]
 -- The consequent and alternate are single statements (can be blocks).
 -- Per Annex B.3.3, bare FunctionDeclarations are wrapped in a synthetic BlockStatement.
-function P.if_statement(stream)
+function P.if_statement(ctx, stream)
   local kw = stream.consume(TOKEN.IF)
   stream.consume(TOKEN.LPAREN)
-  local test = P.expression(stream)
+  local test = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
 
-  local consequent = P.statement(stream)
+  local consequent = P.statement(ctx, stream)
 
   local alternate = nil
   if stream.is(TOKEN.ELSE) then
     stream.advance()
-    alternate = P.statement(stream)
+    alternate = P.statement(ctx, stream)
   end
 
   if consequent.type == ast.TYPE_FUNCTION_DECLARATION then
@@ -593,18 +661,45 @@ function P.if_statement(stream)
     alternate = ast.block_statement({ alternate }, kw)
   end
 
+  local fn_decl = labelled_function_decl(consequent)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
+  if alternate then
+    local fn_decl2 = labelled_function_decl(alternate)
+    if fn_decl2 then
+      parse_error(
+        "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+        fn_decl2.line,
+        fn_decl2.col
+      )
+    end
+  end
+
   return ast.if_statement(test, consequent, alternate, kw)
 end
 
 --- Parse while: while (test) body
-function P.while_statement(stream)
+function P.while_statement(ctx, stream)
   local kw = stream.consume(TOKEN.WHILE)
   stream.consume(TOKEN.LPAREN)
-  local test = P.expression(stream)
+  local test = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
-  loop_depth = loop_depth + 1
-  local body = P.statement(stream)
-  loop_depth = loop_depth - 1
+  ctx.loop_depth = ctx.loop_depth + 1
+  local body = P.statement(ctx, stream)
+  ctx.loop_depth = ctx.loop_depth - 1
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
   return ast.while_statement(test, body, kw)
 end
 
@@ -613,109 +708,187 @@ end
 -- @param stream (table) Token stream
 -- @return (table|nil) DoWhileStatement AST node, or nil on error
 -- @return (string|nil) Error message if parsing failed
-function P.do_while_statement(stream)
+function P.do_while_statement(ctx, stream)
   local kw = stream.consume(TOKEN.DO)
-  loop_depth = loop_depth + 1
-  local body = P.statement(stream)
-  loop_depth = loop_depth - 1
+  ctx.loop_depth = ctx.loop_depth + 1
+  local body = P.statement(ctx, stream)
+  ctx.loop_depth = ctx.loop_depth - 1
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
   stream.consume(TOKEN.WHILE)
   stream.consume(TOKEN.LPAREN)
-  local test = P.expression(stream)
+  local test = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
   consume_asi_semicolon(stream)
   return ast.do_while_statement(body, test, kw)
 end
 
---- Coerce an already-parsed expression node into a pattern node.
--- Used when the parser discovers after the fact that an expression is in
--- a pattern position (assignment LHS, for-of/in left without declaration).
--- Handles: ArrayExpression→ArrayPattern, ObjectExpression→ObjectPattern,
--- SpreadElement→RestElement, BinaryExpression(=)→AssignmentPattern.
 local coerce_to_pattern
+
+local function validate_rest_last(items, count, line, col)
+  local found_rest = false
+  for i = 1, count or #items do
+    if items[i] and items[i].type == ast.TYPE_REST_ELEMENT then
+      if found_rest then
+        parse_error("Unexpected token '...'", line or 0, col or 0)
+      end
+      found_rest = true
+    elseif found_rest then
+      parse_error("Rest element must be last element", line or 0, col or 0)
+    end
+  end
+end
+
+local function make_pattern_element(node)
+  if node == nil then
+    return nil
+  elseif node.type == ast.TYPE_SPREAD_ELEMENT then
+    return ast.rest_element(coerce_to_pattern(node.argument), node)
+  elseif node.type == ast.TYPE_IDENTIFIER then
+    return node
+  elseif node.type == ast.TYPE_ASSIGNMENT_PATTERN then
+    return node
+  elseif node.type == ast.TYPE_BINARY_EXPRESSION and node.operator == "=" then
+    return ast.assignment_pattern(coerce_to_pattern(node.left), node.right, node)
+  else
+    return coerce_to_pattern(node)
+  end
+end
+
 coerce_to_pattern = function(node)
   if node.type == ast.TYPE_ARRAY_EXPRESSION then
     local elements = {}
     local count = node.count or #node.elements
     for i = 1, count do
-      local elem = node.elements[i]
-      if elem == nil then
-        elements[i] = nil
-      elseif elem.type == ast.TYPE_SPREAD_ELEMENT then
-        elements[i] = ast.rest_element(elem.argument, elem)
-      elseif elem.type == ast.TYPE_IDENTIFIER then
-        elements[i] = elem
-      elseif elem.type == ast.TYPE_ASSIGNMENT_PATTERN then
-        elements[i] = elem
-      elseif elem.type == ast.TYPE_BINARY_EXPRESSION and elem.operator == "=" then
-        local left = coerce_to_pattern(elem.left)
-        elements[i] = ast.assignment_pattern(left, elem.right, elem)
-      else
-        elements[i] = coerce_to_pattern(elem)
-      end
+      elements[i] = make_pattern_element(node.elements[i])
     end
     local result = ast.array_pattern(elements, node)
     result.count = count
-    local found_rest = false
-    for i = 1, count do
-      if elements[i] and elements[i].type == ast.TYPE_REST_ELEMENT then
-        found_rest = true
-      elseif found_rest then
-        parse_error("Rest element must be last element", node.line or 0, node.col or 0)
-      end
-    end
+    validate_rest_last(elements, count, node.line, node.col)
     return result
   elseif node.type == ast.TYPE_OBJECT_EXPRESSION then
     local properties = {}
     for _, prop_node in ipairs(node.properties) do
       if prop_node.type == ast.TYPE_SPREAD_ELEMENT then
-        properties[#properties + 1] = ast.rest_element(prop_node.argument, prop_node)
+        properties[#properties + 1] = ast.rest_element(coerce_to_pattern(prop_node.argument), prop_node)
       else
-        local new_value = prop_node.value
-        if new_value.type == ast.TYPE_IDENTIFIER then
-          -- keep as-is
-        elseif new_value.type == ast.TYPE_ASSIGNMENT_PATTERN then
-          -- keep as-is
-        elseif new_value.type == ast.TYPE_BINARY_EXPRESSION and new_value.operator == "=" then
-          local left = coerce_to_pattern(new_value.left)
-          new_value = ast.assignment_pattern(left, new_value.right, new_value)
-        else
-          new_value = coerce_to_pattern(new_value)
-        end
-        properties[#properties + 1] =
-          ast.property(prop_node.key, new_value, prop_node.computed, prop_node, prop_node.shorthand)
+        properties[#properties + 1] = ast.property(
+          prop_node.key,
+          make_pattern_element(prop_node.value),
+          prop_node.computed,
+          prop_node,
+          prop_node.shorthand
+        )
       end
     end
-    local found_rest = false
-    for _, p in ipairs(properties) do
-      if p.type == ast.TYPE_REST_ELEMENT then
-        found_rest = true
-      elseif found_rest then
-        parse_error("Rest element must be last element", node.line or 0, node.col or 0)
-      end
-    end
+    validate_rest_last(properties, nil, node.line, node.col)
     return ast.object_pattern(properties, node)
   end
   return node
 end
 
+local function validate_lhs_assignment_target(expr, loop_kind, line, col)
+  local t = expr.type
+  if t == ast.TYPE_IDENTIFIER then
+    return
+  end
+  if t == ast.TYPE_MEMBER_EXPRESSION then
+    return
+  end
+  if t == ast.TYPE_ARRAY_PATTERN then
+    return
+  end
+  if t == ast.TYPE_OBJECT_PATTERN then
+    return
+  end
+  parse_error("Invalid left-hand side in for-" .. loop_kind .. " loop", line, col)
+end
+
+local function collect_bound_names(node, names)
+  names = names or {}
+  if not node then
+    return names
+  end
+  local t = node.type
+  if t == ast.TYPE_IDENTIFIER then
+    names[#names + 1] = node.name
+  elseif t == ast.TYPE_ARRAY_PATTERN then
+    local count = node.count or #node.elements
+    for i = 1, count do
+      collect_bound_names(node.elements[i], names)
+    end
+  elseif t == ast.TYPE_OBJECT_PATTERN then
+    for _, prop in ipairs(node.properties) do
+      if prop.type == ast.TYPE_PROPERTY then
+        collect_bound_names(prop.value, names)
+      elseif prop.type == ast.TYPE_REST_ELEMENT then
+        collect_bound_names(prop.argument, names)
+      end
+    end
+  elseif t == ast.TYPE_ASSIGNMENT_PATTERN then
+    collect_bound_names(node.left, names)
+  elseif t == ast.TYPE_REST_ELEMENT then
+    collect_bound_names(node.argument, names)
+  end
+  return names
+end
+
+local function check_for_declaration_no_duplicates(left, line, col)
+  local decl = left.declarations[1]
+  local names = collect_bound_names(decl.name)
+  local seen = {}
+  for _, name in ipairs(names) do
+    if seen[name] then
+      parse_error("Duplicate binding '" .. name .. "' in for-loop", line, col)
+    end
+    seen[name] = true
+  end
+end
+
 --- Parse for statement: dispatches between for...of, for...in, and C-style for(;;).
-function P.for_statement(stream)
+function P.for_statement(ctx, stream)
   local kw = stream.consume(TOKEN.FOR)
   stream.consume(TOKEN.LPAREN)
 
   if stream.is(TOKEN.SEMICOLON) then
-    return P.c_style_for(stream, nil, kw)
+    return P.c_style_for(ctx, stream, nil, kw)
   end
 
-  if stream.is(TOKEN.LET) or stream.is(TOKEN.VAR) or stream.is(TOKEN.CONST) then
-    local decl = P.variable_declaration(stream, true, true)
+  local is_let_as_identifier = false
+
+  if stream.is(TOKEN.LET) then
+    local next_tok = stream.peek_n(2)
+    if next_tok.type == TOKEN.OF then
+      local let_tok = stream.peek()
+      parse_error("for-of loop: 'let' is not a valid left-hand side", let_tok.line, let_tok.col)
+    elseif
+      next_tok.type ~= TOKEN.LBRACKET
+      and next_tok.type ~= TOKEN.LBRACE
+      and next_tok.type ~= TOKEN.IDENTIFIER
+    then
+      is_let_as_identifier = true
+    end
+  end
+
+  if
+    stream.is(TOKEN.VAR)
+    or stream.is(TOKEN.CONST)
+    or (stream.is(TOKEN.LET) and not is_let_as_identifier)
+  then
+    local decl = P.variable_declaration(ctx, stream, true, true)
 
     if stream.is(TOKEN.OF) then
-      return P.for_of_from_left(stream, decl, kw)
+      return P.for_of_from_left(ctx, stream, decl, kw)
     end
 
     if stream.is(TOKEN.IN) then
-      return P.for_in_from_left(stream, decl, kw)
+      return P.for_in_from_left(ctx, stream, decl, kw)
     end
 
     for _, d in ipairs(decl.declarations) do
@@ -727,72 +900,78 @@ function P.for_statement(stream)
       end
     end
 
-    return P.c_style_for_from_test(stream, decl, kw)
+    return P.c_style_for_from_test(ctx, stream, decl, kw)
   end
 
   local expr_token = stream.peek()
-  local expr = P.expression(stream, true)
+  local expr = P.expression(ctx, stream, true)
 
   if stream.is(TOKEN.OF) then
-    if expr.type == ast.TYPE_ARRAY_EXPRESSION or expr.type == ast.TYPE_OBJECT_EXPRESSION then
-      expr = coerce_to_pattern(expr)
-    end
+    expr = coerce_to_pattern(expr)
+    validate_lhs_assignment_target(expr, "of", expr_token.line, expr_token.col)
     stream.consume(TOKEN.OF)
-    local right = P.expression(stream)
+    local right = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
-    loop_depth = loop_depth + 1
-    local body = P.statement(stream)
-    loop_depth = loop_depth - 1
+    ctx.loop_depth = ctx.loop_depth + 1
+    local body = P.statement(ctx, stream)
+    ctx.loop_depth = ctx.loop_depth - 1
     return ast.for_of_statement(expr, right, body, kw)
   end
 
   if stream.is(TOKEN.IN) then
-    if expr.type == ast.TYPE_ARRAY_EXPRESSION or expr.type == ast.TYPE_OBJECT_EXPRESSION then
-      expr = coerce_to_pattern(expr)
-    end
+    expr = coerce_to_pattern(expr)
+    validate_lhs_assignment_target(expr, "in", expr_token.line, expr_token.col)
     stream.consume(TOKEN.IN)
-    local right = P.expression(stream)
+    local right = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
-    loop_depth = loop_depth + 1
-    local body = P.statement(stream)
-    loop_depth = loop_depth - 1
+    ctx.loop_depth = ctx.loop_depth + 1
+    local body = P.statement(ctx, stream)
+    ctx.loop_depth = ctx.loop_depth - 1
     return ast.for_in_statement(expr, right, body, kw)
   end
 
   local init = ast.expression_statement(expr, expr_token)
   stream.consume(TOKEN.SEMICOLON)
-  return P.c_style_for_from_test(stream, init, kw)
+  return P.c_style_for_from_test(ctx, stream, init, kw)
 end
 
 --- Parse C-style for loop starting from the first semicolon (no init clause).
 -- @param stream (table) Token stream
 -- @param init (table|nil) Initialization expression or nil
 -- @return (table|nil) ForStatement AST node, or nil on error
-function P.c_style_for(stream, init, kw)
+function P.c_style_for(ctx, stream, init, kw)
   stream.consume(TOKEN.SEMICOLON)
-  return P.c_style_for_from_test(stream, init, kw)
+  return P.c_style_for_from_test(ctx, stream, init, kw)
 end
 
 --- Parse C-style for loop test and update clauses after init has been consumed.
 -- @param stream (table) Token stream
 -- @param init (table|nil) Initialization expression or VariableDeclaration
 -- @return (table|nil) ForStatement AST node, or nil on error
-function P.c_style_for_from_test(stream, init, kw)
+function P.c_style_for_from_test(ctx, stream, init, kw)
   local test
   if not stream.is(TOKEN.SEMICOLON) then
-    test = P.expression(stream)
+    test = P.expression(ctx, stream)
   end
   stream.consume(TOKEN.SEMICOLON)
 
   local update
   if not stream.is(TOKEN.RPAREN) then
-    update = P.expression(stream)
+    update = P.expression(ctx, stream)
   end
   stream.consume(TOKEN.RPAREN)
 
-  loop_depth = loop_depth + 1
-  local body = P.statement(stream)
-  loop_depth = loop_depth - 1
+  ctx.loop_depth = ctx.loop_depth + 1
+  local body = P.statement(ctx, stream)
+  ctx.loop_depth = ctx.loop_depth - 1
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
   return ast.for_statement(init, test, update, body, kw)
 end
 
@@ -801,13 +980,34 @@ end
 -- @param left (table) VariableDeclaration for the loop variable
 -- @return (table|nil) ForOfStatement AST node, or nil on error
 -- @return (string|nil) Error message if parsing failed
-function P.for_of_from_left(stream, left, kw)
+function P.for_of_from_left(ctx, stream, left, kw)
+  if #left.declarations ~= 1 then
+    parse_error("for-of loop requires a single variable", stream.peek().line, stream.peek().col)
+  end
+  if left.declarations[1].init ~= nil then
+    parse_error(
+      "for-of loop variable cannot have an initializer",
+      stream.peek().line,
+      stream.peek().col
+    )
+  end
+  if left.kind ~= "var" then
+    check_for_declaration_no_duplicates(left, stream.peek().line, stream.peek().col)
+  end
   stream.consume(TOKEN.OF)
-  local right = P.expression(stream)
+  local right = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
-  loop_depth = loop_depth + 1
-  local body = P.statement(stream)
-  loop_depth = loop_depth - 1
+  ctx.loop_depth = ctx.loop_depth + 1
+  local body = P.statement(ctx, stream)
+  ctx.loop_depth = ctx.loop_depth - 1
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
   return ast.for_of_statement(left, right, body, kw)
 end
 
@@ -817,7 +1017,7 @@ end
 -- @param left (table) VariableDeclaration for the loop variable
 -- @return (table|nil) ForInStatement AST node, or nil on error
 -- @return (string|nil) Error message if parsing failed
-function P.for_in_from_left(stream, left, kw)
+function P.for_in_from_left(ctx, stream, left, kw)
   if #left.declarations ~= 1 then
     parse_error("for-in loop requires a single variable", stream.peek().line, stream.peek().col)
   end
@@ -828,12 +1028,23 @@ function P.for_in_from_left(stream, left, kw)
       stream.peek().col
     )
   end
+  if left.kind ~= "var" then
+    check_for_declaration_no_duplicates(left, stream.peek().line, stream.peek().col)
+  end
   stream.consume(TOKEN.IN)
-  local right = P.expression(stream)
+  local right = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
-  loop_depth = loop_depth + 1
-  local body = P.statement(stream)
-  loop_depth = loop_depth - 1
+  ctx.loop_depth = ctx.loop_depth + 1
+  local body = P.statement(ctx, stream)
+  ctx.loop_depth = ctx.loop_depth - 1
+  local fn_decl = labelled_function_decl(body)
+  if fn_decl then
+    parse_error(
+      "In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if statement",
+      fn_decl.line,
+      fn_decl.col
+    )
+  end
   return ast.for_in_statement(left, right, body, kw)
 end
 
@@ -859,37 +1070,39 @@ consume_asi_semicolon = function(stream)
 end
 
 --- Parse throw: throw expression;
-function P.throw_statement(stream)
+function P.throw_statement(ctx, stream)
   local kw = stream.consume(TOKEN.THROW)
   if line_terminator_before(stream, kw) then
     parse_error("Illegal newline after throw", kw.line, kw.col)
   end
-  local argument = P.expression(stream)
+  local argument = P.expression(ctx, stream)
   consume_asi_semicolon(stream)
   return ast.throw_statement(argument, kw)
 end
 
 --- Parse try/catch/finally: try { ... } catch (param) { ... } finally { ... }
 -- At least one of catch or finally must be present.
-function P.try_statement(stream)
+function P.try_statement(ctx, stream)
   local kw = stream.consume(TOKEN.TRY)
-  local block = P.block_statement(stream)
+  local block = P.block_statement(ctx, stream)
 
   local handler = nil
   if stream.is(TOKEN.CATCH) then
     local catch_kw = stream.advance()
-    stream.consume(TOKEN.LPAREN)
-    local param_token = consume_identifier(stream)
-    local param = ast.identifier(param_token.value, param_token)
-    stream.consume(TOKEN.RPAREN)
-    local catch_body = P.block_statement(stream)
+    local param = nil
+    if stream.is(TOKEN.LPAREN) then
+      stream.advance()
+      param = P.binding_element(ctx, stream)
+      stream.consume(TOKEN.RPAREN)
+    end
+    local catch_body = P.block_statement(ctx, stream)
     handler = ast.catch_clause(param, catch_body, catch_kw)
   end
 
   local finalizer = nil
   if stream.is(TOKEN.FINALLY) then
     stream.advance()
-    finalizer = P.block_statement(stream)
+    finalizer = P.block_statement(ctx, stream)
   end
 
   if not handler and not finalizer then
@@ -901,21 +1114,21 @@ end
 
 --- Parse function declaration: function name(params) { body }
 -- Always has a name (unlike function expressions which can be anonymous).
-function P.function_declaration(stream)
+function P.function_declaration(ctx, stream)
   local kw = stream.consume(TOKEN.FUNCTION)
-  local name_token = consume_identifier(stream)
+  local name_token = consume_identifier(stream, ctx)
   local name = name_token.value
 
   stream.consume(TOKEN.LPAREN)
-  local params = P.parameters(stream)
+  local params = P.parameters(ctx, stream)
   stream.consume(TOKEN.RPAREN)
 
-  local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
-  loop_depth, switch_depth = 0, 0
-  label_push_boundary()
-  local body, has_directive = parse_function_body(stream)
-  label_pop_boundary()
-  loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+  local saved_loop, saved_switch, saved_strict = ctx.loop_depth, ctx.switch_depth, ctx.in_strict
+  ctx.loop_depth, ctx.switch_depth = 0, 0
+  label_push_boundary(ctx)
+  local body, has_directive = parse_function_body(ctx, stream)
+  label_pop_boundary(ctx)
+  ctx.loop_depth, ctx.switch_depth, ctx.in_strict = saved_loop, saved_switch, saved_strict
   if saved_strict or has_directive then
     check_strict_duplicate_params(params)
   end
@@ -930,7 +1143,7 @@ end
 -- static method, static() is a regular method named "static".
 -- @param stream (table) Token stream
 -- @return (table) Array of MethodDefinition nodes
-function P.class_body(stream)
+function P.class_body(ctx, stream)
   stream.consume(TOKEN.LBRACE)
   local methods = {}
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
@@ -959,17 +1172,17 @@ function P.class_body(stream)
       parse_error("Expected method name in class body", stream.peek().line, stream.peek().col)
     end
     stream.consume(TOKEN.LPAREN)
-    local params = P.parameters(stream)
+    local params = P.parameters(ctx, stream)
     stream.consume(TOKEN.RPAREN)
-    local saved_loop, saved_switch = loop_depth, switch_depth
-    loop_depth, switch_depth = 0, 0
-    label_push_boundary()
-    local body = P.block_statement(stream)
-    label_pop_boundary()
-    loop_depth, switch_depth = saved_loop, saved_switch
+    local saved_loop, saved_switch = ctx.loop_depth, ctx.switch_depth
+    ctx.loop_depth, ctx.switch_depth = 0, 0
+    label_push_boundary(ctx)
+    local body = P.block_statement(ctx, stream)
+    label_pop_boundary(ctx)
+    ctx.loop_depth, ctx.switch_depth = saved_loop, saved_switch
     local fn = ast.function_expression(params, body, key_token)
     fn.is_method = true
-    fn.strict = in_strict
+    fn.strict = ctx.in_strict
     if kind == "constructor" then
       fn.is_method = false
     end
@@ -985,19 +1198,19 @@ end
 -- Always requires a name (unlike class expressions).
 -- @param stream (table) Token stream
 -- @return table ClassDeclaration AST node
-function P.class_declaration(stream)
+function P.class_declaration(ctx, stream)
   local kw = stream.consume(TOKEN.CLASS)
-  local name_token = consume_identifier(stream)
+  local name_token = consume_identifier(stream, ctx)
   local name = name_token.value
   local superClass = nil
   if stream.is(TOKEN.EXTENDS) then
     stream.advance()
-    superClass = P.expression(stream)
+    superClass = P.expression(ctx, stream)
   end
-  local saved_strict = in_strict
-  in_strict = true
-  local body = P.class_body(stream)
-  in_strict = saved_strict
+  local saved_strict = ctx.in_strict
+  ctx.in_strict = true
+  local body = P.class_body(ctx, stream)
+  ctx.in_strict = saved_strict
   local node = ast.class_declaration(name, superClass, body, kw)
   node.strict = true
   return node
@@ -1008,7 +1221,7 @@ end
 -- (to disambiguate from a call expression in certain contexts).
 -- @param stream (table) Token stream
 -- @return table ClassExpression AST node
-function P.class_expression(stream, tok)
+function P.class_expression(ctx, stream, tok)
   local kw = tok or stream.consume(TOKEN.CLASS)
   local name = nil
   if stream.is(TOKEN.IDENTIFIER) then
@@ -1021,12 +1234,12 @@ function P.class_expression(stream, tok)
   local superClass = nil
   if stream.is(TOKEN.EXTENDS) then
     stream.advance()
-    superClass = P.expression(stream)
+    superClass = P.expression(ctx, stream)
   end
-  local saved_strict = in_strict
-  in_strict = true
-  local body = P.class_body(stream)
-  in_strict = saved_strict
+  local saved_strict = ctx.in_strict
+  ctx.in_strict = true
+  local body = P.class_body(ctx, stream)
+  ctx.in_strict = saved_strict
   local node = ast.class_expression(name, superClass, body, kw)
   node.strict = true
   return node
@@ -1035,7 +1248,7 @@ end
 --- Parse return: return expression?;
 -- Bare return (no expression) is allowed — argument will be nil.
 -- Heuristic: if next token is ; or }, or on a different line (ASI restricted production).
-function P.return_statement(stream)
+function P.return_statement(ctx, stream)
   local kw = stream.consume(TOKEN.RETURN)
   local argument = nil
   if
@@ -1043,23 +1256,23 @@ function P.return_statement(stream)
     and not stream.is(TOKEN.SEMICOLON)
     and not stream.is(TOKEN.RBRACE)
   then
-    argument = P.expression(stream)
+    argument = P.expression(ctx, stream)
   end
   consume_asi_semicolon(stream)
   return ast.return_statement(argument, kw)
 end
 
 --- Parse switch: switch (expr) { case val: stmts default: stmts }
-function P.switch_statement(stream)
+function P.switch_statement(ctx, stream)
   local kw = stream.consume(TOKEN.SWITCH)
   stream.consume(TOKEN.LPAREN)
-  local discriminant = P.expression(stream)
+  local discriminant = P.expression(ctx, stream)
   stream.consume(TOKEN.RPAREN)
   stream.consume(TOKEN.LBRACE)
 
   local cases = {}
   local has_default = false
-  switch_depth = switch_depth + 1
+  ctx.switch_depth = ctx.switch_depth + 1
 
   while not stream.is(TOKEN.RBRACE) and not stream.eof() do
     local test = nil
@@ -1067,7 +1280,7 @@ function P.switch_statement(stream)
 
     if stream.is(TOKEN.CASE) then
       case_token = stream.advance()
-      test = P.expression(stream)
+      test = P.expression(ctx, stream)
     elseif stream.is(TOKEN.DEFAULT) then
       if has_default then
         parse_error("Duplicate default clause", stream.peek().line, stream.peek().col)
@@ -1091,44 +1304,44 @@ function P.switch_statement(stream)
       and not stream.is(TOKEN.RBRACE)
       and not stream.eof()
     do
-      table.insert(consequent, P.statement(stream))
+      table.insert(consequent, P.statement(ctx, stream))
     end
 
     table.insert(cases, ast.switch_case(test, consequent, case_token))
   end
 
-  switch_depth = switch_depth - 1
+  ctx.switch_depth = ctx.switch_depth - 1
   stream.consume(TOKEN.RBRACE)
   return ast.switch_statement(discriminant, cases, kw)
 end
 
 --- Parse break: break ;
-function P.labelled_statement(stream)
+function P.labelled_statement(ctx, stream)
   local label_tok = stream.advance()
   local label_name = label_tok.value
-  if label_has_duplicate(label_name) then
+  if label_has_duplicate(ctx, label_name) then
     parse_error("duplicate label '" .. label_name .. "'", label_tok.line, label_tok.col)
   end
   stream.consume(TOKEN.COLON)
   local is_iteration = lookahead_is_iteration(stream)
-  label_push(label_name, is_iteration)
-  local body = P.statement(stream)
+  label_push(ctx, label_name, is_iteration)
+  local body = P.statement(ctx, stream)
   local node = ast.labelled_statement(label_name, body, label_tok)
-  label_pop()
+  label_pop(ctx)
   return node
 end
 
-function P.break_statement(stream)
+function P.break_statement(ctx, stream)
   local kw = stream.consume(TOKEN.BREAK)
   local label
   if stream.is(TOKEN.IDENTIFIER) and not line_terminator_before(stream, kw) then
     label = stream.peek().value
-    if not label_find(label) then
+    if not label_find(ctx, label) then
       parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
     end
     stream.advance()
   end
-  if not label and loop_depth == 0 and switch_depth == 0 then
+  if not label and ctx.loop_depth == 0 and ctx.switch_depth == 0 then
     parse_error("break not allowed outside of loop or switch", kw.line, kw.col)
   end
   consume_asi_semicolon(stream)
@@ -1136,15 +1349,15 @@ function P.break_statement(stream)
 end
 
 --- Parse continue: continue ;
-function P.continue_statement(stream)
+function P.continue_statement(ctx, stream)
   local kw = stream.consume(TOKEN.CONTINUE)
-  if loop_depth == 0 then
+  if ctx.loop_depth == 0 then
     parse_error("continue not allowed outside of loop", kw.line, kw.col)
   end
   local label
   if stream.is(TOKEN.IDENTIFIER) and not line_terminator_before(stream, kw) then
     label = stream.peek().value
-    local entry = label_find(label)
+    local entry = label_find(ctx, label)
     if not entry then
       parse_error("undefined label '" .. label .. "'", kw.line, kw.col)
     end
@@ -1167,11 +1380,11 @@ end
 -- @param parse_fn (function) Function to parse each item; receives stream, returns item
 -- @param allow_trailing (boolean|nil) If true, trailing comma before close_token is allowed
 -- @return (table) Array of parsed items
-local function parse_comma_list(stream, close_token, parse_fn, allow_trailing)
+local function parse_comma_list(ctx, stream, close_token, parse_fn, allow_trailing)
   local items = {}
   if not stream.is(close_token) then
     while true do
-      local item = parse_fn(stream)
+      local item = parse_fn(ctx, stream)
       table.insert(items, item)
       if not stream.is(TOKEN.COMMA) then
         break
@@ -1185,24 +1398,32 @@ local function parse_comma_list(stream, close_token, parse_fn, allow_trailing)
   return items
 end
 
-local function parse_param_item(s)
+local function parse_param_item(ctx, s)
   if s.is(TOKEN.ELLIPSIS) then
     local ellipsis = s.advance()
-    local id_token = consume_identifier(s)
-    return ast.rest_element(ast.identifier(id_token.value, id_token), ellipsis)
+    local argument
+    if s.is(TOKEN.LBRACE) then
+      argument = P.object_pattern(ctx, s)
+    elseif s.is(TOKEN.LBRACKET) then
+      argument = P.array_pattern(ctx, s)
+    else
+      local id_token = consume_identifier(s, ctx)
+      argument = ast.identifier(id_token.value, id_token)
+    end
+    return ast.rest_element(argument, ellipsis)
   end
   local param
   if s.is(TOKEN.LBRACKET) then
-    param = P.array_pattern(s)
+    param = P.array_pattern(ctx, s)
   elseif s.is(TOKEN.LBRACE) then
-    param = P.object_pattern(s)
+    param = P.object_pattern(ctx, s)
   else
-    local id_token = consume_identifier(s)
+    local id_token = consume_identifier(s, ctx)
     param = ast.identifier(id_token.value, id_token)
   end
   if s.is(TOKEN.ASSIGN) then
     local assign_tok = s.advance()
-    local default_expr = P.assignment_expression(s)
+    local default_expr = P.assignment_expression(ctx, s)
     return ast.assignment_pattern(param, default_expr, assign_tok)
   end
   return param
@@ -1211,7 +1432,7 @@ end
 --- Parse a comma-separated list of identifier parameters.
 -- Used by both function declarations and function expressions.
 -- Assumes opening ( has been consumed; does NOT consume closing ).
-function P.parameters(stream)
+function P.parameters(ctx, stream)
   local params = {}
   local found_rest = false
   if not stream.is(TOKEN.RPAREN) then
@@ -1223,7 +1444,7 @@ function P.parameters(stream)
           stream.peek().col
         )
       end
-      local item = parse_param_item(stream)
+      local item = parse_param_item(ctx, stream)
       if item.type == ast.TYPE_REST_ELEMENT then
         found_rest = true
       end
@@ -1275,6 +1496,7 @@ local PRECEDENCE = {
   [TOKEN.DOT] = 10,
   [TOKEN.LBRACKET] = 10,
   [TOKEN.LPAREN] = 10,
+  [TOKEN.OPTIONAL_CHAIN] = 10,
   [TOKEN.NOT] = 6,
   [TOKEN.TILDE] = 6,
   [TOKEN.STARSTAR] = 5.5,
@@ -1316,6 +1538,9 @@ local PRECEDENCE = {
   [TOKEN.LEFT_SHIFT_ASSIGN] = 0.5,
   [TOKEN.RIGHT_SHIFT_ASSIGN] = 0.5,
   [TOKEN.UNSIGNED_RIGHT_SHIFT_ASSIGN] = 0.5,
+  [TOKEN.AND_ASSIGN] = 0.5,
+  [TOKEN.OR_ASSIGN] = 0.5,
+  [TOKEN.NULLISH_ASSIGN] = 0.5,
 }
 
 local nuds = {}
@@ -1331,50 +1556,50 @@ local UNARY_PREFIX_OPS = {
 }
 
 for tok_type, op_str in pairs(UNARY_PREFIX_OPS) do
-  nuds[tok_type] = function(stream, tok)
-    local argument = pratt_expr(stream, 6)
+  nuds[tok_type] = function(ctx, stream, tok)
+    local argument = pratt_expr(ctx, stream, 6)
     return ast.unary_expression(op_str, argument, tok)
   end
 end
 
-nuds[TOKEN.INCREMENT] = function(stream, tok)
-  local argument = pratt_expr(stream, 6)
+nuds[TOKEN.INCREMENT] = function(ctx, stream, tok)
+  local argument = pratt_expr(ctx, stream, 6)
   check_update_target(argument, tok)
   return ast.update_expression(tok.type, argument, true, tok)
 end
 
-nuds[TOKEN.DECREMENT] = function(stream, tok)
-  local argument = pratt_expr(stream, 6)
+nuds[TOKEN.DECREMENT] = function(ctx, stream, tok)
+  local argument = pratt_expr(ctx, stream, 6)
   check_update_target(argument, tok)
   return ast.update_expression(tok.type, argument, true, tok)
 end
 
-nuds[TOKEN.DELETE] = function(stream, tok)
-  local argument = pratt_expr(stream, 6)
+nuds[TOKEN.DELETE] = function(ctx, stream, tok)
+  local argument = pratt_expr(ctx, stream, 6)
   return ast.delete_expression(argument, tok)
 end
 
-nuds[TOKEN.TYPEOF] = function(stream, tok)
-  local argument = pratt_expr(stream, 6)
+nuds[TOKEN.TYPEOF] = function(ctx, stream, tok)
+  local argument = pratt_expr(ctx, stream, 6)
   return ast.typeof_expression(argument, tok)
 end
 
-nuds[TOKEN.VOID] = function(stream, tok)
-  local argument = pratt_expr(stream, 6)
+nuds[TOKEN.VOID] = function(ctx, stream, tok)
+  local argument = pratt_expr(ctx, stream, 6)
   return ast.void_expression(argument, tok)
 end
 
-nuds[TOKEN.NEW] = function(stream, tok)
+nuds[TOKEN.NEW] = function(ctx, stream, tok)
   local callee
   if stream.is(TOKEN.NEW) then
-    callee = nuds[TOKEN.NEW](stream, stream.advance())
+    callee = nuds[TOKEN.NEW](ctx, stream, stream.advance())
   else
-    callee = pratt_expr(stream, 11)
+    callee = pratt_expr(ctx, stream, 11)
   end
   while stream.is(TOKEN.DOT) or stream.is(TOKEN.LBRACKET) do
     if stream.is(TOKEN.DOT) then
       local dot = stream.advance()
-      local prop_token = stream.consume_property_name()
+      local prop_token = stream.consume_member_name()
       callee = ast.member_expression(
         callee,
         ast.identifier(property_name_value(prop_token), prop_token),
@@ -1383,7 +1608,7 @@ nuds[TOKEN.NEW] = function(stream, tok)
       )
     else
       local lbracket = stream.advance()
-      local prop = P.assignment_expression(stream)
+      local prop = P.assignment_expression(ctx, stream)
       stream.consume(TOKEN.RBRACKET)
       callee = ast.member_expression(callee, prop, true, lbracket)
     end
@@ -1391,13 +1616,24 @@ nuds[TOKEN.NEW] = function(stream, tok)
   local args = {}
   if stream.is(TOKEN.LPAREN) then
     stream.advance()
-    args = parse_comma_list(stream, TOKEN.RPAREN, P.maybe_spread)
+    args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
     stream.consume(TOKEN.RPAREN)
   end
   return ast.new_expression(callee, args, tok)
 end
 
-nuds[TOKEN.NUMBER] = function(stream, tok)
+nuds[TOKEN.NUMBER] = function(ctx, stream, tok)
+  -- ECMA-262 §12.9 Early Errors:
+  -- LegacyOctalIntegerLiteral and NonOctalDecimalIntegerLiteral are Syntax
+  -- Errors when IsStrict(this production) is true.
+  if ctx.in_strict then
+    if tok.legacy_octal then
+      parse_error("Legacy octal literals are not allowed in strict mode", tok.line, tok.col)
+    end
+    if tok.non_octal_decimal then
+      parse_error("Non-octal decimal literals are not allowed in strict mode", tok.line, tok.col)
+    end
+  end
   if stream.is(TOKEN.DOT) and stream.peek_n(2).type == TOKEN.DOT then
     stream.advance()
     return ast.number_literal(tok.value, tok)
@@ -1408,41 +1644,47 @@ nuds[TOKEN.NUMBER] = function(stream, tok)
   return ast.number_literal(tok.value, tok)
 end
 
-nuds[TOKEN.STRING] = function(stream, tok)
+nuds[TOKEN.STRING] = function(ctx, stream, tok)
   return ast.string_literal(tok.value, tok)
 end
 
-nuds[TOKEN.BOOLEAN] = function(stream, tok)
+nuds[TOKEN.BOOLEAN] = function(ctx, stream, tok)
   return ast.boolean_literal(tok.value, tok)
 end
 
-nuds[TOKEN.NULL] = function(stream, tok)
+nuds[TOKEN.NULL] = function(ctx, stream, tok)
   return ast.null_literal(tok)
 end
 
-nuds[TOKEN.UNDEFINED] = function(stream, tok)
+nuds[TOKEN.UNDEFINED] = function(ctx, stream, tok)
   return ast.undefined_literal(tok)
 end
 
-nuds[TOKEN.THIS] = function(stream, tok)
+nuds[TOKEN.THIS] = function(ctx, stream, tok)
   return ast.this_expression(tok)
 end
 
-nuds[TOKEN.SUPER] = function(stream, tok)
+nuds[TOKEN.SUPER] = function(ctx, stream, tok)
   return ast.super_expression(tok)
 end
 
-nuds[TOKEN.IDENTIFIER] = function(stream, tok)
-  if tok.escaped and KEYWORDS[tok.value] then
-    parse_error("Keyword must not contain escaped characters", tok.line, tok.col)
+nuds[TOKEN.IDENTIFIER] = function(ctx, stream, tok)
+  check_escaped_reserved(tok, ctx)
+  -- Reject strict-mode-only reserved words in expression position when in strict mode
+  if ctx and ctx.in_strict and STRICT_RESERVED_WORDS[tok.value] then
+    parse_error(
+      string.format("Unexpected strict mode reserved word '%s'", tok.value),
+      tok.line,
+      tok.col
+    )
   end
 
   local expr = ast.identifier(tok.value, tok)
 
   if stream.is(TOKEN.ARROW) then
     stream.advance()
-    local saved_strict = in_strict
-    local body, has_directive = P.arrow_function_body(stream)
+    local saved_strict = ctx.in_strict
+    local body, has_directive = P.arrow_function_body(ctx, stream)
     check_non_simple_params_strict({ expr }, has_directive, saved_strict)
     local node = ast.arrow_function_expression({ expr }, body, tok)
     node.strict = saved_strict or has_directive
@@ -1452,7 +1694,7 @@ nuds[TOKEN.IDENTIFIER] = function(stream, tok)
   return expr
 end
 
-nuds[TOKEN.LPAREN] = function(stream, tok)
+nuds[TOKEN.LPAREN] = function(ctx, stream, tok)
   local depth = 0
   local n = 0
   local found_arrow = false
@@ -1478,40 +1720,40 @@ nuds[TOKEN.LPAREN] = function(stream, tok)
 
   if found_arrow then
     local arrow_token = tok
-    local params = P.parameters(stream)
+    local params = P.parameters(ctx, stream)
     stream.consume(TOKEN.RPAREN)
     stream.consume(TOKEN.ARROW)
-    local saved_strict = in_strict
-    local body, has_directive = P.arrow_function_body(stream)
+    local saved_strict = ctx.in_strict
+    local body, has_directive = P.arrow_function_body(ctx, stream)
     check_non_simple_params_strict(params, has_directive, saved_strict)
     local node = ast.arrow_function_expression(params, body, arrow_token)
     node.strict = saved_strict or has_directive
     return node
   else
-    local expr = P.expression(stream)
+    local expr = P.expression(ctx, stream)
     stream.consume(TOKEN.RPAREN)
     expr._parenthesized = true
     return expr
   end
 end
 
-nuds[TOKEN.LBRACKET] = function(stream, tok)
-  return P.array_literal(stream, tok)
+nuds[TOKEN.LBRACKET] = function(ctx, stream, tok)
+  return P.array_literal(ctx, stream, tok)
 end
 
-nuds[TOKEN.LBRACE] = function(stream, tok)
-  return P.object_literal(stream, tok)
+nuds[TOKEN.LBRACE] = function(ctx, stream, tok)
+  return P.object_literal(ctx, stream, tok)
 end
 
-nuds[TOKEN.FUNCTION] = function(stream, tok)
-  return P.function_expression(stream, tok)
+nuds[TOKEN.FUNCTION] = function(ctx, stream, tok)
+  return P.function_expression(ctx, stream, tok)
 end
 
-nuds[TOKEN.CLASS] = function(stream, tok)
-  return P.class_expression(stream, tok)
+nuds[TOKEN.CLASS] = function(ctx, stream, tok)
+  return P.class_expression(ctx, stream, tok)
 end
 
-nuds[TOKEN.TEMPLATE_LITERAL] = function(stream, tok)
+nuds[TOKEN.TEMPLATE_LITERAL] = function(ctx, stream, tok)
   local quasis = {}
   local expressions = {}
   for i, q in ipairs(tok.value.quasis) do
@@ -1524,22 +1766,40 @@ nuds[TOKEN.TEMPLATE_LITERAL] = function(stream, tok)
       parse_error("Failed to tokenize template expression", tok.line, tok.col)
     end
     local expr_stream = make_token_stream(expr_tokens)
-    expressions[#expressions + 1] = P.assignment_expression(expr_stream)
+    expressions[#expressions + 1] = P.assignment_expression(ctx, expr_stream)
   end
   return ast.template_literal(quasis, expressions, tok)
 end
 
-nuds[TOKEN.ARROW] = function(stream, tok)
+nuds[TOKEN.REGEX] = function(ctx, stream, tok)
+  return ast.regex_literal(tok.value, tok.flags, tok)
+end
+
+nuds[TOKEN.ARROW] = function(ctx, stream, tok)
   parse_error("Unexpected arrow token", tok.line, tok.col)
 end
 
-pratt_expr = function(stream, min_prec, no_in)
+nuds[TOKEN.LET] = function(ctx, stream, tok)
+  if ctx and ctx.in_strict then
+    parse_error("Unexpected strict mode reserved word", tok.line, tok.col)
+  end
+  return ast.identifier("let", tok)
+end
+
+nuds[TOKEN.STATIC] = function(ctx, stream, tok)
+  if ctx and ctx.in_strict then
+    parse_error("Unexpected strict mode reserved word", tok.line, tok.col)
+  end
+  return ast.identifier("static", tok)
+end
+
+pratt_expr = function(ctx, stream, min_prec, no_in)
   local tok = stream.peek()
   local nud_fn = nuds[tok.type]
   local left
   if nud_fn then
     stream.advance()
-    left = nud_fn(stream, tok)
+    left = nud_fn(ctx, stream, tok)
   else
     local banned_err = check_banned(stream)
     if banned_err then
@@ -1586,7 +1846,7 @@ pratt_expr = function(stream, min_prec, no_in)
       local led_fn = leds[op]
       if led_fn then
         stream.advance()
-        left = led_fn(stream, next_tok, left, no_in)
+        left = led_fn(ctx, stream, next_tok, left, no_in)
       else
         break
       end
@@ -1596,32 +1856,32 @@ pratt_expr = function(stream, min_prec, no_in)
   return left
 end
 
-function P.arrow_function_body(stream)
+function P.arrow_function_body(ctx, stream)
   if stream.is(TOKEN.LBRACE) then
-    local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
-    loop_depth, switch_depth = 0, 0
-    label_push_boundary()
-    local body, has_directive = parse_function_body(stream)
-    label_pop_boundary()
-    loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+    local saved_loop, saved_switch, saved_strict = ctx.loop_depth, ctx.switch_depth, ctx.in_strict
+    ctx.loop_depth, ctx.switch_depth = 0, 0
+    label_push_boundary(ctx)
+    local body, has_directive = parse_function_body(ctx, stream)
+    label_pop_boundary(ctx)
+    ctx.loop_depth, ctx.switch_depth, ctx.in_strict = saved_loop, saved_switch, saved_strict
     return body, has_directive
   else
     local expr_token = stream.peek()
-    local expr = P.expression(stream)
+    local expr = P.expression(ctx, stream)
     local ret = ast.return_statement(expr, expr_token)
     return ast.block_statement({ ret }, expr_token), false
   end
 end
 
 local function led_binary_left(tok_type)
-  return function(stream, tok, left, no_in)
-    local right = pratt_expr(stream, PRECEDENCE[tok_type] + 0.01, no_in)
+  return function(ctx, stream, tok, left, no_in)
+    local right = pratt_expr(ctx, stream, PRECEDENCE[tok_type] + 0.01, no_in)
     return ast.binary_expression(tok_type, left, right, tok)
   end
 end
 
 leds[TOKEN.STAR] = led_binary_left(TOKEN.STAR)
-leds[TOKEN.STARSTAR] = function(stream, tok, left, no_in)
+leds[TOKEN.STARSTAR] = function(ctx, stream, tok, left, no_in)
   local t = left.type
   if
     not left._parenthesized
@@ -1638,7 +1898,7 @@ leds[TOKEN.STARSTAR] = function(stream, tok, left, no_in)
       tok.col
     )
   end
-  local right = pratt_expr(stream, PRECEDENCE[TOKEN.STARSTAR], no_in)
+  local right = pratt_expr(ctx, stream, PRECEDENCE[TOKEN.STARSTAR], no_in)
   return ast.binary_expression(TOKEN.STARSTAR, left, right, tok)
 end
 leds[TOKEN.SLASH] = led_binary_left(TOKEN.SLASH)
@@ -1663,7 +1923,7 @@ leds[TOKEN.BITWISE_XOR] = led_binary_left(TOKEN.BITWISE_XOR)
 leds[TOKEN.BITWISE_OR] = led_binary_left(TOKEN.BITWISE_OR)
 leds[TOKEN.AND] = led_binary_left(TOKEN.AND)
 leds[TOKEN.OR] = led_binary_left(TOKEN.OR)
-leds[TOKEN.NULLISH] = function(stream, tok, left, no_in)
+leds[TOKEN.NULLISH] = function(ctx, stream, tok, left, no_in)
   if
     not left._parenthesized
     and left.type == ast.TYPE_BINARY_EXPRESSION
@@ -1677,7 +1937,7 @@ leds[TOKEN.NULLISH] = function(stream, tok, left, no_in)
       )
     )
   end
-  local right = pratt_expr(stream, PRECEDENCE[TOKEN.NULLISH] + 0.01, no_in)
+  local right = pratt_expr(ctx, stream, PRECEDENCE[TOKEN.NULLISH] + 0.01, no_in)
   if
     not right._parenthesized
     and right.type == ast.TYPE_BINARY_EXPRESSION
@@ -1695,7 +1955,7 @@ leds[TOKEN.NULLISH] = function(stream, tok, left, no_in)
 end
 
 local orig_and_led = leds[TOKEN.AND]
-leds[TOKEN.AND] = function(stream, tok, left, no_in)
+leds[TOKEN.AND] = function(ctx, stream, tok, left, no_in)
   if
     not left._parenthesized
     and left.type == ast.TYPE_BINARY_EXPRESSION
@@ -1708,11 +1968,11 @@ leds[TOKEN.AND] = function(stream, tok, left, no_in)
       )
     )
   end
-  return orig_and_led(stream, tok, left, no_in)
+  return orig_and_led(ctx, stream, tok, left, no_in)
 end
 
 local orig_or_led = leds[TOKEN.OR]
-leds[TOKEN.OR] = function(stream, tok, left, no_in)
+leds[TOKEN.OR] = function(ctx, stream, tok, left, no_in)
   if
     not left._parenthesized
     and left.type == ast.TYPE_BINARY_EXPRESSION
@@ -1725,7 +1985,7 @@ leds[TOKEN.OR] = function(stream, tok, left, no_in)
       )
     )
   end
-  return orig_or_led(stream, tok, left, no_in)
+  return orig_or_led(ctx, stream, tok, left, no_in)
 end
 
 local ASSIGN_OPS = {
@@ -1742,16 +2002,51 @@ local ASSIGN_OPS = {
   [TOKEN.LEFT_SHIFT_ASSIGN] = true,
   [TOKEN.RIGHT_SHIFT_ASSIGN] = true,
   [TOKEN.UNSIGNED_RIGHT_SHIFT_ASSIGN] = true,
+  [TOKEN.AND_ASSIGN] = true,
+  [TOKEN.OR_ASSIGN] = true,
+  [TOKEN.NULLISH_ASSIGN] = true,
 }
 
-local function led_assign(stream, tok, left, no_in)
+local function assignment_target_type(expr)
+  local t = expr.type
+  if t == ast.TYPE_IDENTIFIER then
+    return "simple"
+  elseif t == ast.TYPE_MEMBER_EXPRESSION then
+    return "simple"
+  elseif t == ast.TYPE_CALL_EXPRESSION then
+    return "web_compat"
+  end
+  return "invalid"
+end
+
+local LOGICAL_ASSIGN_OPS = {
+  [TOKEN.AND_ASSIGN] = true,
+  [TOKEN.OR_ASSIGN] = true,
+  [TOKEN.NULLISH_ASSIGN] = true,
+}
+
+local function led_assign(ctx, stream, tok, left, no_in)
   local op = tok.type
   if op == TOKEN.ASSIGN then
-    if left.type == ast.TYPE_ARRAY_EXPRESSION or left.type == ast.TYPE_OBJECT_EXPRESSION then
-      left = coerce_to_pattern(left)
+    left = coerce_to_pattern(left)
+    if left.type ~= ast.TYPE_ARRAY_PATTERN and left.type ~= ast.TYPE_OBJECT_PATTERN then
+      local att = assignment_target_type(left)
+      if att == "invalid" then
+        parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
+      end
+    end
+  elseif LOGICAL_ASSIGN_OPS[op] then
+    local att = assignment_target_type(left)
+    if att ~= "simple" then
+      parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
+    end
+  else
+    local att = assignment_target_type(left)
+    if att == "invalid" then
+      parse_error("Invalid assignment target", left.line or tok.line, left.col or tok.col)
     end
   end
-  local right = P.assignment_expression(stream, no_in)
+  local right = P.assignment_expression(ctx, stream, no_in)
   return ast.binary_expression(op, left, right, tok)
 end
 
@@ -1759,15 +2054,87 @@ for op_type, _ in pairs(ASSIGN_OPS) do
   leds[op_type] = led_assign
 end
 
-leds[TOKEN.QUESTION] = function(stream, tok, left, no_in)
-  local consequent = P.assignment_expression(stream, no_in)
+leds[TOKEN.QUESTION] = function(ctx, stream, tok, left, no_in)
+  local consequent = P.assignment_expression(ctx, stream, no_in)
   stream.consume(TOKEN.COLON)
-  local alternate = P.assignment_expression(stream, no_in)
+  local alternate = P.assignment_expression(ctx, stream, no_in)
   return ast.conditional_expression(left, consequent, alternate, tok)
 end
 
-leds[TOKEN.DOT] = function(stream, tok, left)
-  local prop_token = stream.consume_property_name()
+leds[TOKEN.OPTIONAL_CHAIN] = function(ctx, stream, tok, left)
+  local chain = {}
+
+  local next_tok = stream.peek()
+  if next_tok.type == TOKEN.LBRACKET then
+    stream.advance()
+    local prop = P.assignment_expression(ctx, stream)
+    stream.consume(TOKEN.RBRACKET)
+    chain[#chain + 1] = { kind = "optional-member", property = prop, computed = true }
+  elseif next_tok.type == TOKEN.LPAREN then
+    stream.advance()
+    local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
+    stream.consume(TOKEN.RPAREN)
+    chain[#chain + 1] = { kind = "optional-call", arguments = args }
+  else
+    local prop_token = stream.consume_member_name()
+    chain[#chain + 1] = {
+      kind = "optional-member",
+      property = ast.identifier(property_name_value(prop_token), prop_token),
+      computed = false,
+    }
+  end
+
+  while true do
+    local peek = stream.peek()
+    if peek.type == TOKEN.OPTIONAL_CHAIN then
+      stream.advance()
+      local next = stream.peek()
+      if next.type == TOKEN.LBRACKET then
+        stream.advance()
+        local prop = P.assignment_expression(ctx, stream)
+        stream.consume(TOKEN.RBRACKET)
+        chain[#chain + 1] = { kind = "optional-member", property = prop, computed = true }
+      elseif next.type == TOKEN.LPAREN then
+        stream.advance()
+        local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
+        stream.consume(TOKEN.RPAREN)
+        chain[#chain + 1] = { kind = "optional-call", arguments = args }
+      else
+        local prop_token = stream.consume_member_name()
+        chain[#chain + 1] = {
+          kind = "optional-member",
+          property = ast.identifier(property_name_value(prop_token), prop_token),
+          computed = false,
+        }
+      end
+    elseif peek.type == TOKEN.DOT then
+      stream.advance()
+      local prop_token = stream.consume_member_name()
+      chain[#chain + 1] = {
+        kind = "member",
+        property = ast.identifier(property_name_value(prop_token), prop_token),
+        computed = false,
+      }
+    elseif peek.type == TOKEN.LBRACKET then
+      stream.advance()
+      local prop = P.assignment_expression(ctx, stream)
+      stream.consume(TOKEN.RBRACKET)
+      chain[#chain + 1] = { kind = "member", property = prop, computed = true }
+    elseif peek.type == TOKEN.LPAREN then
+      stream.advance()
+      local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
+      stream.consume(TOKEN.RPAREN)
+      chain[#chain + 1] = { kind = "call", arguments = args }
+    else
+      break
+    end
+  end
+
+  return ast.chain_expression(left, chain, tok)
+end
+
+leds[TOKEN.DOT] = function(ctx, stream, tok, left)
+  local prop_token = stream.consume_member_name()
   return ast.member_expression(
     left,
     ast.identifier(property_name_value(prop_token), prop_token),
@@ -1776,51 +2143,51 @@ leds[TOKEN.DOT] = function(stream, tok, left)
   )
 end
 
-leds[TOKEN.LBRACKET] = function(stream, tok, left)
-  local prop = P.assignment_expression(stream)
+leds[TOKEN.LBRACKET] = function(ctx, stream, tok, left)
+  local prop = P.assignment_expression(ctx, stream)
   stream.consume(TOKEN.RBRACKET)
   return ast.member_expression(left, prop, true, tok)
 end
 
-leds[TOKEN.LPAREN] = function(stream, tok, left)
-  local args = parse_comma_list(stream, TOKEN.RPAREN, P.maybe_spread)
+leds[TOKEN.LPAREN] = function(ctx, stream, tok, left)
+  local args = parse_comma_list(ctx, stream, TOKEN.RPAREN, P.maybe_spread, true)
   stream.consume(TOKEN.RPAREN)
   return ast.call_expression(left, args, tok)
 end
 
-function P.assignment_expression(stream, no_in)
-  return pratt_expr(stream, 0, no_in)
+function P.assignment_expression(ctx, stream, no_in)
+  return pratt_expr(ctx, stream, 0, no_in)
 end
 
 --- Entry point for expression parsing. Handles the comma operator at top level.
 -- Comma is the lowest-precedence operator, handled here (not in the Pratt table).
 -- @param stream (table) Token stream
 -- @param no_in (boolean|nil) If true, suppress 'in' as a binary operator (for for-loop init)
-function P.expression(stream, no_in)
-  local expr = pratt_expr(stream, 0, no_in)
+function P.expression(ctx, stream, no_in)
+  local expr = pratt_expr(ctx, stream, 0, no_in)
   if stream.is(TOKEN.COMMA) then
     local expressions = { expr }
     while stream.is(TOKEN.COMMA) do
       stream.advance()
-      expressions[#expressions + 1] = pratt_expr(stream, 0, no_in)
+      expressions[#expressions + 1] = pratt_expr(ctx, stream, 0, no_in)
     end
     return ast.sequence_expression(expressions, expr)
   end
   return expr
 end
 
-function P.maybe_spread(stream)
+function P.maybe_spread(ctx, stream)
   if stream.is(TOKEN.ELLIPSIS) then
     local ellipsis = stream.advance()
-    local expr = P.assignment_expression(stream)
+    local expr = P.assignment_expression(ctx, stream)
     return ast.spread_element(expr, ellipsis)
   end
-  return P.assignment_expression(stream)
+  return P.assignment_expression(ctx, stream)
 end
 
 --- Parse array literal: [expr, expr, ...]
 -- Empty arrays [] are valid.
-function P.array_literal(stream, tok)
+function P.array_literal(ctx, stream, tok)
   local lbracket = tok or stream.consume(TOKEN.LBRACKET)
   local elements = {}
   local idx = 1
@@ -1832,14 +2199,14 @@ function P.array_literal(stream, tok)
       stream.advance()
     elseif stream.is(TOKEN.ELLIPSIS) then
       local ellipsis = stream.advance()
-      local expr = P.assignment_expression(stream)
+      local expr = P.assignment_expression(ctx, stream)
       elements[idx] = ast.spread_element(expr, ellipsis)
       idx = idx + 1
       if stream.is(TOKEN.COMMA) then
         stream.advance()
       end
     else
-      local expr = P.assignment_expression(stream)
+      local expr = P.assignment_expression(ctx, stream)
       elements[idx] = expr
       idx = idx + 1
       if stream.is(TOKEN.COMMA) then
@@ -1860,39 +2227,65 @@ end
 --   key(params) {}   — method shorthand (identifier keys only)
 --   key              — shorthand property, equivalent to key: key (identifier keys only)
 -- String keys only support the key: value form.
--- Computed keys (e.g. {[expr]: value}) are not supported.
+-- Computed keys (e.g. {[expr]: value}) are supported.
 -- Empty objects {} are valid.
-function P.object_literal(stream, tok)
+function P.object_literal(ctx, stream, tok)
   local lbrace = tok or stream.consume(TOKEN.LBRACE)
+  local proto_data_count = 0
 
-  local function parse_property(s)
+  local function parse_property(ctx, s)
+    if s.is(TOKEN.ELLIPSIS) then
+      local ellipsis = s.advance()
+      local expr = P.assignment_expression(ctx, s)
+      return ast.spread_element(expr, ellipsis)
+    end
     local key
+    local key_token
     local key_is_identifier = false
+    local key_is_literal_name = false
+    local computed = false
     if s.is_property_name() then
-      local key_token = s.advance()
+      key_token = s.advance()
       key = ast.identifier(property_name_value(key_token), key_token)
-      key_is_identifier = true
+      key_is_literal_name = true
+      key_is_identifier = (key_token.type ~= TOKEN.NUMBER)
     elseif s.is(TOKEN.STRING) then
-      local key_token = s.advance()
+      key_token = s.advance()
       key = ast.string_literal(key_token.value, key_token)
+    elseif s.is(TOKEN.LBRACKET) then
+      s.advance()
+      key = P.assignment_expression(ctx, s)
+      s.consume(TOKEN.RBRACKET)
+      computed = true
     else
       parse_error("Expected property key", s.peek().line, s.peek().col)
     end
 
     if s.is(TOKEN.COLON) then
       s.advance()
-      local value = P.assignment_expression(s)
-      return ast.property(key, value, false, key)
-    elseif key_is_identifier and s.is(TOKEN.LPAREN) then
+      local value = P.assignment_expression(ctx, s)
+      local key_name = key.name or key.value
+      if not computed and key_name == "__proto__" then
+        proto_data_count = proto_data_count + 1
+        if proto_data_count > 1 then
+          parse_error(
+            "Duplicate __proto__ fields are not allowed in object literals",
+            key_token.line,
+            key_token.col
+          )
+        end
+      end
+      return ast.property(key, value, computed, key)
+    elseif key_is_literal_name and s.is(TOKEN.LPAREN) then
       s.consume(TOKEN.LPAREN)
-      local params = P.parameters(s)
+      local params = P.parameters(ctx, s)
       s.consume(TOKEN.RPAREN)
-      local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
-      loop_depth, switch_depth = 0, 0
-      label_push_boundary()
-      local body, has_directive = parse_function_body(s)
-      label_pop_boundary()
-      loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+      local saved_loop, saved_switch, saved_strict = ctx.loop_depth, ctx.switch_depth, ctx.in_strict
+      ctx.loop_depth, ctx.switch_depth = 0, 0
+      label_push_boundary(ctx)
+      local body, has_directive = parse_function_body(ctx, s)
+      label_pop_boundary(ctx)
+      ctx.loop_depth, ctx.switch_depth, ctx.in_strict = saved_loop, saved_switch, saved_strict
       if saved_strict or has_directive then
         check_strict_duplicate_params(params)
       end
@@ -1903,13 +2296,25 @@ function P.object_literal(stream, tok)
       fn.strict = saved_strict or has_directive
       return ast.property(key, fn, false, key)
     elseif key_is_identifier and (s.is(TOKEN.COMMA) or s.is(TOKEN.RBRACE)) then
+      check_escaped_reserved(key_token, ctx)
+      local key_name = key.name
+      if RESERVED_WORDS[key_name] then
+        parse_error("Unexpected token '" .. key_name .. "'", key_token.line, key_token.col)
+      end
+      if ctx.in_strict and STRICT_RESERVED_WORDS[key_name] then
+        parse_error(
+          "Unexpected strict mode reserved word '" .. key_name .. "'",
+          key_token.line,
+          key_token.col
+        )
+      end
       return ast.property(key, ast.identifier(key.name, key), false, key, true)
     else
       parse_error("Expected ':', '(', ',', or '}' after property key", s.peek().line, s.peek().col)
     end
   end
 
-  local properties = parse_comma_list(stream, TOKEN.RBRACE, parse_property, true)
+  local properties = parse_comma_list(ctx, stream, TOKEN.RBRACE, parse_property, true)
   stream.consume(TOKEN.RBRACE)
   return ast.object_expression(properties, lbrace)
 end
@@ -1917,28 +2322,28 @@ end
 --- Parse function expression: function(params) { body } or function name(params) { body }
 -- Can be anonymous (no name) or named. Named function expressions produce
 -- a FunctionExpression node with a `name` field (not FunctionDeclaration).
-function P.function_expression(stream, tok)
+function P.function_expression(ctx, stream, tok)
   local kw = tok or stream.consume(TOKEN.FUNCTION)
 
   local name = nil
   if stream.is(TOKEN.IDENTIFIER) then
     local name_token = stream.peek_n(2)
     if name_token and name_token.type == TOKEN.LPAREN then
-      local id_token = consume_identifier(stream)
+      local id_token = consume_identifier(stream, ctx)
       name = id_token.value
     end
   end
 
   stream.consume(TOKEN.LPAREN)
-  local params = P.parameters(stream)
+  local params = P.parameters(ctx, stream)
   stream.consume(TOKEN.RPAREN)
 
-  local saved_loop, saved_switch, saved_strict = loop_depth, switch_depth, in_strict
-  loop_depth, switch_depth = 0, 0
-  label_push_boundary()
-  local body, has_directive = parse_function_body(stream)
-  label_pop_boundary()
-  loop_depth, switch_depth, in_strict = saved_loop, saved_switch, saved_strict
+  local saved_loop, saved_switch, saved_strict = ctx.loop_depth, ctx.switch_depth, ctx.in_strict
+  ctx.loop_depth, ctx.switch_depth = 0, 0
+  label_push_boundary(ctx)
+  local body, has_directive = parse_function_body(ctx, stream)
+  label_pop_boundary(ctx)
+  ctx.loop_depth, ctx.switch_depth, ctx.in_strict = saved_loop, saved_switch, saved_strict
 
   if saved_strict or has_directive then
     check_strict_duplicate_params(params)
@@ -1976,11 +2381,12 @@ function M.parse_formal_parameters(source)
     return nil, tokenize_err
   end
   local stream = make_token_stream(tokens)
+  local ctx = make_context()
   if stream.eof() then
     return {}
   end
   local ok, result = pcall(function()
-    local params = P.parameters(stream)
+    local params = P.parameters(ctx, stream)
     if not stream.eof() then
       local tok = stream.peek()
       parse_error("Unexpected token after parameters: " .. tok.value, tok.line, tok.col)
@@ -2009,8 +2415,9 @@ function M.parse_function_body(source)
     return nil, tokenize_err
   end
   local stream = make_token_stream(tokens)
+  local ctx = make_context()
   local ok, result = pcall(function()
-    local body = P.block_statement(stream)
+    local body = P.block_statement(ctx, stream)
     if not stream.eof() then
       local tok = stream.peek()
       parse_error("Unexpected token after function body: " .. tok.value, tok.line, tok.col)
