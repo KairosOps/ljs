@@ -196,6 +196,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_function_prototype = _ljs_function_prototype,
     _ljs_is_undef = _ljs_is_undef,
     _ljs_ref = _ljs_ref,
+    _ljs_strict_write = _ljs_strict_write,
     _ljs_is_nilish = _ljs_is_nilish,
     _ljs_type_error = _ljs_type_error,
     _ljs_range_error = _ljs_range_error,

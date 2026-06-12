@@ -232,7 +232,7 @@ local function check_assign(ctx, node, name)
         while s do
           if s.type == "function" or s.type == "global" then
             if s.strict then
-              error("ReferenceError: " .. name .. " is not defined", 0)
+              return false, true -- can_assign=false, strict_ref=true
             end
             break
           end
@@ -1436,7 +1436,14 @@ local emit_ref_box
 
 local function emit_assign_target(target, access, indent, ctx, out)
   if target.type == ast.TYPE_IDENTIFIER then
-    if check_assign(ctx, target, target.name) then
+    local can_assign, strict_ref = check_assign(ctx, target, target.name)
+    if strict_ref then
+      out[#out + 1] = cg.expr_stmt(
+        cg.call("_ljs_strict_write", { cg.string(target.name), cg.mangle_ident(target.name) }),
+        indent
+      )
+      out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
+    elseif can_assign then
       out[#out + 1] = cg.expr_stmt(cg.binop("=", cg.mangle_ident(target.name), access), indent)
     end
   elseif target.type == ast.TYPE_MEMBER_EXPRESSION then
@@ -1661,11 +1668,23 @@ local function compute_for_loop_prefix(
         indent + 1
       )
     elseif node.left.type ~= ast.TYPE_VARIABLE_DECLARATION then
-      check_assign(ctx, node.left, var_name)
-      prefix = cg.expr_stmt(
-        cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
-        indent + 1
-      )
+      local can_assign, strict_ref = check_assign(ctx, node.left, var_name)
+      if strict_ref then
+        prefix = cg.expr_stmt(
+          cg.call("_ljs_strict_write", { cg.string(var_name), cg.mangle_ident(var_name) }),
+          indent + 1
+        ) .. "\n" .. cg.expr_stmt(
+          cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
+          indent + 1
+        )
+      elseif can_assign then
+        prefix = cg.expr_stmt(
+          cg.binop("=", cg.mangle_ident(var_name), cg.member_index(iter_tmp, idx_tmp)),
+          indent + 1
+        )
+      else
+        prefix = ""
+      end
     else
       prefix = cg.local_decl(var_name, cg.member_index(iter_tmp, idx_tmp), indent + 1)
     end
@@ -2471,8 +2490,9 @@ local COMPOUND_OPS = {
 local function emit_compound_expr(node, indent, ctx)
   local lhs = node.left
   local can_assign = true
+  local strict_ref = false
   if lhs.type == ast.TYPE_IDENTIFIER then
-    can_assign = check_assign(ctx, lhs, lhs.name)
+    can_assign, strict_ref = check_assign(ctx, lhs, lhs.name)
   end
   local refs = { build_member_ref(lhs, indent, ctx) }
   local inner_ref = refs[#refs]
@@ -2506,7 +2526,11 @@ local function emit_compound_expr(node, indent, ctx)
   local stmts = {}
   emit_ref_inits(refs, stmts)
   stmts[#stmts + 1] = cg.local_inline(vtmp, value)
-  if can_assign then
+  if strict_ref then
+    stmts[#stmts + 1] =
+      cg.expr_stmt(cg.call("_ljs_strict_write", { cg.string(lhs.name), inner_val }), indent)
+  end
+  if strict_ref or can_assign then
     for i = #refs, 1, -1 do
       stmts[#stmts + 1] = emit_ref_assign(refs[i], vtmp, ctx.strict)
     end
@@ -2547,11 +2571,13 @@ gen.BinaryExpression = function(node, indent, ctx)
         current = current.right
       end
       local can_assign = {}
+      local strict_ref = {}
       for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          can_assign[i] = check_assign(ctx, lhs, lhs.name)
+          can_assign[i], strict_ref[i] = check_assign(ctx, lhs, lhs.name)
         else
           can_assign[i] = true
+          strict_ref[i] = false
         end
       end
       local stmts = {}
@@ -2583,7 +2609,16 @@ gen.BinaryExpression = function(node, indent, ctx)
       -- Assign innermost-first. For each target, box (ToObject) then PutValue,
       -- matching spec: each PutValue calls ToObject on its base just before writing.
       for i = #targets, 1, -1 do
-        if not can_assign[i] then
+        if strict_ref[i] then
+          stmts[#stmts + 1] = cg.expr_stmt(
+            cg.call(
+              "_ljs_strict_write",
+              { cg.string(targets[i].name), cg.mangle_ident(targets[i].name) }
+            ),
+            indent
+          )
+          stmts[#stmts + 1] = cg.binop("=", cg.mangle_ident(targets[i].name), tmp)
+        elseif not can_assign[i] then
           -- skip
         elseif is_pattern[i] then
           emit_assign_binding(targets[i], tmp, indent, ctx, stmts)
@@ -2603,11 +2638,13 @@ gen.BinaryExpression = function(node, indent, ctx)
       -- then PutValue inner→outer (reverse of evaluation order)
       local targets = { node.left, node.right.left }
       local can_assign = {}
+      local strict_ref = {}
       for i, lhs in ipairs(targets) do
         if lhs.type == ast.TYPE_IDENTIFIER then
-          can_assign[i] = check_assign(ctx, lhs, lhs.name)
+          can_assign[i], strict_ref[i] = check_assign(ctx, lhs, lhs.name)
         else
           can_assign[i] = true
+          strict_ref[i] = false
         end
       end
       local refs = {}
@@ -2647,7 +2684,13 @@ gen.BinaryExpression = function(node, indent, ctx)
       stmts[#stmts + 1] = cg.local_inline(tmp, value)
       -- Assign inner target(s) first (PutValue for compound)
       for i = #refs, 2, -1 do
-        if can_assign[i] then
+        if strict_ref[i] then
+          stmts[#stmts + 1] = cg.expr_stmt(
+            cg.call("_ljs_strict_write", { cg.string(targets[i].name), ref_lhs(refs[i]) }),
+            indent
+          )
+          stmts[#stmts + 1] = emit_ref_assign(refs[i], tmp, ctx.strict)
+        elseif can_assign[i] then
           stmts[#stmts + 1] = emit_ref_assign(refs[i], tmp, ctx.strict)
         end
       end
@@ -2656,7 +2699,13 @@ gen.BinaryExpression = function(node, indent, ctx)
         stmts[#stmts + 1] = cg.binop("=", refs[1].tmp, cg.call("_ljs_to_object", { refs[1].tmp }))
       end
       -- Assign outer target (PutValue for simple =)
-      if can_assign[1] then
+      if strict_ref[1] then
+        stmts[#stmts + 1] = cg.expr_stmt(
+          cg.call("_ljs_strict_write", { cg.string(targets[1].name), ref_lhs(refs[1]) }),
+          indent
+        )
+        stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, ctx.strict)
+      elseif can_assign[1] then
         stmts[#stmts + 1] = emit_ref_assign(refs[1], tmp, ctx.strict)
       end
       stmts[#stmts + 1] = cg.return_inline(tmp)
@@ -2664,10 +2713,11 @@ gen.BinaryExpression = function(node, indent, ctx)
     end
   end
   local ident_can_assign = true
+  local ident_strict_ref = false
   local ident_lhs = node.left.type == ast.TYPE_IDENTIFIER
   if ident_lhs then
     if op == "=" or COMPOUND_OPS[op] or op == "%=" then
-      ident_can_assign = check_assign(ctx, node.left, node.left.name)
+      ident_can_assign, ident_strict_ref = check_assign(ctx, node.left, node.left.name)
     end
   end
   if op == "=" and node.left.type == ast.TYPE_MEMBER_EXPRESSION then
@@ -2769,6 +2819,14 @@ gen.BinaryExpression = function(node, indent, ctx)
   if op == "=" then
     if not ident_can_assign then
       local tmp = fresh_tmp()
+      if ident_strict_ref then
+        return cg.iife({
+          cg.local_inline(tmp, right),
+          cg.expr_stmt(cg.call("_ljs_strict_write", { cg.string(node.left.name), left }), indent),
+          cg.binop("=", left, tmp),
+          cg.return_inline(tmp),
+        })
+      end
       return cg.iife({
         cg.local_inline(tmp, right),
         cg.return_inline(tmp),
@@ -2812,8 +2870,9 @@ gen.BinaryExpression = function(node, indent, ctx)
   elseif op == "||=" or op == "&&=" or op == "??=" then
     local is_simple_ident = node.left.type == ast.TYPE_IDENTIFIER
     local can_assign = true
+    local strict_ref = false
     if is_simple_ident then
-      can_assign = check_assign(ctx, node.left, node.left.name)
+      can_assign, strict_ref = check_assign(ctx, node.left, node.left.name)
     end
 
     local skip_condition
@@ -2844,7 +2903,15 @@ gen.BinaryExpression = function(node, indent, ctx)
           cg.local_inline("_ljs_v", lhs_read),
         }
         stmts[#stmts + 1] = cg.if_return(skip_condition("_ljs_v"), "_ljs_v")
-        stmts[#stmts + 1] = cg.return_inline(right_val)
+        if strict_ref then
+          stmts[#stmts + 1] = cg.expr_stmt(
+            cg.call("_ljs_strict_write", { cg.string(node.left.name), lhs_read }),
+            indent
+          )
+        end
+        stmts[#stmts + 1] = cg.local_inline("_ljs_v", right_val)
+        stmts[#stmts + 1] = cg.binop("=", lhs, "_ljs_v")
+        stmts[#stmts + 1] = cg.return_inline("_ljs_v")
         return cg.iife(stmts)
       end
       local stmts = {
@@ -3213,9 +3280,10 @@ end
 -- Prefix returns the new value; postfix saves old value, increments, returns old.
 gen.UpdateExpression = function(node, indent, ctx)
   local can_assign = true
+  local strict_ref = false
   local is_ident = node.argument.type == ast.TYPE_IDENTIFIER
   if is_ident then
-    can_assign = check_assign(ctx, node.argument, node.argument.name)
+    can_assign, strict_ref = check_assign(ctx, node.argument, node.argument.name)
   end
 
   -- Computed member expression with non-literal key: use deferred ToObject
@@ -3301,6 +3369,24 @@ gen.UpdateExpression = function(node, indent, ctx)
     val = cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")
   else
     val = cg.call("_ljs_sub", { arg, "1" })
+  end
+  if strict_ref then
+    local arg_name = node.argument.name
+    local stmts = {}
+    stmts[#stmts + 1] =
+      cg.expr_stmt(cg.call("_ljs_strict_write", { cg.string(arg_name), arg_target }), indent)
+    if node.prefix then
+      local vtmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(vtmp, val)
+      stmts[#stmts + 1] = cg.binop("=", arg_target, vtmp)
+      stmts[#stmts + 1] = cg.return_inline(vtmp)
+    else
+      local old_tmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(old_tmp, cg.call("_ljs_to_number", { arg }))
+      stmts[#stmts + 1] = cg.binop("=", arg_target, val)
+      stmts[#stmts + 1] = cg.return_inline(old_tmp)
+    end
+    return cg.iife(stmts)
   end
   if not can_assign then
     if node.prefix then
@@ -3914,7 +4000,22 @@ end
 -- Statement-context ++/--: direct assignment, no IIFE needed.
 gen_stmt.UpdateExpression = function(node, indent, ctx)
   if node.argument.type == ast.TYPE_IDENTIFIER then
-    if not check_assign(ctx, node.argument, node.argument.name) then
+    local can_assign, strict_ref = check_assign(ctx, node.argument, node.argument.name)
+    if strict_ref then
+      -- Generate a runtime check; if var is resolvable (e.g., through eval scope),
+      -- the update proceeds. Otherwise throws ReferenceError.
+      local arg_name = node.argument.name
+      local arg = cg.mangle_ident(arg_name)
+      local val
+      if node.operator == "++" then
+        val = cg.binop("+", cg.call("_ljs_to_number", { arg }), "1")
+      else
+        val = cg.call("_ljs_sub", { arg, "1" })
+      end
+      return cg.expr_stmt(cg.call("_ljs_strict_write", { cg.string(arg_name), arg }), indent)
+        .. "\n"
+        .. cg.expr_stmt(cg.binop("=", arg, val), indent)
+    elseif not can_assign then
       return ""
     end
   end

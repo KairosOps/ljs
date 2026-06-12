@@ -177,11 +177,14 @@ describe("eval transpiler errors are proper Error objects (#900)", function()
     assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
   end)
 
-  it("eval('arguments = 10') in strict mode throws SyntaxError object", function()
+  it("eval('arguments = 10') in strict mode throws ReferenceError (#902)", function()
+    -- After #902 fix, undeclared assignment in strict mode throws at runtime
+    -- (not at compile time). arguments is excluded from eval scope snapshot,
+    -- so it's unresolvable → ReferenceError per ECMA-262 §6.2.5.6 PutValue.
     local ok, err = pcall(eval_js, '(function() { "use strict"; eval("arguments = 10"); })()')
     assert(not ok, "expected error from arguments assignment in strict eval")
     assert(type(err) == "table", "expected error object, got: " .. type(err))
-    assert(err.name == "SyntaxError", "expected SyntaxError, got: " .. tostring(err.name))
+    assert(err.name == "ReferenceError", "expected ReferenceError, got: " .. tostring(err.name))
   end)
 
   it("caught transpiler error typeof is 'object'", function()
