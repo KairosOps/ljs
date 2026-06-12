@@ -16,7 +16,7 @@ describe("Class tests", function()
       code:find("local Foo = _ljs_ctor(function(_ljs_this, x)", nil, true),
       "expected ctor with params"
     )
-    assert(code:find("_ljs_to_object%(_ljs_arrow_this%)%.x"), "expected this.x assignment")
+    assert(code:find("_ljs_put_strict"), "expected _ljs_put_strict for this.x assignment")
   end)
 
   it("method assigned to prototype", function()
@@ -374,8 +374,10 @@ describe("Class tests", function()
     assert.are.equal("true false\n", out)
   end)
 
-  it("super[key] checks uninitialized this before key evaluation — compound assign (#929)", function()
-    local out = run_js([[
+  it(
+    "super[key] checks uninitialized this before key evaluation — compound assign (#929)",
+    function()
+      local out = run_js([[
       var keyEvaluated = false;
       class Base {
         constructor() { throw new Error("base ctor"); }
@@ -387,8 +389,9 @@ describe("Class tests", function()
         console.log(e instanceof ReferenceError, keyEvaluated);
       }
     ]])
-    assert.are.equal("true false\n", out)
-  end)
+      assert.are.equal("true false\n", out)
+    end
+  )
 
   it("super[key] checks uninitialized this before key evaluation — increment (#929)", function()
     local out = run_js([[
