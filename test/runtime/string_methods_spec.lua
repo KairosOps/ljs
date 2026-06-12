@@ -148,3 +148,52 @@ end)
 it("concat with non-strings", function()
   assert_js('"a".concat(1, true, null)', "a1truenull")
 end)
+
+-- String.prototype.substr
+it("substr basic", function()
+  assert_js('"hello".substr(1, 3)', "ell")
+end)
+
+it("substr with no length returns to end", function()
+  assert_js('"hello".substr(2)', "llo")
+end)
+
+it("substr with negative start counts from end", function()
+  assert_js('"hello".substr(-3, 2)', "ll")
+end)
+
+it("substr with negative length returns empty", function()
+  assert_js('"hello".substr(1, -1)', "")
+end)
+
+it("substr with start beyond length returns empty", function()
+  assert_js('"hello".substr(10)', "")
+end)
+
+it("substr with start 0 returns from beginning", function()
+  assert_js('"hello".substr(0, 2)', "he")
+end)
+
+it("substr with NaN start treated as 0", function()
+  assert_js('"hello".substr(NaN, 2)', "he")
+end)
+
+it("substr with NaN length treated as 0", function()
+  assert_js('"hello".substr(1, NaN)', "")
+end)
+
+it("substr with Infinity start clamped to length", function()
+  assert_js('"hello".substr(Infinity)', "")
+end)
+
+it("substr with -Infinity start treated as 0", function()
+  assert_js('"hello".substr(-Infinity)', "hello")
+end)
+
+it("substr with undefined length returns to end", function()
+  assert_js('"hello".substr(1, undefined)', "ello")
+end)
+
+it("substr no args returns full string", function()
+  assert_js('"hello".substr()', "hello")
+end)

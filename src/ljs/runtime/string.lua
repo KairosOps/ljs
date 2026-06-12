@@ -471,6 +471,34 @@ _ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString
   return s .. padding
 end)
 
+_ljs_string_prototype.substr = _ljs_fn(function(_ljs_this, start, length)
+  _ljs_require_object_coercible(_ljs_this)
+  local s = _ljs_this._ljs_string_data
+  local size = _ljs_utf8_len(s)
+  local intStart = _ljs_to_int_inf(start)
+  if intStart == -math.huge then
+    intStart = 0
+  elseif intStart < 0 then
+    intStart = math.max(size + intStart, 0)
+  else
+    intStart = math.min(intStart, size)
+  end
+  local intLength
+  if length == nil or _ljs_is_undef(length) then
+    intLength = size
+  else
+    intLength = _ljs_to_int_inf(length)
+  end
+  intLength = math.max(0, math.min(intLength, size))
+  local intEnd = math.min(intStart + intLength, size)
+  if intStart >= intEnd then
+    return ""
+  end
+  local bfrom = _ljs_cp_to_byte(s, intStart)
+  local bto = _ljs_cp_to_byte(s, intEnd)
+  return s:sub(bfrom, bto - 1)
+end)
+
 _ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, position)
   local s = _ljs_this._ljs_string_data
   local search = _ljs_tostring(searchString)
