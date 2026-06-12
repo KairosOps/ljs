@@ -2,8 +2,8 @@
   test262_helper.lua — busted helper for the test262 ECMAScript conformance suite.
 
   Loaded by busted's --helper mechanism (see justfile `test262` target).  It
-  dynamically discovers test262 test files within a curated set of suite
-  directories, parses their YAML-like frontmatter to determine which tests
+  dynamically discovers all test262 test files by walking the test262/test/
+  directory tree, parses their YAML-like frontmatter to determine which tests
   are applicable, transpiles each JavaScript test to Lua via ljs, and
   reports the result as a busted test case.
 
@@ -170,105 +170,62 @@ local UNSUPPORTED_INCLUDES = {
   ["wellKnownIntrinsicObjects.js"] = true,
 }
 
--- Curated suite directories beneath test262/ that contain tests ljs can
--- potentially handle.  Each entry is a path relative to the test262 checkout
--- root.  This list deliberately excludes suites that target unsupported
--- features (classes, generators, async, built-ins, etc.) because every test
--- in them would be skipped anyway.  Keeping a curated list makes discovery
--- fast and avoids noise from 40k+ skipped tests.
-local SUITES = {
-  "test/language/arguments-object",
-  "test/language/asi",
-  "test/language/block-scope",
-  "test/language/comments",
-  "test/language/destructuring",
-  "test/language/directive-prologue",
-  "test/language/eval-code",
-  "test/language/expressions/addition",
-  "test/language/expressions/array",
-  "test/language/expressions/arrow-function",
-  "test/language/expressions/assignment",
-  "test/language/expressions/bitwise-and",
-  "test/language/expressions/bitwise-not",
-  "test/language/expressions/bitwise-or",
-  "test/language/expressions/bitwise-xor",
-  "test/language/expressions/call",
-  "test/language/expressions/coalesce",
-  "test/language/expressions/comma",
-  "test/language/expressions/compound-assignment",
-  "test/language/expressions/concatenation",
-  "test/language/expressions/conditional",
-  "test/language/expressions/delete",
-  "test/language/expressions/division",
-  "test/language/expressions/does-not-equals",
-  "test/language/expressions/equals",
-  "test/language/expressions/exponentiation",
-  "test/language/expressions/function",
-  "test/language/expressions/greater-than",
-  "test/language/expressions/greater-than-or-equal",
-  "test/language/expressions/grouping",
-  "test/language/expressions/in",
-  "test/language/expressions/instanceof",
-  "test/language/expressions/left-shift",
-  "test/language/expressions/less-than",
-  "test/language/expressions/less-than-or-equal",
-  "test/language/expressions/logical-and",
-  "test/language/expressions/logical-assignment",
-  "test/language/expressions/logical-not",
-  "test/language/expressions/logical-or",
-  "test/language/expressions/member-expression",
-  "test/language/expressions/modulus",
-  "test/language/expressions/multiplication",
-  "test/language/expressions/new",
-  "test/language/expressions/object",
-  "test/language/expressions/postfix-decrement",
-  "test/language/expressions/postfix-increment",
-  "test/language/expressions/prefix-decrement",
-  "test/language/expressions/prefix-increment",
-  "test/language/expressions/property-accessors",
-  "test/language/expressions/relational",
-  "test/language/expressions/right-shift",
-  "test/language/expressions/strict-does-not-equals",
-  "test/language/expressions/strict-equals",
-  "test/language/expressions/subtraction",
-  "test/language/expressions/super",
-  "test/language/expressions/template-literal",
-  "test/language/expressions/this",
-  "test/language/expressions/typeof",
-  "test/language/expressions/unary-minus",
-  "test/language/expressions/unary-plus",
-  "test/language/expressions/unsigned-right-shift",
-  "test/language/expressions/void",
-  "test/language/function-code",
-  "test/language/identifiers",
-  "test/language/literals",
-  "test/language/punctuators",
-  "test/language/reserved-words",
-  "test/language/rest-parameters",
-  "test/language/source-text",
-  "test/language/statementList",
-  "test/language/statements/block",
-  "test/language/statements/break",
-  "test/language/statements/continue",
-  "test/language/statements/do-while",
-  "test/language/statements/empty",
-  "test/language/statements/expression",
-  "test/language/statements/for",
-  "test/language/statements/for-in",
-  "test/language/statements/for-of",
-  "test/language/statements/function",
-  "test/language/statements/if",
-  "test/language/statements/labeled",
-  "test/language/statements/return",
-  "test/language/statements/switch",
-  "test/language/statements/throw",
-  "test/language/statements/try",
-  "test/language/statements/variable",
-  "test/language/statements/while",
-  "test/language/types",
-  "test/language/white-space",
-  "test/language/line-terminators",
-}
+-- Directories under test262/test/ that should be excluded from discovery.
+-- These contain tests that would all be skipped and add significant noise.
+local EXCLUDED_ROOTS = {}
+
+local function is_excluded(path)
+  for _, excl in ipairs(EXCLUDED_ROOTS) do
+    if path:find(excl, 1, true) == 1 then
+      return true
+    end
+  end
+  return false
+end
+
+local function discover_suites()
+  local suites = {}
+  local test_root = test262_dir .. "/test"
+
+  local function walk(dir, rel)
+    if is_excluded(rel) then
+      return
+    end
+    local has_tests = false
+    local subdirs = {}
+    local ok, iter, obj = pcall(lfs.dir, dir)
+    if not ok then
+      return
+    end
+    for entry in iter, obj do
+      if entry ~= "." and entry ~= ".." then
+        local full = dir .. "/" .. entry
+        local attrs = lfs.attributes(full)
+        if attrs then
+          if attrs.mode == "directory" then
+            subdirs[#subdirs + 1] = { full = full, rel = rel .. "/" .. entry }
+          elseif attrs.mode == "file" and entry:match("%.js$") and not entry:match("_FIXTURE") then
+            has_tests = true
+          end
+        end
+      end
+    end
+
+    if has_tests then
+      suites[#suites + 1] = rel
+    end
+
+    table.sort(subdirs, function(a, b)
+      return a.rel < b.rel
+    end)
+    for _, sd in ipairs(subdirs) do
+      walk(sd.full, sd.rel)
+    end
+  end
+
+  walk(test_root, "test")
+  return suites
+end
 
 -- ===========================================================================
 -- Harness Cache
@@ -318,42 +275,37 @@ end
 -- Test Discovery
 -- ===========================================================================
 
----Recursively discover .js test files under a suite directory.
+---Collect .js test files directly within a suite directory (non-recursive).
 ---Files whose name contains "_FIXTURE" are excluded (they are shared support
 ---files, not standalone tests).
 ---@param suite string  Suite path relative to the test262 checkout root
----                      (e.g. "test/language/statements/for").
+---                      (e.g. "test/built-ins/Array/from").
 ---@return table  Array of { path = full_path, rel = relative_path } tables,
 ---               sorted by path.
 local function discover_tests(suite)
   local tests = {}
   local dir = test262_dir .. "/" .. suite
 
-  -- Recursively walk the directory tree, collecting .js files.
-  local function walk(d)
-    local ok, iter, obj = pcall(lfs.dir, d)
-    if not ok then
-      return
-    end
-    for entry in iter, obj do
-      if entry ~= "." and entry ~= ".." then
-        local full = d .. "/" .. entry
-        local attrs = lfs.attributes(full)
-        if attrs then
-          if attrs.mode == "directory" then
-            walk(full)
-          elseif attrs.mode == "file" and entry:match("%.js$") and not entry:match("_FIXTURE") then
-            -- Strip the test262 root prefix for a portable relative path
-            -- (e.g. "test/language/statements/for/S12.6.3_A1.js").
-            local rel = full:sub(#test262_dir + 2)
-            tests[#tests + 1] = { path = full, rel = rel }
-          end
-        end
+  local ok, iter, obj = pcall(lfs.dir, dir)
+  if not ok then
+    return tests
+  end
+  for entry in iter, obj do
+    if entry ~= "." and entry ~= ".." then
+      local full = dir .. "/" .. entry
+      local attrs = lfs.attributes(full)
+      if
+        attrs
+        and attrs.mode == "file"
+        and entry:match("%.js$")
+        and not entry:match("_FIXTURE")
+      then
+        local rel = full:sub(#test262_dir + 2)
+        tests[#tests + 1] = { path = full, rel = rel }
       end
     end
   end
 
-  walk(dir)
   table.sort(tests, function(a, b)
     return a.path < b.path
   end)
@@ -568,7 +520,8 @@ if not _TEST262_HELPER_LOADED then
   _TEST262_HELPER_LOADED = true
 
   busted.describe("test262", function()
-    for _, suite in ipairs(SUITES) do
+    local suites = discover_suites()
+    for _, suite in ipairs(suites) do
       -- Strip the "test/" prefix for cleaner display names.
       local label = suite:gsub("^test/", "")
       -- Derive #tags from the suite path for busted's --tags filtering.
