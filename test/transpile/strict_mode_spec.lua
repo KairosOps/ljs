@@ -282,6 +282,61 @@ describe("Strict mode undeclared assignment — tests", function()
     assert.are.equal("caught:true\n", out)
   end)
 
+  it("strict: array destructuring to undeclared throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { [a_destruct] = [1]; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: object destructuring with pre-declared variable succeeds (#955)", function()
+    local out = run_js([[
+      "use strict";
+      var b_destruct;
+      ({ b_destruct } = { b_destruct: 1 });
+      console.log(b_destruct);
+    ]])
+    assert.are.equal("1\n", out)
+  end)
+
+  it("strict: array destructuring with pre-declared variable succeeds (#955)", function()
+    local out = run_js([[
+      "use strict";
+      var a_destruct;
+      [a_destruct] = [42];
+      console.log(a_destruct);
+    ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("sloppy: object destructuring to undeclared creates global (#955)", function()
+    local out = run_js([[
+      ({ b_sloppy } = { b_sloppy: 1 });
+      console.log(b_sloppy);
+    ]])
+    assert.are.equal("1\n", out)
+  end)
+
+  it("strict: nested object destructuring to undeclared throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { ({ a: { b } } = { a: { b: 1 } }); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: mixed array+object destructuring to undeclared throws ReferenceError (#955)", function()
+    local out = run_js([[
+      "use strict";
+      try { ([a, { b }] = [1, { b: 2 }]); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
   -- Sloppy global + strict compound assignment write-back (covers bug #1)
 
   it("strict: compound += on sloppy global writes back correctly", function()
