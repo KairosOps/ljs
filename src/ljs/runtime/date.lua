@@ -226,6 +226,50 @@ do
     )
   end)
 
+  _ljs_date_prototype.getYear = _ljs_fn(function(_ljs_this)
+    local tv = _ljs_this_date_value(_ljs_this)
+    if tv ~= tv then
+      return 0 / 0
+    end
+    local utc_sec = math.floor(tv / 1000)
+    local local_d = os.date("*t", utc_sec)
+    return local_d.year - 1900
+  end)
+
+  _ljs_date_prototype.setYear = _ljs_fn(function(_ljs_this, year)
+    local time = _ljs_this_date_value(_ljs_this)
+    local y = _ljs_to_number(year)
+    local local_sec
+    local ms_frac
+    if time ~= time then
+      local_sec = 0
+      ms_frac = 0
+    else
+      local utc_sec = math.floor(time / 1000)
+      local offset = _ljs_local_offset_sec(utc_sec)
+      local_sec = utc_sec + offset
+      ms_frac = time - utc_sec * 1000
+    end
+    local local_d = os.date("*t", local_sec)
+    local full_year = _ljs_make_full_year(y)
+    if full_year ~= full_year then
+      _ljs_this._ljs_date_data = 0 / 0
+      return 0 / 0
+    end
+    local rebuilt = os.time({
+      year = full_year,
+      month = local_d.month,
+      day = local_d.day,
+      hour = local_d.hour,
+      min = local_d.min,
+      sec = local_d.sec,
+    })
+    local utc_ms = rebuilt * 1000 + ms_frac - _ljs_local_offset_sec(rebuilt) * 1000
+    local result = _ljs_time_clip(utc_ms)
+    _ljs_this._ljs_date_data = result
+    return result
+  end)
+
   setmetatable(_ljs_date_prototype, { __index = _ljs_object_prototype })
 
   Date = _ljs_fn(function(_ljs_this, ...)
