@@ -3355,6 +3355,24 @@ gen.UpdateExpression = function(node, indent, ctx)
   else
     val = cg.call("_ljs_sub", { arg, "1" })
   end
+  if strict_ref then
+    local arg_name = node.argument.name
+    local stmts = {}
+    stmts[#stmts + 1] = cg.expr_stmt(
+      cg.call("_ljs_strict_write", { cg.string(arg_name), arg_target }), 0)
+    if node.prefix then
+      local vtmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(vtmp, val)
+      stmts[#stmts + 1] = cg.binop("=", arg_target, vtmp)
+      stmts[#stmts + 1] = cg.return_inline(vtmp)
+    else
+      local old_tmp = fresh_tmp()
+      stmts[#stmts + 1] = cg.local_inline(old_tmp, cg.call("_ljs_to_number", { arg }))
+      stmts[#stmts + 1] = cg.binop("=", arg_target, val)
+      stmts[#stmts + 1] = cg.return_inline(old_tmp)
+    end
+    return cg.iife(stmts)
+  end
   if not can_assign then
     if node.prefix then
       return val
