@@ -288,7 +288,7 @@ end
 ---metadata.
 ---
 ---A test is skipped when:
----1. It sets a flag we don't support (module, async, raw, onlyStrict).
+---1. It sets a flag we don't support (module, async, raw).
 ---2. It lists a feature in UNSUPPORTED_FEATURES.
 ---3. It includes a harness file listed in UNSUPPORTED_INCLUDES.
 ---@param meta table  Parsed frontmatter (see test.test262.frontmatter).
