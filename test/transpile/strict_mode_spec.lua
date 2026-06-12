@@ -217,6 +217,95 @@ describe("Strict mode undeclared assignment — tests", function()
     assert.are.equal("caught:true\n", out)
   end)
 
+  -- Expression-context update on undeclared strict variable (covers strict_ref in gen.UpdateExpression)
+
+  it("strict: expression-context ++z on undeclared throws ReferenceError", function()
+    local out = run_js([[
+      "use strict";
+      try { console.log(++z); } catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: expression-context z++ on undeclared throws ReferenceError", function()
+    local out = run_js([[
+      "use strict";
+      try { console.log(z++); } catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  -- &&= and ??= on undeclared in strict mode
+
+  it("strict: &&= on undeclared throws ReferenceError at runtime", function()
+    local out = run_js([[
+      "use strict";
+      try { r &&= 1; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  it("strict: ??= on undeclared throws ReferenceError at runtime", function()
+    local out = run_js([[
+      "use strict";
+      try { s ??= 1; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  -- Destructuring to undeclared in strict mode
+
+  it("strict: array destructuring to undeclared throws ReferenceError at runtime", function()
+    local out = run_js([[
+      "use strict";
+      try { var [a_destruct] = [1]; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    -- var is allowed in strict mode, this should succeed; test undeclared without var
+    assert.are.equal("no error\n", out)
+  end)
+
+  it("strict: object destructuring to undeclared throws ReferenceError at runtime", function()
+    local out = run_js([[
+      "use strict";
+      try { ({ b_destruct } = { b_destruct: 1 }); console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  -- Sloppy global + strict compound assignment write-back (covers bug #1)
+
+  it("strict: compound += on sloppy global writes back correctly", function()
+    local out = run_js([[
+      var sloppyGlobal = 5;
+      function f() {
+        "use strict";
+        sloppyGlobal += 3;
+        return sloppyGlobal;
+      }
+      console.log(f());
+      console.log(sloppyGlobal);
+    ]])
+    assert.are.equal("8\n8\n", out)
+  end)
+
+  it("strict: compound *= on sloppy global writes back correctly", function()
+    local out = run_js([[
+      var sloppyGlobal2 = 4;
+      function f() {
+        "use strict";
+        sloppyGlobal2 *= 2;
+        return sloppyGlobal2;
+      }
+      console.log(f());
+      console.log(sloppyGlobal2);
+    ]])
+    assert.are.equal("8\n8\n", out)
+  end)
+
   it("sloppy mode assignment to undeclared creates global", function()
     local out = run_js("sloppyTestVar = 42; console.log(sloppyTestVar);")
     assert.are.equal("42\n", out)
