@@ -1,7 +1,7 @@
 local function _ljs_index(k)
   if type(k) == "string" then
     local n = tonumber(k)
-    if n and math.floor(n) == n and n >= 0 and tostring(n) == k then
+    if n and math.floor(n) == n and n >= 0 and k:find("^%d+$") then
       return n + 1
     end
     return k

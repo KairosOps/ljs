@@ -36,10 +36,14 @@ local function _ljs_arguments_strict(...)
   local args = _ljs_make_args(...)
   _ljs_set_desc(args, "callee", {
     get = function()
-      _ljs_type_error("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
+      _ljs_type_error(
+        "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them"
+      )
     end,
     set = function()
-      _ljs_type_error("'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
+      _ljs_type_error(
+        "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them"
+      )
     end,
     enumerable = false,
     configurable = false,
@@ -108,12 +112,12 @@ local function _ljs_object_spread(target, source)
   end
   if type(source) == "string" then
     for i = 1, #source do
-      rawset(target, tostring(i - 1), source:sub(i, i))
+      rawset(target, i, source:sub(i, i))
     end
     return target
   end
   if type(source) ~= "table" then
-    return target  -- primitives (number, boolean, etc.) have no own enumerable properties
+    return target -- primitives (number, boolean, etc.) have no own enumerable properties
   end
   for k, v in pairs(source) do
     if type(k) == "string" then
