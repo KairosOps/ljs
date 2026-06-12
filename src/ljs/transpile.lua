@@ -3188,16 +3188,14 @@ local function delete_key_and_obj(arg, indent, ctx)
   end
   local obj = emit(arg.object, indent, ctx)
   local key = member_key(arg, indent, ctx)
-  -- Check if key expression is non-trivial (could throw).
-  -- For literal keys, ToObject can be applied eagerly since key has no side effects.
+  local raw_key = arg.computed and emit(arg.property, indent, ctx) or nil
   local needs_defer = arg.computed
     and arg.property.type ~= ast.TYPE_STRING_LITERAL
     and arg.property.type ~= ast.TYPE_NUMBER_LITERAL
   if not needs_defer then
-    -- Literal or non-computed key: safe to apply ToObject now.
     obj = cg.call("_ljs_to_object", { obj })
   end
-  return obj, key, needs_defer
+  return obj, key, needs_defer, raw_key
 end
 
 gen.DeleteExpression = function(node, indent, ctx)
@@ -3214,18 +3212,17 @@ gen.DeleteExpression = function(node, indent, ctx)
     end
     return cg.call("_ljs_ref_error", { "\"Unsupported reference to 'super'\"" })
   end
-  local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
+  local base_or_obj, key, needs_defer, raw_key = delete_key_and_obj(node.argument, indent, ctx)
   if base_or_obj then
     local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
     if needs_defer then
-      -- Non-literal computed key: defer ToObject via IIFE to preserve
-      -- JS evaluation order (base → key → ToObject).
       local base_tmp = fresh_tmp()
       local key_tmp = fresh_tmp()
       return cg.iife({
         cg.local_inline(base_tmp, base_or_obj),
-        cg.local_inline(key_tmp, key),
+        cg.local_inline(key_tmp, raw_key),
         cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp })),
+        cg.binop("=", key_tmp, cg.call("_ljs_index", { key_tmp })),
         cg.return_inline(cg.call(fn, { base_tmp, key_tmp })),
       })
     end
@@ -3245,11 +3242,12 @@ gen.DeleteExpression = function(node, indent, ctx)
       end
       if i == n and actual_kind == "member" then
         local key = member_key(elem, indent, ctx)
-        -- Defer ToObject for computed keys to preserve eval order.
+        local raw_key = elem.computed and emit(elem.property, indent, ctx) or nil
         if elem.computed then
           local key_tmp = fresh_tmp()
-          stmts[#stmts + 1] = cg.local_inline(key_tmp, key)
+          stmts[#stmts + 1] = cg.local_inline(key_tmp, raw_key or key)
           stmts[#stmts + 1] = cg.binop("=", "_t", cg.call("_ljs_to_object", { "_t" }))
+          stmts[#stmts + 1] = cg.binop("=", key_tmp, cg.call("_ljs_index", { key_tmp }))
           local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
           stmts[#stmts + 1] = cg.return_inline(cg.call(fn, { "_t", key_tmp }))
         else
@@ -4123,17 +4121,17 @@ gen_stmt.DeleteExpression = function(node, indent, ctx)
       indent
     )
   end
-  local base_or_obj, key, needs_defer = delete_key_and_obj(node.argument, indent, ctx)
+  local base_or_obj, key, needs_defer, raw_key = delete_key_and_obj(node.argument, indent, ctx)
   if base_or_obj then
     local fn = ctx.strict and "_ljs_delete_strict" or "_ljs_delete"
     if needs_defer then
-      -- Non-literal computed key: emit separate statements to defer ToObject.
       local base_tmp = fresh_tmp()
       local key_tmp = fresh_tmp()
       local stmts = {
         cg.local_inline(base_tmp, base_or_obj) .. "\n",
-        cg.local_inline(key_tmp, key) .. "\n",
+        cg.local_inline(key_tmp, raw_key) .. "\n",
         cg.expr_stmt(cg.binop("=", base_tmp, cg.call("_ljs_to_object", { base_tmp })), indent),
+        cg.expr_stmt(cg.binop("=", key_tmp, cg.call("_ljs_index", { key_tmp })), indent),
         cg.expr_stmt(cg.call(fn, { base_tmp, key_tmp }), indent),
       }
       return table.concat(stmts)
