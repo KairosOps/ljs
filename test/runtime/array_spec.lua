@@ -2650,7 +2650,7 @@ describe("array-like objects (#987)", function()
   end)
 
   it("push with undefined length (array-like)", function()
-    assert.are.equal(3, exec_js([[
+    assert.are.equal(1, exec_js([[
       var obj = {0: "a", 1: "b"};
       return Array.prototype.push.call(obj, "c");
     ]]))
@@ -2732,7 +2732,7 @@ describe("array-like objects (#987)", function()
   end)
 
   it("lastIndexOf with string length", function()
-    assert.are.equal(1, exec_js([[
+    assert.are.equal(2, exec_js([[
       var obj = {0: "a", 1: "b", 2: "a", length: "3"};
       return Array.prototype.lastIndexOf.call(obj, "a");
     ]]))
