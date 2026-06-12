@@ -347,14 +347,17 @@ describe("Unit tests — delete expression", function()
       assert.are.equal("true\n", output)
     end)
 
-    it("delete super[key] (statement) evaluates key side effect then throws ReferenceError", function()
-      local output = run_js([[
+    it(
+      "delete super[key] (statement) evaluates key side effect then throws ReferenceError",
+      function()
+        local output = run_js([[
         let sideEffect = false;
         class C extends Object { m() { try { delete super[(sideEffect = true, 'x')]; } catch(e) { console.log(e instanceof ReferenceError && sideEffect); } } }
         new C().m();
       ]])
-      assert.are.equal("true\n", output)
-    end)
+        assert.are.equal("true\n", output)
+      end
+    )
 
     it("delete super['x'] (computed string literal, statement) throws ReferenceError", function()
       local code = transpile_ok("class C extends Object { m() { delete super['x']; } }")
@@ -390,13 +393,83 @@ describe("Unit tests — delete expression", function()
       assert(code:find("s = true", 1, true), "expected key side effect evaluation")
     end)
 
-    it("let r = delete super[key] (expression) evaluates key side effect then throws ReferenceError", function()
-      local output = run_js([[
+    it(
+      "let r = delete super[key] (expression) evaluates key side effect then throws ReferenceError",
+      function()
+        local output = run_js([[
         let sideEffect = false;
         class C extends Object { m() { try { let r = delete super[(sideEffect = true, 'x')]; } catch(e) { console.log(e instanceof ReferenceError && sideEffect); } } }
         new C().m();
       ]])
-      assert.are.equal("true\n", output)
+        assert.are.equal("true\n", output)
+      end
+    )
+  end)
+
+  describe("ToPropertyKey deferred until after ToObject for delete (#957)", function()
+    it(
+      "delete null[key] where key.toString throws → ToObject TypeError wins (statement)",
+      function()
+        local output = run_js([[
+        var key = {toString(){ throw new Error("key-err"); }};
+        try { delete null[key]; } catch(e) { console.log(e.message); }
+      ]])
+        assert.are.equal("Cannot convert undefined or null to object\n", output)
+      end
+    )
+
+    it(
+      "delete undefined[key] where key.toString throws → ToObject TypeError wins (statement)",
+      function()
+        local output = run_js([[
+        var key = {toString(){ throw new Error("key-err"); }};
+        try { delete undefined[key]; } catch(e) { console.log(e.message); }
+      ]])
+        assert.are.equal("Cannot convert undefined or null to object\n", output)
+      end
+    )
+
+    it(
+      "delete null[key] where key.toString throws → ToObject TypeError wins (expression)",
+      function()
+        local output = run_js([[
+        var key = {toString(){ throw new Error("key-err"); }};
+        var r;
+        try { r = delete null[key]; } catch(e) { console.log(e.message); }
+      ]])
+        assert.are.equal("Cannot convert undefined or null to object\n", output)
+      end
+    )
+
+    it(
+      "delete undefined[key] where key.toString throws → ToObject TypeError wins (expression)",
+      function()
+        local output = run_js([[
+        var key = {toString(){ throw new Error("key-err"); }};
+        var r;
+        try { r = delete undefined[key]; } catch(e) { console.log(e.message); }
+      ]])
+        assert.are.equal("Cannot convert undefined or null to object\n", output)
+      end
+    )
+
+    it("codegen: _ljs_index applied after _ljs_to_object in IIFE path", function()
+      local code = expr_code("let r = delete obj[key]")
+      assert(code:find("local _ljs_d", 1, true), "expected deferred local base temp")
+      local _, _, to_obj_pos = code:find("_ljs_to_object(_ljs_d", 1, true)
+      local _, _, idx_pos = code:find("_ljs_index(", 1, true)
+      assert(to_obj_pos ~= nil, "expected _ljs_to_object")
+      assert(idx_pos ~= nil, "expected _ljs_index")
+      assert(to_obj_pos < idx_pos, "expected _ljs_to_object before _ljs_index")
+    end)
+
+    it("codegen: _ljs_index applied after _ljs_to_object in statement path", function()
+      local code = transpile_ok("delete obj[key];")
+      local _, _, to_obj_pos = code:find("_ljs_to_object(", 1, true)
+      local _, _, idx_pos = code:find("_ljs_index(", 1, true)
+      assert(to_obj_pos ~= nil, "expected _ljs_to_object")
+      assert(idx_pos ~= nil, "expected _ljs_index")
+      assert(to_obj_pos < idx_pos, "expected _ljs_to_object before _ljs_index")
     end)
   end)
 end)
