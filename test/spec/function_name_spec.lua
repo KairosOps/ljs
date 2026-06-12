@@ -401,4 +401,14 @@ describe("Function Name tests", function()
   ]])
     assert.are.equal("value\n", out)
   end)
+
+  -- #899: function name inference for destructuring parameter defaults
+
+  it("arrow param: object destructuring default with anonymous function (#899)", function()
+    local out = run_js([[
+    var f = ({ fn = function() {} }) => fn;
+    console.log(f({}).name);
+  ]])
+    assert.are.equal("fn\n", out)
+  end)
 end)
