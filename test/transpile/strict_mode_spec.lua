@@ -487,6 +487,28 @@ describe("Strict mode undeclared assignment — tests", function()
     local out = run_js("for (sloppyForOf of [7]) {} console.log(sloppyForOf);")
     assert.are.equal("7\n", out)
   end)
+
+  -- Chained = assignment with undeclared target in strict mode (lines 2569-2625)
+
+  it("strict: chained x = y = 1 with undeclared y throws ReferenceError at runtime", function()
+    local out = run_js([[
+      "use strict";
+      try { x_chain = y_chain = 1; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
+
+  -- Compound chained a = b += 5 with undeclared in strict mode (lines 2626-2700)
+
+  it("strict: compound chained a = b += 5 with undeclared b throws ReferenceError at runtime", function()
+    local out = run_js([[
+      "use strict";
+      try { a_compound = b_compound += 5; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
+  end)
 end)
 
 -- #896: TypeError for non-writable property assignment in strict mode
