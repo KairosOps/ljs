@@ -162,3 +162,24 @@ local function _ljs_tostring(x)
     return tostring(x)
   end
 end
+
+local function _ljs_to_length(x)
+  if x == nil or _ljs_is_undef(x) then
+    return 0
+  end
+  local n = _ljs_to_number(x)
+  if n ~= n then
+    return 0
+  end
+  if n == math.huge then
+    return math.huge
+  end
+  if n == -math.huge then
+    return 0
+  end
+  n = math.floor(n)
+  if n < 0 then
+    return 0
+  end
+  return n
+end
