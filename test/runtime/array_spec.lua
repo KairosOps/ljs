@@ -2546,3 +2546,212 @@ it("for-in on object literal with non-alphabetical keys preserves order (#824)",
     return keys.join(",");
   ]]))
 end)
+
+-- ============================================================================
+-- Array-like objects: length coercion (ToLength) — #987
+-- ============================================================================
+
+describe("array-like objects (#987)", function()
+  it("forEach with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      var result = [];
+      Array.prototype.forEach.call(obj, function(v) { result.push(v); });
+      return result.length === 2 && result[0] === "a" && result[1] === "b";
+    ]]))
+  end)
+
+  it("map with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: 1, 1: 2, length: "2"};
+      var result = Array.prototype.map.call(obj, function(v) { return v * 10; });
+      return result.length === 2 && result[0] === 10 && result[1] === 20;
+    ]]))
+  end)
+
+  it("filter with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: 1, 1: 2, 2: 3, length: "3"};
+      var result = Array.prototype.filter.call(obj, function(v) { return v > 1; });
+      return result.length === 2 && result[0] === 2 && result[1] === 3;
+    ]]))
+  end)
+
+  it("reduce with string length", function()
+    assert.are.equal(6, exec_js([[
+      var obj = {0: 1, 1: 2, 2: 3, length: "3"};
+      return Array.prototype.reduce.call(obj, function(a, b) { return a + b; });
+    ]]))
+  end)
+
+  it("some with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: 1, 1: 2, length: "2"};
+      return Array.prototype.some.call(obj, function(v) { return v > 1; });
+    ]]))
+  end)
+
+  it("every with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: 1, 1: 2, length: "2"};
+      return Array.prototype.every.call(obj, function(v) { return v > 0; });
+    ]]))
+  end)
+
+  it("indexOf with string length", function()
+    assert.are.equal(1, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.indexOf.call(obj, "b");
+    ]]))
+  end)
+
+  it("includes with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.includes.call(obj, "b");
+    ]]))
+  end)
+
+  it("find with string length", function()
+    assert.are.equal(2, exec_js([[
+      var obj = {0: 1, 1: 2, length: "2"};
+      return Array.prototype.find.call(obj, function(v) { return v > 1; });
+    ]]))
+  end)
+
+  it("findIndex with string length", function()
+    assert.are.equal(1, exec_js([[
+      var obj = {0: 1, 1: 2, length: "2"};
+      return Array.prototype.findIndex.call(obj, function(v) { return v > 1; });
+    ]]))
+  end)
+
+  it("slice with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", 2: "c", length: "3"};
+      var result = Array.prototype.slice.call(obj, 1);
+      return result.length === 2 && result[0] === "b" && result[1] === "c";
+    ]]))
+  end)
+
+  it("reverse with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      Array.prototype.reverse.call(obj);
+      return obj[0] === "b" && obj[1] === "a";
+    ]]))
+  end)
+
+  it("join with string length", function()
+    assert.are.equal("a,b", exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.join.call(obj);
+    ]]))
+  end)
+
+  it("push with undefined length (array-like)", function()
+    assert.are.equal(3, exec_js([[
+      var obj = {0: "a", 1: "b"};
+      return Array.prototype.push.call(obj, "c");
+    ]]))
+  end)
+
+  it("pop with string length", function()
+    assert.are.equal("b", exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.pop.call(obj);
+    ]]))
+  end)
+
+  it("at with string length", function()
+    assert.are.equal("b", exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.at.call(obj, 1);
+    ]]))
+  end)
+
+  it("fill with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      Array.prototype.fill.call(obj, "x");
+      return obj[0] === "x" && obj[1] === "x";
+    ]]))
+  end)
+
+  it("copyWithin with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", 2: "c", length: "3"};
+      Array.prototype.copyWithin.call(obj, 0, 1);
+      return obj[0] === "b" && obj[1] === "c";
+    ]]))
+  end)
+
+  it("shift with string length", function()
+    assert.are.equal("a", exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.shift.call(obj);
+    ]]))
+  end)
+
+  it("unshift with string length", function()
+    assert.are.equal(4, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      return Array.prototype.unshift.call(obj, "x", "y");
+    ]]))
+  end)
+
+  it("splice with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", 2: "c", length: "3"};
+      var removed = Array.prototype.splice.call(obj, 1, 1);
+      return removed.length === 1 && removed[0] === "b";
+    ]]))
+  end)
+
+  it("sort with string length", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: 3, 1: 1, 2: 2, length: "3"};
+      Array.prototype.sort.call(obj);
+      return obj[0] === 1 && obj[1] === 2 && obj[2] === 3;
+    ]]))
+  end)
+
+  it("flat with string length on inner array", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: 1, 1: 2, length: "2"};
+      var result = Array.prototype.flat.call(obj);
+      return result.length === 2 && result[0] === 1 && result[1] === 2;
+    ]]))
+  end)
+
+  it("reduceRight with string length", function()
+    assert.are.equal(6, exec_js([[
+      var obj = {0: 1, 1: 2, 2: 3, length: "3"};
+      return Array.prototype.reduceRight.call(obj, function(a, b) { return a + b; });
+    ]]))
+  end)
+
+  it("lastIndexOf with string length", function()
+    assert.are.equal(1, exec_js([[
+      var obj = {0: "a", 1: "b", 2: "a", length: "3"};
+      return Array.prototype.lastIndexOf.call(obj, "a");
+    ]]))
+  end)
+
+  it("forEach with undefined length", function()
+    assert.are.equal(0, exec_js([[
+      var obj = {};
+      var count = 0;
+      Array.prototype.forEach.call(obj, function() { count++; });
+      return count;
+    ]]))
+  end)
+
+  it("Array.from with string length property", function()
+    assert.are.equal(true, exec_js([[
+      var obj = {0: "a", 1: "b", length: "2"};
+      var arr = Array.from(obj);
+      return arr.length === 2 && arr[0] === "a" && arr[1] === "b";
+    ]]))
+  end)
+end)
