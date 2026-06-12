@@ -2525,7 +2525,8 @@ local function emit_compound_expr(node, indent, ctx)
   stmts[#stmts + 1] = cg.local_inline(vtmp, value)
   if strict_ref then
     stmts[#stmts + 1] = cg.expr_stmt(cg.call("_ljs_strict_write", { cg.string(lhs.name), inner_val }), indent)
-  elseif can_assign then
+  end
+  if strict_ref or can_assign then
     for i = #refs, 1, -1 do
       stmts[#stmts + 1] = emit_ref_assign(refs[i], vtmp, ctx.strict)
     end
