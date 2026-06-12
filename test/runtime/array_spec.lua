@@ -2754,4 +2754,49 @@ describe("array-like objects (#987)", function()
       return arr.length === 2 && arr[0] === "a" && arr[1] === "b";
     ]]))
   end)
+
+  it("forEach with length: null", function()
+    assert.are.equal(0, exec_js([[
+      var obj = {0: "a", length: null};
+      var count = 0;
+      Array.prototype.forEach.call(obj, function() { count++; });
+      return count;
+    ]]))
+  end)
+
+  it("forEach with length: NaN", function()
+    assert.are.equal(0, exec_js([[
+      var obj = {0: "a", length: 0/0};
+      var count = 0;
+      Array.prototype.forEach.call(obj, function() { count++; });
+      return count;
+    ]]))
+  end)
+
+  it("forEach with length: true", function()
+    assert.are.equal(1, exec_js([[
+      var obj = {0: "a", length: true};
+      var count = 0;
+      Array.prototype.forEach.call(obj, function() { count++; });
+      return count;
+    ]]))
+  end)
+
+  it("forEach with length: \"-1\"", function()
+    assert.are.equal(0, exec_js([[
+      var obj = {0: "a", length: "-1"};
+      var count = 0;
+      Array.prototype.forEach.call(obj, function() { count++; });
+      return count;
+    ]]))
+  end)
+
+  it("forEach with length: valueOf", function()
+    assert.are.equal(2, exec_js([[
+      var obj = {0: "a", 1: "b", length: {valueOf: function() { return 2; }}};
+      var count = 0;
+      Array.prototype.forEach.call(obj, function() { count++; });
+      return count;
+    ]]))
+  end)
 end)
