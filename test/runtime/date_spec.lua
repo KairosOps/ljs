@@ -137,3 +137,105 @@ end)
 it("new Date(anotherDate) copies time value", function()
   assert.are.equal(123456, exec_js("var d = new Date(123456); return new Date(d).getTime();"))
 end)
+
+describe("Date.prototype.getYear", function()
+  it("returns year - 1900 for 1899", function()
+    assert.are.equal(-1, exec_js("return new Date(1899, 0).getYear();"))
+  end)
+
+  it("returns 0 for 1900", function()
+    assert.are.equal(0, exec_js("return new Date(1900, 0).getYear();"))
+  end)
+
+  it("returns 70 for 1970", function()
+    assert.are.equal(70, exec_js("return new Date(1970, 0).getYear();"))
+  end)
+
+  it("returns 100 for 2000", function()
+    assert.are.equal(100, exec_js("return new Date(2000, 0).getYear();"))
+  end)
+
+  it("returns NaN for invalid date", function()
+    local val = eval_js("new Date(NaN).getYear()")
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("throws TypeError on non-Date this", function()
+    local ok, err = pcall(exec_js, "Date.prototype.getYear.call({})")
+    assert(not ok, "expected TypeError")
+    assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  end)
+end)
+
+describe("Date.prototype.setYear", function()
+  it("sets year with absolute value >= 100", function()
+    local result = exec_js([[
+      var d = new Date(1970, 0);
+      d.setYear(2000);
+      return d.getTime();
+    ]])
+    local expected = os.time({ year = 2000, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
+    assert.are.equal(expected, result)
+  end)
+
+  it("maps 0-99 to 1900+year", function()
+    local result = exec_js([[
+      var d = new Date(1970, 0);
+      d.setYear(71);
+      return d.getTime();
+    ]])
+    local expected = os.time({ year = 1971, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
+    assert.are.equal(expected, result)
+  end)
+
+  it("returns the new timestamp", function()
+    local expected = os.time({ year = 1971, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
+    assert.are.equal(expected, exec_js([[
+      var d = new Date(1970, 0);
+      return d.setYear(71);
+    ]]))
+  end)
+
+  it("returns NaN for NaN year", function()
+    local val = exec_js([[
+      var d = new Date(0);
+      return d.setYear(NaN);
+    ]])
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("sets NaN when year is NaN", function()
+    local val = exec_js([[
+      var d = new Date(0);
+      d.setYear(NaN);
+      return d.getTime();
+    ]])
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("uses epoch local time when date is NaN", function()
+    local result = exec_js([[
+      var d = new Date(NaN);
+      d.setYear(71);
+      return d.getTime();
+    ]])
+    local expected = os.time({ year = 1971, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
+    assert.are.equal(expected, result)
+  end)
+
+  it("preserves month/day/time when changing year", function()
+    local result = exec_js([[
+      var d = new Date(1970, 1, 2, 3, 4, 5);
+      d.setYear(71);
+      return d.getTime();
+    ]])
+    local expected = os.time({ year = 1971, month = 2, day = 2, hour = 3, min = 4, sec = 5 }) * 1000
+    assert.are.equal(expected, result)
+  end)
+
+  it("throws TypeError on non-Date this", function()
+    local ok, err = pcall(exec_js, "Date.prototype.setYear.call({}, 2000)")
+    assert(not ok, "expected TypeError")
+    assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
+  end)
+end)
