@@ -113,42 +113,39 @@ end)
 describe("Strict mode undeclared assignment — tests", function()
   it("strict mode assignment to undeclared throws ReferenceError at runtime", function()
     -- Per ECMA-262 §6.2.5.6 PutValue step 2: unresolvable strict ref → ReferenceError at runtime
-    local out = run_js('"use strict"; x = 1;')
-    assert(out:find("ReferenceError"), "expected ReferenceError, got: " .. out)
-    assert(out:find("x"), "expected error to mention 'x', got: " .. out)
+    local out = run_js([[
+      "use strict";
+      try { x = 1; console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
   end)
 
   it("strict function assignment to undeclared throws ReferenceError", function()
-    local ok, err = pcall(
-      run_js,
-      [[
-    function f() {
-      "use strict";
-      y = 1;
-    }
-    f();
-  ]]
-    )
-    assert(not ok, "expected error")
-    assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+    local out = run_js([[
+      function f() {
+        "use strict";
+        try { y = 1; console.log("no error"); }
+        catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+      }
+      f();
+    ]])
+    assert.are.equal("caught:true\n", out)
   end)
 
   it("strict mode nested function assignment to undeclared throws ReferenceError", function()
-    local ok, err = pcall(
-      run_js,
-      [[
-    "use strict";
-    function f() {
-      function g() {
-        z = 1;
+    local out = run_js([[
+      "use strict";
+      function f() {
+        function g() {
+          try { z = 1; console.log("no error"); }
+          catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+        }
+        g();
       }
-      g();
-    }
-    f();
-  ]]
-    )
-    assert(not ok, "expected error")
-    assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
+      f();
+    ]])
+    assert.are.equal("caught:true\n", out)
   end)
 
   it("sloppy mode assignment to undeclared creates global", function()
@@ -290,17 +287,21 @@ describe("Strict mode undeclared assignment — tests", function()
   -- #744: for-in/for-of with undeclared target in strict mode throws ReferenceError
 
   it("strict mode: for-in with undeclared target throws ReferenceError (#744)", function()
-    local ok, err = pcall(run_js, '"use strict"; for (x in {a: 1}) {}')
-    assert(not ok, "expected error")
-    assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
-    assert(tostring(err):find("x"), "expected error to mention 'x', got: " .. tostring(err))
+    local out = run_js([[
+      "use strict";
+      try { for (x in {a: 1}) {} console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
   end)
 
   it("strict mode: for-of with undeclared target throws ReferenceError (#744)", function()
-    local ok, err = pcall(run_js, '"use strict"; for (x of [1]) {}')
-    assert(not ok, "expected error")
-    assert(tostring(err):find("ReferenceError"), "expected ReferenceError, got: " .. tostring(err))
-    assert(tostring(err):find("x"), "expected error to mention 'x', got: " .. tostring(err))
+    local out = run_js([[
+      "use strict";
+      try { for (x of [1]) {} console.log("no error"); }
+      catch(e) { console.log("caught:" + (e instanceof ReferenceError)); }
+    ]])
+    assert.are.equal("caught:true\n", out)
   end)
 
   it("strict mode: for-in with declared var is fine (#744)", function()

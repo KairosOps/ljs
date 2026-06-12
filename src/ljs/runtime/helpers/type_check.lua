@@ -16,6 +16,15 @@ local function _ljs_ref(name, value)
   return value
 end
 
+local function _ljs_strict_write(name)
+  -- Throw ReferenceError at runtime for strict mode undeclared assignment.
+  -- Matches _ljs_ref error format so callers get a consistent ReferenceError object.
+  error(
+    setmetatable({ message = name .. " is not defined" }, { __index = ReferenceError.prototype }),
+    0
+  )
+end
+
 function _ljs_is_symbol(x)
   if type(x) ~= "table" then
     return false
