@@ -830,3 +830,35 @@ describe("for-of/for-in with member expression LHS (#813)", function()
     assert.are.equal("undefined\n", out)
   end)
 end)
+
+describe("var arguments shadows implicit arguments binding (#901)", function()
+  it("var arguments with initializer overwrites arguments object", function()
+    local out = run_js([[
+    function f() { var arguments = 42; return arguments; }
+    console.log(f());
+  ]])
+    assert.are.equal("42\n", out)
+  end)
+
+  it("var arguments without initializer preserves arguments object", function()
+    local out = run_js([[
+    function f() { var arguments; return arguments[0]; }
+    console.log(f(10));
+  ]])
+    assert.are.equal("10\n", out)
+  end)
+
+  it("var arguments with initializer and other params", function()
+    local out = run_js([[
+    function f(x) { var arguments = 99; return arguments; }
+    console.log(f(1));
+  ]])
+    assert.are.equal("99\n", out)
+  end)
+
+  it("transpiled var arguments does not emit duplicate local", function()
+    local code = transpile_ok("function f() { var arguments = 42; return arguments; }")
+    local count = select(2, code:gsub("local arguments", ""))
+    assert.are.equal(1, count, "expected exactly one 'local arguments' declaration")
+  end)
+end)
