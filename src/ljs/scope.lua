@@ -658,6 +658,28 @@ local function walk(node, current_scope, parent_node, opts, stmt_index)
     return
   end
 
+  if t == "ObjectPattern" then
+    for _, prop in ipairs(node.properties) do
+      walk(prop, current_scope, node)
+    end
+    return
+  end
+
+  if t == "ArrayPattern" then
+    for _, elem in ipairs(node.elements) do
+      if elem then
+        walk(elem, current_scope, node)
+      end
+    end
+    return
+  end
+
+  if t == "Property" then
+    walk(node.key, current_scope, node)
+    walk(node.value, current_scope, node)
+    return
+  end
+
   if t == "Identifier" then
     if parent_node then
       -- Skip non-computed property keys — they're not variable references,
