@@ -1911,6 +1911,70 @@ it("fill on empty array", function()
 end)
 
 -- ============================================================================
+-- Array.prototype.copyWithin
+-- ============================================================================
+
+it("copyWithin basic forward copy", function()
+  local arr = exec_js("return [1, 2, 3, 4, 5].copyWithin(0, 3);")
+  assert.are.equal(5, arr.length)
+  assert.are.equal(4, arr[1])
+  assert.are.equal(5, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(5, arr[5])
+end)
+
+it("copyWithin with target and start and end", function()
+  local arr = exec_js("return [1, 2, 3, 4, 5].copyWithin(0, 3, 4);")
+  assert.are.equal(4, arr[1])
+  assert.are.equal(2, arr[2])
+  assert.are.equal(3, arr[3])
+  assert.are.equal(4, arr[4])
+  assert.are.equal(5, arr[5])
+end)
+
+it("copyWithin with negative indices", function()
+  local arr = exec_js("return [1, 2, 3, 4, 5].copyWithin(-2, -3);")
+  assert.are.equal(3, arr[4])
+  assert.are.equal(4, arr[5])
+end)
+
+it("copyWithin with overlap copies correctly", function()
+  local arr = exec_js("return [1, 2, 3, 4, 5].copyWithin(1, 0, 3);")
+  assert.are.equal(1, arr[1])
+  assert.are.equal(1, arr[2])
+  assert.are.equal(2, arr[3])
+  assert.are.equal(3, arr[4])
+  assert.are.equal(5, arr[5])
+end)
+
+it("copyWithin returns same reference", function()
+  assert.are.equal(true, exec_js([[
+    var a = [1, 2, 3];
+    return a.copyWithin(0, 1) === a;
+  ]]))
+end)
+
+it("copyWithin on empty array", function()
+  local arr = exec_js("return [].copyWithin(0, 0);")
+  assert.are.equal(0, arr.length)
+end)
+
+it("copyWithin with target beyond length does nothing", function()
+  local arr = exec_js("return [1, 2, 3].copyWithin(5, 0);")
+  assert.are.equal(3, arr.length)
+  assert.are.equal(1, arr[1])
+end)
+
+it("copyWithin with sparse array", function()
+  local arr = exec_js("var a = [1, , 3, , 5]; return a.copyWithin(0, 2);")
+  assert.are.equal(5, arr.length)
+  assert.are.equal(3, arr[1])
+  assert.are.equal(nil, rawget(arr, 2))
+  assert.are.equal(5, arr[3])
+end)
+
+-- ============================================================================
 -- Array.prototype.shift
 -- ============================================================================
 
