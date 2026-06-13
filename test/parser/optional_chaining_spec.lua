@@ -22,10 +22,9 @@ describe("TOKENIZER TESTS", function()
     assert_tok("a ? b : c", 2, "?")
   end)
 
-  it("tokenize ?.5 produces QUESTION + DOT + NUMBER (disambiguation)", function()
+  it("tokenize ?.5 produces QUESTION + NUMBER (disambiguation)", function()
     assert_tok("?.5", 1, "?")
-    assert_tok("?.5", 2, ".")
-    assert_tok("?.5", 3, "Number", 5)
+    assert_tok("?.5", 2, "Number", 0.5)
   end)
 
   it("tokenize a?.[0] produces correct sequence", function()

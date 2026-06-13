@@ -660,6 +660,6 @@ describe("Numeric literal property keys", function()
   end)
 
   it("dot access with number is parse error", function()
-    assert_parse_fail("obj.1", "Expected property name")
+    assert_parse_fail("obj.1", "Unexpected token")
   end)
 end)

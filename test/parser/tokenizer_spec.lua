@@ -949,10 +949,9 @@ describe(
     -- Exponent with decimal in exponent is NOT valid (e.g. 1e1.5)
     -- .5 as a standalone number literal is not supported (numbers must start
     -- with a digit), so the dot becomes a punctuation token.
-    it("tokenize: 1e1.5 should parse 1e1 as number then dot then number", function()
-      assert_tok("1e1.5", 1, "Number", 1e1)
-      assert_tok("1e1.5", 2, ".")
-      assert_tok("1e1.5", 3, "Number", 5)
+    it("tokenize: 1e1.5 should parse as 1e1 number then .5 decimal-leading number", function()
+      assert_tok("1e1.5", 1, "Number", 10)
+      assert_tok("1e1.5", 2, "Number", 0.5)
     end)
 
     -- Multiple exponent indicators is invalid
@@ -1270,10 +1269,9 @@ describe(
       assert_tok("0e5", 1, "Number", 0)
     end)
 
-    it("legacy octal with fraction: 010.5 is octal 8 then dot then 5", function()
+    it("legacy octal with fraction: 010.5 is octal 8 then .5 decimal-leading number", function()
       assert_tok("010.5", 1, "Number", 8)
-      assert_tok("010.5", 2, ".")
-      assert_tok("010.5", 3, "Number", 5)
+      assert_tok("010.5", 2, "Number", 0.5)
     end)
 
     it("legacy octal with exponent: 010e5 is octal 8 then identifier e5", function()
@@ -1443,6 +1441,67 @@ describe("REGULAR EXPRESSION LITERALS (ECMA-262 S12.9.5) RegularExpressionLitera
     assert.are.equal("Regex", tokens[1].type)
     assert.are.equal(3, tokens[1].col, "regex col should point to opening /")
     assert.are.equal(1, tokens[1].line)
+  end)
+end)
+
+describe("DECIMAL-LEADING NUMBER LITERALS (.9, .5e2)", function()
+  it(".9 produces Number with value 0.9", function()
+    assert_tok(".9", 1, "Number", 0.9)
+  end)
+
+  it(".0 produces Number with value 0", function()
+    assert_tok(".0", 1, "Number", 0)
+  end)
+
+  it(".123 produces Number with value 0.123", function()
+    assert_tok(".123", 1, "Number", 0.123)
+  end)
+
+  it(".5e2 produces Number with value 50", function()
+    assert_tok(".5e2", 1, "Number", 50)
+  end)
+
+  it(".5e+2 produces Number with value 50", function()
+    assert_tok(".5e+2", 1, "Number", 50)
+  end)
+
+  it(".9e-2 produces Number with value 0.009", function()
+    assert_tok(".9e-2", 1, "Number", 0.009)
+  end)
+
+  it(".0e0 produces Number with value 0", function()
+    assert_tok(".0e0", 1, "Number", 0)
+  end)
+
+  it("reports correct position (col points to leading dot)", function()
+    local tokens = parser.tokenize("  .9")
+    assert(tokens)
+    assert.are.equal("Number", tokens[1].type)
+    assert.are.equal(0.9, tokens[1].value)
+    assert.are.equal(3, tokens[1].col)
+    assert.are.equal(1, tokens[1].line)
+  end)
+
+  it(".e9 tokenizes as DOT + Identifier (not a Number)", function()
+    local tokens = parser.tokenize(".e9")
+    assert(tokens)
+    assert.are.equal(".", tokens[1].type)
+    assert.are.equal("Identifier", tokens[2].type)
+    assert.are.equal("e9", tokens[2].value)
+  end)
+
+  it("?.9 produces QUESTION + Number(0.9) (not optional chain)", function()
+    local tokens = parser.tokenize("?.9")
+    assert(tokens)
+    assert.are.equal("?", tokens[1].type)
+    assert.are.equal("Number", tokens[2].type)
+    assert.are.equal(0.9, tokens[2].value)
+  end)
+
+  it("... still tokenizes as ELLIPSIS (not affected)", function()
+    local tokens = parser.tokenize("...")
+    assert(tokens)
+    assert.are.equal("...", tokens[1].type)
   end)
 end)
 

@@ -1236,6 +1236,34 @@ local function tokenize(source)
         table.insert(tokens, make_token(TOKEN.SLASH))
         advance(1)
       end
+
+    -- Decimal literal starting with '.' (e.g., .9, .5e2)
+    -- Per ECMA-262 DecimalLiteral :: '.' DecimalDigits [ExponentPart]
+    elseif c == "." and pos + 1 <= len and is_digit(source:sub(pos + 1, pos + 1)) then
+      local start_pos = pos
+      local start_col = col
+      advance() -- consume '.'
+      while current() and is_digit(current()) do
+        advance()
+      end
+      if current() and (current() == "e" or current() == "E") then
+        advance()
+        if current() == "+" or current() == "-" then
+          advance()
+        end
+        if not current() or not is_digit(current()) then
+          return nil, make_parse_error("Invalid number literal", line, start_col)
+        end
+        while current() and is_digit(current()) do
+          advance()
+        end
+      end
+      local text = source:sub(start_pos, pos - 1)
+      local num_value = tonumber(text)
+      if not num_value then
+        return nil, make_parse_error("Invalid number literal", line, start_col)
+      end
+      table.insert(tokens, make_token(TOKEN.NUMBER, num_value, line, start_col))
     else
       local op_group = OP_TABLE[c]
       if op_group then
