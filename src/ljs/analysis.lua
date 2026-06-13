@@ -597,14 +597,18 @@ function M.references_identifier(node, name)
     descend = function(n)
       return not FUNCTION_TYPES[n.type]
     end,
-    -- CatchClause param shadows `name`: the param Identifier must not match, and
-    -- if it shadows we do not recurse at all.
+    -- CatchClause param shadows `name`: if `name` is among the catch param's
+    -- BoundNames, the body's `name` refers to the catch binding, not the outer
+    -- one — do not recurse. Handles both BindingIdentifier and destructuring
+    -- (ObjectPattern/ArrayPattern) params via extract_binding_names.
     children = function(n)
       if n.type == ast.TYPE_CATCH_CLAUSE then
-        if n.param and n.param.name == name then
-          return {} -- shadowed: nothing to recurse into
+        for _, bn in ipairs(scope_mod.extract_binding_names(n.param)) do
+          if bn == name then
+            return {} -- shadowed: nothing to recurse into
+          end
         end
-        return { n.body } -- recurse body only, never the param Identifier
+        return { n.body } -- recurse body only, never the param bindings
       end
       return nil -- default property-key-aware child selection
     end,
