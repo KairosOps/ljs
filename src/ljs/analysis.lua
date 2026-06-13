@@ -957,6 +957,32 @@ end
 
 local DUMMY_TOKEN = { line = 0, col = 0 }
 
+-- Build a synthetic `throw { _ljs_cf = kind, [_ljs_lbl = label], [_ljs_v = value] }`
+-- statement used to encode control flow that Lua cannot express natively.
+local function cf_throw(kind, label, value)
+  local props = {
+    ast.property(
+      ast.identifier("_ljs_cf", DUMMY_TOKEN),
+      ast.string_literal(kind, DUMMY_TOKEN),
+      false,
+      DUMMY_TOKEN
+    ),
+  }
+  if label then
+    props[#props + 1] = ast.property(
+      ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+      ast.string_literal(label, DUMMY_TOKEN),
+      false,
+      DUMMY_TOKEN
+    )
+  end
+  if value then
+    props[#props + 1] =
+      ast.property(ast.identifier("_ljs_v", DUMMY_TOKEN), value, false, DUMMY_TOKEN)
+  end
+  return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
+end
+
 --- Transform break / continue / return statements into `throw` statements that
 --- throw a tagged object (`{ _ljs_cf = "break"|"continue"|"return", ... }`).
 --- This lets the codegen wrap blocks in `pcall` to intercept control flow that
@@ -970,92 +996,33 @@ local DUMMY_TOKEN = { line = 0, col = 0 }
 --- @param in_switch boolean?  true when recursing inside a switch (preserves breaks)
 --- @return table  transformed AST node
 function M.transform_control_flow(node, in_switch)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return node
   end
-  local t = node.type
-  if t == ast.TYPE_BREAK_STATEMENT then
-    if in_switch then
-      return node
+  return traversal.transform(node, function(n, ctx)
+    local t = n.type
+    if t == ast.TYPE_BREAK_STATEMENT then
+      if ctx.in_switch then
+        return n -- preserved: breaks inside a switch map to native Lua behavior
+      end
+      return cf_throw("break", n.label)
+    elseif t == ast.TYPE_CONTINUE_STATEMENT then
+      return cf_throw("continue", n.label)
+    elseif t == ast.TYPE_RETURN_STATEMENT then
+      return cf_throw("return", nil, n.argument)
+    elseif t == ast.TYPE_SWITCH_STATEMENT then
+      -- mark the subtree so breaks inside the switch body are preserved
+      ctx.in_switch = true
+      return nil -- descend, copying
     end
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("break", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.label then
-      props[#props + 1] = ast.property(
-        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
-        ast.string_literal(node.label, DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      )
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if t == ast.TYPE_CONTINUE_STATEMENT then
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("continue", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.label then
-      props[#props + 1] = ast.property(
-        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
-        ast.string_literal(node.label, DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      )
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if t == ast.TYPE_RETURN_STATEMENT then
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("return", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.argument then
-      props[#props + 1] =
-        ast.property(ast.identifier("_ljs_v", DUMMY_TOKEN), node.argument, false, DUMMY_TOKEN)
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if
-    t == ast.TYPE_WHILE_STATEMENT
-    or t == ast.TYPE_FOR_OF_STATEMENT
-    or t == ast.TYPE_FOR_IN_STATEMENT
-    or t == ast.TYPE_FOR_STATEMENT
-    or t == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return node
-  end
-  if
-    t == ast.TYPE_FUNCTION_DECLARATION
-    or t == ast.TYPE_FUNCTION_EXPRESSION
-    or t == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return node
-  end
-  local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
-  local copy = {}
-  for k, v in pairs(node) do
-    if type(v) == "table" then
-      copy[k] = M.transform_control_flow(v, child_in_switch)
-    else
-      copy[k] = v
-    end
-  end
-  return copy
+    return nil -- descend, copying
+  end, {
+    descend = function(n)
+      return not ast.ITERATION_TYPES[n.type] and not FUNCTION_TYPES[n.type]
+    end,
+  }, {
+    in_switch = in_switch,
+  })
 end
 
 return M
