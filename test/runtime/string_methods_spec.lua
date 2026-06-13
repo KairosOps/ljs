@@ -225,11 +225,11 @@ it("big basic", function()
 end)
 
 it("big with non-string this", function()
-  assert_js('String.prototype.big.call(42)', "<big>42</big>")
+  assert_js("String.prototype.big.call(42)", "<big>42</big>")
 end)
 
 it("big throws on null this", function()
-  local ok, _ = pcall(R.eval_js, 'String.prototype.big.call(null)')
+  local ok, _ = pcall(R.eval_js, "String.prototype.big.call(null)")
   assert.is.False(ok)
 end)
 
@@ -311,33 +311,81 @@ it("HTML wrapper methods are writable and configurable", function()
 end)
 
 it("HTML wrapper method names", function()
-  assert_js('String.prototype.anchor.name', "anchor")
-  assert_js('String.prototype.big.name', "big")
-  assert_js('String.prototype.blink.name', "blink")
-  assert_js('String.prototype.bold.name', "bold")
-  assert_js('String.prototype.fixed.name', "fixed")
-  assert_js('String.prototype.fontcolor.name', "fontcolor")
-  assert_js('String.prototype.fontsize.name', "fontsize")
-  assert_js('String.prototype.italics.name', "italics")
-  assert_js('String.prototype.link.name', "link")
-  assert_js('String.prototype.small.name', "small")
-  assert_js('String.prototype.strike.name', "strike")
-  assert_js('String.prototype.sub.name', "sub")
-  assert_js('String.prototype.sup.name', "sup")
+  assert_js("String.prototype.anchor.name", "anchor")
+  assert_js("String.prototype.big.name", "big")
+  assert_js("String.prototype.blink.name", "blink")
+  assert_js("String.prototype.bold.name", "bold")
+  assert_js("String.prototype.fixed.name", "fixed")
+  assert_js("String.prototype.fontcolor.name", "fontcolor")
+  assert_js("String.prototype.fontsize.name", "fontsize")
+  assert_js("String.prototype.italics.name", "italics")
+  assert_js("String.prototype.link.name", "link")
+  assert_js("String.prototype.small.name", "small")
+  assert_js("String.prototype.strike.name", "strike")
+  assert_js("String.prototype.sub.name", "sub")
+  assert_js("String.prototype.sup.name", "sup")
 end)
 
 it("HTML wrapper method lengths", function()
-  assert_js('String.prototype.anchor.length', 1)
-  assert_js('String.prototype.big.length', 0)
-  assert_js('String.prototype.blink.length', 0)
-  assert_js('String.prototype.bold.length', 0)
-  assert_js('String.prototype.fixed.length', 0)
-  assert_js('String.prototype.fontcolor.length', 1)
-  assert_js('String.prototype.fontsize.length', 1)
-  assert_js('String.prototype.italics.length', 0)
-  assert_js('String.prototype.link.length', 1)
-  assert_js('String.prototype.small.length', 0)
-  assert_js('String.prototype.strike.length', 0)
-  assert_js('String.prototype.sub.length', 0)
-  assert_js('String.prototype.sup.length', 0)
+  assert_js("String.prototype.anchor.length", 1)
+  assert_js("String.prototype.big.length", 0)
+  assert_js("String.prototype.blink.length", 0)
+  assert_js("String.prototype.bold.length", 0)
+  assert_js("String.prototype.fixed.length", 0)
+  assert_js("String.prototype.fontcolor.length", 1)
+  assert_js("String.prototype.fontsize.length", 1)
+  assert_js("String.prototype.italics.length", 0)
+  assert_js("String.prototype.link.length", 1)
+  assert_js("String.prototype.small.length", 0)
+  assert_js("String.prototype.strike.length", 0)
+  assert_js("String.prototype.sub.length", 0)
+  assert_js("String.prototype.sup.length", 0)
 end)
+
+-- RequireObjectCoercible: null/undefined `this` throws TypeError (#1016)
+-- Per spec §7.2.1, every String.prototype method calls RequireObjectCoercible
+-- as step 2 before touching `this`. test262 asserts err.name == "TypeError".
+local require_object_coercible_methods = {
+  { name = "charAt", args = "0" },
+  { name = "charCodeAt", args = "0" },
+  { name = "concat", args = '"x"' },
+  { name = "endsWith", args = '"x"' },
+  { name = "includes", args = '"x"' },
+  { name = "indexOf", args = '"x"' },
+  { name = "padEnd", args = "5" },
+  { name = "padStart", args = "5" },
+  { name = "repeat", args = "2" },
+  { name = "replace", args = '"a", "b"' },
+  { name = "slice", args = "0" },
+  { name = "split", args = '","' },
+  { name = "startsWith", args = '"x"' },
+  { name = "substring", args = "0" },
+  { name = "toLowerCase", args = "" },
+  { name = "toUpperCase", args = "" },
+  { name = "trim", args = "" },
+}
+for _, m in ipairs(require_object_coercible_methods) do
+  for _, receiver in ipairs({ "null", "undefined" }) do
+    it(
+      ("String.prototype.%s.call(%s) throws TypeError (#1016)"):format(m.name, receiver),
+      function()
+        local js = ("return String.prototype.%s.call(%s%s%s);"):format(
+          m.name,
+          receiver,
+          m.args ~= "" and ", " or "",
+          m.args
+        )
+        local ok, err = pcall(exec_js, js)
+        assert(not ok, "expected TypeError, got success for: " .. js)
+        assert(
+          err.name == "TypeError",
+          ("expected TypeError for %s.call(%s), got err.name=%s"):format(
+            m.name,
+            receiver,
+            tostring(err.name)
+          )
+        )
+      end
+    )
+  end
+end
