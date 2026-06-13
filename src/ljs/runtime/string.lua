@@ -1,9 +1,9 @@
 _ljs_string_prototype.toString = _ljs_fn(function(_ljs_this)
   return _ljs_this._ljs_string_data
-end)
+end, "toString", 0)
 _ljs_string_prototype.valueOf = _ljs_fn(function(_ljs_this)
   return _ljs_this._ljs_string_data
-end)
+end, "valueOf", 0)
 local function _ljs_trunc(n)
   if n ~= n then
     return 0
@@ -58,7 +58,7 @@ _ljs_string_prototype.charCodeAt = _ljs_fn(function(_ljs_this, index)
     byte_pos = byte_pos + _ljs_utf8_byte_width(s:byte(byte_pos))
   end
   return _ljs_decode_codepoint(s, byte_pos)
-end)
+end, "charCodeAt", 1)
 
 _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, position)
   local s = _ljs_this._ljs_string_data
@@ -97,7 +97,7 @@ _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, positi
     cp_index = cp_index + 1
   end
   return cp_index
-end)
+end, "indexOf", 1)
 
 local function _ljs_cp_to_byte(s, cp_index)
   local byte_pos = 1
@@ -165,7 +165,7 @@ _ljs_string_prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
   local bfrom = _ljs_cp_to_byte(s, from_)
   local bto = _ljs_cp_to_byte(s, to_)
   return s:sub(bfrom, bto - 1)
-end)
+end, "slice", 2)
 
 local _ljs_whitespace = {
   [0x09] = true,
@@ -221,7 +221,7 @@ _ljs_string_prototype.trim = _ljs_fn(function(_ljs_this)
     return ""
   end
   return s:sub(cps[first].pos, cps[last].pos + cps[last].width - 1)
-end)
+end, "trim", 0)
 
 _ljs_string_prototype.toUpperCase = _ljs_fn(function(_ljs_this)
   local s = _ljs_this._ljs_string_data
@@ -238,7 +238,7 @@ _ljs_string_prototype.toUpperCase = _ljs_fn(function(_ljs_this)
     i = i + _ljs_utf8_byte_width(b)
   end
   return table.concat(result)
-end)
+end, "toUpperCase", 0)
 
 _ljs_string_prototype.toLowerCase = _ljs_fn(function(_ljs_this)
   local s = _ljs_this._ljs_string_data
@@ -255,7 +255,7 @@ _ljs_string_prototype.toLowerCase = _ljs_fn(function(_ljs_this)
     i = i + _ljs_utf8_byte_width(b)
   end
   return table.concat(result)
-end)
+end, "toLowerCase", 0)
 
 _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   local s = _ljs_this._ljs_string_data
@@ -324,7 +324,7 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   end
   rawset(arr, "length", #substrings)
   return arr
-end)
+end, "split", 2)
 
 _ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replaceValue)
   local s = _ljs_this._ljs_string_data
@@ -350,7 +350,7 @@ _ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replace
   local preceding = s:sub(1, found - 1)
   local following = s:sub(found + #searchString)
   return preceding .. replaceString .. following
-end)
+end, "replace", 2)
 
 _ljs_string_prototype.charAt = _ljs_fn(function(_ljs_this, pos)
   local s = _ljs_this._ljs_string_data
@@ -360,7 +360,7 @@ _ljs_string_prototype.charAt = _ljs_fn(function(_ljs_this, pos)
   end
   local char = _ljs_codepoint_at(s, position + 1)
   return char or ""
-end)
+end, "charAt", 1)
 
 _ljs_string_prototype.substring = _ljs_fn(function(_ljs_this, start, end_)
   local s = _ljs_this._ljs_string_data
@@ -392,7 +392,7 @@ _ljs_string_prototype.substring = _ljs_fn(function(_ljs_this, start, end_)
   local bfrom = _ljs_cp_to_byte(s, finalStart)
   local bto = _ljs_cp_to_byte(s, finalEnd)
   return s:sub(bfrom, bto - 1)
-end)
+end, "substring", 2)
 
 _ljs_string_prototype["repeat"] = _ljs_fn(function(_ljs_this, count)
   local s = _ljs_this._ljs_string_data
@@ -408,7 +408,7 @@ _ljs_string_prototype["repeat"] = _ljs_fn(function(_ljs_this, count)
     return ""
   end
   return string.rep(s, n)
-end)
+end, "repeat", 1)
 
 local function _ljs_to_int_inf(x)
   local n = _ljs_to_number(x)
@@ -444,7 +444,7 @@ _ljs_string_prototype.padStart = _ljs_fn(function(_ljs_this, maxLength, fillStri
     padding = padding .. _ljs_call_member(filler, "slice", 0, rem)
   end
   return padding .. s
-end)
+end, "padStart", 1)
 
 _ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString)
   local s = _ljs_this._ljs_string_data
@@ -469,7 +469,7 @@ _ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString
     padding = padding .. _ljs_call_member(filler, "slice", 0, rem)
   end
   return s .. padding
-end)
+end, "padEnd", 1)
 
 local function _ljs_create_html(contents, tag, attribute, attrValue)
   _ljs_require_object_coercible(contents)
@@ -566,7 +566,7 @@ _ljs_string_prototype.substr = _ljs_fn(function(_ljs_this, start, length)
   local bfrom = _ljs_cp_to_byte(s, intStart)
   local bto = _ljs_cp_to_byte(s, intEnd)
   return s:sub(bfrom, bto - 1)
-end)
+end, "substr", 2)
 
 _ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, position)
   local s = _ljs_this._ljs_string_data
@@ -576,7 +576,7 @@ _ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, pos
   local start = math.min(math.max(pos, 0), len)
   local bstart = _ljs_cp_to_byte(s, start)
   return s:sub(bstart, bstart + #search - 1) == search
-end)
+end, "startsWith", 1)
 
 _ljs_string_prototype.endsWith = _ljs_fn(function(_ljs_this, searchString, endPosition)
   local s = _ljs_this._ljs_string_data
@@ -597,11 +597,11 @@ _ljs_string_prototype.endsWith = _ljs_fn(function(_ljs_this, searchString, endPo
   end
   local bstart = _ljs_cp_to_byte(s, start)
   return s:sub(bstart, bstart + #search - 1) == search
-end)
+end, "endsWith", 1)
 
 _ljs_string_prototype.includes = _ljs_fn(function(_ljs_this, searchString, position)
   return _ljs_call_member(_ljs_this, "indexOf", searchString, position) ~= -1
-end)
+end, "includes", 1)
 
 _ljs_string_prototype.concat = _ljs_fn(function(_ljs_this, ...)
   local result = _ljs_this._ljs_string_data
@@ -609,7 +609,7 @@ _ljs_string_prototype.concat = _ljs_fn(function(_ljs_this, ...)
     result = result .. _ljs_tostring(select(i, ...))
   end
   return result
-end)
+end, "concat", 1)
 
 _ljs_string_box_index = function(t, k)
   if k == "length" then
