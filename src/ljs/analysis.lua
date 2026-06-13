@@ -679,32 +679,22 @@ end
 --- @param node table  AST node (typically a function body)
 --- @return boolean
 function M.body_uses_this(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_THIS_EXPRESSION then
-    return true
-  end
-  if node.type == ast.TYPE_SUPER_EXPRESSION then
-    return true
-  end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return M.body_uses_this(node.object)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return M.body_uses_this(node.value)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.body_uses_this(v) then
-        return true
-      end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_THIS_EXPRESSION or n.type == ast.TYPE_SUPER_EXPRESSION then
+      found = true
+      return true -- halt the walk
     end
-  end
-  return false
+  end, {
+    -- arrows inherit `this`; only FunctionDeclaration/Expression are barriers
+    descend = function(n)
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
+    end,
+  })
+  return found
 end
 
 --- Check whether a function body contains a direct eval call
