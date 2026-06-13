@@ -103,6 +103,27 @@ describe("analysis walkers (characterization)", function()
       )
     end)
 
+    it("does not recurse when an object-pattern catch param shadows the name", function()
+      -- catch ({x}) shadows `x`: the body's `x` refers to the catch binding.
+      assert.is_false(
+        analysis.references_identifier(fn_body("function f() { try {} catch ({x}) { x; } }"), "x")
+      )
+    end)
+
+    it("does not recurse when an array-pattern catch param shadows the name", function()
+      -- catch ([a, b]) shadows `a`: the body's `a` refers to the catch binding.
+      assert.is_false(
+        analysis.references_identifier(fn_body("function f() { try {} catch ([a, b]) { a; } }"), "a")
+      )
+    end)
+
+    it("recurses into a destructured catch body when the name is not bound", function()
+      -- catch ({x}) does not shadow `y`; body's `y` is found.
+      assert.is_true(
+        analysis.references_identifier(fn_body("function f() { try {} catch ({x}) { y; } }"), "y")
+      )
+    end)
+
     it("returns false on a non-table node", function()
       assert.is_false(analysis.references_identifier(nil, "x"))
     end)
