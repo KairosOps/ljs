@@ -462,6 +462,14 @@ it("parse unary + on literal", function()
   assert_parse_ok("+42;", { A.expr_stmt(A.una("+", A.num(42))) })
 end)
 
+it("parse - .9 (unary minus on decimal-leading literal)", function()
+  assert_parse_ok("-.9;", { A.expr_stmt(A.una("-", A.num(0.9))) })
+end)
+
+it("parse .9 + .1 (binary add with decimal-leading literals)", function()
+  assert_parse_ok(".9 + .1;", { A.expr_stmt(A.bin("+", A.num(0.9), A.num(0.1))) })
+end)
+
 it("parse unary + on string", function()
   assert_parse_ok('+"5";', { A.expr_stmt(A.una("+", A.str("5"))) })
 end)
