@@ -501,3 +501,159 @@ describe("Numeric literal keys in destructuring", function()
     assert_parse_fail("let {0} = arr;", "Expected ':'")
   end)
 end)
+
+describe("Nested destructuring with defaults (#1005)", function()
+  it("parses nested array element default in binding context: let [[a] = x] = []", function()
+    assert_parse_ok("let [[a] = x] = [];", {
+      A.var_decl("let", {
+        A.declarator(
+          arr_pattern({
+            assign_pat(arr_pattern({ A.id("a") }), A.id("x")),
+          }),
+          A.arr({})
+        ),
+      }),
+    })
+  end)
+
+  it("parses nested array pattern default in arrow param: ([[a, b] = [4, 5, 6]]) => a", function()
+    assert_parse_ok("var f = ([[a, b] = [4, 5, 6]]) => a;", {
+      A.var_decl("var", {
+        A.declarator(A.id("f"), A.arrow({
+          assign_pat(arr_pattern({ A.id("a"), A.id("b") }), A.arr({ A.num(4), A.num(5), A.num(6) })),
+        }, A.block({ A.ret(A.id("a")) }))),
+      }),
+    })
+  end)
+
+  it("parses nested object property value default in binding: let {a: {b} = c} = {}", function()
+    assert_parse_ok("let {a: {b} = c} = {};", {
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({
+            prop(
+              A.id("a"),
+              assign_pat(
+                obj_pattern({ prop(A.id("b"), A.id("b"), true) }),
+                A.id("c")
+              ),
+              false
+            ),
+          }),
+          A.obj({})
+        ),
+      }),
+    })
+  end)
+
+  it("parses nested object property value default in arrow param: ({a: {b} = c}) => b", function()
+    assert_parse_ok("var f = ({a: {b} = c}) => b;", {
+      A.var_decl("var", {
+        A.declarator(A.id("f"), A.arrow({
+          obj_pattern({
+            prop(
+              A.id("a"),
+              assign_pat(
+                obj_pattern({ prop(A.id("b"), A.id("b"), true) }),
+                A.id("c")
+              ),
+              false
+            ),
+          }),
+        }, A.block({ A.ret(A.id("b")) }))),
+      }),
+    })
+  end)
+
+  it("parses nested array default inside object property: let {a: [b] = d} = {}", function()
+    assert_parse_ok("let {a: [b] = d} = {};", {
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({
+            prop(
+              A.id("a"),
+              assign_pat(arr_pattern({ A.id("b") }), A.id("d")),
+              false
+            ),
+          }),
+          A.obj({})
+        ),
+      }),
+    })
+  end)
+
+  it("parses deeply nested (3 levels) pattern with default: let {a: [{b} = x]} = y", function()
+    assert_parse_ok("let {a: [{b} = x]} = y;", {
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({
+            prop(
+              A.id("a"),
+              arr_pattern({
+                assign_pat(
+                  obj_pattern({ prop(A.id("b"), A.id("b"), true) }),
+                  A.id("x")
+                ),
+              }),
+              false
+            ),
+          }),
+          A.id("y")
+        ),
+      }),
+    })
+  end)
+
+  it("parses object pattern default element inside array pattern in arrow: ([{a} = {a: 1}]) => a", function()
+    assert_parse_ok("var f = ([{a} = {a: 1}]) => a;", {
+      A.var_decl("var", {
+        A.declarator(A.id("f"), A.arrow({
+          arr_pattern({
+            assign_pat(
+              obj_pattern({ prop(A.id("a"), A.id("a"), true) }),
+              A.obj({ A.prop(A.id("a"), A.num(1)) })
+            ),
+          }),
+        }, A.block({ A.ret(A.id("a")) }))),
+      }),
+    })
+  end)
+
+  it("regression: existing nested pattern without default still parses", function()
+    assert_parse_ok("let {a: {b}} = obj;", {
+      A.var_decl("let", {
+        A.declarator(
+          obj_pattern({
+            prop(
+              A.id("a"),
+              obj_pattern({ prop(A.id("b"), A.id("b"), true) }),
+              false
+            ),
+          }),
+          A.id("obj")
+        ),
+      }),
+    })
+  end)
+
+  it("regression: identifier default in array pattern still parses: let [a = 1] = []", function()
+    assert_parse_ok("let [a = 1] = [];", {
+      A.var_decl("let", {
+        A.declarator(
+          arr_pattern({ assign_pat(A.id("a"), A.num(1)) }),
+          A.arr({})
+        ),
+      }),
+    })
+  end)
+
+  it("regression: top-level param default still parses: var f = ([x = 1] = []) => x", function()
+    assert_parse_ok("var f = ([x = 1] = []) => x;", {
+      A.var_decl("var", {
+        A.declarator(A.id("f"), A.arrow({
+          assign_pat(arr_pattern({ assign_pat(A.id("x"), A.num(1)) }), A.arr({})),
+        }, A.block({ A.ret(A.id("x")) }))),
+      }),
+    })
+  end)
+end)
