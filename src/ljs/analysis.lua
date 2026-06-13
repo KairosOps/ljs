@@ -607,34 +607,28 @@ function M.references_identifier(node, name)
 end
 
 --- Check whether an AST subtree references the `arguments` identifier.
---- Stops at function boundaries (each function gets its own `arguments`).
+--- Stops at regular function boundaries (each function gets its own `arguments`),
+--- but NOT at arrow functions (they inherit the enclosing `arguments`).
 ---
 --- @param node table  AST node (typically a function body)
 --- @return boolean
 function M.body_references_arguments(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == "arguments" then
-    return true
-  end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return M.body_references_arguments(node.object)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return M.body_references_arguments(node.value)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.body_references_arguments(v) then
-        return true
-      end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_IDENTIFIER and n.name == "arguments" then
+      found = true
+      return true -- halt the walk
     end
-  end
-  return false
+  end, {
+    -- arrows inherit `arguments`; only FunctionDeclaration/Expression are barriers
+    descend = function(n)
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
+    end,
+  })
+  return found
 end
 
 --- Check whether any parameter default value in a destructuring pattern references `arguments`.
