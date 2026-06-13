@@ -8,7 +8,7 @@ local function format_err(err_obj)
 end
 
 local function try_transpile(js_code, meta)
-  local results = { pcall(ljs.transpile_source, js_code, { runtime_ref_check = true }) }
+  local results = { pcall(ljs.transpile_source, js_code, { runtime_ref_check = true, preamble = false }) }
   local ok = results[1]
   if not ok then
     if meta and meta.negative and meta.negative.phase == "parse" then
