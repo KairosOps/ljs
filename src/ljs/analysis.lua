@@ -829,54 +829,37 @@ end
 --- @param loop_labels table list of label strings for the target loop(s)
 --- @return boolean
 function M.has_continue_for(node, loop_labels)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT then
-    if node.label then
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_CONTINUE_STATEMENT then
+      if not n.label then
+        found = true
+        return true -- unlabeled continue targets the enclosing loop
+      end
       for _, lbl in ipairs(loop_labels) do
-        if lbl == node.label then
-          return true
-        end
-      end
-      return false
-    end
-    return true
-  end
-  if
-    node.type == ast.TYPE_WHILE_STATEMENT
-    or node.type == ast.TYPE_FOR_OF_STATEMENT
-    or node.type == ast.TYPE_FOR_IN_STATEMENT
-    or node.type == ast.TYPE_FOR_STATEMENT
-    or node.type == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    if #loop_labels == 0 then
-      return false
-    end
-    for _, v in pairs(node) do
-      if type(v) == "table" then
-        if M.has_continue_for(v, loop_labels) then
+        if lbl == n.label then
+          found = true
           return true
         end
       end
     end
-    return false
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.has_continue_for(v, loop_labels) then
-        return true
+  end, {
+    descend = function(n)
+      if FUNCTION_TYPES[n.type] then
+        return false
       end
-    end
-  end
-  return false
+      if ast.ITERATION_TYPES[n.type] then
+        -- label-conditional: only descend into a nested loop when the target
+        -- loop has labels (we are looking for a labeled continue inside it).
+        return #loop_labels > 0
+      end
+      return true
+    end,
+  })
+  return found
 end
 
 --- Check whether a block (or single statement) ends with an unconditional
