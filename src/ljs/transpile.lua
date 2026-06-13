@@ -4353,7 +4353,11 @@ function M.transpile(ast, opts)
   if not semantic_ok then
     return nil, semantic_err
   end
-  return M.preamble() .. M.emit(ast, opts)
+  local user_code = M.emit(ast, opts)
+  if opts and opts.preamble == false then
+    return user_code
+  end
+  return M.preamble() .. user_code
 end
 
 --- Parse JS source and transpile to Lua in one step.

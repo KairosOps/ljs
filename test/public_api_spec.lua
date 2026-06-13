@@ -179,6 +179,58 @@ describe("ljs.load_runtime() — preamble env factory", function()
   end)
 end)
 
+describe("opts.preamble = false — emit user code without preamble", function()
+  it("transpile with preamble=false omits the preamble", function()
+    local code = ljs.transpile("var x = 1;", { preamble = false })
+    assert.is_not_nil(code)
+    assert(not code:find("local function _ljs_add", 1, true), "should not contain preamble")
+  end)
+
+  it("transpile with preamble=false still contains user code", function()
+    local code = ljs.transpile("var x = 1;", { preamble = false })
+    assert.is_not_nil(code)
+    assert.are_not.equal(nil, code:find("x = 1", 1, true), "should contain user code")
+  end)
+
+  it("transpile default still includes the preamble (backward compat)", function()
+    local code = ljs.transpile("var x = 1;")
+    assert.is_not_nil(code)
+    assert.is_not_nil(code:find("local function _ljs_add", 1, true), "should contain preamble")
+  end)
+
+  it("transpile_ast default still includes the preamble", function()
+    local ast = ljs.parse("var x = 1;")
+    local code = ljs.transpile_ast(ast)
+    assert.is_not_nil(code:find("local function _ljs_add", 1, true), "should contain preamble")
+  end)
+
+  it("user code without preamble runs against a fresh env", function()
+    local code = ljs.transpile("return 1 + 2", { preamble = false, mode = "eval" })
+    local env = ljs.load_runtime()()
+    local fn = load(code, nil, "t", env)
+    assert.is_not_nil(fn)
+    assert.are.equal(3, fn())
+  end)
+
+  it("isolation: prototype mutation in one env does not leak to another", function()
+    local make_env = ljs.load_runtime()
+    local env1 = make_env()
+    local env2 = make_env()
+    local code = ljs.transpile(
+      "Object.prototype.evil = 1",
+      { preamble = false, mode = "eval" }
+    )
+    local fn = load(code, nil, "t", env1)
+    assert.is_not_nil(fn)
+    fn()
+    -- env1's Object.prototype received the mutation.
+    assert.are.equal(1, rawget(env1.Object.prototype, "evil"))
+    -- env2's Object.prototype is independent: no leak. (rawget bypasses the
+    -- prototype's __index which would otherwise return _ljs_undefined.)
+    assert.are.equal(nil, rawget(env2.Object.prototype, "evil"))
+  end)
+end)
+
 describe("ljs.emit()", function()
   it("emit returns user code only", function()
     local ast = ljs.parse("let x = 42;")
