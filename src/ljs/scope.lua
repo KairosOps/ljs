@@ -2,7 +2,9 @@
 ---
 --- Responsibilities:
 ---   - Scope tree nodes (new, add_child, declare, resolve, find_var_scope)
----   - AST → scope tree construction (build, walk)
+---   - AST → scope tree construction via `build`, which delegates the
+---     depth-first traversal to `traversal.walk_scoped` with a HANDLERS
+---     dispatch table for per-node-type child descent.
 ---   - scope_map annotation: maps every AST node → its enclosing scope tree node,
 ---     stored as root.scope_map[ast_node] = scope_node; consumed by transpile.lua
 ---   - Pattern destructuring name extraction (extract_binding_names)
