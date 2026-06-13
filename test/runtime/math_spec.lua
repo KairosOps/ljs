@@ -321,6 +321,39 @@ it("pow: 0^0", function()
   assert.are.equal(1, eval_js("Math.pow(0, 0)"))
 end)
 
+it("pow: 1 ** Infinity → NaN (spec §6.1.6.1.3)", function()
+  local r = eval_js("Math.pow(1, Infinity)")
+  assert(r ~= r, "expected NaN")
+end)
+
+it("pow: -1 ** Infinity → NaN (spec §6.1.6.1.3)", function()
+  local r = eval_js("Math.pow(-1, Infinity)")
+  assert(r ~= r, "expected NaN")
+end)
+
+it("pow: 1 ** -Infinity → NaN (spec §6.1.6.1.3)", function()
+  local r = eval_js("Math.pow(1, -Infinity)")
+  assert(r ~= r, "expected NaN")
+end)
+
+it("pow: -1 ** -Infinity → NaN (spec §6.1.6.1.3)", function()
+  local r = eval_js("Math.pow(-1, -Infinity)")
+  assert(r ~= r, "expected NaN")
+end)
+
+it("pow: 1 ** NaN → NaN (spec §6.1.6.1.3)", function()
+  local r = eval_js("Math.pow(1, NaN)")
+  assert(r ~= r, "expected NaN")
+end)
+
+it("pow: 2 ** Infinity → Infinity (no regression)", function()
+  assert.are.equal(math.huge, eval_js("Math.pow(2, Infinity)"))
+end)
+
+it("pow: 0.5 ** Infinity → 0 (no regression)", function()
+  assert.are.equal(0, eval_js("Math.pow(0.5, Infinity)"))
+end)
+
 -- ============================================================================
 -- Math.sqrt
 -- ============================================================================
