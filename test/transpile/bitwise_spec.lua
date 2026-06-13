@@ -1092,3 +1092,93 @@ describe("Integration tests — NaN shift operands (#300)", function()
     assert.are.equal("171", output:gsub("%s+", ""))
   end)
 end)
+
+describe(
+  "Integration tests — negative non-integer operands (truncate toward zero) (#1088)",
+  function()
+    it("(-0.5) | 0 = 0", function()
+      local output = run_js("console.log((-0.5) | 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("(-0.5) & 0 = 0", function()
+      local output = run_js("console.log((-0.5) & 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("(-0.5) ^ 0 = 0", function()
+      local output = run_js("console.log((-0.5) ^ 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("~(-0.5) = -1", function()
+      local output = run_js("console.log(~(-0.5));")
+      assert.are.equal("-1", output:gsub("%s+", ""))
+    end)
+
+    it("(-1.9) | 0 = -1", function()
+      local output = run_js("console.log((-1.9) | 0);")
+      assert.are.equal("-1", output:gsub("%s+", ""))
+    end)
+
+    it("(-0.1) | 0 = 0", function()
+      local output = run_js("console.log((-0.1) | 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("(-1.5) | 0 = -1", function()
+      local output = run_js("console.log((-1.5) | 0);")
+      assert.are.equal("-1", output:gsub("%s+", ""))
+    end)
+
+    it("(-2.5) & 3 = 2", function()
+      local output = run_js("console.log((-2.5) & 3);")
+      assert.are.equal("2", output:gsub("%s+", ""))
+    end)
+
+    it("1 << -0.5 = 1", function()
+      local output = run_js("console.log(1 << -0.5);")
+      assert.are.equal("1", output:gsub("%s+", ""))
+    end)
+
+    it("1 << -1.9 = -2147483648", function()
+      local output = run_js("console.log(1 << -1.9);")
+      assert.are.equal("-2147483648", output:gsub("%s+", ""))
+    end)
+
+    it("1 >> -0.5 = 1", function()
+      local output = run_js("console.log(1 >> -0.5);")
+      assert.are.equal("1", output:gsub("%s+", ""))
+    end)
+
+    it("1 >>> -0.5 = 1", function()
+      local output = run_js("console.log(1 >>> -0.5);")
+      assert.are.equal("1", output:gsub("%s+", ""))
+    end)
+
+    it("100 >>> 0.5 = 100", function()
+      local output = run_js("console.log(100 >>> 0.5);")
+      assert.are.equal("100", output:gsub("%s+", ""))
+    end)
+
+    it("Infinity | 0 = 0", function()
+      local output = run_js("console.log(Infinity | 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("(-Infinity) | 0 = 0", function()
+      local output = run_js("console.log((-Infinity) | 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("NaN | 0 = 0", function()
+      local output = run_js("console.log(NaN | 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+
+    it("Infinity >>> 0 = 0", function()
+      local output = run_js("console.log(Infinity >>> 0);")
+      assert.are.equal("0", output:gsub("%s+", ""))
+    end)
+  end
+)

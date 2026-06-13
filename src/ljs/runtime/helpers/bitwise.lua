@@ -3,8 +3,8 @@ local function _ljs_bnot(x)
 end
 
 local function _ljs_band(a, b)
-  a = math.floor(_ljs_to_number(a)) % 0x100000000
-  b = math.floor(_ljs_to_number(b)) % 0x100000000
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b)
   local r, m = 0, 1
   while a > 0 and b > 0 do
     if a % 2 == 1 and b % 2 == 1 then
@@ -16,8 +16,8 @@ local function _ljs_band(a, b)
 end
 
 local function _ljs_bor(a, b)
-  a = math.floor(_ljs_to_number(a)) % 0x100000000
-  b = math.floor(_ljs_to_number(b)) % 0x100000000
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b)
   local r, m = 0, 1
   while a > 0 or b > 0 do
     if a % 2 == 1 or b % 2 == 1 then
@@ -29,20 +29,8 @@ local function _ljs_bor(a, b)
 end
 
 local function _ljs_bxor(a, b)
-  local an = _ljs_to_number(a)
-  if an ~= an then
-    an = 0
-  else
-    an = math.floor(an) % 0x100000000
-  end
-  a = an
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    bn = 0
-  else
-    bn = math.floor(bn) % 0x100000000
-  end
-  b = bn
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b)
   local r, m = 0, 1
   while a > 0 or b > 0 do
     if a % 2 ~= b % 2 then
@@ -55,11 +43,7 @@ end
 
 local function _ljs_shl(a, b)
   a = _ljs_to_int32(a)
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    return a
-  end
-  b = math.floor(bn) % 32
+  b = _ljs_to_uint32(b) % 32
   if b == 0 then
     return a
   end
@@ -68,11 +52,7 @@ end
 
 local function _ljs_shr(a, b)
   a = _ljs_to_int32(a)
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    return a
-  end
-  b = math.floor(bn) % 32
+  b = _ljs_to_uint32(b) % 32
   if b == 0 then
     return a
   end
@@ -80,19 +60,8 @@ local function _ljs_shr(a, b)
 end
 
 local function _ljs_usr(a, b)
-  local an = _ljs_to_number(a)
-  if an ~= an then
-    an = 0
-  else
-    an = math.floor(an) % 0x100000000
-  end
-  a = an
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    b = 0
-  else
-    b = math.floor(bn) % 32
-  end
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b) % 32
   if b == 0 then
     return a
   end

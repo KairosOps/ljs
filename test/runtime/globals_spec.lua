@@ -431,6 +431,18 @@ it("parseInt('10', NaN) is 10 (NaN radix treated as no radix)", function()
   assert.are.equal(10, eval_js("parseInt('10', NaN)"))
 end)
 
+it("parseInt('10', -0.5) is 10 (#1088 truncate toward zero)", function()
+  assert.are.equal(10, eval_js("parseInt('10', -0.5)"))
+end)
+
+it("parseInt('10', 0.5) is 10 (#1088)", function()
+  assert.are.equal(10, eval_js("parseInt('10', 0.5)"))
+end)
+
+it("parseInt('10', -0.9) is 10 (#1088)", function()
+  assert.are.equal(10, eval_js("parseInt('10', -0.9)"))
+end)
+
 -- ============================================================================
 -- parseFloat global function
 -- ============================================================================

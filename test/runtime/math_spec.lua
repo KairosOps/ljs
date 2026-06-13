@@ -971,6 +971,34 @@ it("clz32: true → 31", function()
   assert.are.equal(31, eval_js("Math.clz32(true)"))
 end)
 
+it("clz32: -0.5 → 32 (#1088 truncate toward zero)", function()
+  assert.are.equal(32, eval_js("Math.clz32(-0.5)"))
+end)
+
+it("clz32: 0.5 → 32 (#1088)", function()
+  assert.are.equal(32, eval_js("Math.clz32(0.5)"))
+end)
+
+it("clz32: -0.1 → 32 (#1088)", function()
+  assert.are.equal(32, eval_js("Math.clz32(-0.1)"))
+end)
+
+it("clz32: -1.9 → 0 (#1088)", function()
+  assert.are.equal(0, eval_js("Math.clz32(-1.9)"))
+end)
+
+it("clz32: -1.5 → 0 (#1088)", function()
+  assert.are.equal(0, eval_js("Math.clz32(-1.5)"))
+end)
+
+it("clz32: Infinity → 32 (#1088)", function()
+  assert.are.equal(32, eval_js("Math.clz32(Infinity)"))
+end)
+
+it("clz32: -Infinity → 32 (#1088)", function()
+  assert.are.equal(32, eval_js("Math.clz32(-Infinity)"))
+end)
+
 -- ============================================================================
 -- Math method .length and .name (issue #1026, spec §21.3.2.25/.26)
 -- ============================================================================

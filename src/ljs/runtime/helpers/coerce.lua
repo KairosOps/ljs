@@ -68,15 +68,29 @@ local function _ljs_to_number(x)
   return 0 / 0
 end
 
+-- ECMA-262 §7.1.7 ToInt32 / §7.1.8 ToUint32.
+-- Both go through ToIntegerOrInfinity (§7.1.5): NaN/+0/-0/+Inf/-Inf -> 0,
+-- otherwise truncate toward zero (NOT math.floor). Then ToFixedSizeInteger
+-- (§7.1.6): mod 2^32; +/-Inf -> 0; signed variant subtracts 2^32 if the
+-- high bit is set.
 local function _ljs_to_int32(x)
   x = _ljs_to_number(x)
-  if x ~= x then
+  if x ~= x or x == 0 or x == math.huge or x == -math.huge then
     return 0
   end
-  x = math.floor(x) % 0x100000000
+  x = (x >= 0 and math.floor(x) or math.ceil(x)) % 0x100000000
   if x >= 0x80000000 then
     x = x - 0x100000000
   end
+  return x
+end
+
+local function _ljs_to_uint32(x)
+  x = _ljs_to_number(x)
+  if x ~= x or x == 0 or x == math.huge or x == -math.huge then
+    return 0
+  end
+  x = (x >= 0 and math.floor(x) or math.ceil(x)) % 0x100000000
   return x
 end
 
