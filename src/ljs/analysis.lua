@@ -904,89 +904,54 @@ end
 --- @param in_switch boolean?  true when recursing inside a switch (suppresses break)
 --- @return table|nil  control-flow summary, or nil if none escape
 function M.detect_control_flow(node, in_switch)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return nil
   end
-  local t = node.type
-  if t == ast.TYPE_BREAK_STATEMENT then
-    if in_switch then
-      return nil
-    end
-    local result = { break_ = true }
-    if node.label then
-      result.break_labeled = { [node.label] = true }
-    else
-      result.break_unlabeled = true
-    end
-    return result
-  end
-  if t == ast.TYPE_CONTINUE_STATEMENT then
-    local result = { continue_ = true }
-    if node.label then
-      result.continue_labeled = { [node.label] = true }
-    else
-      result.continue_unlabeled = true
-    end
-    return result
-  end
-  if t == ast.TYPE_RETURN_STATEMENT then
-    return { return_ = true }
-  end
-  if
-    t == ast.TYPE_WHILE_STATEMENT
-    or t == ast.TYPE_FOR_OF_STATEMENT
-    or t == ast.TYPE_FOR_IN_STATEMENT
-    or t == ast.TYPE_FOR_STATEMENT
-    or t == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return nil
-  end
-  if
-    t == ast.TYPE_FUNCTION_DECLARATION
-    or t == ast.TYPE_FUNCTION_EXPRESSION
-    or t == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return nil
-  end
-  local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
   local result = nil
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      local inner = M.detect_control_flow(v, child_in_switch)
-      if inner then
-        if not result then
-          result = {}
-        end
-        if inner.break_ then
-          result.break_ = true
-        end
-        if inner.continue_ then
-          result.continue_ = true
-        end
-        if inner.return_ then
-          result.return_ = true
-        end
-        if inner.break_unlabeled then
-          result.break_unlabeled = true
-        end
-        if inner.continue_unlabeled then
-          result.continue_unlabeled = true
-        end
-        if inner.break_labeled then
-          result.break_labeled = result.break_labeled or {}
-          for lbl in pairs(inner.break_labeled) do
-            result.break_labeled[lbl] = true
-          end
-        end
-        if inner.continue_labeled then
-          result.continue_labeled = result.continue_labeled or {}
-          for lbl in pairs(inner.continue_labeled) do
-            result.continue_labeled[lbl] = true
-          end
-        end
+
+  local function record(kind, label)
+    if not result then
+      result = {}
+    end
+    result[kind] = true
+    if kind == "break_" then
+      if label then
+        result.break_labeled = result.break_labeled or {}
+        result.break_labeled[label] = true
+      else
+        result.break_unlabeled = true
+      end
+    elseif kind == "continue_" then
+      if label then
+        result.continue_labeled = result.continue_labeled or {}
+        result.continue_labeled[label] = true
+      else
+        result.continue_unlabeled = true
       end
     end
   end
+
+  traversal.walk(node, function(n, ctx)
+    local t = n.type
+    if t == ast.TYPE_BREAK_STATEMENT then
+      if not ctx.in_switch then
+        record("break_", n.label)
+      end
+    elseif t == ast.TYPE_CONTINUE_STATEMENT then
+      record("continue_", n.label)
+    elseif t == ast.TYPE_RETURN_STATEMENT then
+      record("return_")
+    elseif t == ast.TYPE_SWITCH_STATEMENT then
+      -- mark the subtree: breaks inside a switch body do not escape it
+      ctx.in_switch = true
+    end
+  end, {
+    descend = function(n)
+      return not ast.ITERATION_TYPES[n.type] and not FUNCTION_TYPES[n.type]
+    end,
+  }, {
+    in_switch = in_switch,
+  })
   return result
 end
 
