@@ -31,6 +31,8 @@
 ---   TDZ: §14.2.1, §14.3.1.1, §14.3.2.1 (let/const/class before initialization)
 
 local scope_mod = require("ljs.scope")
+local ast = require("ljs.ast")
+local traversal = require("ljs.traversal")
 
 local M = {}
 
@@ -556,9 +558,6 @@ function M.check_tdz(root)
   end
   visit(root)
 end
-
-local ast = require("ljs.ast")
-local traversal = require("ljs.traversal")
 
 --- Extract the binding name from a simple parameter node.
 --- Returns the name string for Identifier, AssignmentPattern (left.name),
