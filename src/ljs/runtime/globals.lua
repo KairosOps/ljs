@@ -23,7 +23,8 @@ eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap, _ljs_caller_strict)
     e.stack = _ljs_capture_stack("SyntaxError", msg)
     error(e, 0)
   end
-  local emit_ok, lua_code_or_err = pcall(transpile_mod.emit, ast, { mode = "eval", runtime_ref_check = true })
+  local emit_ok, lua_code_or_err =
+    pcall(transpile_mod.emit, ast, { mode = "eval", runtime_ref_check = true })
   if not emit_ok then
     local msg = tostring(lua_code_or_err)
     local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
@@ -260,16 +261,10 @@ local unescape = _ljs_fn(function(_ljs_this, string)
         if n < 128 then
           result[#result + 1] = string.char(n)
         elseif n < 2048 then
-          result[#result + 1] = string.char(
-            192 + math.floor(n / 64),
-            128 + n % 64
-          )
+          result[#result + 1] = string.char(192 + math.floor(n / 64), 128 + n % 64)
         elseif n < 65536 then
-          result[#result + 1] = string.char(
-            224 + math.floor(n / 4096),
-            128 + math.floor(n / 64) % 64,
-            128 + n % 64
-          )
+          result[#result + 1] =
+            string.char(224 + math.floor(n / 4096), 128 + math.floor(n / 64) % 64, 128 + n % 64)
         else
           result[#result + 1] = string.char(
             240 + math.floor(n / 262144),
@@ -366,6 +361,10 @@ _ljs_populate_dynamic_env = function()
     _ljs_has_property = _ljs_has_property,
     _ljs_index = _ljs_index,
     _ljs_put_strict = _ljs_put_strict,
+    _ljs_delete = _ljs_delete,
+    _ljs_delete_strict = _ljs_delete_strict,
+    _ljs_new_regexp = _ljs_new_regexp,
+    _ljs_map_param = _ljs_map_param,
     TypeError = TypeError,
     RangeError = RangeError,
     SyntaxError = SyntaxError,

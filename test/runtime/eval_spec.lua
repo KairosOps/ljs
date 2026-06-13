@@ -218,3 +218,47 @@ describe("eval transpiler errors are proper Error objects (#900)", function()
     )
   end)
 end)
+
+describe("eval dynamic env has all codegen-emitted identifiers (#1097)", function()
+  -- _ljs_delete, _ljs_delete_strict, _ljs_new_regexp, _ljs_map_param are emitted
+  -- by codegen but were missing from _ljs_populate_dynamic_env's table literal.
+  -- They worked only via the env's { __index = _G } fallback. rawget bypasses
+  -- the metatable, so it returns nil unless the key is a real entry.
+  it("_ljs_populate_dynamic_env result contains _ljs_delete (rawget)", function()
+    local env = exec_js("return _ljs_populate_dynamic_env();")
+    assert.is_not_nil(rawget(env, "_ljs_delete"))
+  end)
+
+  it("_ljs_populate_dynamic_env result contains _ljs_delete_strict (rawget)", function()
+    local env = exec_js("return _ljs_populate_dynamic_env();")
+    assert.is_not_nil(rawget(env, "_ljs_delete_strict"))
+  end)
+
+  it("_ljs_populate_dynamic_env result contains _ljs_new_regexp (rawget)", function()
+    local env = exec_js("return _ljs_populate_dynamic_env();")
+    assert.is_not_nil(rawget(env, "_ljs_new_regexp"))
+  end)
+
+  it("_ljs_populate_dynamic_env result contains _ljs_map_param (rawget)", function()
+    local env = exec_js("return _ljs_populate_dynamic_env();")
+    assert.is_not_nil(rawget(env, "_ljs_map_param"))
+  end)
+
+  -- Behavioral regression tests: these features must work in eval, regardless
+  -- of whether resolution is direct (env table) or via _G fallback.
+  it("eval('delete o.x') returns true and removes the property", function()
+    assert.are.equal(true, eval_js("eval('var o = {x:1}; delete o.x')"))
+  end)
+
+  it("eval('/foo/') returns a RegExp with source 'foo'", function()
+    local r = eval_js("eval('/foo/')")
+    assert.is_not_nil(r)
+    assert.are.equal("foo", r.source)
+  end)
+
+  it("eval sloppy-mode function arguments write back to parameter (#1097)", function()
+    -- In sloppy mode, arguments[0] aliases the parameter, so the write-back
+    -- via _ljs_map_param changes x from 1 to 99.
+    assert.are.equal(99, eval_js("eval('(function(x) { arguments[0] = 99; return x; })(1)')"))
+  end)
+end)
