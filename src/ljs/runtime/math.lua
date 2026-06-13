@@ -123,7 +123,7 @@ Math.random = _ljs_fn(function(_ljs_this)
 end)
 
 -- Delegate to _ljs_pow (helpers/arithmetic.lua) so Math.pow matches the
--- `**` operator and ECMA-262 §6.1.6.1.1 Number::exponentiate, which diverges
+-- `**` operator and ECMA-262 §6.1.6.1.3 Number::exponentiate, which diverges
 -- from IEEE 754: pow(±1, ±∞) and pow(1, NaN) must be NaN, not 1.
 Math.pow = _ljs_fn(function(_ljs_this, x, y)
   return _ljs_pow(x, y)
