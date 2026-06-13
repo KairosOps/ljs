@@ -279,18 +279,36 @@ Math.log1p = _ljs_fn(function(_ljs_this, x)
   return math.log(1 + x)
 end, "log1p", 1)
 
+-- to_uint32: ECMA-262 ToUint32 = ToIntegerOrInfinity (truncate toward zero;
+-- NaN/+0/-0/+Inf/-Inf -> 0) then ToFixedSizeInteger (mod 2^32; +/-Inf -> 0).
+local function to_uint32(v)
+  v = _ljs_to_number(v)
+  if v ~= v or v == 0 or v == math.huge or v == -math.huge then
+    return 0
+  end
+  -- ToIntegerOrInfinity: truncate toward zero (NOT math.floor)
+  if v >= 0 then
+    v = math.floor(v)
+  else
+    v = math.ceil(v)
+  end
+  v = v % 0x100000000
+  if v < 0 then
+    v = v + 0x100000000
+  end
+  return v
+end
+
+-- Math.imul: ECMA-262 §21.3.2.20. Result is never -0; normalize to +0.
 Math.imul = _ljs_fn(function(_ljs_this, x, y)
-  local a = _ljs_to_number(x) % 0x100000000
-  local b = _ljs_to_number(y) % 0x100000000
-  if a < 0 then
-    a = a + 0x100000000
-  end
-  if b < 0 then
-    b = b + 0x100000000
-  end
+  local a = to_uint32(x)
+  local b = to_uint32(y)
   local product = (a * b) % 0x100000000
   if product >= 0x80000000 then
     return product - 0x100000000
+  end
+  if product == 0 then
+    return 0
   end
   return product
 end, "imul", 2)
