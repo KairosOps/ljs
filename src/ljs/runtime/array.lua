@@ -57,7 +57,7 @@ Array.prototype.push = _ljs_fn(function(_ljs_this, ...)
   end
   rawset(_ljs_this, "length", len + n)
   return len + n
-end)
+end, "push", 1)
 Array.prototype.pop = _ljs_fn(function(_ljs_this)
   local len = _ljs_to_length(_ljs_this.length)
   if len == 0 then
@@ -67,7 +67,7 @@ Array.prototype.pop = _ljs_fn(function(_ljs_this)
   rawset(_ljs_this, len, nil)
   rawset(_ljs_this, "length", len - 1)
   return val
-end)
+end, "pop", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.map
@@ -88,7 +88,7 @@ Array.prototype.map = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   end
   rawset(result, "length", len)
   return result
-end)
+end, "map", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.forEach
@@ -106,7 +106,7 @@ Array.prototype.forEach = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
     end
   end
   return _ljs_undefined
-end)
+end, "forEach", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.filter
@@ -131,7 +131,7 @@ Array.prototype.filter = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   end
   rawset(result, "length", to - 1)
   return result
-end)
+end, "filter", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.reduce
@@ -174,7 +174,7 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     k = k + 1
   end
   return accumulator
-end)
+end, "reduce", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.reduceRight
@@ -217,7 +217,7 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     k = k - 1
   end
   return accumulator
-end)
+end, "reduceRight", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array Iterator Helper
@@ -270,21 +270,21 @@ end
 -- ---------------------------------------------------------------------------
 Array.prototype.keys = _ljs_fn(function(_ljs_this)
   return _ljs_create_array_iterator(_ljs_this, "key")
-end)
+end, "keys", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.values
 -- ---------------------------------------------------------------------------
 Array.prototype.values = _ljs_fn(function(_ljs_this)
   return _ljs_create_array_iterator(_ljs_this, "value")
-end)
+end, "values", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.entries
 -- ---------------------------------------------------------------------------
 Array.prototype.entries = _ljs_fn(function(_ljs_this)
   return _ljs_create_array_iterator(_ljs_this, "key+value")
-end)
+end, "entries", 0)
 
 -- ---------------------------------------------------------------------------
 -- FlattenIntoArray (shared by flat and flatMap)
@@ -336,7 +336,7 @@ Array.prototype.flat = _ljs_fn(function(_ljs_this, depth_val)
   local final_idx = flatten_into_array(result, _ljs_this, len, 1, depth, nil, nil)
   rawset(result, "length", final_idx - 1)
   return result
-end)
+end, "flat", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.flatMap
@@ -350,7 +350,7 @@ Array.prototype.flatMap = _ljs_fn(function(_ljs_this, mapperFunction, thisArg)
   local final_idx = flatten_into_array(result, _ljs_this, len, 1, 1, mapperFunction, thisArg)
   rawset(result, "length", final_idx - 1)
   return result
-end)
+end, "flatMap", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.some
@@ -371,7 +371,7 @@ Array.prototype.some = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
     end
   end
   return false
-end)
+end, "some", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.every
@@ -392,7 +392,7 @@ Array.prototype.every = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
     end
   end
   return true
-end)
+end, "every", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.slice
@@ -442,7 +442,7 @@ Array.prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
   end
   rawset(result, "length", math.max(final_ - k, 0))
   return result
-end)
+end, "slice", 2)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.concat
@@ -488,7 +488,7 @@ Array.prototype.concat = _ljs_fn(function(_ljs_this, ...)
 
   rawset(result, "length", next_idx - 1)
   return result
-end)
+end, "concat", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.at
@@ -522,7 +522,7 @@ Array.prototype.at = _ljs_fn(function(_ljs_this, index_val)
     v = _ljs_undefined
   end
   return v
-end)
+end, "at", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.indexOf
@@ -568,7 +568,7 @@ Array.prototype.indexOf = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
     end
   end
   return -1
-end)
+end, "indexOf", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.lastIndexOf
@@ -611,7 +611,7 @@ Array.prototype.lastIndexOf = _ljs_fn(function(_ljs_this, searchElement, fromInd
     end
   end
   return -1
-end)
+end, "lastIndexOf", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.includes
@@ -665,7 +665,7 @@ Array.prototype.includes = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
     end
   end
   return false
-end)
+end, "includes", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.find
@@ -686,7 +686,7 @@ Array.prototype.find = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
     end
   end
   return _ljs_undefined
-end)
+end, "find", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.findIndex
@@ -707,7 +707,7 @@ Array.prototype.findIndex = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
     end
   end
   return -1
-end)
+end, "findIndex", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.reverse
@@ -739,7 +739,7 @@ Array.prototype.reverse = _ljs_fn(function(_ljs_this)
     lower = lower + 1
   end
   return _ljs_this
-end)
+end, "reverse", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.fill
@@ -793,7 +793,7 @@ Array.prototype.fill = _ljs_fn(function(_ljs_this, value, start_val, end_val)
     rawset(_ljs_this, i, value)
   end
   return _ljs_this
-end)
+end, "fill", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.copyWithin
@@ -855,7 +855,7 @@ Array.prototype.copyWithin = _ljs_fn(function(_ljs_this, target, start, end_val)
     count = count - 1
   end
   return _ljs_this
-end)
+end, "copyWithin", 2)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.shift
@@ -881,7 +881,7 @@ Array.prototype.shift = _ljs_fn(function(_ljs_this)
   rawset(_ljs_this, len, nil)
   rawset(_ljs_this, "length", len - 1)
   return first
-end)
+end, "shift", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.unshift
@@ -904,7 +904,7 @@ Array.prototype.unshift = _ljs_fn(function(_ljs_this, ...)
   end
   rawset(_ljs_this, "length", len + arg_count)
   return len + arg_count
-end)
+end, "unshift", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.splice
@@ -969,7 +969,7 @@ Array.prototype.splice = _ljs_fn(function(_ljs_this, start, deleteCount, ...)
   end
   rawset(_ljs_this, "length", len - actual_delete_count + item_count)
   return deleted
-end)
+end, "splice", 2)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.sort
@@ -1077,7 +1077,7 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
     rawset(_ljs_this, j, nil)
   end
   return _ljs_this
-end)
+end, "sort", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.join
@@ -1104,7 +1104,7 @@ Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
     end
   end
   return table.concat(parts, sep)
-end)
+end, "join", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.toString
@@ -1124,7 +1124,7 @@ Array.prototype.toString = _ljs_fn(function(_ljs_this)
     return ts_raw(_ljs_this)
   end
   return _ljs_object_prototype.toString(_ljs_this)
-end)
+end, "toString", 0)
 
 Array.prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   local array = _ljs_to_object(_ljs_this)
@@ -1142,7 +1142,7 @@ Array.prototype.toLocaleString = _ljs_fn(function(_ljs_this)
     end
   end
   return result
-end)
+end, "toLocaleString", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.isArray
@@ -1203,3 +1203,25 @@ end)
 Array.of = _ljs_fn(function(_ljs_this, ...)
   return _ljs_arr_lit(...)
 end)
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for Array.prototype methods.
+-- Per ES spec §23.1.3 + §17 (built-in objects rule), each method is a
+-- non-enumerable, writable, configurable data property of Array.prototype.
+-- The raw value stays in the table for direct lookup; the descriptor makes
+-- Object.getOwnPropertyDescriptor / Object.keys report correct attributes.
+-- ---------------------------------------------------------------------------
+for _, _m in ipairs({
+  "at", "concat", "copyWithin", "entries", "every", "fill", "filter",
+  "find", "findIndex", "flat", "flatMap", "forEach", "includes",
+  "indexOf", "join", "keys", "lastIndexOf", "map", "pop", "push",
+  "reduce", "reduceRight", "reverse", "shift", "slice", "some", "sort",
+  "splice", "toLocaleString", "toString", "unshift", "values",
+}) do
+  _ljs_set_desc(Array.prototype, _m, {
+    value = rawget(Array.prototype, _m),
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+end
