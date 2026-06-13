@@ -114,6 +114,19 @@ local function _ljs_ref(name, value)
   return value
 end
 
+local function _ljs_strict_write(name, value)
+  -- Throw ReferenceError at runtime for strict mode undeclared assignment.
+  -- Per ECMA-262 §6.2.5.6 PutValue step 2: if IsUnresolvableReference and strict, throw.
+  -- Only throws if the value is nil (truly unresolvable); if it's available through
+  -- the scope chain (e.g., eval inheriting caller's scope), the assignment proceeds.
+  if value == nil then
+    error(
+      setmetatable({ message = name .. " is not defined" }, { __index = ReferenceError.prototype }),
+      0
+    )
+  end
+end
+
 function _ljs_is_symbol(x)
   if type(x) ~= "table" then
     return false
@@ -162,6 +175,12 @@ end
 local function _ljs_range_error(msg)
   local e = setmetatable({ message = msg }, { __index = RangeError.prototype })
   e.stack = _ljs_capture_stack("RangeError", msg)
+  error(e, 0)
+end
+
+local function _ljs_ref_error(msg)
+  local e = setmetatable({ message = msg }, { __index = ReferenceError.prototype })
+  e.stack = _ljs_capture_stack("ReferenceError", msg)
   error(e, 0)
 end
 
@@ -242,7 +261,7 @@ local function _ljs_require_object_coercible(v)
   end
 end
 
-local function _ljs_to_primitive(obj)
+local function _ljs_to_primitive(obj, hint)
   local function _callable(v)
     if type(v) == "function" then
       return true
@@ -262,16 +281,24 @@ local function _ljs_to_primitive(obj)
     end
     return fn(this_val)
   end
-  local val_of = obj.valueOf
-  if _callable(val_of) then
-    local result = _ljs_invoke(val_of, obj)
+  -- ECMA-262 §7.1.1 ToPrimitive: hint "string" tries toString first;
+  -- hint "number" (or nil/default) tries valueOf first.
+  local first, second
+  if hint == "string" then
+    first, second = "toString", "valueOf"
+  else
+    first, second = "valueOf", "toString"
+  end
+  local method1 = obj[first]
+  if _callable(method1) then
+    local result = _ljs_invoke(method1, obj)
     if type(result) ~= "table" then
       return result
     end
   end
-  local to_str = obj.toString
-  if _callable(to_str) then
-    local result = _ljs_invoke(to_str, obj)
+  local method2 = obj[second]
+  if _callable(method2) then
+    local result = _ljs_invoke(method2, obj)
     if type(result) ~= "table" then
       return result
     end
@@ -426,6 +453,9 @@ local function _ljs_to_boolean(x)
 end
 
 local function _ljs_to_object(obj)
+  if obj == nil or obj == _ljs_null or obj == _ljs_undefined then
+    _ljs_type_error("Cannot convert undefined or null to object")
+  end
   local t = type(obj)
   if t == "number" then
     return setmetatable({ _ljs_number_data = obj }, { __index = _ljs_number_prototype })
@@ -476,10 +506,31 @@ local function _ljs_tostring(x)
   elseif _ljs_is_symbol(x) then
     _ljs_type_error("Cannot convert a Symbol value to a string")
   elseif type(x) == "table" then
-    return _ljs_tostring(_ljs_to_primitive(x))
+    return _ljs_tostring(_ljs_to_primitive(x, "string"))
   else
     return tostring(x)
   end
+end
+
+local function _ljs_to_length(x)
+  if x == nil or _ljs_is_undef(x) then
+    return 0
+  end
+  local n = _ljs_to_number(x)
+  if n ~= n then
+    return 0
+  end
+  if n == math.huge then
+    return math.huge
+  end
+  if n == -math.huge then
+    return 0
+  end
+  n = math.floor(n)
+  if n < 0 then
+    return 0
+  end
+  return n
 end
 
 local function _ljs_neg(x)
@@ -676,10 +727,7 @@ local function _ljs_fn(fn, name, len)
       return _ljs_function_prototype[k]
     end,
     __newindex = function(self, k, v)
-      if k == "name" then
-        return
-      end
-      if k == "length" then
+      if k == "name" or k == "length" then
         return
       end
       rawset(self, k, v)
@@ -687,6 +735,8 @@ local function _ljs_fn(fn, name, len)
     __ljs_proto = _ljs_function_prototype,
   })
   rawset(t, "_ljs_raw", fn)
+  _ljs_set_desc(t, "name", { value = _name, writable = false, enumerable = false, configurable = true })
+  _ljs_set_desc(t, "length", { value = _len, writable = false, enumerable = false, configurable = true })
   return t
 end
 
@@ -725,6 +775,8 @@ local function _ljs_arrow_fn(fn, name, len)
     __ljs_proto = _ljs_function_prototype,
   })
   rawset(t, "_ljs_raw", fn)
+  _ljs_set_desc(t, "name", { value = _name, writable = false, enumerable = false, configurable = true })
+  _ljs_set_desc(t, "length", { value = _len, writable = false, enumerable = false, configurable = true })
   return t
 end
 
@@ -932,7 +984,7 @@ end
 local function _ljs_index(k)
   if type(k) == "string" then
     local n = tonumber(k)
-    if n and math.floor(n) == n and n >= 0 and tostring(n) == k then
+    if n and math.floor(n) == n and n >= 0 and k:find("^%d+$") then
       return n + 1
     end
     return k
@@ -942,6 +994,10 @@ local function _ljs_index(k)
       return k + 1
     end
     return _ljs_tostring(k)
+  end
+  if type(k) == "table" and not _ljs_is_symbol(k) then
+    -- ECMA-262 §7.1.20 ToPropertyKey: ToPrimitive(key, "string") then ToString
+    return _ljs_index(_ljs_tostring(_ljs_to_primitive(k, "string")))
   end
   return k
 end
@@ -1024,11 +1080,18 @@ local function _ljs_arr_lit(...)
   return _t
 end
 
-local function _ljs_arguments(callee, ...)
+local function _ljs_make_args(...)
   local args = _ljs_object({})
   local n = select("#", ...)
   for i = 1, n do
-    args[i] = select(i, ...)
+    local val = select(i, ...)
+    args[i] = val
+    _ljs_set_desc(args, i, {
+      value = val,
+      writable = true,
+      enumerable = true,
+      configurable = true,
+    })
   end
   _ljs_set_desc(args, "length", {
     value = n,
@@ -1036,11 +1099,36 @@ local function _ljs_arguments(callee, ...)
     enumerable = false,
     configurable = true,
   })
+  return args
+end
+
+local function _ljs_arguments(callee, ...)
+  local args = _ljs_make_args(...)
   _ljs_set_desc(args, "callee", {
     value = callee,
     writable = true,
     enumerable = false,
     configurable = true,
+  })
+  _ljs_install_descriptor_hooks(args)
+  return args
+end
+
+local function _ljs_arguments_strict(...)
+  local args = _ljs_make_args(...)
+  _ljs_set_desc(args, "callee", {
+    get = function()
+      _ljs_type_error(
+        "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them"
+      )
+    end,
+    set = function()
+      _ljs_type_error(
+        "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them"
+      )
+    end,
+    enumerable = false,
+    configurable = false,
   })
   _ljs_install_descriptor_hooks(args)
   return args
@@ -1100,6 +1188,30 @@ local function _ljs_rest(obj, excluded)
   return setmetatable(result, { __index = _ljs_object_prototype })
 end
 
+local function _ljs_object_spread(target, source)
+  if _ljs_is_nilish(source) then
+    return target
+  end
+  if type(source) == "string" then
+    for i = 1, #source do
+      rawset(target, i, source:sub(i, i))
+    end
+    return target
+  end
+  if type(source) ~= "table" then
+    return target -- primitives (number, boolean, etc.) have no own enumerable properties
+  end
+  for k, v in pairs(source) do
+    if type(k) == "string" then
+      local descs = _ljs_prop_descs[source]
+      if not descs or not descs[k] or descs[k].enumerable ~= false then
+        rawset(target, k, v)
+      end
+    end
+  end
+  return target
+end
+
 local function _ljs_instanceof(value, ctor)
   if type(ctor) ~= "table" or ctor == _ljs_null or _ljs_is_undef(ctor) then
     _ljs_type_error("Right-hand side of instanceof is not an object")
@@ -1138,6 +1250,16 @@ local function _ljs_instanceof(value, ctor)
   return false
 end
 
+local _ljs_iter_internal_keys = {
+  _ljs_raw = true,
+  _ljs_data = true,
+  _ljs_number_data = true,
+  _ljs_string_data = true,
+  _ljs_boolean_data = true,
+  _ljs_date_data = true,
+  _ljs_param_map = true,
+}
+
 local function _ljs_for_in_keys(obj)
   local keys = {}
   if type(obj) == "string" then
@@ -1168,7 +1290,7 @@ local function _ljs_for_in_keys(obj)
         end
         local descs = _ljs_prop_descs[obj]
         for k in pairs(obj) do
-          if type(k) == "string" and k ~= "_ljs_string_data" then
+          if type(k) == "string" and not _ljs_iter_internal_keys[k] then
             local d = descs and descs[k]
             if not (d and d.enumerable == false) then
               keys[#keys + 1] = k
@@ -1183,21 +1305,55 @@ local function _ljs_for_in_keys(obj)
     local ordered = mt and mt.__ljs_keys
     if ordered then
       for _, k in ipairs(ordered) do
-        if rawget(obj, k) ~= nil then
-          local d = descs and descs[k]
+        -- Numeric string keys are stored at 1-based integer Lua keys,
+        -- matching array convention.  Convert before rawget so iteration
+        -- finds values created by object literals with numeric keys.
+        local lk = _ljs_index(k)
+        if rawget(obj, lk) ~= nil then
+          local d = descs and descs[lk]
           if not (d and d.enumerable == false) then
             keys[#keys + 1] = k
           end
         end
       end
     else
+      local num_keys = {}
+      local str_keys = {}
+      local seen = {}
       for k in pairs(obj) do
-        if type(k) == "string" then
+        if not seen[k] then
+          seen[k] = true
           local d = descs and descs[k]
           if not (d and d.enumerable == false) then
-            keys[#keys + 1] = k
+            if type(k) == "number" and k >= 1 then
+              num_keys[#num_keys + 1] = k
+            elseif type(k) == "string" and not _ljs_iter_internal_keys[k] then
+              str_keys[#str_keys + 1] = k
+            end
           end
         end
+      end
+      if descs then
+        for k, d in pairs(descs) do
+          if not seen[k] then
+            seen[k] = true
+            if not (d and d.enumerable == false) then
+              if type(k) == "number" and k >= 1 then
+                num_keys[#num_keys + 1] = k
+              elseif type(k) == "string" and not _ljs_iter_internal_keys[k] then
+                str_keys[#str_keys + 1] = k
+              end
+            end
+          end
+        end
+      end
+      table.sort(num_keys)
+      for i = 1, #num_keys do
+        local k = num_keys[i]
+        keys[#keys + 1] = tostring(k - 1)
+      end
+      for i = 1, #str_keys do
+        keys[#keys + 1] = str_keys[i]
       end
     end
   end
@@ -1255,6 +1411,74 @@ local function _ljs_remove_desc(obj, lua_key)
   end
 end
 
+local function _ljs_set_property(t, k, v)
+  local d = _ljs_get_desc(t, k)
+  if d then
+    if d.set then
+      if type(d.set) == "table" then
+        local raw = rawget(d.set, "_ljs_raw")
+        if raw then
+          raw(t, v)
+          return true
+        end
+      end
+      d.set(t, v)
+      return true
+    end
+    if d.get then
+      -- Accessor without setter
+      return false
+    end
+    -- Data descriptor
+    if not d.writable then
+      return false
+    end
+    local pm = rawget(t, "_ljs_param_map")
+    if pm and pm[k] then
+      pm[k].set(v)
+    end
+    d.value = v
+    return true
+  end
+  return nil
+end
+
+function _ljs_put_strict(t, k, v)
+  local result = _ljs_set_property(t, k, v)
+  if result == true then
+    return
+  end
+  if result == false then
+    local d = _ljs_get_desc(t, k)
+    if d and d.get then
+      error(
+        _ljs_type_error(
+          "Cannot set property '"
+            .. tostring(k)
+            .. "' of object '#<Object>' which has only a getter"
+        )
+      )
+    else
+      error(
+        _ljs_type_error(
+          "Cannot assign to read only property '" .. tostring(k) .. "' of object '#<Object>'"
+        )
+      )
+    end
+  end
+  -- No descriptor — check non-extensible
+  local mt2 = getmetatable(t)
+  if mt2 and rawget(mt2, "_ljs_nonextensible") then
+    if rawget(t, k) == nil then
+      error(_ljs_type_error("Cannot add property '" .. tostring(k) .. "' to non-extensible object"))
+    end
+    rawset(t, k, v)
+    return
+  end
+  rawset(t, k, v)
+end
+
+
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
   local sdata = rawget(_ljs_this, "_ljs_string_data")
@@ -1277,7 +1501,6 @@ end)
 _ljs_object_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_call_member(_ljs_this, "toString")
 end)
-
 function _ljs_install_descriptor_hooks(obj)
   local mt = getmetatable(obj)
   if not mt then
@@ -1301,9 +1524,11 @@ function _ljs_install_descriptor_hooks(obj)
     local d = _ljs_get_desc(t, k)
     if d then
       if d.get then
-        local raw = rawget(d.get, "_ljs_raw")
-        if raw then
-          return raw(t)
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(t)
+          end
         end
         return d.get(t)
       end
@@ -1317,27 +1542,11 @@ function _ljs_install_descriptor_hooks(obj)
     return nil
   end
   mt.__newindex = function(t, k, v)
-    local d = _ljs_get_desc(t, k)
-    if d then
-      if d.set then
-        local raw = rawget(d.set, "_ljs_raw")
-        if raw then
-          raw(t, v)
-          return
-        end
-        d.set(t, v)
-        return
-      end
-      if not d.writable then
-        return
-      end
-      local pm = rawget(t, "_ljs_param_map")
-      if pm and pm[k] then
-        pm[k].set(v)
-      end
-      d.value = v
-      return
+    local result = _ljs_set_property(t, k, v)
+    if result ~= nil then
+      return -- true: succeeded, false: silently ignore (non-strict)
     end
+    -- No descriptor — fallthrough
     local mt2 = getmetatable(t)
     if mt2 and rawget(mt2, "_ljs_nonextensible") then
       if rawget(t, k) == nil then
@@ -1508,9 +1717,11 @@ local function _ljs_own_entries(obj, enumerable_only)
         return pm[lua_key].get()
       end
       if d.get then
-        local raw = rawget(d.get, "_ljs_raw")
-        if raw then
-          return raw(o)
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(o)
+          end
         end
         return d.get(o)
       end
@@ -2229,6 +2440,11 @@ _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
   local boundArgsCount = select("#", ...)
   local targetName = target.name or ""
   local boundName = "bound " .. targetName
+  local targetLen = target.length
+  local boundLen = 0
+  if type(targetLen) == "number" and targetLen >= 0 then
+    boundLen = math.max(math.floor(targetLen) - boundArgsCount, 0)
+  end
   local boundFn = _ljs_fn(function(_, ...)
     local _unpack = unpack or table.unpack
     local args = {}
@@ -2243,13 +2459,7 @@ _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
       return raw(thisArg, _unpack(args))
     end
     return target(thisArg, _unpack(args))
-  end, boundName)
-  local targetLen = target.length
-  if type(targetLen) == "number" and targetLen >= 0 then
-    rawset(boundFn, "length", math.max(math.floor(targetLen) - boundArgsCount, 0))
-  else
-    rawset(boundFn, "length", 0)
-  end
+  end, boundName, boundLen)
   rawset(boundFn, "_ljs_bound_target", target)
   rawset(boundFn, "_ljs_bound_args", boundArgs)
   rawset(boundFn, "_ljs_bound_args_count", boundArgsCount)
@@ -2275,6 +2485,8 @@ setmetatable(_ljs_function_prototype, {
   end,
   __ljs_proto = _ljs_object_prototype,
 })
+_ljs_set_desc(_ljs_function_prototype, "name", { value = "", writable = false, enumerable = false, configurable = true })
+_ljs_set_desc(_ljs_function_prototype, "length", { value = 0, writable = false, enumerable = false, configurable = true })
 
 local _ljs_dynamic_env
 local _ljs_populate_dynamic_env
@@ -2309,7 +2521,11 @@ Function = _ljs_ctor(function(_ljs_this, ...)
     error(SyntaxError(tostring(err)), 0)
   end
   local transpile = require("ljs.transpile")
-  local lua_code = transpile.emit(ast)
+  local emit_ok, lua_code_or_err = pcall(transpile.emit, ast)
+  if not emit_ok then
+    error(SyntaxError(tostring(lua_code_or_err)), 0)
+  end
+  local lua_code = lua_code_or_err
   if not _ljs_dynamic_env then
     _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end
@@ -3305,6 +3521,103 @@ _ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString
   return s .. padding
 end)
 
+local function _ljs_create_html(contents, tag, attribute, attrValue)
+  _ljs_require_object_coercible(contents)
+  local contentsStr
+  if type(contents) == "table" and contents._ljs_string_data then
+    contentsStr = contents._ljs_string_data
+  else
+    contentsStr = _ljs_tostring(contents)
+  end
+  local p1 = "<" .. tag
+  if attribute ~= "" then
+    local attrValueStr = _ljs_tostring(attrValue)
+    local escaped = attrValueStr:gsub('"', '&quot;')
+    p1 = p1 .. ' ' .. attribute .. '="' .. escaped .. '"'
+  end
+  return p1 .. ">" .. contentsStr .. "</" .. tag .. ">"
+end
+
+_ljs_string_prototype.anchor = _ljs_fn(function(_ljs_this, name)
+  return _ljs_create_html(_ljs_this, "a", "name", name)
+end, "anchor", 1)
+
+_ljs_string_prototype.big = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "big", "", "")
+end, "big", 0)
+
+_ljs_string_prototype.blink = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "blink", "", "")
+end, "blink", 0)
+
+_ljs_string_prototype.bold = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "b", "", "")
+end, "bold", 0)
+
+_ljs_string_prototype.fixed = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "tt", "", "")
+end, "fixed", 0)
+
+_ljs_string_prototype.fontcolor = _ljs_fn(function(_ljs_this, colour)
+  return _ljs_create_html(_ljs_this, "font", "color", colour)
+end, "fontcolor", 1)
+
+_ljs_string_prototype.fontsize = _ljs_fn(function(_ljs_this, size)
+  return _ljs_create_html(_ljs_this, "font", "size", size)
+end, "fontsize", 1)
+
+_ljs_string_prototype.italics = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "i", "", "")
+end, "italics", 0)
+
+_ljs_string_prototype.link = _ljs_fn(function(_ljs_this, url)
+  return _ljs_create_html(_ljs_this, "a", "href", url)
+end, "link", 1)
+
+_ljs_string_prototype.small = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "small", "", "")
+end, "small", 0)
+
+_ljs_string_prototype.strike = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "strike", "", "")
+end, "strike", 0)
+
+_ljs_string_prototype.sub = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "sub", "", "")
+end, "sub", 0)
+
+_ljs_string_prototype.sup = _ljs_fn(function(_ljs_this)
+  return _ljs_create_html(_ljs_this, "sup", "", "")
+end, "sup", 0)
+
+_ljs_string_prototype.substr = _ljs_fn(function(_ljs_this, start, length)
+  _ljs_require_object_coercible(_ljs_this)
+  local s = _ljs_this._ljs_string_data
+  local size = _ljs_utf8_len(s)
+  local intStart = _ljs_to_int_inf(start)
+  if intStart == -math.huge then
+    intStart = 0
+  elseif intStart < 0 then
+    intStart = math.max(size + intStart, 0)
+  else
+    intStart = math.min(intStart, size)
+  end
+  local intLength
+  if length == nil or _ljs_is_undef(length) then
+    intLength = size
+  else
+    intLength = _ljs_to_int_inf(length)
+  end
+  intLength = math.max(0, math.min(intLength, size))
+  local intEnd = math.min(intStart + intLength, size)
+  if intStart >= intEnd then
+    return ""
+  end
+  local bfrom = _ljs_cp_to_byte(s, intStart)
+  local bto = _ljs_cp_to_byte(s, intEnd)
+  return s:sub(bfrom, bto - 1)
+end)
+
 _ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, position)
   local s = _ljs_this._ljs_string_data
   local search = _ljs_tostring(searchString)
@@ -3594,7 +3907,7 @@ end)
 -- push supports multiple arguments (matching JS Array.prototype.push semantics).
 Array.prototype.push = _ljs_fn(function(_ljs_this, ...)
   local n = select("#", ...)
-  local len = _ljs_this.length
+  local len = _ljs_to_length(_ljs_this.length)
   for i = 1, n do
     rawset(_ljs_this, len + i, select(i, ...))
   end
@@ -3602,12 +3915,13 @@ Array.prototype.push = _ljs_fn(function(_ljs_this, ...)
   return len + n
 end)
 Array.prototype.pop = _ljs_fn(function(_ljs_this)
-  if _ljs_this.length == 0 then
+  local len = _ljs_to_length(_ljs_this.length)
+  if len == 0 then
     return _ljs_undefined
   end
-  local val = _ljs_this[_ljs_this.length]
-  rawset(_ljs_this, _ljs_this.length, nil)
-  rawset(_ljs_this, "length", _ljs_this.length - 1)
+  local val = _ljs_this[len]
+  rawset(_ljs_this, len, nil)
+  rawset(_ljs_this, "length", len - 1)
   return val
 end)
 
@@ -3618,11 +3932,12 @@ Array.prototype.map = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local result = _ljs_new(Array)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local mapped = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       rawset(result, i, mapped)
     end
@@ -3638,10 +3953,11 @@ Array.prototype.forEach = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
     end
   end
@@ -3655,12 +3971,13 @@ Array.prototype.filter = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local result = _ljs_new(Array)
   local to = 1
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local selected = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       if _ljs_to_boolean(selected) then
         rawset(result, to, v)
@@ -3679,7 +3996,7 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local accumulator
   local k = 1
   if initialValue ~= nil then
@@ -3690,8 +4007,9 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     end
     local found = false
     while k <= len do
-      local v = rawget(_ljs_this, k)
-      if v ~= nil then
+      if _ljs_has_property(_ljs_this, k) then
+        local v = _ljs_this[k]
+        if v == nil then v = _ljs_undefined end
         accumulator = v
         found = true
         k = k + 1
@@ -3704,8 +4022,9 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     end
   end
   while k <= len do
-    local v = rawget(_ljs_this, k)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, k) then
+      local v = _ljs_this[k]
+      if v == nil then v = _ljs_undefined end
       accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, _ljs_this)
     end
     k = k + 1
@@ -3720,7 +4039,7 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local accumulator
   local k = len
   if initialValue ~= nil then
@@ -3731,8 +4050,9 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     end
     local found = false
     while k >= 1 do
-      local v = rawget(_ljs_this, k)
-      if v ~= nil then
+      if _ljs_has_property(_ljs_this, k) then
+        local v = _ljs_this[k]
+        if v == nil then v = _ljs_undefined end
         accumulator = v
         found = true
         k = k - 1
@@ -3745,8 +4065,9 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     end
   end
   while k >= 1 do
-    local v = rawget(_ljs_this, k)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, k) then
+      local v = _ljs_this[k]
+      if v == nil then v = _ljs_undefined end
       accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, _ljs_this)
     end
     k = k - 1
@@ -3763,7 +4084,7 @@ local function _ljs_array_iterator_next(_ljs_this)
     return { value = _ljs_undefined, done = true }
   end
   local idx = rawget(_ljs_this, "_iter_index")
-  local len = arr.length or 0
+  local len = _ljs_to_length(arr.length)
   if idx >= len then
     rawset(_ljs_this, "_iter_array", nil)
     return { value = _ljs_undefined, done = true }
@@ -3833,7 +4154,7 @@ local function flatten_into_array(target, source, source_len, start, depth, mapp
         v = _ljs_call_member(mapper, "call", thisArg, v, i - 1, source)
       end
       if depth > 0 and _ljs_instanceof(v, Array) then
-        local sub_len = v.length or 0
+        local sub_len = _ljs_to_length(v.length)
         target_idx = flatten_into_array(target, v, sub_len, target_idx, depth - 1, nil, nil)
       else
         rawset(target, target_idx, v)
@@ -3848,7 +4169,7 @@ end
 -- Array.prototype.flat
 -- ---------------------------------------------------------------------------
 Array.prototype.flat = _ljs_fn(function(_ljs_this, depth_val)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local depth
   if depth_val == nil or _ljs_is_undef(depth_val) then
     depth = 1
@@ -3880,7 +4201,7 @@ Array.prototype.flatMap = _ljs_fn(function(_ljs_this, mapperFunction, thisArg)
   if not _ljs_is_function(mapperFunction) then
     _ljs_type_error(_ljs_value_repr(mapperFunction) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local result = _ljs_new(Array)
   local final_idx = flatten_into_array(result, _ljs_this, len, 1, 1, mapperFunction, thisArg)
   rawset(result, "length", final_idx - 1)
@@ -3894,10 +4215,11 @@ Array.prototype.some = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       if _ljs_to_boolean(testResult) then
         return true
@@ -3914,10 +4236,11 @@ Array.prototype.every = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(_ljs_this, i) then
+      local v = _ljs_this[i]
+      if v == nil then v = _ljs_undefined end
       local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
       if not _ljs_to_boolean(testResult) then
         return false
@@ -3931,7 +4254,7 @@ end)
 -- Array.prototype.slice
 -- ---------------------------------------------------------------------------
 Array.prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local function to_int(v)
     if v == nil then
       return 0
@@ -3984,12 +4307,24 @@ Array.prototype.concat = _ljs_fn(function(_ljs_this, ...)
   local result = _ljs_new(Array)
   local next_idx = 1
 
+  local function is_concat_spreadable(item)
+    if type(item) ~= "table" or item == _ljs_null or _ljs_is_undef(item) then
+      return false
+    end
+    local spreadable = item[Symbol.isConcatSpreadable]
+    if not _ljs_is_undef(spreadable) then
+      return _ljs_to_boolean(spreadable)
+    end
+    return _ljs_instanceof(item, Array)
+  end
+
   local function append_item(item)
-    if _ljs_instanceof(item, Array) then
-      local item_len = item.length or 0
+    if is_concat_spreadable(item) then
+      local item_len = _ljs_to_length(item.length)
       for i = 1, item_len do
-        local v = rawget(item, i)
-        if v ~= nil then
+        if _ljs_has_property(item, i) then
+          local v = item[i]
+          if v == nil then v = _ljs_undefined end
           rawset(result, next_idx, v)
         end
         next_idx = next_idx + 1
@@ -4015,7 +4350,7 @@ end)
 -- Array.prototype.at
 -- ---------------------------------------------------------------------------
 Array.prototype.at = _ljs_fn(function(_ljs_this, index_val)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local relative_index
   if index_val == nil then
     relative_index = 0
@@ -4052,7 +4387,7 @@ Array.prototype.indexOf = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
   if searchElement == nil then
     searchElement = _ljs_undefined
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   if len == 0 then
     return -1
   end
@@ -4098,7 +4433,7 @@ Array.prototype.lastIndexOf = _ljs_fn(function(_ljs_this, searchElement, fromInd
   if searchElement == nil then
     searchElement = _ljs_undefined
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   if len == 0 then
     return -1
   end
@@ -4151,7 +4486,7 @@ local function _ljs_same_value_zero(x, y)
 end
 
 Array.prototype.includes = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   if len == 0 then
     return false
   end
@@ -4195,7 +4530,7 @@ Array.prototype.find = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
     local v = rawget(_ljs_this, i)
     if v == nil then
@@ -4216,7 +4551,7 @@ Array.prototype.findIndex = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   for i = 1, len do
     local v = rawget(_ljs_this, i)
     if v == nil then
@@ -4234,7 +4569,7 @@ end)
 -- Array.prototype.reverse
 -- ---------------------------------------------------------------------------
 Array.prototype.reverse = _ljs_fn(function(_ljs_this)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local middle = math.floor(len / 2)
   local lower = 0
   while lower ~= middle do
@@ -4286,7 +4621,7 @@ Array.prototype.fill = _ljs_fn(function(_ljs_this, value, start_val, end_val)
   if value == nil then
     value = _ljs_undefined
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local relative_start = _to_integer_or_inf(start_val)
   local k
   if relative_start == -math.huge then
@@ -4317,10 +4652,72 @@ Array.prototype.fill = _ljs_fn(function(_ljs_this, value, start_val, end_val)
 end)
 
 -- ---------------------------------------------------------------------------
+-- Array.prototype.copyWithin
+-- ---------------------------------------------------------------------------
+Array.prototype.copyWithin = _ljs_fn(function(_ljs_this, target, start, end_val)
+  local len = _ljs_to_length(_ljs_this.length)
+  local relativeTarget = _to_integer_or_inf(target)
+  local to_
+  if relativeTarget == -math.huge then
+    to_ = 0
+  elseif relativeTarget < 0 then
+    to_ = math.max(len + relativeTarget, 0)
+  else
+    to_ = math.min(relativeTarget, len)
+  end
+  local relativeStart = _to_integer_or_inf(start)
+  local from_
+  if relativeStart == -math.huge then
+    from_ = 0
+  elseif relativeStart < 0 then
+    from_ = math.max(len + relativeStart, 0)
+  else
+    from_ = math.min(relativeStart, len)
+  end
+  local relativeEnd
+  if end_val == nil then
+    relativeEnd = len
+  else
+    relativeEnd = _to_integer_or_inf(end_val)
+  end
+  local final_
+  if relativeEnd == -math.huge then
+    final_ = 0
+  elseif relativeEnd < 0 then
+    final_ = math.max(len + relativeEnd, 0)
+  else
+    final_ = math.min(relativeEnd, len)
+  end
+  local count = math.min(final_ - from_, len - to_)
+  local direction
+  if from_ < to_ and to_ < from_ + count then
+    direction = -1
+    from_ = from_ + count - 1
+    to_ = to_ + count - 1
+  else
+    direction = 1
+  end
+  while count > 0 do
+    local from_lua = from_ + 1
+    local to_lua = to_ + 1
+    local from_present = rawget(_ljs_this, from_lua) ~= nil
+    if from_present then
+      rawset(_ljs_this, to_lua, rawget(_ljs_this, from_lua))
+    else
+      rawset(_ljs_this, to_lua, nil)
+    end
+    from_ = from_ + direction
+    to_ = to_ + direction
+    count = count - 1
+  end
+  return _ljs_this
+end)
+
+-- ---------------------------------------------------------------------------
 -- Array.prototype.shift
 -- ---------------------------------------------------------------------------
 Array.prototype.shift = _ljs_fn(function(_ljs_this)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   if len == 0 then
     rawset(_ljs_this, "length", 0)
     return _ljs_undefined
@@ -4346,7 +4743,7 @@ end)
 -- Array.prototype.unshift
 -- ---------------------------------------------------------------------------
 Array.prototype.unshift = _ljs_fn(function(_ljs_this, ...)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local arg_count = select("#", ...)
   if arg_count > 0 then
     for k = len, 1, -1 do
@@ -4369,7 +4766,7 @@ end)
 -- Array.prototype.splice
 -- ---------------------------------------------------------------------------
 Array.prototype.splice = _ljs_fn(function(_ljs_this, start, deleteCount, ...)
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local relative_start = _to_integer_or_inf(start)
   local actual_start
   if relative_start == -math.huge then
@@ -4477,7 +4874,7 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
   if comparator ~= nil and not _ljs_is_function(comparator) then
     _ljs_type_error(_ljs_value_repr(comparator) .. " is not a function")
   end
-  local len = _ljs_this.length or 0
+  local len = _ljs_to_length(_ljs_this.length)
   local items = {}
   for k = 1, len do
     local v = rawget(_ljs_this, k)
@@ -4549,11 +4946,12 @@ Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
   else
     sep = _ljs_tostring(sep)
   end
-  if _ljs_this.length == 0 then
+  local len = _ljs_to_length(_ljs_this.length)
+  if len == 0 then
     return ""
   end
   local parts = {}
-  for i = 1, _ljs_this.length do
+  for i = 1, len do
     local v = _ljs_this[i]
     if _ljs_is_nilish(v) then
       parts[i] = ""
@@ -4586,7 +4984,7 @@ end)
 
 Array.prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   local array = _ljs_to_object(_ljs_this)
-  local len = array.length or 0
+  local len = _ljs_to_length(array.length)
   local separator = ","
   local result = ""
   for i = 1, len do
@@ -4641,10 +5039,7 @@ Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
     return arr
   end
   if type(source) == "table" then
-    local len = source.length
-    if len == nil then
-      return arr
-    end
+    local len = _ljs_to_length(source.length)
     for i = 1, len do
       local val = source[i]
       if mapping then
@@ -4679,7 +5074,7 @@ Error = _ljs_ctor(function(_ljs_this, message)
   end
   _ljs_this.stack = _ljs_capture_stack("Error", _ljs_this.message or "")
   return _ljs_this
-end)
+end, "Error", 1)
 Error.prototype.name = "Error"
 Error.prototype.message = ""
 Error.prototype.toString = _ljs_fn(function(_ljs_this)
@@ -4715,7 +5110,7 @@ local function _ljs_error_subclass(name)
     end
     _ljs_this.stack = _ljs_capture_stack(name, _ljs_this.message or "")
     return _ljs_this
-  end)
+  end, name, 1)
   Ctor.prototype = prototype
   prototype.constructor = Ctor
   return Ctor
@@ -5152,352 +5547,356 @@ end)
 --
 
 -- rxi's json.lua v0.1.2 (MIT license) — JSON encoder/decoder.
--- Ljs modification: added _ljs_arr marker in parse_array (line 300) so that
+-- Ljs modification: added _ljs_arr marker in parse_array so that
 -- JSON.parse can distinguish arrays from objects when wrapping results.
 -- The return statement was removed so this file contributes to the preamble scope.
+-- Internals are scoped with do...end to reduce top-level local count.
 
-local json = { _version = "0.1.2" }
-json.null = setmetatable({}, {
-  __tostring = function()
+local json
+do
+  json = { _version = "0.1.2" }
+  json.null = setmetatable({}, {
+    __tostring = function()
+      return "null"
+    end,
+  })
+
+  -------------------------------------------------------------------------------
+  -- Encode
+  -------------------------------------------------------------------------------
+
+  local encode
+
+  local escape_char_map = {
+    ["\\"] = "\\",
+    ['"'] = '"',
+    ["\b"] = "b",
+    ["\f"] = "f",
+    ["\n"] = "n",
+    ["\r"] = "r",
+    ["\t"] = "t",
+  }
+
+  local escape_char_map_inv = { ["/"] = "/" }
+  for k, v in pairs(escape_char_map) do
+    escape_char_map_inv[v] = k
+  end
+
+  local function escape_char(c)
+    return "\\" .. (escape_char_map[c] or string.format("u%04x", c:byte()))
+  end
+
+  local function encode_nil(val)
     return "null"
-  end,
-})
-
--------------------------------------------------------------------------------
--- Encode
--------------------------------------------------------------------------------
-
-local encode
-
-local escape_char_map = {
-  ["\\"] = "\\",
-  ['"'] = '"',
-  ["\b"] = "b",
-  ["\f"] = "f",
-  ["\n"] = "n",
-  ["\r"] = "r",
-  ["\t"] = "t",
-}
-
-local escape_char_map_inv = { ["/"] = "/" }
-for k, v in pairs(escape_char_map) do
-  escape_char_map_inv[v] = k
-end
-
-local function escape_char(c)
-  return "\\" .. (escape_char_map[c] or string.format("u%04x", c:byte()))
-end
-
-local function encode_nil(val)
-  return "null"
-end
-
-local function encode_table(val, stack)
-  local res = {}
-  stack = stack or {}
-
-  -- Circular reference?
-  if stack[val] then
-    error("circular reference")
   end
 
-  stack[val] = true
+  local function encode_table(val, stack)
+    local res = {}
+    stack = stack or {}
 
-  if rawget(val, 1) ~= nil or next(val) == nil then
-    -- Treat as array -- check keys are valid and it is not sparse
-    local n = 0
-    for k in pairs(val) do
-      if type(k) ~= "number" then
-        error("invalid table: mixed or invalid key types")
-      end
-      n = n + 1
+    -- Circular reference?
+    if stack[val] then
+      error("circular reference")
     end
-    if n ~= #val then
-      error("invalid table: sparse array")
-    end
-    -- Encode
-    for i, v in ipairs(val) do
-      table.insert(res, encode(v, stack))
-    end
-    stack[val] = nil
-    return "[" .. table.concat(res, ",") .. "]"
-  else
-    -- Treat as an object
-    for k, v in pairs(val) do
-      if type(k) ~= "string" then
-        error("invalid table: mixed or invalid key types")
-      end
-      table.insert(res, encode(k, stack) .. ":" .. encode(v, stack))
-    end
-    stack[val] = nil
-    return "{" .. table.concat(res, ",") .. "}"
-  end
-end
 
-local function encode_string(val)
-  return '"' .. val:gsub('[%z\1-\31\\"]', escape_char) .. '"'
-end
+    stack[val] = true
 
-local function encode_number(val)
-  -- Check for NaN, -inf and inf
-  if val ~= val or val <= -math.huge or val >= math.huge then
-    error("unexpected number value '" .. tostring(val) .. "'")
-  end
-  return string.format("%.14g", val)
-end
-
-local type_func_map = {
-  ["nil"] = encode_nil,
-  ["table"] = encode_table,
-  ["string"] = encode_string,
-  ["number"] = encode_number,
-  ["boolean"] = tostring,
-}
-
-encode = function(val, stack)
-  local t = type(val)
-  local f = type_func_map[t]
-  if f then
-    return f(val, stack)
-  end
-  error("unexpected type '" .. t .. "'")
-end
-
-function json.encode(val)
-  return (encode(val))
-end
-
--------------------------------------------------------------------------------
--- Decode
--------------------------------------------------------------------------------
-
-local parse
-
-local function create_set(...)
-  local res = {}
-  for i = 1, select("#", ...) do
-    res[select(i, ...)] = true
-  end
-  return res
-end
-
-local space_chars = create_set(" ", "\t", "\r", "\n")
-local delim_chars = create_set(" ", "\t", "\r", "\n", "]", "}", ",")
-local escape_chars = create_set("\\", "/", '"', "b", "f", "n", "r", "t", "u")
-local literals = create_set("true", "false", "null")
-
-local literal_map = {
-  ["true"] = true,
-  ["false"] = false,
-  ["null"] = json.null,
-}
-
-local function next_char(str, idx, set, negate)
-  for i = idx, #str do
-    if set[str:sub(i, i)] ~= negate then
-      return i
-    end
-  end
-  return #str + 1
-end
-
-local function decode_error(str, idx, msg)
-  local line_count = 1
-  local col_count = 1
-  for i = 1, idx - 1 do
-    col_count = col_count + 1
-    if str:sub(i, i) == "\n" then
-      line_count = line_count + 1
-      col_count = 1
-    end
-  end
-  error(string.format("%s at line %d col %d", msg, line_count, col_count))
-end
-
-local utf8 = require("ljs.utf8")
-
-local function codepoint_to_utf8(n)
-  return utf8.codepoint_to_utf8(n) or error(string.format("invalid unicode codepoint '%x'", n))
-end
-
-local function parse_unicode_escape(s)
-  local n1 = tonumber(s:sub(1, 4), 16)
-  local n2 = tonumber(s:sub(7, 10), 16)
-  -- Surrogate pair?
-  if n2 then
-    return codepoint_to_utf8((n1 - 0xd800) * 0x400 + (n2 - 0xdc00) + 0x10000)
-  else
-    return codepoint_to_utf8(n1)
-  end
-end
-
-local function parse_string(str, i)
-  local res = ""
-  local j = i + 1
-  local k = j
-
-  while j <= #str do
-    local x = str:byte(j)
-
-    if x < 32 then
-      decode_error(str, j, "control character in string")
-    elseif x == 92 then -- `\`: Escape
-      res = res .. str:sub(k, j - 1)
-      j = j + 1
-      local c = str:sub(j, j)
-      if c == "u" then
-        local hex = str:match("^[dD][89aAbB]%x%x\\u%x%x%x%x", j + 1)
-          or str:match("^%x%x%x%x", j + 1)
-          or decode_error(str, j - 1, "invalid unicode escape in string")
-        res = res .. parse_unicode_escape(hex)
-        j = j + #hex
-      else
-        if not escape_chars[c] then
-          decode_error(str, j - 1, "invalid escape char '" .. c .. "' in string")
+    if rawget(val, 1) ~= nil or next(val) == nil then
+      -- Treat as array -- check keys are valid and it is not sparse
+      local n = 0
+      for k in pairs(val) do
+        if type(k) ~= "number" then
+          error("invalid table: mixed or invalid key types")
         end
-        res = res .. escape_char_map_inv[c]
+        n = n + 1
       end
-      k = j + 1
-    elseif x == 34 then -- `"`: End of string
-      res = res .. str:sub(k, j - 1)
-      return res, j + 1
+      if n ~= #val then
+        error("invalid table: sparse array")
+      end
+      -- Encode
+      for i, v in ipairs(val) do
+        table.insert(res, encode(v, stack))
+      end
+      stack[val] = nil
+      return "[" .. table.concat(res, ",") .. "]"
+    else
+      -- Treat as an object
+      for k, v in pairs(val) do
+        if type(k) ~= "string" then
+          error("invalid table: mixed or invalid key types")
+        end
+        table.insert(res, encode(k, stack) .. ":" .. encode(v, stack))
+      end
+      stack[val] = nil
+      return "{" .. table.concat(res, ",") .. "}"
+    end
+  end
+
+  local function encode_string(val)
+    return '"' .. val:gsub('[%z\1-\31\\"]', escape_char) .. '"'
+  end
+
+  local function encode_number(val)
+    -- Check for NaN, -inf and inf
+    if val ~= val or val <= -math.huge or val >= math.huge then
+      error("unexpected number value '" .. tostring(val) .. "'")
+    end
+    return string.format("%.14g", val)
+  end
+
+  local type_func_map = {
+    ["nil"] = encode_nil,
+    ["table"] = encode_table,
+    ["string"] = encode_string,
+    ["number"] = encode_number,
+    ["boolean"] = tostring,
+  }
+
+  encode = function(val, stack)
+    local t = type(val)
+    local f = type_func_map[t]
+    if f then
+      return f(val, stack)
+    end
+    error("unexpected type '" .. t .. "'")
+  end
+
+  function json.encode(val)
+    return (encode(val))
+  end
+
+  -------------------------------------------------------------------------------
+  -- Decode
+  -------------------------------------------------------------------------------
+
+  local parse
+
+  local function create_set(...)
+    local res = {}
+    for i = 1, select("#", ...) do
+      res[select(i, ...)] = true
+    end
+    return res
+  end
+
+  local space_chars = create_set(" ", "\t", "\r", "\n")
+  local delim_chars = create_set(" ", "\t", "\r", "\n", "]", "}", ",")
+  local escape_chars = create_set("\\", "/", '"', "b", "f", "n", "r", "t", "u")
+  local literals = create_set("true", "false", "null")
+
+  local literal_map = {
+    ["true"] = true,
+    ["false"] = false,
+    ["null"] = json.null,
+  }
+
+  local function next_char(str, idx, set, negate)
+    for i = idx, #str do
+      if set[str:sub(i, i)] ~= negate then
+        return i
+      end
+    end
+    return #str + 1
+  end
+
+  local function decode_error(str, idx, msg)
+    local line_count = 1
+    local col_count = 1
+    for i = 1, idx - 1 do
+      col_count = col_count + 1
+      if str:sub(i, i) == "\n" then
+        line_count = line_count + 1
+        col_count = 1
+      end
+    end
+    error(string.format("%s at line %d col %d", msg, line_count, col_count))
+  end
+
+  local utf8 = require("ljs.utf8")
+
+  local function codepoint_to_utf8(n)
+    return utf8.codepoint_to_utf8(n) or error(string.format("invalid unicode codepoint '%x'", n))
+  end
+
+  local function parse_unicode_escape(s)
+    local n1 = tonumber(s:sub(1, 4), 16)
+    local n2 = tonumber(s:sub(7, 10), 16)
+    -- Surrogate pair?
+    if n2 then
+      return codepoint_to_utf8((n1 - 0xd800) * 0x400 + (n2 - 0xdc00) + 0x10000)
+    else
+      return codepoint_to_utf8(n1)
+    end
+  end
+
+  local function parse_string(str, i)
+    local res = ""
+    local j = i + 1
+    local k = j
+
+    while j <= #str do
+      local x = str:byte(j)
+
+      if x < 32 then
+        decode_error(str, j, "control character in string")
+      elseif x == 92 then -- `\`: Escape
+        res = res .. str:sub(k, j - 1)
+        j = j + 1
+        local c = str:sub(j, j)
+        if c == "u" then
+          local hex = str:match("^[dD][89aAbB]%x%x\\u%x%x%x%x", j + 1)
+            or str:match("^%x%x%x%x", j + 1)
+            or decode_error(str, j - 1, "invalid unicode escape in string")
+          res = res .. parse_unicode_escape(hex)
+          j = j + #hex
+        else
+          if not escape_chars[c] then
+            decode_error(str, j - 1, "invalid escape char '" .. c .. "' in string")
+          end
+          res = res .. escape_char_map_inv[c]
+        end
+        k = j + 1
+      elseif x == 34 then -- `"`: End of string
+        res = res .. str:sub(k, j - 1)
+        return res, j + 1
+      end
+
+      j = j + 1
     end
 
-    j = j + 1
+    decode_error(str, i, "expected closing quote for string")
   end
 
-  decode_error(str, i, "expected closing quote for string")
-end
-
-local function parse_number(str, i)
-  local x = next_char(str, i, delim_chars)
-  local s = str:sub(i, x - 1)
-  local n = tonumber(s)
-  if not n then
-    decode_error(str, i, "invalid number '" .. s .. "'")
-  end
-  return n, x
-end
-
-local function parse_literal(str, i)
-  local x = next_char(str, i, delim_chars)
-  local word = str:sub(i, x - 1)
-  if not literals[word] then
-    decode_error(str, i, "invalid literal '" .. word .. "'")
-  end
-  return literal_map[word], x
-end
-
-local function parse_array(str, i)
-  local res = {}
-  local n = 1
-  i = i + 1
-  while 1 do
-    local x
-    i = next_char(str, i, space_chars, true)
-    -- Empty / end of array?
-    if str:sub(i, i) == "]" then
-      i = i + 1
-      break
+  local function parse_number(str, i)
+    local x = next_char(str, i, delim_chars)
+    local s = str:sub(i, x - 1)
+    local n = tonumber(s)
+    if not n then
+      decode_error(str, i, "invalid number '" .. s .. "'")
     end
-    -- Read token
-    x, i = parse(str, i)
-    res[n] = x
-    n = n + 1
-    -- Next token
-    i = next_char(str, i, space_chars, true)
-    local chr = str:sub(i, i)
+    return n, x
+  end
+
+  local function parse_literal(str, i)
+    local x = next_char(str, i, delim_chars)
+    local word = str:sub(i, x - 1)
+    if not literals[word] then
+      decode_error(str, i, "invalid literal '" .. word .. "'")
+    end
+    return literal_map[word], x
+  end
+
+  local function parse_array(str, i)
+    local res = {}
+    local n = 1
     i = i + 1
-    if chr == "]" then
-      break
-    end
-    if chr ~= "," then
-      decode_error(str, i, "expected ']' or ','")
-    end
-  end
-  res._ljs_arr = true
-  return res, i
-end
-
-local function parse_object(str, i)
-  local res = {}
-  i = i + 1
-  while 1 do
-    local key, val
-    i = next_char(str, i, space_chars, true)
-    -- Empty / end of object?
-    if str:sub(i, i) == "}" then
+    while 1 do
+      local x
+      i = next_char(str, i, space_chars, true)
+      -- Empty / end of array?
+      if str:sub(i, i) == "]" then
+        i = i + 1
+        break
+      end
+      -- Read token
+      x, i = parse(str, i)
+      res[n] = x
+      n = n + 1
+      -- Next token
+      i = next_char(str, i, space_chars, true)
+      local chr = str:sub(i, i)
       i = i + 1
-      break
+      if chr == "]" then
+        break
+      end
+      if chr ~= "," then
+        decode_error(str, i, "expected ']' or ','")
+      end
     end
-    -- Read key
-    if str:sub(i, i) ~= '"' then
-      decode_error(str, i, "expected string for key")
-    end
-    key, i = parse(str, i)
-    -- Read ':' delimiter
-    i = next_char(str, i, space_chars, true)
-    if str:sub(i, i) ~= ":" then
-      decode_error(str, i, "expected ':' after key")
-    end
-    i = next_char(str, i + 1, space_chars, true)
-    -- Read value
-    val, i = parse(str, i)
-    -- Set
-    res[key] = val
-    -- Next token
-    i = next_char(str, i, space_chars, true)
-    local chr = str:sub(i, i)
+    res._ljs_arr = true
+    return res, i
+  end
+
+  local function parse_object(str, i)
+    local res = {}
     i = i + 1
-    if chr == "}" then
-      break
+    while 1 do
+      local key, val
+      i = next_char(str, i, space_chars, true)
+      -- Empty / end of object?
+      if str:sub(i, i) == "}" then
+        i = i + 1
+        break
+      end
+      -- Read key
+      if str:sub(i, i) ~= '"' then
+        decode_error(str, i, "expected string for key")
+      end
+      key, i = parse(str, i)
+      -- Read ':' delimiter
+      i = next_char(str, i, space_chars, true)
+      if str:sub(i, i) ~= ":" then
+        decode_error(str, i, "expected ':' after key")
+      end
+      i = next_char(str, i + 1, space_chars, true)
+      -- Read value
+      val, i = parse(str, i)
+      -- Set
+      res[key] = val
+      -- Next token
+      i = next_char(str, i, space_chars, true)
+      local chr = str:sub(i, i)
+      i = i + 1
+      if chr == "}" then
+        break
+      end
+      if chr ~= "," then
+        decode_error(str, i, "expected '}' or ','")
+      end
     end
-    if chr ~= "," then
-      decode_error(str, i, "expected '}' or ','")
+    return res, i
+  end
+
+  local char_func_map = {
+    ['"'] = parse_string,
+    ["0"] = parse_number,
+    ["1"] = parse_number,
+    ["2"] = parse_number,
+    ["3"] = parse_number,
+    ["4"] = parse_number,
+    ["5"] = parse_number,
+    ["6"] = parse_number,
+    ["7"] = parse_number,
+    ["8"] = parse_number,
+    ["9"] = parse_number,
+    ["-"] = parse_number,
+    ["t"] = parse_literal,
+    ["f"] = parse_literal,
+    ["n"] = parse_literal,
+    ["["] = parse_array,
+    ["{"] = parse_object,
+  }
+
+  parse = function(str, idx)
+    local chr = str:sub(idx, idx)
+    local f = char_func_map[chr]
+    if f then
+      return f(str, idx)
     end
+    decode_error(str, idx, "unexpected character '" .. chr .. "'")
   end
-  return res, i
-end
 
-local char_func_map = {
-  ['"'] = parse_string,
-  ["0"] = parse_number,
-  ["1"] = parse_number,
-  ["2"] = parse_number,
-  ["3"] = parse_number,
-  ["4"] = parse_number,
-  ["5"] = parse_number,
-  ["6"] = parse_number,
-  ["7"] = parse_number,
-  ["8"] = parse_number,
-  ["9"] = parse_number,
-  ["-"] = parse_number,
-  ["t"] = parse_literal,
-  ["f"] = parse_literal,
-  ["n"] = parse_literal,
-  ["["] = parse_array,
-  ["{"] = parse_object,
-}
-
-parse = function(str, idx)
-  local chr = str:sub(idx, idx)
-  local f = char_func_map[chr]
-  if f then
-    return f(str, idx)
+  function json.decode(str)
+    if type(str) ~= "string" then
+      error("expected argument of type string, got " .. type(str))
+    end
+    local res, idx = parse(str, next_char(str, 1, space_chars, true))
+    idx = next_char(str, idx, space_chars, true)
+    if idx <= #str then
+      decode_error(str, idx, "trailing garbage")
+    end
+    return res
   end
-  decode_error(str, idx, "unexpected character '" .. chr .. "'")
-end
-
-function json.decode(str)
-  if type(str) ~= "string" then
-    error("expected argument of type string, got " .. type(str))
-  end
-  local res, idx = parse(str, next_char(str, 1, space_chars, true))
-  idx = next_char(str, idx, space_chars, true)
-  if idx <= #str then
-    decode_error(str, idx, "trailing garbage")
-  end
-  return res
 end
 
 -- JSON.parse/stringify wrapping rxi's json.lua (loaded as `json` in the preamble).
@@ -5635,34 +6034,12 @@ JSON.stringify = _ljs_fn(function(_ljs_this, value)
   return _ljs_json_stringify(value)
 end)
 
+local RegExp
 do
-  local mt = { __type = "RegExp" }
+  local js_to_lua =
+    { ["d"] = "%d", ["D"] = "%D", ["s"] = "%s", ["S"] = "%S", ["w"] = "%w", ["W"] = "%W" }
 
-  function mt:__tostring()
-    return "/" .. self.source .. "/" .. self.flags
-  end
-
-  function mt:test(str)
-    local s = _ljs_tostring(str)
-    return _ljs_strict_eq(string.match(s, self._lua_anchored), s) and true or false
-  end
-
-  function mt:exec(str)
-    local s = _ljs_tostring(str)
-    local matches = { string.match(s, self._lua_pattern) }
-    if #matches == 0 then
-      return _ljs_null
-    end
-    local result = { matches[1], index = string.find(s, self._lua_pattern) }
-    for k, v in ipairs(matches) do
-      result[k] = v
-    end
-    return result
-  end
-
-  _ljs_new_regexp = _ljs_fn(function(_ljs_this, pattern, flags)
-    local js_to_lua =
-      { ["d"] = "%d", ["D"] = "%D", ["s"] = "%s", ["S"] = "%S", ["w"] = "%w", ["W"] = "%W" }
+  local function convert_pattern(pattern)
     local result = {}
     local i = 1
     local n = #pattern
@@ -5714,13 +6091,74 @@ do
         i = i + 1
       end
     end
-    local lua_pat = table.concat(result)
+    return table.concat(result)
+  end
+
+  RegExp = _ljs_ctor(function(_ljs_this, pattern, flags)
+    -- RegExp(regexpObj) without flags → return same object (spec §22.2.4.1 step 2.1.2)
+    if type(pattern) == "table" and rawget(pattern, "_lua_pattern") and flags == nil then
+      return pattern
+    end
+    -- Coerce pattern to string, default to "(?:)"
+    if pattern ~= nil then
+      pattern = _ljs_tostring(pattern)
+    else
+      pattern = "(?:)"
+    end
+    flags = flags ~= nil and _ljs_tostring(flags) or ""
+
+    local lua_pat = convert_pattern(pattern)
+
+    if _ljs_this == nil then
+      -- Called without new — create new object
+      return setmetatable({
+        source = pattern,
+        flags = flags,
+        _lua_pattern = lua_pat,
+        _lua_anchored = "^" .. lua_pat .. "$",
+      }, { __index = RegExp.prototype })
+    end
+
+    -- Called with new — set fields on the instance created by _ljs_new
+    _ljs_this.source = pattern
+    _ljs_this.flags = flags
+    _ljs_this._lua_pattern = lua_pat
+    _ljs_this._lua_anchored = "^" .. lua_pat .. "$"
+    return _ljs_this
+  end, "RegExp", 2)
+
+  -- Prototype methods
+  RegExp.prototype.toString = _ljs_fn(function(_ljs_this)
+    return "/" .. _ljs_this.source .. "/" .. _ljs_this.flags
+  end)
+
+  RegExp.prototype.test = _ljs_fn(function(_ljs_this, str)
+    local s = _ljs_tostring(str)
+    return _ljs_strict_eq(string.match(s, _ljs_this._lua_anchored), s) and true or false
+  end)
+
+  RegExp.prototype.exec = _ljs_fn(function(_ljs_this, str)
+    local s = _ljs_tostring(str)
+    local matches = { string.match(s, _ljs_this._lua_pattern) }
+    if #matches == 0 then
+      return _ljs_null
+    end
+    local result = { matches[1], index = string.find(s, _ljs_this._lua_pattern) }
+    for k, v in ipairs(matches) do
+      result[k] = v
+    end
+    return result
+  end)
+
+  -- Keep _ljs_new_regexp for regex literals — reuses convert_pattern, uses same prototype
+  _ljs_new_regexp = _ljs_fn(function(_ljs_this, pattern, flags)
+    local lua_pat = convert_pattern(pattern)
     return setmetatable({
       source = pattern,
       flags = flags or "",
       _lua_pattern = lua_pat,
       _lua_anchored = "^" .. lua_pat .. "$",
-    }, mt)
+    }, { __index = RegExp.prototype })
   end)
 end
 
@@ -5740,15 +6178,15 @@ Math.SQRT1_2 = 0.7071067811865476
 
 Math.abs = _ljs_fn(function(_ljs_this, x)
   return math.abs(_ljs_to_number(x))
-end)
+end, "abs", 1)
 
 Math.ceil = _ljs_fn(function(_ljs_this, x)
   return math.ceil(_ljs_to_number(x))
-end)
+end, "ceil", 1)
 
 Math.floor = _ljs_fn(function(_ljs_this, x)
   return math.floor(_ljs_to_number(x))
-end)
+end, "floor", 1)
 
 -- round: per ECMA-262 §21.3.2.29. Not simply floor(x+0.5) — must return -0 for -0 and (-0.5, -0].
 Math.round = _ljs_fn(function(_ljs_this, x)
@@ -5772,7 +6210,7 @@ Math.round = _ljs_fn(function(_ljs_this, x)
     return -0.0
   end
   return math.floor(x + 0.5)
-end)
+end, "round", 1)
 
 Math.trunc = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -5780,7 +6218,7 @@ Math.trunc = _ljs_fn(function(_ljs_this, x)
     return math.ceil(x)
   end
   return math.floor(x)
-end)
+end, "trunc", 1)
 
 Math.sign = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -5794,7 +6232,7 @@ Math.sign = _ljs_fn(function(_ljs_this, x)
     return 1
   end
   return -1
-end)
+end, "sign", 1)
 
 Math.min = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
@@ -5818,7 +6256,7 @@ Math.min = _ljs_fn(function(_ljs_this, ...)
     end
   end
   return lowest
-end)
+end, "min", 2)
 
 Math.max = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
@@ -5842,57 +6280,58 @@ Math.max = _ljs_fn(function(_ljs_this, ...)
     end
   end
   return highest
-end)
+end, "max", 2)
 
 Math.random = _ljs_fn(function(_ljs_this)
   return math.random()
-end)
+end, "random", 0)
 
+-- Delegate to _ljs_pow (helpers/arithmetic.lua) so Math.pow matches the
+-- `**` operator and ECMA-262 §6.1.6.1.3 Number::exponentiate, which diverges
+-- from IEEE 754: pow(±1, ±∞) and pow(1, NaN) must be NaN, not 1.
 Math.pow = _ljs_fn(function(_ljs_this, x, y)
-  return _ljs_to_number(x) ^ _ljs_to_number(y)
-end)
+  return _ljs_pow(x, y)
+end, "pow", 2)
 
 Math.sqrt = _ljs_fn(function(_ljs_this, x)
   return math.sqrt(_ljs_to_number(x))
-end)
+end, "sqrt", 1)
 
 Math.log = _ljs_fn(function(_ljs_this, x)
   return math.log(_ljs_to_number(x))
-end)
+end, "log", 1)
 
 Math.exp = _ljs_fn(function(_ljs_this, x)
   return math.exp(_ljs_to_number(x))
-end)
+end, "exp", 1)
 
 Math.sin = _ljs_fn(function(_ljs_this, x)
   return math.sin(_ljs_to_number(x))
-end)
+end, "sin", 1)
 
 Math.cos = _ljs_fn(function(_ljs_this, x)
   return math.cos(_ljs_to_number(x))
-end)
+end, "cos", 1)
 
 Math.tan = _ljs_fn(function(_ljs_this, x)
   return math.tan(_ljs_to_number(x))
-end)
+end, "tan", 1)
 
 Math.asin = _ljs_fn(function(_ljs_this, x)
   return math.asin(_ljs_to_number(x))
-end)
+end, "asin", 1)
 
 Math.acos = _ljs_fn(function(_ljs_this, x)
   return math.acos(_ljs_to_number(x))
-end)
+end, "acos", 1)
 
 Math.atan = _ljs_fn(function(_ljs_this, x)
   return math.atan(_ljs_to_number(x))
-end)
+end, "atan", 1)
 
 Math.atan2 = _ljs_fn(function(_ljs_this, y, x)
   return math.atan(_ljs_to_number(y), _ljs_to_number(x))
-end)
-
-local LN2 = 0.6931471805599453
+end, "atan2", 2)
 
 Math.log2 = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -5911,8 +6350,8 @@ Math.log2 = _ljs_fn(function(_ljs_this, x)
   if x < 0 then
     return 0 / 0
   end
-  return math.log(x) / LN2
-end)
+  return math.log(x, 2)
+end, "log2", 1)
 
 Math.log10 = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -5931,8 +6370,8 @@ Math.log10 = _ljs_fn(function(_ljs_this, x)
   if x < 0 then
     return 0 / 0
   end
-  return math.log(x) / math.log(10)
-end)
+  return math.log(x, 10)
+end, "log10", 1)
 
 Math.cbrt = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -5946,7 +6385,7 @@ Math.cbrt = _ljs_fn(function(_ljs_this, x)
     return -((-x) ^ (1 / 3))
   end
   return x ^ (1 / 3)
-end)
+end, "cbrt", 1)
 
 Math.hypot = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
@@ -5975,7 +6414,7 @@ Math.hypot = _ljs_fn(function(_ljs_this, ...)
     sum = sum + args[i] ^ 2
   end
   return math.sqrt(sum)
-end)
+end, "hypot", 2)
 
 Math.expm1 = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -5986,7 +6425,7 @@ Math.expm1 = _ljs_fn(function(_ljs_this, x)
     return -1
   end
   return math.exp(x) - 1
-end)
+end, "expm1", 1)
 
 Math.log1p = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -6000,23 +6439,41 @@ Math.log1p = _ljs_fn(function(_ljs_this, x)
     return 0 / 0
   end
   return math.log(1 + x)
-end)
+end, "log1p", 1)
 
+-- to_uint32: ECMA-262 ToUint32 = ToIntegerOrInfinity (truncate toward zero;
+-- NaN/+0/-0/+Inf/-Inf -> 0) then ToFixedSizeInteger (mod 2^32; +/-Inf -> 0).
+local function to_uint32(v)
+  v = _ljs_to_number(v)
+  if v ~= v or v == 0 or v == math.huge or v == -math.huge then
+    return 0
+  end
+  -- ToIntegerOrInfinity: truncate toward zero (NOT math.floor)
+  if v >= 0 then
+    v = math.floor(v)
+  else
+    v = math.ceil(v)
+  end
+  v = v % 0x100000000
+  if v < 0 then
+    v = v + 0x100000000
+  end
+  return v
+end
+
+-- Math.imul: ECMA-262 §21.3.2.20. Result is never -0; normalize to +0.
 Math.imul = _ljs_fn(function(_ljs_this, x, y)
-  local a = _ljs_to_number(x) % 0x100000000
-  local b = _ljs_to_number(y) % 0x100000000
-  if a < 0 then
-    a = a + 0x100000000
-  end
-  if b < 0 then
-    b = b + 0x100000000
-  end
+  local a = to_uint32(x)
+  local b = to_uint32(y)
   local product = (a * b) % 0x100000000
   if product >= 0x80000000 then
     return product - 0x100000000
   end
+  if product == 0 then
+    return 0
+  end
   return product
-end)
+end, "imul", 2)
 
 Math.clz32 = _ljs_fn(function(_ljs_this, x)
   local n = _ljs_to_number(x) % 0x100000000
@@ -6037,287 +6494,334 @@ Math.clz32 = _ljs_fn(function(_ljs_this, x)
     mask = math.floor(mask / 2)
   end
   return count
-end)
+end, "clz32", 1)
 
-local _ljs_date_prototype = {}
+local Date
+do
+  local _ljs_date_prototype = {}
 
-local function _ljs_this_date_value(_ljs_this)
-  if type(_ljs_this) == "table" then
-    local val = rawget(_ljs_this, "_ljs_date_data")
-    if val ~= nil then
-      return val
-    end
-  end
-  _ljs_type_error("this is not a Date")
-end
-
-local _ljs_day_names = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
-local _ljs_month_names = {
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-}
-
-local function _ljs_pad2(n)
-  return string.format("%02d", n)
-end
-
-local function _ljs_pad4(n)
-  if n < 0 then
-    return "-" .. string.format("%04d", -n)
-  end
-  return string.format("%04d", n)
-end
-
-local function _ljs_days_since_epoch(y, m, d)
-  local t = os.time({ year = y, month = m + 1, day = d, hour = 0, min = 0, sec = 0 })
-  local t0 = os.time({ year = 1970, month = 1, day = 1, hour = 0, min = 0, sec = 0 })
-  return math.floor((t - t0) / 86400)
-end
-
-local function _ljs_local_offset_sec(utc_sec)
-  local utc_d = os.date("!*t", utc_sec)
-  local local_d = os.date("*t", utc_sec)
-  local utc_s = utc_d.hour * 3600 + utc_d.min * 60 + utc_d.sec
-  local local_s = local_d.hour * 3600 + local_d.min * 60 + local_d.sec
-  local offset = local_s - utc_s
-  if local_d.day ~= utc_d.day then
-    if local_d.day > utc_d.day or (local_d.day == 1 and utc_d.day > 1) then
-      offset = offset + 86400
-    else
-      offset = offset - 86400
-    end
-  end
-  return offset
-end
-
-local function _ljs_time_clip(t)
-  if t ~= t then
-    return 0 / 0
-  end
-  if math.abs(t) > 8.64e15 then
-    return 0 / 0
-  end
-  return t
-end
-
-local function _ljs_make_full_year(y)
-  if y >= 0 and y <= 99 then
-    return 1900 + y
-  end
-  return y
-end
-
-local function _ljs_date_to_string(tv)
-  if tv ~= tv then
-    return "Invalid Date"
-  end
-  local utc_sec = math.floor(tv / 1000)
-  local local_d = os.date("*t", utc_sec)
-  local offset_ms = _ljs_local_offset_sec(utc_sec) * 1000
-  local offset_sign = "+"
-  local abs_offset = offset_ms
-  if offset_ms < 0 then
-    offset_sign = "-"
-    abs_offset = -offset_ms
-  end
-  local offset_h = math.floor(abs_offset / 3600000)
-  local offset_min = math.floor((abs_offset % 3600000) / 60000)
-  return string.format(
-    "%s %s %s %s %s:%s:%s GMT%s%s%s",
-    _ljs_day_names[local_d.wday],
-    _ljs_month_names[local_d.month],
-    _ljs_pad2(local_d.day),
-    _ljs_pad4(local_d.year),
-    _ljs_pad2(local_d.hour),
-    _ljs_pad2(local_d.min),
-    _ljs_pad2(local_d.sec),
-    offset_sign,
-    _ljs_pad2(offset_h),
-    _ljs_pad2(offset_min)
-  )
-end
-
-local function _ljs_parse_iso_date(s)
-  local y, m, d = s:match("^(%-?%d+)%-(%d%d)%-(%d%d)$")
-  if not y then
-    return nil
-  end
-  return tonumber(y), tonumber(m) - 1, tonumber(d)
-end
-
-local function _ljs_parse_iso_time(s)
-  local h, min, sec, frac = s:match("^(%d%d):(%d%d):(%d%d)%.?(%d*)$")
-  if not h then
-    h, min = s:match("^(%d%d):(%d%d)$")
-    if not h then
-      return nil
-    end
-    return tonumber(h), tonumber(min), 0, 0
-  end
-  local ms = 0
-  if frac and #frac > 0 then
-    if #frac > 3 then
-      frac = frac:sub(1, 3)
-    end
-    ms = tonumber(frac) * math.pow(10, 3 - #frac)
-  end
-  return tonumber(h), tonumber(min), tonumber(sec), ms
-end
-
-local function _ljs_parse_iso_string(s)
-  s = s:match("^%s*(.-)%s*$")
-  local date_part, time_part
-  local tz_specified = false
-  local tz_offset = 0
-  if s:find("T") then
-    date_part, time_part = s:match("^(.-)T(.*)$")
-  else
-    date_part = s
-    time_part = nil
-  end
-  local y, mo, d = _ljs_parse_iso_date(date_part)
-  if not y then
-    return nil
-  end
-  local h, min, sec, ms = 0, 0, 0, 0
-  if time_part then
-    local tz_sign
-    local tz_part
-    if time_part:match("[Zz]$") then
-      time_part = time_part:sub(1, -2)
-      tz_specified = true
-    elseif time_part:match("%+%d%d:?%d%d$") then
-      time_part, tz_part = time_part:match("^(.-)%+(%d%d:?%d%d)$")
-      tz_sign = -1
-      tz_specified = true
-    elseif time_part:match("%-%d%d:?%d%d$") then
-      time_part, tz_part = time_part:match("^(.-)%-(%d%d:?%d%d)$")
-      tz_sign = 1
-      tz_specified = true
-    end
-    h, min, sec, ms = _ljs_parse_iso_time(time_part)
-    if not h then
-      return nil
-    end
-    if tz_part then
-      local th, tm = tz_part:match("^(%d%d):?(%d%d)$")
-      tz_offset = tz_sign * (tonumber(th) * 3600 + tonumber(tm) * 60) * 1000
-    end
-  end
-  if tz_specified then
-    local days = _ljs_days_since_epoch(y, mo, d)
-    local ms_epoch = days * 86400000 + h * 3600000 + min * 60000 + sec * 1000 + ms
-    return ms_epoch + tz_offset
-  else
-    local t = os.time({ year = y, month = mo + 1, day = d, hour = h, min = min, sec = sec })
-    return t * 1000 + ms
-  end
-end
-
-local function _ljs_get_now_ms()
-  local t = os.time()
-  return t * 1000
-end
-
-_ljs_date_prototype.getTime = _ljs_fn(function(_ljs_this)
-  return _ljs_this_date_value(_ljs_this)
-end)
-
-_ljs_date_prototype.valueOf = _ljs_fn(function(_ljs_this)
-  return _ljs_this_date_value(_ljs_this)
-end)
-
-_ljs_date_prototype.toString = _ljs_fn(function(_ljs_this)
-  local tv = _ljs_this_date_value(_ljs_this)
-  return _ljs_date_to_string(tv)
-end)
-
-_ljs_date_prototype.toISOString = _ljs_fn(function(_ljs_this)
-  local tv = _ljs_this_date_value(_ljs_this)
-  if tv ~= tv then
-    _ljs_range_error("Invalid time value")
-  end
-  local utc_sec = math.floor(tv / 1000)
-  local utc_frac = tv - utc_sec * 1000
-  if utc_frac < 0 then
-    utc_frac = utc_frac + 1000
-  end
-  local d = os.date("!*t", utc_sec)
-  return string.format(
-    "%s-%s-%sT%s:%s:%s.%sZ",
-    _ljs_pad4(d.year),
-    _ljs_pad2(d.month),
-    _ljs_pad2(d.day),
-    _ljs_pad2(d.hour),
-    _ljs_pad2(d.min),
-    _ljs_pad2(d.sec),
-    string.format("%03d", utc_frac)
-  )
-end)
-
-setmetatable(_ljs_date_prototype, { __index = _ljs_object_prototype })
-
-local Date = _ljs_fn(function(_ljs_this, ...)
-  local nargs = select("#", ...)
-  if _ljs_this == nil then
-    local now = _ljs_get_now_ms()
-    return _ljs_date_to_string(now)
-  end
-  local dv
-  if nargs == 0 then
-    dv = _ljs_get_now_ms()
-  elseif nargs == 1 then
-    local value = ...
-    if type(value) == "table" and rawget(value, "_ljs_date_data") ~= nil then
-      dv = rawget(value, "_ljs_date_data")
-    elseif type(value) == "string" then
-      dv = _ljs_parse_iso_string(value)
-      if dv == nil then
-        dv = 0 / 0
+  local function _ljs_this_date_value(_ljs_this)
+    if type(_ljs_this) == "table" then
+      local val = rawget(_ljs_this, "_ljs_date_data")
+      if val ~= nil then
+        return val
       end
-    else
-      dv = _ljs_to_number(value)
     end
-    dv = _ljs_time_clip(dv)
-  else
-    local y = _ljs_to_number(select(1, ...))
-    local mo = _ljs_to_number(select(2, ...))
-    local dt = nargs > 2 and _ljs_to_number(select(3, ...)) or 1
-    local h = nargs > 3 and _ljs_to_number(select(4, ...)) or 0
-    local min = nargs > 4 and _ljs_to_number(select(5, ...)) or 0
-    local s = nargs > 5 and _ljs_to_number(select(6, ...)) or 0
-    local milli = nargs > 6 and _ljs_to_number(select(7, ...)) or 0
-    y = _ljs_make_full_year(y)
-    local t = os.time({ year = y, month = mo + 1, day = dt, hour = h, min = min, sec = s })
-    dv = _ljs_time_clip(t * 1000 + milli)
+    _ljs_type_error("this is not a Date")
   end
-  _ljs_this._ljs_date_data = dv
-  return _ljs_this
-end)
-Date.prototype = _ljs_date_prototype
-_ljs_date_prototype.constructor = Date
 
-Date.now = _ljs_fn(function()
-  return _ljs_get_now_ms()
-end)
+  local _ljs_day_names = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+  local _ljs_month_names = {
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  }
 
-Date.parse = _ljs_fn(function(_ljs_this, s)
-  local result = _ljs_parse_iso_string(s)
-  if result == nil then
-    return 0 / 0
+  local function _ljs_pad2(n)
+    return string.format("%02d", n)
   end
-  return result
-end)
+
+  local function _ljs_pad4(n)
+    if n < 0 then
+      return "-" .. string.format("%04d", -n)
+    end
+    return string.format("%04d", n)
+  end
+
+  local function _ljs_days_since_epoch(y, m, d)
+    local t = os.time({ year = y, month = m + 1, day = d, hour = 0, min = 0, sec = 0 })
+    local t0 = os.time({ year = 1970, month = 1, day = 1, hour = 0, min = 0, sec = 0 })
+    return math.floor((t - t0) / 86400)
+  end
+
+  local function _ljs_local_offset_sec(utc_sec)
+    local utc_d = os.date("!*t", utc_sec)
+    local local_d = os.date("*t", utc_sec)
+    local utc_s = utc_d.hour * 3600 + utc_d.min * 60 + utc_d.sec
+    local local_s = local_d.hour * 3600 + local_d.min * 60 + local_d.sec
+    local offset = local_s - utc_s
+    if local_d.day ~= utc_d.day then
+      if local_d.day > utc_d.day or (local_d.day == 1 and utc_d.day > 1) then
+        offset = offset + 86400
+      else
+        offset = offset - 86400
+      end
+    end
+    return offset
+  end
+
+  local function _ljs_time_clip(t)
+    if t ~= t then
+      return 0 / 0
+    end
+    if math.abs(t) > 8.64e15 then
+      return 0 / 0
+    end
+    return t
+  end
+
+  local function _ljs_make_full_year(y)
+    if y >= 0 and y <= 99 then
+      return 1900 + y
+    end
+    return y
+  end
+
+  local function _ljs_date_to_string(tv)
+    if tv ~= tv then
+      return "Invalid Date"
+    end
+    local utc_sec = math.floor(tv / 1000)
+    local local_d = os.date("*t", utc_sec)
+    local offset_ms = _ljs_local_offset_sec(utc_sec) * 1000
+    local offset_sign = "+"
+    local abs_offset = offset_ms
+    if offset_ms < 0 then
+      offset_sign = "-"
+      abs_offset = -offset_ms
+    end
+    local offset_h = math.floor(abs_offset / 3600000)
+    local offset_min = math.floor((abs_offset % 3600000) / 60000)
+    return string.format(
+      "%s %s %s %s %s:%s:%s GMT%s%s%s",
+      _ljs_day_names[local_d.wday],
+      _ljs_month_names[local_d.month],
+      _ljs_pad2(local_d.day),
+      _ljs_pad4(local_d.year),
+      _ljs_pad2(local_d.hour),
+      _ljs_pad2(local_d.min),
+      _ljs_pad2(local_d.sec),
+      offset_sign,
+      _ljs_pad2(offset_h),
+      _ljs_pad2(offset_min)
+    )
+  end
+
+  local function _ljs_parse_iso_date(s)
+    local y, m, d = s:match("^(%-?%d+)%-(%d%d)%-(%d%d)$")
+    if not y then
+      return nil
+    end
+    return tonumber(y), tonumber(m) - 1, tonumber(d)
+  end
+
+  local function _ljs_parse_iso_time(s)
+    local h, min, sec, frac = s:match("^(%d%d):(%d%d):(%d%d)%.?(%d*)$")
+    if not h then
+      h, min = s:match("^(%d%d):(%d%d)$")
+      if not h then
+        return nil
+      end
+      return tonumber(h), tonumber(min), 0, 0
+    end
+    local ms = 0
+    if frac and #frac > 0 then
+      if #frac > 3 then
+        frac = frac:sub(1, 3)
+      end
+      ms = tonumber(frac) * math.pow(10, 3 - #frac)
+    end
+    return tonumber(h), tonumber(min), tonumber(sec), ms
+  end
+
+  local function _ljs_parse_iso_string(s)
+    s = s:match("^%s*(.-)%s*$")
+    local date_part, time_part
+    local tz_specified = false
+    local tz_offset = 0
+    if s:find("T") then
+      date_part, time_part = s:match("^(.-)T(.*)$")
+    else
+      date_part = s
+      time_part = nil
+    end
+    local y, mo, d = _ljs_parse_iso_date(date_part)
+    if not y then
+      return nil
+    end
+    local h, min, sec, ms = 0, 0, 0, 0
+    if time_part then
+      local tz_sign
+      local tz_part
+      if time_part:match("[Zz]$") then
+        time_part = time_part:sub(1, -2)
+        tz_specified = true
+      elseif time_part:match("%+%d%d:?%d%d$") then
+        time_part, tz_part = time_part:match("^(.-)%+(%d%d:?%d%d)$")
+        tz_sign = -1
+        tz_specified = true
+      elseif time_part:match("%-%d%d:?%d%d$") then
+        time_part, tz_part = time_part:match("^(.-)%-(%d%d:?%d%d)$")
+        tz_sign = 1
+        tz_specified = true
+      end
+      h, min, sec, ms = _ljs_parse_iso_time(time_part)
+      if not h then
+        return nil
+      end
+      if tz_part then
+        local th, tm = tz_part:match("^(%d%d):?(%d%d)$")
+        tz_offset = tz_sign * (tonumber(th) * 3600 + tonumber(tm) * 60) * 1000
+      end
+    end
+    if tz_specified then
+      local days = _ljs_days_since_epoch(y, mo, d)
+      local ms_epoch = days * 86400000 + h * 3600000 + min * 60000 + sec * 1000 + ms
+      return ms_epoch + tz_offset
+    else
+      local t = os.time({ year = y, month = mo + 1, day = d, hour = h, min = min, sec = sec })
+      return t * 1000 + ms
+    end
+  end
+
+  local function _ljs_get_now_ms()
+    local t = os.time()
+    return t * 1000
+  end
+
+  _ljs_date_prototype.getTime = _ljs_fn(function(_ljs_this)
+    return _ljs_this_date_value(_ljs_this)
+  end)
+
+  _ljs_date_prototype.valueOf = _ljs_fn(function(_ljs_this)
+    return _ljs_this_date_value(_ljs_this)
+  end)
+
+  _ljs_date_prototype.toString = _ljs_fn(function(_ljs_this)
+    local tv = _ljs_this_date_value(_ljs_this)
+    return _ljs_date_to_string(tv)
+  end)
+
+  _ljs_date_prototype.toISOString = _ljs_fn(function(_ljs_this)
+    local tv = _ljs_this_date_value(_ljs_this)
+    if tv ~= tv then
+      _ljs_range_error("Invalid time value")
+    end
+    local utc_sec = math.floor(tv / 1000)
+    local utc_frac = tv - utc_sec * 1000
+    if utc_frac < 0 then
+      utc_frac = utc_frac + 1000
+    end
+    local d = os.date("!*t", utc_sec)
+    return string.format(
+      "%s-%s-%sT%s:%s:%s.%sZ",
+      _ljs_pad4(d.year),
+      _ljs_pad2(d.month),
+      _ljs_pad2(d.day),
+      _ljs_pad2(d.hour),
+      _ljs_pad2(d.min),
+      _ljs_pad2(d.sec),
+      string.format("%03d", utc_frac)
+    )
+  end)
+
+  _ljs_date_prototype.getYear = _ljs_fn(function(_ljs_this)
+    local tv = _ljs_this_date_value(_ljs_this)
+    if tv ~= tv then
+      return 0 / 0
+    end
+    local utc_sec = math.floor(tv / 1000)
+    local local_d = os.date("*t", utc_sec)
+    return local_d.year - 1900
+  end)
+
+  _ljs_date_prototype.setYear = _ljs_fn(function(_ljs_this, year)
+    local time = _ljs_this_date_value(_ljs_this)
+    local y = _ljs_to_number(year)
+    local local_sec
+    local ms_frac
+    if time ~= time then
+      local_sec = 0
+      ms_frac = 0
+    else
+      local utc_sec = math.floor(time / 1000)
+      local offset = _ljs_local_offset_sec(utc_sec)
+      local_sec = utc_sec + offset
+      ms_frac = time - utc_sec * 1000
+    end
+    local local_d = os.date("*t", local_sec)
+    local full_year = _ljs_make_full_year(y)
+    if full_year ~= full_year then
+      _ljs_this._ljs_date_data = 0 / 0
+      return 0 / 0
+    end
+    local rebuilt = os.time({
+      year = full_year,
+      month = local_d.month,
+      day = local_d.day,
+      hour = local_d.hour,
+      min = local_d.min,
+      sec = local_d.sec,
+    })
+    local utc_ms = rebuilt * 1000 + ms_frac - _ljs_local_offset_sec(rebuilt) * 1000
+    local result = _ljs_time_clip(utc_ms)
+    _ljs_this._ljs_date_data = result
+    return result
+  end)
+
+  setmetatable(_ljs_date_prototype, { __index = _ljs_object_prototype })
+
+  Date = _ljs_fn(function(_ljs_this, ...)
+    local nargs = select("#", ...)
+    if _ljs_this == nil then
+      local now = _ljs_get_now_ms()
+      return _ljs_date_to_string(now)
+    end
+    local dv
+    if nargs == 0 then
+      dv = _ljs_get_now_ms()
+    elseif nargs == 1 then
+      local value = ...
+      if type(value) == "table" and rawget(value, "_ljs_date_data") ~= nil then
+        dv = rawget(value, "_ljs_date_data")
+      elseif type(value) == "string" then
+        dv = _ljs_parse_iso_string(value)
+        if dv == nil then
+          dv = 0 / 0
+        end
+      else
+        dv = _ljs_to_number(value)
+      end
+      dv = _ljs_time_clip(dv)
+    else
+      local y = _ljs_to_number(select(1, ...))
+      local mo = _ljs_to_number(select(2, ...))
+      local dt = nargs > 2 and _ljs_to_number(select(3, ...)) or 1
+      local h = nargs > 3 and _ljs_to_number(select(4, ...)) or 0
+      local min = nargs > 4 and _ljs_to_number(select(5, ...)) or 0
+      local s = nargs > 5 and _ljs_to_number(select(6, ...)) or 0
+      local milli = nargs > 6 and _ljs_to_number(select(7, ...)) or 0
+      y = _ljs_make_full_year(y)
+      local t = os.time({ year = y, month = mo + 1, day = dt, hour = h, min = min, sec = s })
+      dv = _ljs_time_clip(t * 1000 + milli)
+    end
+    _ljs_this._ljs_date_data = dv
+    return _ljs_this
+  end)
+  Date.prototype = _ljs_date_prototype
+  _ljs_date_prototype.constructor = Date
+
+  Date.now = _ljs_fn(function()
+    return _ljs_get_now_ms()
+  end)
+
+  Date.parse = _ljs_fn(function(_ljs_this, s)
+    local result = _ljs_parse_iso_string(s)
+    if result == nil then
+      return 0 / 0
+    end
+    return result
+  end)
+end
 
 -- Global value properties (ECMA-262 §19.1): NaN, Infinity.
 -- Global function properties (ECMA-262 §19.2): isNaN, isFinite, parseInt, parseFloat.
@@ -6328,20 +6832,30 @@ local Infinity = math.huge
 local globalThis = _ljs_global
 
 -- isNaN(x): ToNumber then check NaN via self-inequality (ECMA-262 §19.2.3).
-eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap)
+eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap, _ljs_caller_strict)
+  if x == nil then
+    return _ljs_undefined
+  end
   if type(x) ~= "string" then
     return x
   end
   local parser = require("ljs.parser")
   local transpile_mod = require("ljs.transpile")
-  local ast, err = parser.parse(x)
+  local ast, err = parser.parse(x, { strict = _ljs_caller_strict })
   if not ast then
     local msg = tostring(err)
     local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
     e.stack = _ljs_capture_stack("SyntaxError", msg)
     error(e, 0)
   end
-  local lua_code = transpile_mod.emit(ast, { mode = "eval", runtime_ref_check = true })
+  local emit_ok, lua_code_or_err = pcall(transpile_mod.emit, ast, { mode = "eval", runtime_ref_check = true })
+  if not emit_ok then
+    local msg = tostring(lua_code_or_err)
+    local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })
+    e.stack = _ljs_capture_stack("SyntaxError", msg)
+    error(e, 0)
+  end
+  local lua_code = lua_code_or_err
   if not _ljs_dynamic_env then
     _ljs_dynamic_env = _ljs_populate_dynamic_env()
   end
@@ -6498,6 +7012,110 @@ end)
 
 Number.parseFloat = parseFloat
 
+local function _is_unescaped(b)
+  return (b >= 48 and b <= 57)
+    or (b >= 65 and b <= 90)
+    or (b >= 97 and b <= 122)
+    or b == 95
+    or b == 64
+    or b == 42
+    or b == 43
+    or b == 45
+    or b == 46
+    or b == 47
+end
+
+local escape = _ljs_fn(function(_ljs_this, string)
+  string = _ljs_tostring(string)
+  local result = {}
+  local i = 1
+  while i <= #string do
+    local b = string:byte(i)
+    local w = 1
+    if b >= 240 then
+      w = 4
+    elseif b >= 224 then
+      w = 3
+    elseif b >= 192 then
+      w = 2
+    end
+    local cp
+    if w == 1 then
+      cp = b
+    elseif w == 2 then
+      cp = (b % 32) * 64 + (string:byte(i + 1) % 64)
+    elseif w == 3 then
+      cp = (b % 16) * 4096 + (string:byte(i + 1) % 64) * 64 + (string:byte(i + 2) % 64)
+    else
+      cp = (b % 8) * 262144
+        + (string:byte(i + 1) % 64) * 4096
+        + (string:byte(i + 2) % 64) * 64
+        + (string:byte(i + 3) % 64)
+    end
+    if cp < 128 and _is_unescaped(cp) then
+      result[#result + 1] = string.char(cp)
+    elseif cp < 256 then
+      result[#result + 1] = "%" .. string.format("%02X", cp)
+    else
+      result[#result + 1] = "%u" .. string.format("%04X", cp)
+    end
+    i = i + w
+  end
+  return table.concat(result)
+end)
+
+local unescape = _ljs_fn(function(_ljs_this, string)
+  string = _ljs_tostring(string)
+  local result = {}
+  local k = 1
+  while k <= #string do
+    local b = string:byte(k)
+    if b == 37 and k < #string then
+      local hex_digits
+      local advance = 0
+      if string:byte(k + 1) == 117 and k + 5 <= #string then
+        hex_digits = string:sub(k + 2, k + 5)
+        advance = 5
+      elseif k + 2 <= #string then
+        hex_digits = string:sub(k + 1, k + 2)
+        advance = 2
+      end
+      if hex_digits and hex_digits:match("^[0-9A-Fa-f]+$") then
+        local n = tonumber(hex_digits, 16)
+        if n < 128 then
+          result[#result + 1] = string.char(n)
+        elseif n < 2048 then
+          result[#result + 1] = string.char(
+            192 + math.floor(n / 64),
+            128 + n % 64
+          )
+        elseif n < 65536 then
+          result[#result + 1] = string.char(
+            224 + math.floor(n / 4096),
+            128 + math.floor(n / 64) % 64,
+            128 + n % 64
+          )
+        else
+          result[#result + 1] = string.char(
+            240 + math.floor(n / 262144),
+            128 + math.floor(n / 4096) % 64,
+            128 + math.floor(n / 64) % 64,
+            128 + n % 64
+          )
+        end
+        k = k + advance + 1
+      else
+        result[#result + 1] = string.char(b)
+        k = k + 1
+      end
+    else
+      result[#result + 1] = string.char(b)
+      k = k + 1
+    end
+  end
+  return table.concat(result)
+end)
+
 _ljs_populate_dynamic_env = function()
   return setmetatable({
     _ljs_undefined = _ljs_undefined,
@@ -6507,9 +7125,11 @@ _ljs_populate_dynamic_env = function()
     _ljs_function_prototype = _ljs_function_prototype,
     _ljs_is_undef = _ljs_is_undef,
     _ljs_ref = _ljs_ref,
+    _ljs_strict_write = _ljs_strict_write,
     _ljs_is_nilish = _ljs_is_nilish,
     _ljs_type_error = _ljs_type_error,
     _ljs_range_error = _ljs_range_error,
+    _ljs_ref_error = _ljs_ref_error,
     _ljs_require_object_coercible = _ljs_require_object_coercible,
     _ljs_to_primitive = _ljs_to_primitive,
     _ljs_to_number = _ljs_to_number,
@@ -6552,6 +7172,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_new = _ljs_new,
     _ljs_arr_lit = _ljs_arr_lit,
     _ljs_arguments = _ljs_arguments,
+    _ljs_arguments_strict = _ljs_arguments_strict,
     _ljs_call_this = _ljs_call_this,
     _ljs_instanceof = _ljs_instanceof,
     _ljs_for_in_keys = _ljs_for_in_keys,
@@ -6560,6 +7181,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_spread_build = _ljs_spread_build,
     _ljs_unpack = _ljs_unpack,
     _ljs_rest = _ljs_rest,
+    _ljs_object_spread = _ljs_object_spread,
     _ljs_eq = _ljs_eq,
     _ljs_strict_eq = _ljs_strict_eq,
     _ljs_lt = _ljs_lt,
@@ -6568,6 +7190,7 @@ _ljs_populate_dynamic_env = function()
     _ljs_ge = _ljs_ge,
     _ljs_has_property = _ljs_has_property,
     _ljs_index = _ljs_index,
+    _ljs_put_strict = _ljs_put_strict,
     TypeError = TypeError,
     RangeError = RangeError,
     SyntaxError = SyntaxError,
@@ -6586,11 +7209,14 @@ _ljs_populate_dynamic_env = function()
     Symbol = Symbol,
     Error = Error,
     Date = Date,
+    RegExp = RegExp,
     eval = eval,
     parseFloat = parseFloat,
     parseInt = parseInt,
     isNaN = isNaN,
     isFinite = isFinite,
+    escape = escape,
+    unescape = unescape,
     NaN = NaN,
     Infinity = Infinity,
     undefined = _ljs_undefined,
@@ -6615,7 +7241,7 @@ brainfuck = _ljs_ctor(function(_ljs_this, program, input)
   tape = _ljs_arr_lit()
   local i = 0
   while _ljs_to_boolean(_ljs_lt(i, TAPE_SIZE)) do
-  _ljs_to_object(tape)[_ljs_index(i)] = 0
+  (function() local _ljs_d1 = tape; local _ljs_d2 = i; local _ljs_d3 = 0; _ljs_d1 = _ljs_to_object(_ljs_d1); _ljs_d2 = _ljs_index(_ljs_d2); _ljs_d1[_ljs_d2] = _ljs_d3 end)()
     i = _ljs_to_number(i) + 1
   end
   dp = 0
@@ -6626,17 +7252,19 @@ brainfuck = _ljs_ctor(function(_ljs_this, program, input)
   stack = _ljs_arr_lit()
   local i = 0
   while _ljs_to_boolean(_ljs_lt(i, _ljs_to_object(program).length)) do
-    if _ljs_to_boolean(_ljs_strict_eq(_ljs_to_object(program)[_ljs_index(i)], "[")) then
+    if _ljs_to_boolean(_ljs_strict_eq((function() local _ljs_d4 = program; local _ljs_d5 = _ljs_index(i); _ljs_d4 = _ljs_to_object(_ljs_d4); return _ljs_d4[_ljs_d5] end)(), "[")) then
       _ljs_call_member(stack, "push", i)
-    elseif _ljs_to_boolean(_ljs_strict_eq(_ljs_to_object(program)[_ljs_index(i)], "]")) then
+    elseif _ljs_to_boolean(_ljs_strict_eq((function() local _ljs_d6 = program; local _ljs_d7 = _ljs_index(i); _ljs_d6 = _ljs_to_object(_ljs_d6); return _ljs_d6[_ljs_d7] end)(), "]")) then
       open = _ljs_call_member(stack, "pop")
-      _ljs_to_object(bracketMap)[_ljs_index(open)] = i
-      _ljs_to_object(bracketMap)[_ljs_index(i)] = open
+      ;
+      (function() local _ljs_d8 = bracketMap; local _ljs_d9 = open; local _ljs_d10 = i; _ljs_d8 = _ljs_to_object(_ljs_d8); _ljs_d9 = _ljs_index(_ljs_d9); _ljs_d8[_ljs_d9] = _ljs_d10 end)()
+      ;
+      (function() local _ljs_d11 = bracketMap; local _ljs_d12 = i; local _ljs_d13 = open; _ljs_d11 = _ljs_to_object(_ljs_d11); _ljs_d12 = _ljs_index(_ljs_d12); _ljs_d11[_ljs_d12] = _ljs_d13 end)()
     end
     i = _ljs_to_number(i) + 1
   end
   while _ljs_to_boolean(_ljs_lt(ip, _ljs_to_object(program).length)) do
-    cmd = _ljs_to_object(program)[_ljs_index(ip)]
+    cmd = (function() local _ljs_d14 = program; local _ljs_d15 = _ljs_index(ip); _ljs_d14 = _ljs_to_object(_ljs_d14); return _ljs_d14[_ljs_d15] end)()
     local _ljs_sw = cmd
     local _ljs_matched = false
     for _ = 1, 1 do
@@ -6652,39 +7280,39 @@ brainfuck = _ljs_ctor(function(_ljs_this, program, input)
       end
       if _ljs_matched or _ljs_sw == "+" then
         _ljs_matched = true
-        _ljs_to_object(tape)[_ljs_index(dp)] = _ljs_band(_ljs_add(_ljs_to_object(tape)[_ljs_index(dp)], 1), 255)
+        (function() local _ljs_d16 = tape; local _ljs_d17 = dp; local _ljs_d20 = _ljs_band(_ljs_add((function() local _ljs_d18 = tape; local _ljs_d19 = _ljs_index(dp); _ljs_d18 = _ljs_to_object(_ljs_d18); return _ljs_d18[_ljs_d19] end)(), 1), 255); _ljs_d16 = _ljs_to_object(_ljs_d16); _ljs_d17 = _ljs_index(_ljs_d17); _ljs_d16[_ljs_d17] = _ljs_d20 end)()
         break
       end
       if _ljs_matched or _ljs_sw == "-" then
         _ljs_matched = true
-        _ljs_to_object(tape)[_ljs_index(dp)] = _ljs_band(_ljs_sub(_ljs_to_object(tape)[_ljs_index(dp)], 1), 255)
+        (function() local _ljs_d21 = tape; local _ljs_d22 = dp; local _ljs_d25 = _ljs_band(_ljs_sub((function() local _ljs_d23 = tape; local _ljs_d24 = _ljs_index(dp); _ljs_d23 = _ljs_to_object(_ljs_d23); return _ljs_d23[_ljs_d24] end)(), 1), 255); _ljs_d21 = _ljs_to_object(_ljs_d21); _ljs_d22 = _ljs_index(_ljs_d22); _ljs_d21[_ljs_d22] = _ljs_d25 end)()
         break
       end
       if _ljs_matched or _ljs_sw == "." then
         _ljs_matched = true
-        output = _ljs_add(output, _ljs_call_member(String, "fromCharCode", _ljs_to_object(tape)[_ljs_index(dp)]))
+        output = _ljs_add(output, _ljs_call_member(String, "fromCharCode", (function() local _ljs_d26 = tape; local _ljs_d27 = _ljs_index(dp); _ljs_d26 = _ljs_to_object(_ljs_d26); return _ljs_d26[_ljs_d27] end)()))
         break
       end
       if _ljs_matched or _ljs_sw == "," then
         _ljs_matched = true
         if _ljs_to_boolean((function() local _ljs_v = input; if _ljs_to_boolean(_ljs_v) then return _ljs_lt(inputPos, _ljs_to_object(input).length) else return _ljs_v end end)()) then
-          _ljs_to_object(tape)[_ljs_index(dp)] = _ljs_call_member(input, "charCodeAt", (function() local _t = _ljs_to_number(inputPos); inputPos = _ljs_to_number(inputPos) + 1; return _t end)())
+          (function() local _ljs_d28 = tape; local _ljs_d29 = dp; local _ljs_d30 = _ljs_call_member(input, "charCodeAt", (function() local _t = _ljs_to_number(inputPos); inputPos = _ljs_to_number(inputPos) + 1; return _t end)()); _ljs_d28 = _ljs_to_object(_ljs_d28); _ljs_d29 = _ljs_index(_ljs_d29); _ljs_d28[_ljs_d29] = _ljs_d30 end)()
         else
-          _ljs_to_object(tape)[_ljs_index(dp)] = 0
+          (function() local _ljs_d31 = tape; local _ljs_d32 = dp; local _ljs_d33 = 0; _ljs_d31 = _ljs_to_object(_ljs_d31); _ljs_d32 = _ljs_index(_ljs_d32); _ljs_d31[_ljs_d32] = _ljs_d33 end)()
         end
         break
       end
       if _ljs_matched or _ljs_sw == "[" then
         _ljs_matched = true
-        if _ljs_to_boolean(_ljs_strict_eq(_ljs_to_object(tape)[_ljs_index(dp)], 0)) then
-        ip = _ljs_to_object(bracketMap)[_ljs_index(ip)]
+        if _ljs_to_boolean(_ljs_strict_eq((function() local _ljs_d34 = tape; local _ljs_d35 = _ljs_index(dp); _ljs_d34 = _ljs_to_object(_ljs_d34); return _ljs_d34[_ljs_d35] end)(), 0)) then
+        ip = (function() local _ljs_d36 = bracketMap; local _ljs_d37 = _ljs_index(ip); _ljs_d36 = _ljs_to_object(_ljs_d36); return _ljs_d36[_ljs_d37] end)()
         end
         break
       end
       if _ljs_matched or _ljs_sw == "]" then
         _ljs_matched = true
-        if _ljs_to_boolean(not _ljs_strict_eq(_ljs_to_object(tape)[_ljs_index(dp)], 0)) then
-        ip = _ljs_to_object(bracketMap)[_ljs_index(ip)]
+        if _ljs_to_boolean(not _ljs_strict_eq((function() local _ljs_d38 = tape; local _ljs_d39 = _ljs_index(dp); _ljs_d38 = _ljs_to_object(_ljs_d38); return _ljs_d38[_ljs_d39] end)(), 0)) then
+        ip = (function() local _ljs_d40 = bracketMap; local _ljs_d41 = _ljs_index(ip); _ljs_d40 = _ljs_to_object(_ljs_d40); return _ljs_d40[_ljs_d41] end)()
         end
         break
       end

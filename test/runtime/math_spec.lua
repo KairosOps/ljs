@@ -655,6 +655,22 @@ it("log2: string arg coerced", function()
   assert.are.equal(3, eval_js('Math.log2("8")'))
 end)
 
+it("log2: 10 precision (was buggy — division approach)", function()
+  assert.are.equal(3.3219280948873622, eval_js("Math.log2(10)"))
+end)
+
+it("log2: 100 precision", function()
+  assert.are.equal(6.6438561897747244, eval_js("Math.log2(100)"))
+end)
+
+it("log2: 10000 precision", function()
+  assert.are.equal(13.287712379549449, eval_js("Math.log2(10000)"))
+end)
+
+it("log2: 31 precision", function()
+  assert.are.equal(4.9541963103868749, eval_js("Math.log2(31)"))
+end)
+
 -- ============================================================================
 -- Math.log10
 -- ============================================================================
@@ -689,6 +705,42 @@ end)
 
 it("log10: string arg coerced", function()
   assert.are.equal(2, eval_js('Math.log10("100")'))
+end)
+
+it("log10: 1000 precision (was buggy — division approach)", function()
+  assert.are.equal(3, eval_js("Math.log10(1000)"))
+end)
+
+it("log10: 2 precision", function()
+  assert.are.equal(0.3010299956639812, eval_js("Math.log10(2)"))
+end)
+
+it("log10: 1000000 precision", function()
+  assert.are.equal(6, eval_js("Math.log10(1000000)"))
+end)
+
+it("log10: 0.1 precision", function()
+  assert.are.equal(-1, eval_js("Math.log10(0.1)"))
+end)
+
+it("log10: 0.01 precision", function()
+  assert.are.equal(-2, eval_js("Math.log10(0.01)"))
+end)
+
+it("log10: 0.5 precision", function()
+  assert.are.equal(-0.3010299956639812, eval_js("Math.log10(0.5)"))
+end)
+
+it("log10: 7 precision", function()
+  assert.are.equal(0.84509804001425681, eval_js("Math.log10(7)"))
+end)
+
+it("log10: 1024 precision", function()
+  assert.are.equal(3.0102999566398121, eval_js("Math.log10(1024)"))
+end)
+
+it("log10: 8 precision", function()
+  assert.are.equal(0.90308998699194354, eval_js("Math.log10(8)"))
 end)
 
 -- ============================================================================

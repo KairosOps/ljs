@@ -169,8 +169,6 @@ Math.atan2 = _ljs_fn(function(_ljs_this, y, x)
   return math.atan(_ljs_to_number(y), _ljs_to_number(x))
 end, "atan2", 2)
 
-local LN2 = 0.6931471805599453
-
 Math.log2 = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
   if x ~= x then
@@ -188,7 +186,7 @@ Math.log2 = _ljs_fn(function(_ljs_this, x)
   if x < 0 then
     return 0 / 0
   end
-  return math.log(x) / LN2
+  return math.log(x, 2)
 end, "log2", 1)
 
 Math.log10 = _ljs_fn(function(_ljs_this, x)
@@ -208,7 +206,7 @@ Math.log10 = _ljs_fn(function(_ljs_this, x)
   if x < 0 then
     return 0 / 0
   end
-  return math.log(x) / math.log(10)
+  return math.log(x, 10)
 end, "log10", 1)
 
 Math.cbrt = _ljs_fn(function(_ljs_this, x)
