@@ -20,6 +20,12 @@
 ---   - scope tree construction (→ ljs.scope)
 ---   - Lua source generation     (→ ljs.codegen / ljs.transpile)
 ---
+--- The recursive walkers in groups 2 and 3 (references_identifier,
+--- body_references_arguments, body_uses_this, body_has_direct_eval, has_continue,
+--- has_continue_for, detect_control_flow, transform_control_flow) share a single
+--- depth-first traversal engine (→ ljs.traversal). Each walker states its own
+--- function/loop/switch boundary via the engine's `descend` hook.
+---
 --- ECMAScript references:
 ---   undeclared check: §9.4.1 ScriptJob abstract operation
 ---   TDZ: §14.2.1, §14.3.1.1, §14.3.2.1 (let/const/class before initialization)
@@ -552,6 +558,7 @@ function M.check_tdz(root)
 end
 
 local ast = require("ljs.ast")
+local traversal = require("ljs.traversal")
 
 --- Extract the binding name from a simple parameter node.
 --- Returns the name string for Identifier, AssignmentPattern (left.name),
@@ -577,70 +584,57 @@ end
 --- @param name string  identifier name to look for
 --- @return boolean
 function M.references_identifier(node, name)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
-    return true
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return M.references_identifier(node.object, name)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return M.references_identifier(node.value, name)
-  end
-  if node.type == ast.TYPE_CATCH_CLAUSE then
-    if node.param and node.param.name == name then
-      return false
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_IDENTIFIER and n.name == name then
+      found = true
+      return true -- halt the walk
     end
-    return M.references_identifier(node.body, name)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.references_identifier(v, name) then
-        return true
+  end, {
+    descend = function(n)
+      return not FUNCTION_TYPES[n.type]
+    end,
+    -- CatchClause param shadows `name`: the param Identifier must not match, and
+    -- if it shadows we do not recurse at all.
+    children = function(n)
+      if n.type == ast.TYPE_CATCH_CLAUSE then
+        if n.param and n.param.name == name then
+          return {} -- shadowed: nothing to recurse into
+        end
+        return { n.body } -- recurse body only, never the param Identifier
       end
-    end
-  end
-  return false
+      return nil -- default property-key-aware child selection
+    end,
+  })
+  return found
 end
 
 --- Check whether an AST subtree references the `arguments` identifier.
---- Stops at function boundaries (each function gets its own `arguments`).
+--- Stops at regular function boundaries (each function gets its own `arguments`),
+--- but NOT at arrow functions (they inherit the enclosing `arguments`).
 ---
 --- @param node table  AST node (typically a function body)
 --- @return boolean
 function M.body_references_arguments(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == "arguments" then
-    return true
-  end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return M.body_references_arguments(node.object)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return M.body_references_arguments(node.value)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.body_references_arguments(v) then
-        return true
-      end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_IDENTIFIER and n.name == "arguments" then
+      found = true
+      return true -- halt the walk
     end
-  end
-  return false
+  end, {
+    -- arrows inherit `arguments`; only FunctionDeclaration/Expression are barriers
+    descend = function(n)
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
+    end,
+  })
+  return found
 end
 
 --- Check whether any parameter default value in a destructuring pattern references `arguments`.
@@ -691,32 +685,22 @@ end
 --- @param node table  AST node (typically a function body)
 --- @return boolean
 function M.body_uses_this(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_THIS_EXPRESSION then
-    return true
-  end
-  if node.type == ast.TYPE_SUPER_EXPRESSION then
-    return true
-  end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return M.body_uses_this(node.object)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return M.body_uses_this(node.value)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.body_uses_this(v) then
-        return true
-      end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_THIS_EXPRESSION or n.type == ast.TYPE_SUPER_EXPRESSION then
+      found = true
+      return true -- halt the walk
     end
-  end
-  return false
+  end, {
+    -- arrows inherit `this`; only FunctionDeclaration/Expression are barriers
+    descend = function(n)
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
+    end,
+  })
+  return found
 end
 
 --- Check whether a function body contains a direct eval call
@@ -725,25 +709,24 @@ end
 --- @param node table  AST node
 --- @return boolean
 function M.body_has_direct_eval(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_CALL_EXPRESSION then
-    if node.callee and node.callee.type == ast.TYPE_IDENTIFIER and node.callee.name == "eval" then
-      return true
-    end
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.body_has_direct_eval(v) then
-        return true
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_CALL_EXPRESSION then
+      local callee = n.callee
+      if callee and callee.type == ast.TYPE_IDENTIFIER and callee.name == "eval" then
+        found = true
+        return true -- halt the walk
       end
     end
-  end
-  return false
+  end, {
+    descend = function(n)
+      return not FUNCTION_TYPES[n.type]
+    end,
+  })
+  return found
 end
 
 --- Check whether a node is a destructuring pattern.
@@ -826,36 +809,21 @@ end
 --- @param node table  AST node (typically a loop body)
 --- @return boolean
 function M.has_continue(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT then
-    return true
-  end
-  if
-    node.type == ast.TYPE_WHILE_STATEMENT
-    or node.type == ast.TYPE_FOR_OF_STATEMENT
-    or node.type == ast.TYPE_FOR_IN_STATEMENT
-    or node.type == ast.TYPE_FOR_STATEMENT
-    or node.type == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return false
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.has_continue(v) then
-        return true
-      end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_CONTINUE_STATEMENT then
+      found = true
+      return true -- halt the walk
     end
-  end
-  return false
+  end, {
+    descend = function(n)
+      return not ast.ITERATION_TYPES[n.type] and not FUNCTION_TYPES[n.type]
+    end,
+  })
+  return found
 end
 
 --- Like has_continue, but scoped to a specific set of loop labels.
@@ -867,54 +835,37 @@ end
 --- @param loop_labels table list of label strings for the target loop(s)
 --- @return boolean
 function M.has_continue_for(node, loop_labels)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT then
-    if node.label then
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_CONTINUE_STATEMENT then
+      if not n.label then
+        found = true
+        return true -- unlabeled continue targets the enclosing loop
+      end
       for _, lbl in ipairs(loop_labels) do
-        if lbl == node.label then
-          return true
-        end
-      end
-      return false
-    end
-    return true
-  end
-  if
-    node.type == ast.TYPE_WHILE_STATEMENT
-    or node.type == ast.TYPE_FOR_OF_STATEMENT
-    or node.type == ast.TYPE_FOR_IN_STATEMENT
-    or node.type == ast.TYPE_FOR_STATEMENT
-    or node.type == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    if #loop_labels == 0 then
-      return false
-    end
-    for _, v in pairs(node) do
-      if type(v) == "table" then
-        if M.has_continue_for(v, loop_labels) then
+        if lbl == n.label then
+          found = true
           return true
         end
       end
     end
-    return false
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.has_continue_for(v, loop_labels) then
-        return true
+  end, {
+    descend = function(n)
+      if FUNCTION_TYPES[n.type] then
+        return false
       end
-    end
-  end
-  return false
+      if ast.ITERATION_TYPES[n.type] then
+        -- label-conditional: only descend into a nested loop when the target
+        -- loop has labels (we are looking for a labeled continue inside it).
+        return #loop_labels > 0
+      end
+      return true
+    end,
+  })
+  return found
 end
 
 --- Check whether a block (or single statement) ends with an unconditional
@@ -959,93 +910,84 @@ end
 --- @param in_switch boolean?  true when recursing inside a switch (suppresses break)
 --- @return table|nil  control-flow summary, or nil if none escape
 function M.detect_control_flow(node, in_switch)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return nil
   end
-  local t = node.type
-  if t == ast.TYPE_BREAK_STATEMENT then
-    if in_switch then
-      return nil
-    end
-    local result = { break_ = true }
-    if node.label then
-      result.break_labeled = { [node.label] = true }
-    else
-      result.break_unlabeled = true
-    end
-    return result
-  end
-  if t == ast.TYPE_CONTINUE_STATEMENT then
-    local result = { continue_ = true }
-    if node.label then
-      result.continue_labeled = { [node.label] = true }
-    else
-      result.continue_unlabeled = true
-    end
-    return result
-  end
-  if t == ast.TYPE_RETURN_STATEMENT then
-    return { return_ = true }
-  end
-  if
-    t == ast.TYPE_WHILE_STATEMENT
-    or t == ast.TYPE_FOR_OF_STATEMENT
-    or t == ast.TYPE_FOR_IN_STATEMENT
-    or t == ast.TYPE_FOR_STATEMENT
-    or t == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return nil
-  end
-  if
-    t == ast.TYPE_FUNCTION_DECLARATION
-    or t == ast.TYPE_FUNCTION_EXPRESSION
-    or t == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return nil
-  end
-  local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
   local result = nil
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      local inner = M.detect_control_flow(v, child_in_switch)
-      if inner then
-        if not result then
-          result = {}
-        end
-        if inner.break_ then
-          result.break_ = true
-        end
-        if inner.continue_ then
-          result.continue_ = true
-        end
-        if inner.return_ then
-          result.return_ = true
-        end
-        if inner.break_unlabeled then
-          result.break_unlabeled = true
-        end
-        if inner.continue_unlabeled then
-          result.continue_unlabeled = true
-        end
-        if inner.break_labeled then
-          result.break_labeled = result.break_labeled or {}
-          for lbl in pairs(inner.break_labeled) do
-            result.break_labeled[lbl] = true
-          end
-        end
-        if inner.continue_labeled then
-          result.continue_labeled = result.continue_labeled or {}
-          for lbl in pairs(inner.continue_labeled) do
-            result.continue_labeled[lbl] = true
-          end
-        end
+
+  local function record(kind, label)
+    if not result then
+      result = {}
+    end
+    result[kind] = true
+    if kind == "break_" then
+      if label then
+        result.break_labeled = result.break_labeled or {}
+        result.break_labeled[label] = true
+      else
+        result.break_unlabeled = true
+      end
+    elseif kind == "continue_" then
+      if label then
+        result.continue_labeled = result.continue_labeled or {}
+        result.continue_labeled[label] = true
+      else
+        result.continue_unlabeled = true
       end
     end
   end
+
+  traversal.walk(node, function(n, ctx)
+    local t = n.type
+    if t == ast.TYPE_BREAK_STATEMENT then
+      if not ctx.in_switch then
+        record("break_", n.label)
+      end
+    elseif t == ast.TYPE_CONTINUE_STATEMENT then
+      record("continue_", n.label)
+    elseif t == ast.TYPE_RETURN_STATEMENT then
+      record("return_")
+    elseif t == ast.TYPE_SWITCH_STATEMENT then
+      -- mark the subtree: breaks inside a switch body do not escape it
+      ctx.in_switch = true
+    end
+  end, {
+    descend = function(n)
+      return not ast.ITERATION_TYPES[n.type] and not FUNCTION_TYPES[n.type]
+    end,
+  }, {
+    in_switch = in_switch,
+  })
   return result
 end
 
 local DUMMY_TOKEN = { line = 0, col = 0 }
+
+-- Build a synthetic `throw { _ljs_cf = kind, [_ljs_lbl = label], [_ljs_v = value] }`
+-- statement used to encode control flow that Lua cannot express natively.
+local function cf_throw(kind, label, value)
+  local props = {
+    ast.property(
+      ast.identifier("_ljs_cf", DUMMY_TOKEN),
+      ast.string_literal(kind, DUMMY_TOKEN),
+      false,
+      DUMMY_TOKEN
+    ),
+  }
+  if label then
+    props[#props + 1] = ast.property(
+      ast.identifier("_ljs_lbl", DUMMY_TOKEN),
+      ast.string_literal(label, DUMMY_TOKEN),
+      false,
+      DUMMY_TOKEN
+    )
+  end
+  if value then
+    props[#props + 1] =
+      ast.property(ast.identifier("_ljs_v", DUMMY_TOKEN), value, false, DUMMY_TOKEN)
+  end
+  return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
+end
 
 --- Transform break / continue / return statements into `throw` statements that
 --- throw a tagged object (`{ _ljs_cf = "break"|"continue"|"return", ... }`).
@@ -1060,92 +1002,33 @@ local DUMMY_TOKEN = { line = 0, col = 0 }
 --- @param in_switch boolean?  true when recursing inside a switch (preserves breaks)
 --- @return table  transformed AST node
 function M.transform_control_flow(node, in_switch)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return node
   end
-  local t = node.type
-  if t == ast.TYPE_BREAK_STATEMENT then
-    if in_switch then
-      return node
+  return traversal.transform(node, function(n, ctx)
+    local t = n.type
+    if t == ast.TYPE_BREAK_STATEMENT then
+      if ctx.in_switch then
+        return n -- preserved: breaks inside a switch map to native Lua behavior
+      end
+      return cf_throw("break", n.label)
+    elseif t == ast.TYPE_CONTINUE_STATEMENT then
+      return cf_throw("continue", n.label)
+    elseif t == ast.TYPE_RETURN_STATEMENT then
+      return cf_throw("return", nil, n.argument)
+    elseif t == ast.TYPE_SWITCH_STATEMENT then
+      -- mark the subtree so breaks inside the switch body are preserved
+      ctx.in_switch = true
+      return nil -- descend, copying
     end
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("break", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.label then
-      props[#props + 1] = ast.property(
-        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
-        ast.string_literal(node.label, DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      )
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if t == ast.TYPE_CONTINUE_STATEMENT then
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("continue", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.label then
-      props[#props + 1] = ast.property(
-        ast.identifier("_ljs_lbl", DUMMY_TOKEN),
-        ast.string_literal(node.label, DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      )
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if t == ast.TYPE_RETURN_STATEMENT then
-    local props = {
-      ast.property(
-        ast.identifier("_ljs_cf", DUMMY_TOKEN),
-        ast.string_literal("return", DUMMY_TOKEN),
-        false,
-        DUMMY_TOKEN
-      ),
-    }
-    if node.argument then
-      props[#props + 1] =
-        ast.property(ast.identifier("_ljs_v", DUMMY_TOKEN), node.argument, false, DUMMY_TOKEN)
-    end
-    return ast.throw_statement(ast.object_expression(props, DUMMY_TOKEN), DUMMY_TOKEN)
-  end
-  if
-    t == ast.TYPE_WHILE_STATEMENT
-    or t == ast.TYPE_FOR_OF_STATEMENT
-    or t == ast.TYPE_FOR_IN_STATEMENT
-    or t == ast.TYPE_FOR_STATEMENT
-    or t == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return node
-  end
-  if
-    t == ast.TYPE_FUNCTION_DECLARATION
-    or t == ast.TYPE_FUNCTION_EXPRESSION
-    or t == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return node
-  end
-  local child_in_switch = in_switch or t == ast.TYPE_SWITCH_STATEMENT
-  local copy = {}
-  for k, v in pairs(node) do
-    if type(v) == "table" then
-      copy[k] = M.transform_control_flow(v, child_in_switch)
-    else
-      copy[k] = v
-    end
-  end
-  return copy
+    return nil -- descend, copying
+  end, {
+    descend = function(n)
+      return not ast.ITERATION_TYPES[n.type] and not FUNCTION_TYPES[n.type]
+    end,
+  }, {
+    in_switch = in_switch,
+  })
 end
 
 return M
