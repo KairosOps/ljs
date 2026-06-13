@@ -552,6 +552,7 @@ function M.check_tdz(root)
 end
 
 local ast = require("ljs.ast")
+local traversal = require("ljs.traversal")
 
 --- Extract the binding name from a simple parameter node.
 --- Returns the name string for Identifier, AssignmentPattern (left.name),
@@ -577,39 +578,32 @@ end
 --- @param name string  identifier name to look for
 --- @return boolean
 function M.references_identifier(node, name)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_IDENTIFIER and node.name == name then
-    return true
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  if node.type == ast.TYPE_MEMBER_EXPRESSION and not node.computed then
-    return M.references_identifier(node.object, name)
-  end
-  if node.type == ast.TYPE_PROPERTY and not node.computed then
-    return M.references_identifier(node.value, name)
-  end
-  if node.type == ast.TYPE_CATCH_CLAUSE then
-    if node.param and node.param.name == name then
-      return false
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_IDENTIFIER and n.name == name then
+      found = true
+      return true -- halt the walk
     end
-    return M.references_identifier(node.body, name)
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.references_identifier(v, name) then
-        return true
+  end, {
+    descend = function(n)
+      return not FUNCTION_TYPES[n.type]
+    end,
+    -- CatchClause param shadows `name`: the param Identifier must not match, and
+    -- if it shadows we do not recurse at all.
+    children = function(n)
+      if n.type == ast.TYPE_CATCH_CLAUSE then
+        if n.param and n.param.name == name then
+          return {} -- shadowed: nothing to recurse into
+        end
+        return { n.body } -- recurse body only, never the param Identifier
       end
-    end
-  end
-  return false
+      return nil -- default property-key-aware child selection
+    end,
+  })
+  return found
 end
 
 --- Check whether an AST subtree references the `arguments` identifier.
