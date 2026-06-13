@@ -803,36 +803,21 @@ end
 --- @param node table  AST node (typically a loop body)
 --- @return boolean
 function M.has_continue(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_CONTINUE_STATEMENT then
-    return true
-  end
-  if
-    node.type == ast.TYPE_WHILE_STATEMENT
-    or node.type == ast.TYPE_FOR_OF_STATEMENT
-    or node.type == ast.TYPE_FOR_IN_STATEMENT
-    or node.type == ast.TYPE_FOR_STATEMENT
-    or node.type == ast.TYPE_DO_WHILE_STATEMENT
-  then
-    return false
-  end
-  if
-    node.type == ast.TYPE_FUNCTION_DECLARATION
-    or node.type == ast.TYPE_FUNCTION_EXPRESSION
-    or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION
-  then
-    return false
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.has_continue(v) then
-        return true
-      end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_CONTINUE_STATEMENT then
+      found = true
+      return true -- halt the walk
     end
-  end
-  return false
+  end, {
+    descend = function(n)
+      return not ast.ITERATION_TYPES[n.type] and not FUNCTION_TYPES[n.type]
+    end,
+  })
+  return found
 end
 
 --- Like has_continue, but scoped to a specific set of loop labels.
