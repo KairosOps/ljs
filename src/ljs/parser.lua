@@ -544,7 +544,11 @@ function P.object_pattern(ctx, stream)
         local value = P.binding_element(ctx, stream)
         properties[#properties + 1] = ast.property(key, value, computed, key_token or key, false)
       elseif key_token and key_token.type == TOKEN.NUMBER then
-        parse_error("Expected ':' after numeric property key", stream.peek().line, stream.peek().col)
+        parse_error(
+          "Expected ':' after numeric property key",
+          stream.peek().line,
+          stream.peek().col
+        )
       elseif not computed and stream.is(TOKEN.ASSIGN) then
         check_escaped_reserved(key_token, ctx)
         stream.advance()
@@ -611,20 +615,21 @@ end
 
 function P.binding_element(ctx, stream)
   local token = stream.peek()
+  local node
   if token.type == TOKEN.LBRACE then
-    return P.object_pattern(ctx, stream)
+    node = P.object_pattern(ctx, stream)
   elseif token.type == TOKEN.LBRACKET then
-    return P.array_pattern(ctx, stream)
+    node = P.array_pattern(ctx, stream)
   else
     consume_identifier(stream, ctx)
-    local name = ast.identifier(token.value, token)
-    if stream.is(TOKEN.ASSIGN) then
-      local assign_tok = stream.advance()
-      local default_expr = P.assignment_expression(ctx, stream)
-      return ast.assignment_pattern(name, default_expr, assign_tok)
-    end
-    return name
+    node = ast.identifier(token.value, token)
   end
+  if stream.is(TOKEN.ASSIGN) then
+    local assign_tok = stream.advance()
+    local default_expr = P.assignment_expression(ctx, stream)
+    return ast.assignment_pattern(node, default_expr, assign_tok)
+  end
+  return node
 end
 
 local function labelled_function_decl(stmt)
@@ -776,7 +781,8 @@ coerce_to_pattern = function(node)
     local properties = {}
     for _, prop_node in ipairs(node.properties) do
       if prop_node.type == ast.TYPE_SPREAD_ELEMENT then
-        properties[#properties + 1] = ast.rest_element(coerce_to_pattern(prop_node.argument), prop_node)
+        properties[#properties + 1] =
+          ast.rest_element(coerce_to_pattern(prop_node.argument), prop_node)
       else
         properties[#properties + 1] = ast.property(
           prop_node.key,
