@@ -72,6 +72,9 @@ do
   end
 
   local function _ljs_make_full_year(y)
+    if y ~= y or y == math.huge or y == -math.huge then
+      return 0 / 0
+    end
     if y >= 0 and y <= 99 then
       return 1900 + y
     end
@@ -303,8 +306,12 @@ do
       local s = nargs > 5 and _ljs_to_number(select(6, ...)) or 0
       local milli = nargs > 6 and _ljs_to_number(select(7, ...)) or 0
       y = _ljs_make_full_year(y)
-      local t = os.time({ year = y, month = mo + 1, day = dt, hour = h, min = min, sec = s })
-      dv = _ljs_time_clip(t * 1000 + milli)
+      if y ~= y then
+        dv = 0 / 0
+      else
+        local t = os.time({ year = y, month = mo + 1, day = dt, hour = h, min = min, sec = s })
+        dv = _ljs_time_clip(t * 1000 + milli)
+      end
     end
     _ljs_this._ljs_date_data = dv
     return _ljs_this

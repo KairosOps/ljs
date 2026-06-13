@@ -27,11 +27,14 @@ it("new Date(milliseconds) stores time value", function()
 end)
 
 it("new Date() getTime is close to Date.now()", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var a = Date.now();
   var b = new Date().getTime();
   return Math.abs(a - b) < 1000;
-    ]]))
+    ]])
+  )
 end)
 
 it("new Date(year, month) constructs from components", function()
@@ -55,10 +58,13 @@ it("new Date(year, month, day, hour, min, sec, ms)", function()
 end)
 
 it("Date.prototype.valueOf returns same as getTime", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var d = new Date(123456);
   return d.valueOf() === d.getTime();
-    ]]))
+    ]])
+  )
 end)
 
 it("Date.prototype.toString returns a string", function()
@@ -91,7 +97,10 @@ it("new Date(dateString) parses ISO 8601 with Z", function()
 end)
 
 it("new Date(dateString) parses ISO 8601 with offset", function()
-  assert.are.equal(1704067200000, exec_js("return new Date('2024-01-01T03:00:00+03:00').getTime();"))
+  assert.are.equal(
+    1704067200000,
+    exec_js("return new Date('2024-01-01T03:00:00+03:00').getTime();")
+  )
 end)
 
 it("new Date(dateString) simple date is local time", function()
@@ -121,6 +130,27 @@ it("new Date(50, 0) year 0-99 maps to 1900+y", function()
   local ms = exec_js("return new Date(50, 0).getTime();")
   local expected = os.time({ year = 1950, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
   assert.are.equal(expected, ms)
+end)
+
+describe("Date constructor with non-finite year", function()
+  it("new Date(Infinity, 0) is Invalid Date (NaN)", function()
+    local val = eval_js("new Date(Infinity, 0).getTime()")
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("new Date(-Infinity, 0) is Invalid Date (NaN)", function()
+    local val = eval_js("new Date(-Infinity, 0).getTime()")
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("new Date(NaN, 0) is Invalid Date (NaN)", function()
+    local val = eval_js("new Date(NaN, 0).getTime()")
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("new Date(Infinity, 0).toString() is 'Invalid Date'", function()
+    assert.are.equal("Invalid Date", eval_js("new Date(Infinity, 0).toString()"))
+  end)
 end)
 
 it("new Date(NaN).toISOString() throws RangeError", function()
@@ -190,10 +220,13 @@ describe("Date.prototype.setYear", function()
 
   it("returns the new timestamp", function()
     local expected = os.time({ year = 1971, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
-    assert.are.equal(expected, exec_js([[
+    assert.are.equal(
+      expected,
+      exec_js([[
       var d = new Date(1970, 0);
       return d.setYear(71);
-    ]]))
+    ]])
+    )
   end)
 
   it("returns NaN for NaN year", function()
@@ -210,6 +243,26 @@ describe("Date.prototype.setYear", function()
       d.setYear(NaN);
       return d.getTime();
     ]])
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("returns NaN for Infinity year", function()
+    local val = exec_js([[ var d = new Date(0); return d.setYear(Infinity); ]])
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("returns NaN for -Infinity year", function()
+    local val = exec_js([[ var d = new Date(0); return d.setYear(-Infinity); ]])
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("sets NaN when year is Infinity", function()
+    local val = exec_js([[ var d = new Date(0); d.setYear(Infinity); return d.getTime(); ]])
+    assert(val ~= val, "expected NaN")
+  end)
+
+  it("sets NaN when year is -Infinity", function()
+    local val = exec_js([[ var d = new Date(0); d.setYear(-Infinity); return d.getTime(); ]])
     assert(val ~= val, "expected NaN")
   end)
 
