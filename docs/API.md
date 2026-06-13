@@ -93,6 +93,8 @@ end
 
 **Parameters:**
 - `source` (`string`) — JavaScript source code
+- `opts` (`table|nil`) — optional:
+  - `preamble` (`boolean`) — default `true`. Set `false` to emit user code only (no runtime preamble); intended for use with `ljs.load_runtime()` when running many isolated snippets.
 
 **Returns:**
 - `code` (`string|nil`) — Lua source code, or `nil` on failure
@@ -177,6 +179,36 @@ print(add(3, 4))  -- → 7
 
 **Note:** The compiled function includes all runtime helpers. Call it as many
 times as needed — each call is a fresh execution of the script.
+
+---
+
+### `ljs.load_runtime()`
+
+Compile the runtime preamble once and return a factory thunk. Each call to the
+returned thunk re-executes the preamble and produces a fresh, isolated
+environment table (fresh locals, prototypes, `_ljs_global`).
+
+Use this when running many transpiled snippets that each need their own clean
+JS environment — the preamble compile cost (~3 ms for ~190 KB) is paid once,
+while every thunk call pays only preamble-execution cost (~0.4 ms).
+
+```lua
+local factory = ljs.load_runtime()
+
+-- Per snippet: fresh env, load user code with it
+local user_code = ljs.transpile(src, { preamble = false })
+local env = factory()
+local fn = load(user_code, nil, "t", env)
+fn()
+```
+
+The returned env table has `__index = _G` (so Lua stdlib like `math` still
+resolves) and contains all `_ljs_*` identifiers the codegen emits, plus JS
+globals (`Object`, `Array`, `Math`, ...). Pass it as the 4th argument to Lua's
+`load()` to make those values visible to user code.
+
+**Returns:**
+- `factory` (`function`) — call it to get a fresh env table
 
 ---
 

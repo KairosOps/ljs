@@ -183,5 +183,8 @@ Internal operator/expression helpers (e.g. `_ljs_add`, `_ljs_ctor`, `_ljs_bnot`)
 - `ljs.emit(ast)` — user code only, no preamble
 - `ljs.transpile_ast(ast)` — `preamble() .. emit(ast)`
 - `ljs.transpile(source)` — `parse + preamble() + emit(ast)`
+- `ljs.load_runtime()` — compile the preamble once; returns a factory thunk whose calls yield fresh, isolated env tables (fresh locals, prototypes, `_ljs_global`)
 
 **Multi-file pattern:** `ljs.preamble()` once + `ljs.emit(ast)` per file — no helper duplication.
+
+**Bulk-execution pattern (per-execution isolation):** `ljs.load_runtime()` returns a thunk; call it once per snippet to get a fresh env, then load the user code with `load(user_code, name, "t", env)`. Compile cost is paid once; each call pays only preamble-execution cost. This is how the test262 runner avoids re-compiling the ~190 KB preamble for all 53k tests. `transpile`/`transpile_source` accept `opts.preamble = false` to emit user code only (for use with an env table).

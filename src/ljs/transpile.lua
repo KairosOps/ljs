@@ -112,8 +112,11 @@ local function fwd_declare(ctx, name, kind)
   local scope = ctx.fwd[#ctx.fwd]
   local existing = scope[name]
   if existing then
-    if not (existing == "var" and kind == "var")
-      and not (existing == "__implicit_arguments" and (kind == "__hoisted_var" or kind == "__hoisted_func"))
+    if
+      not (existing == "var" and kind == "var")
+      and not (
+        existing == "__implicit_arguments" and (kind == "__hoisted_var" or kind == "__hoisted_func")
+      )
     then
       error("SyntaxError: Identifier '" .. name .. "' has already been declared", 0)
     end
@@ -4375,18 +4378,18 @@ function M.transpile_source(source, opts)
 end
 
 --- Compile the runtime preamble once and return a factory that produces a
---- fresh environment table per call. Each call re-executes the preamble,
---- yielding isolated locals, prototypes, and _ljs_global.
----
---- Use this when running many transpiled snippets with per-execution isolation
---- (e.g. test suites). Compile cost is paid once on the returned thunk;
---- each subsequent call pays only preamble-execution cost.
----
---- The returned env table has `__index = _G` and contains all _ljs_*
---- identifiers that codegen emits as bare references, plus JS globals
---- (Object, Array, Math, ...). Use it with load(code, name, "t", env).
----
---- @return function  Thunk: call it to get a fresh env table
+-- fresh environment table per call. Each call re-executes the preamble,
+-- yielding isolated locals, prototypes, and _ljs_global.
+--
+-- Use this when running many transpiled snippets with per-execution isolation
+-- (e.g. test suites). Compile cost is paid once on the returned thunk;
+-- each subsequent call pays only preamble-execution cost.
+--
+-- The returned env table has `__index = _G` and contains all _ljs_*
+-- identifiers that codegen emits as bare references, plus JS globals
+-- (Object, Array, Math, ...). Use it with load(code, name, "t", env).
+--
+-- @return function  Thunk: call it to get a fresh env table
 function M.load_runtime()
   return load(M.preamble() .. "\nreturn _ljs_populate_dynamic_env()\n")
 end
