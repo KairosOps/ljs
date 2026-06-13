@@ -364,6 +364,9 @@ describe("ljs.traversal engine", function()
       }
       local results = {}
       traversal.walk_scoped(tree, function(n, ctx)
+        if n.type == "Root" then
+          return { children = n.body }
+        end
         if n.type == "Mutator" then
           return { children = { n.child }, ctx_patch = { marked = true } }
         end

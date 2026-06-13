@@ -16,10 +16,14 @@
 --- hook, so the engine stays generic while every walker keeps its exact
 --- barrier set.
 ---
---- Two entry points share the same core:
----   * `walk`      — read-only query; `visit` returns truthy to HALT.
----   * `transform` — returns a rebuilt shallow copy; `xform` returns a node to
----                    splice in (stopping descent) or nil to copy-and-descend.
+--- Three entry points share the same core:
+---   * `walk`         — read-only query; `visit` returns truthy to HALT.
+---   * `transform`    — returns a rebuilt shallow copy; `xform` returns a node to
+---                       splice in (stopping descent) or nil to copy-and-descend.
+---   * `walk_scoped`  — visitor-driven state-threading walker; `visit` returns a
+---                       child-descent spec with ctx patches. Used by the scope
+---                       builder (scope.lua) to thread `current_scope`, `stmt_index`,
+---                       `in_delete`, and `in_typeof` through the AST.
 ---
 --- ECMAScript references:
 ---   §13.3 Property Accessors — a non-computed `MemberExpression . IdentifierName`
@@ -161,6 +165,52 @@ function M.transform(node, xform, opts, ctx)
     end
   end
   return copy
+end
+
+--- State-threading depth-first walker for the scope builder.
+---
+--- Reuses child_ctx (ctx copy + depth/parent threading). Does NOT use
+--- children_of / is_name_slot — child selection is entirely visitor-driven
+--- so each node type reproduces the scope builder's exact traversal.
+---
+--- @param node table        root AST node
+--- @param visit fun(node, ctx): table?  visitor; returns a child-descent spec (below)
+--- @param ctx table          caller-defined threaded state (e.g. {scope, parent, depth, stmt_index, in_delete, in_typeof})
+---
+--- Child-descent spec returned by visit:
+---   nil                      → leaf / self-managed: do not descend
+---   { children = <list>, ctx_patch = <table?> }
+---     <list> entries:
+---       a plain node N                 → recurse N with child_ctx(ctx,node) merged with ctx_patch
+---       { node = N, ctx_patch = P }    → recurse N with child_ctx(ctx,node) merged with ctx_patch then P
+---     ctx_patch keys with value nil delete the key from the child ctx (used to reset flags)
+function M.walk_scoped(node, visit, ctx)
+  if type(node) ~= "table" then return end
+  ctx = ctx or {}
+  if ctx.depth == nil then ctx.depth = 0 end
+  local spec = visit(node, ctx)
+  if spec == nil then return end
+  local patch = spec.ctx_patch or {}
+  for _, entry in ipairs(spec.children) do
+    local child, cpatch
+    if type(entry) == "table" and entry.node ~= nil then
+      child = entry.node
+      cpatch = entry.ctx_patch
+    else
+      child = entry
+      cpatch = nil
+    end
+    local cctx = child_ctx(ctx, node)
+    for k, v in pairs(patch) do
+      cctx[k] = v
+    end
+    if cpatch then
+      for k, v in pairs(cpatch) do
+        cctx[k] = v
+      end
+    end
+    M.walk_scoped(child, visit, cctx)
+  end
 end
 
 return M
