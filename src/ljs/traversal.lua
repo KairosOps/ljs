@@ -99,8 +99,8 @@ end
 --- Query walk: depth-first, pre-order, read-only.
 ---
 --- @param node table          root AST node
---- @param visit fun(node, ctx) pre-order callback; return truthy to HALT the walk
---- @param opts table?         { descend = fun(node, ctx)->bool, children = fun(node)->array|nil }
+--- @param visit fun(node: table, ctx: table): boolean?  pre-order callback; return truthy to HALT the walk
+--- @param opts table?         { descend = fun(node, ctx): boolean, children = fun(node): table[]? }
 --- @param ctx table?          { depth = 0, parent = nil }; threaded/extended by the engine
 --- @return boolean truthy if `visit` halted the walk
 function M.walk(node, visit, opts, ctx)
@@ -132,9 +132,9 @@ end
 --- does not leak to siblings.
 ---
 --- @param node table              root AST node
---- @param xform fun(node, ctx)->node|nil  return a REPLACEMENT node (stops descent
----                                        into it) or nil to copy-and-descend
---- @param opts table?             { descend = fun(node, ctx)->bool }
+--- @param xform fun(node: table, ctx: table): table?  return a REPLACEMENT node (stops descent
+---                                                   into it) or nil to copy-and-descend
+--- @param opts table?             { descend = fun(node, ctx): boolean }
 --- @param ctx table?              { depth = 0, parent = nil }
 --- @return table  transformed AST node
 function M.transform(node, xform, opts, ctx)
