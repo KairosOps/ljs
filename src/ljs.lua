@@ -56,6 +56,17 @@ function ljs.emit(ast)
   return transpiler.emit(ast)
 end
 
+--- Compile the runtime preamble once and return a factory thunk.
+-- Each call to the returned thunk re-executes the preamble and produces a
+-- fresh, isolated environment table (fresh locals, prototypes, _ljs_global).
+-- Use the returned env with load(code, name, "t", env) when running many
+-- transpiled snippets with per-execution isolation.
+-- @return (function) Thunk: call it to get a fresh env table
+function ljs.load_runtime()
+  local transpiler = require("ljs.transpile")
+  return transpiler.load_runtime()
+end
+
 --- Transpile JavaScript source to Lua source code.
 -- Uses "script" mode: no implicit returns.
 -- @param source (string) JavaScript source code
