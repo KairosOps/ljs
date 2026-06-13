@@ -42,6 +42,14 @@ local function contains(list, value)
   return false
 end
 
+-- Order-insensitive comparison for visit-order assertions: `pairs` iteration
+-- over sibling string-keyed fields is not order-stable across Lua VM
+-- invocations, so multi-field cases are compared as sorted lists.
+local function sorted(t)
+  table.sort(t)
+  return t
+end
+
 describe("ljs.traversal engine", function()
   describe("walk", function()
     it("visits all nodes depth-first pre-order", function()
@@ -140,7 +148,8 @@ describe("ljs.traversal engine", function()
           seen[#seen + 1] = n.name
         end
       end)
-      assert.are.same({ "obj", "x" }, seen)
+      -- computed key is a reference; both visited (order not guaranteed)
+      assert.are.same(sorted({ "obj", "x" }), sorted(seen))
     end)
 
     it("does not recurse into non-computed Property.key", function()
@@ -162,8 +171,8 @@ describe("ljs.traversal engine", function()
           seen[#seen + 1] = n.name
         end
       end)
-      -- computed key is a reference; both visited
-      assert.are.same({ "k", "v" }, seen)
+      -- computed key is a reference; both visited (order not guaranteed)
+      assert.are.same(sorted({ "k", "v" }), sorted(seen))
     end)
 
     it("threads an incrementing depth through ctx", function()
