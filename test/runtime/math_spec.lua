@@ -884,3 +884,45 @@ end)
 it("clz32: true → 31", function()
   assert.are.equal(31, eval_js("Math.clz32(true)"))
 end)
+
+-- ============================================================================
+-- Math method .length and .name (issue #1026, spec §21.3.2.25/.26)
+-- ============================================================================
+
+it("Math.max.length === 2 (spec §21.3.2.25)", function()
+  assert.are.equal(2, eval_js("Math.max.length"))
+end)
+
+it("Math.min.length === 2 (spec §21.3.2.26)", function()
+  assert.are.equal(2, eval_js("Math.min.length"))
+end)
+
+it("Math.hypot.length === 2 (variadic, spec override)", function()
+  assert.are.equal(2, eval_js("Math.hypot.length"))
+end)
+
+it("Math.abs.length === 1", function()
+  assert.are.equal(1, eval_js("Math.abs.length"))
+end)
+
+it("Math.pow.length === 2", function()
+  assert.are.equal(2, eval_js("Math.pow.length"))
+end)
+
+it("Math.atan2.length === 2", function()
+  assert.are.equal(2, eval_js("Math.atan2.length"))
+end)
+
+it("Math.imul.length === 2", function()
+  assert.are.equal(2, eval_js("Math.imul.length"))
+end)
+
+it("Math.random.length === 0", function()
+  assert.are.equal(0, eval_js("Math.random.length"))
+end)
+
+it("Math method names are set correctly", function()
+  assert.are.equal("max", eval_js("Math.max.name"))
+  assert.are.equal("min", eval_js("Math.min.name"))
+  assert.are.equal("abs", eval_js("Math.abs.name"))
+end)
