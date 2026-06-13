@@ -25,7 +25,6 @@
 
 local M = {}
 
-local ast = require("ljs.ast")
 local traversal = require("ljs.traversal")
 
 --- Scope types that create a new VariableEnvironment (var-scoped containers).
@@ -263,7 +262,10 @@ end
 --- store nil values ({k = nil} is the empty table). ctx.in_typeof or false
 --- already handles false correctly.
 local function children(list)
-  return { children = list, ctx_patch = { stmt_index = false, in_delete = false, in_typeof = false } }
+  return {
+    children = list,
+    ctx_patch = { stmt_index = false, in_delete = false, in_typeof = false },
+  }
 end
 
 -- ---------------------------------------------------------------------------
@@ -277,7 +279,8 @@ local HANDLERS = {}
 HANDLERS["Program"] = function(node, ctx)
   local children = {}
   for i, stmt in ipairs(node.body) do
-    children[i] = { node = stmt, ctx_patch = { stmt_index = i, in_delete = false, in_typeof = false } }
+    children[i] =
+      { node = stmt, ctx_patch = { stmt_index = i, in_delete = false, in_typeof = false } }
   end
   return { children = children }
 end
@@ -294,7 +297,8 @@ HANDLERS["BlockStatement"] = function(node, ctx)
   end
   local children = {}
   for i, stmt in ipairs(node.body) do
-    children[i] = { node = stmt, ctx_patch = { stmt_index = i, in_delete = false, in_typeof = false } }
+    children[i] =
+      { node = stmt, ctx_patch = { stmt_index = i, in_delete = false, in_typeof = false } }
   end
   return { children = children, ctx_patch = { scope = block_scope } }
 end
@@ -334,7 +338,10 @@ HANDLERS["FunctionDeclaration"] = function(node, ctx)
       hoisted = false,
     }
   end
-  return { children = { node.body }, ctx_patch = { scope = fn_scope, in_delete = nil, in_typeof = nil } }
+  return {
+    children = { node.body },
+    ctx_patch = { scope = fn_scope, in_delete = false, in_typeof = false },
+  }
 end
 
 HANDLERS["FunctionExpression"] = function(node, ctx)
@@ -364,7 +371,10 @@ HANDLERS["FunctionExpression"] = function(node, ctx)
       hoisted = false,
     }
   end
-  return { children = { node.body }, ctx_patch = { scope = fn_scope, in_delete = nil, in_typeof = nil } }
+  return {
+    children = { node.body },
+    ctx_patch = { scope = fn_scope, in_delete = false, in_typeof = false },
+  }
 end
 
 -- ArrowFunctions don't get an implicit 'arguments' binding (§6.1.7.1).
@@ -378,7 +388,10 @@ HANDLERS["ArrowFunctionExpression"] = function(node, ctx)
       M.declare(fn_scope, name, "param", param)
     end
   end
-  return { children = { node.body }, ctx_patch = { scope = fn_scope, in_delete = nil, in_typeof = nil } }
+  return {
+    children = { node.body },
+    ctx_patch = { scope = fn_scope, in_delete = false, in_typeof = false },
+  }
 end
 
 HANDLERS["MethodDefinition"] = function(node, ctx)
@@ -404,7 +417,13 @@ HANDLERS["MethodDefinition"] = function(node, ctx)
         hoisted = false,
       }
     end
-    return { children = { node.value.body }, ctx_patch = { scope = fn_scope, in_delete = nil, in_typeof = nil } }
+    -- Use per-child ctx_patch to set parent to node.value (FunctionExpression)
+    -- so is_function_body_block correctly identifies this as a function body
+    -- block and reuses the function scope (§9.1.2.4 NewFunctionEnvironment).
+    return {
+      children = { { node = node.value.body, ctx_patch = { parent = node.value } } },
+      ctx_patch = { scope = fn_scope, in_delete = false, in_typeof = false },
+    }
   end
   return children({})
 end
@@ -469,7 +488,10 @@ HANDLERS["CatchClause"] = function(node, ctx)
       M.declare(catch_scope, name, "catch", node.param)
     end
   end
-  return { children = { node.body }, ctx_patch = { scope = catch_scope, in_delete = nil, in_typeof = nil } }
+  return {
+    children = { node.body },
+    ctx_patch = { scope = catch_scope, in_delete = false, in_typeof = false },
+  }
 end
 
 local function handle_for_statement(node, ctx)
@@ -484,11 +506,20 @@ local function handle_for_statement(node, ctx)
   end
   local walk_scope = for_scope or ctx.scope
   local kids = {}
-  if node.init then kids[#kids + 1] = node.init end
-  if node.test then kids[#kids + 1] = node.test end
-  if node.update then kids[#kids + 1] = node.update end
+  if node.init then
+    kids[#kids + 1] = node.init
+  end
+  if node.test then
+    kids[#kids + 1] = node.test
+  end
+  if node.update then
+    kids[#kids + 1] = node.update
+  end
   kids[#kids + 1] = node.body
-  return { children = kids, ctx_patch = { scope = walk_scope, in_delete = nil, in_typeof = nil } }
+  return {
+    children = kids,
+    ctx_patch = { scope = walk_scope, in_delete = false, in_typeof = false },
+  }
 end
 HANDLERS["ForStatement"] = handle_for_statement
 
@@ -503,10 +534,17 @@ local function handle_for_iter(node, ctx)
   end
   local walk_scope = for_scope or ctx.scope
   local kids = {}
-  if node.left then kids[#kids + 1] = node.left end
-  if node.right then kids[#kids + 1] = node.right end
+  if node.left then
+    kids[#kids + 1] = node.left
+  end
+  if node.right then
+    kids[#kids + 1] = node.right
+  end
   kids[#kids + 1] = node.body
-  return { children = kids, ctx_patch = { scope = walk_scope, in_delete = nil, in_typeof = nil } }
+  return {
+    children = kids,
+    ctx_patch = { scope = walk_scope, in_delete = false, in_typeof = false },
+  }
 end
 HANDLERS["ForOfStatement"] = handle_for_iter
 HANDLERS["ForInStatement"] = handle_for_iter
@@ -553,11 +591,7 @@ HANDLERS["Identifier"] = function(node, ctx)
     then
       return nil
     end
-    if
-      ctx.parent.type == "Property"
-      and ctx.parent.key == node
-      and not ctx.parent.computed
-    then
+    if ctx.parent.type == "Property" and ctx.parent.key == node and not ctx.parent.computed then
       return nil
     end
   end
@@ -575,39 +609,97 @@ end
 -- All use children() helper to reset in_delete/in_typeof flags (matching
 -- the original walk which drops opts at every non-special handler).
 
-HANDLERS["IfStatement"]             = function(n) return children(compact({ n.test, n.consequent, n.alternate })) end
-HANDLERS["WhileStatement"]          = function(n) return children({ n.test, n.body }) end
-HANDLERS["DoWhileStatement"]        = function(n) return children({ n.body, n.test }) end
-HANDLERS["TryStatement"]            = function(n)
+HANDLERS["IfStatement"] = function(n)
+  return children(compact({ n.test, n.consequent, n.alternate }))
+end
+HANDLERS["WhileStatement"] = function(n)
+  return children({ n.test, n.body })
+end
+HANDLERS["DoWhileStatement"] = function(n)
+  return children({ n.body, n.test })
+end
+HANDLERS["TryStatement"] = function(n)
   local kids = { n.block }
-  if n.handler then kids[#kids + 1] = n.handler end
-  if n.finalizer then kids[#kids + 1] = n.finalizer end
+  if n.handler then
+    kids[#kids + 1] = n.handler
+  end
+  if n.finalizer then
+    kids[#kids + 1] = n.finalizer
+  end
   return children(kids)
 end
-HANDLERS["ReturnStatement"]         = function(n) return children(optional(n.argument)) end
-HANDLERS["ThrowStatement"]          = function(n) return children(optional(n.argument)) end
-HANDLERS["ExpressionStatement"]     = function(n) return children({ n.expression }) end
-HANDLERS["CallExpression"]          = function(n) return children(children_plus_args(n.callee, n.arguments)) end
-HANDLERS["MemberExpression"]        = function(n) return children({ n.object, n.property }) end
-HANDLERS["BinaryExpression"]        = function(n) return children({ n.left, n.right }) end
-HANDLERS["UnaryExpression"]         = function(n) return children({ n.argument }) end
-HANDLERS["UpdateExpression"]        = function(n) return children({ n.argument }) end
-HANDLERS["ConditionalExpression"]   = function(n) return children({ n.test, n.consequent, n.alternate }) end
-HANDLERS["NewExpression"]           = function(n) return children(children_plus_args(n.callee, n.arguments)) end
-HANDLERS["SequenceExpression"]      = function(n) return children(n.expressions) end
-HANDLERS["ObjectExpression"]        = function(n) return children(n.properties) end
-HANDLERS["ArrayExpression"]         = function(n) return children(compact(n.elements)) end
-HANDLERS["TemplateLiteral"]         = function(n) return children(n.expressions) end
-HANDLERS["VoidExpression"]          = function(n) return children({ n.argument }) end
-HANDLERS["AssignmentExpression"]    = function(n) return children({ n.left, n.right }) end
-HANDLERS["SpreadElement"]           = function(n) return children({ n.argument }) end
-HANDLERS["AssignmentPattern"]       = function(n) return { children = { n.left, n.right } } end
-HANDLERS["ObjectPattern"]           = function(n) return children(n.properties) end
-HANDLERS["ArrayPattern"]            = function(n) return children(compact(n.elements)) end
-HANDLERS["Property"]                = function(n) return children({ n.key, n.value }) end
-HANDLERS["RestElement"]             = function(n) return children({ n.argument }) end
-HANDLERS["LabelledStatement"]       = function(n) return children({ n.body }) end
-HANDLERS["ClassExpression"]         = function(n) return children(n.body) end
+HANDLERS["ReturnStatement"] = function(n)
+  return children(optional(n.argument))
+end
+HANDLERS["ThrowStatement"] = function(n)
+  return children(optional(n.argument))
+end
+HANDLERS["ExpressionStatement"] = function(n)
+  return children({ n.expression })
+end
+HANDLERS["CallExpression"] = function(n)
+  return children(children_plus_args(n.callee, n.arguments))
+end
+HANDLERS["MemberExpression"] = function(n)
+  return children({ n.object, n.property })
+end
+HANDLERS["BinaryExpression"] = function(n)
+  return children({ n.left, n.right })
+end
+HANDLERS["UnaryExpression"] = function(n)
+  return children({ n.argument })
+end
+HANDLERS["UpdateExpression"] = function(n)
+  return children({ n.argument })
+end
+HANDLERS["ConditionalExpression"] = function(n)
+  return children({ n.test, n.consequent, n.alternate })
+end
+HANDLERS["NewExpression"] = function(n)
+  return children(children_plus_args(n.callee, n.arguments))
+end
+HANDLERS["SequenceExpression"] = function(n)
+  return children(n.expressions)
+end
+HANDLERS["ObjectExpression"] = function(n)
+  return children(n.properties)
+end
+HANDLERS["ArrayExpression"] = function(n)
+  return children(compact(n.elements))
+end
+HANDLERS["TemplateLiteral"] = function(n)
+  return children(n.expressions)
+end
+HANDLERS["VoidExpression"] = function(n)
+  return children({ n.argument })
+end
+HANDLERS["AssignmentExpression"] = function(n)
+  return children({ n.left, n.right })
+end
+HANDLERS["SpreadElement"] = function(n)
+  return children({ n.argument })
+end
+HANDLERS["AssignmentPattern"] = function(n)
+  return { children = { n.left, n.right } }
+end
+HANDLERS["ObjectPattern"] = function(n)
+  return children(n.properties)
+end
+HANDLERS["ArrayPattern"] = function(n)
+  return children(compact(n.elements))
+end
+HANDLERS["Property"] = function(n)
+  return children({ n.key, n.value })
+end
+HANDLERS["RestElement"] = function(n)
+  return children({ n.argument })
+end
+HANDLERS["LabelledStatement"] = function(n)
+  return children({ n.body })
+end
+HANDLERS["ClassExpression"] = function(n)
+  return children(n.body)
+end
 
 -- Excluded types (preserve original fall-through behaviour):
 --   ChainExpression  — no handler → no descent (skip: #1085)
@@ -629,7 +721,9 @@ local function visit(node, ctx)
     _scope_map[node] = ctx.scope
   end
   local h = HANDLERS[node.type]
-  if not h then return nil end  -- unlisted → no descent (preserves fall-through, incl. ChainExpression #1085)
+  if not h then
+    return nil
+  end -- unlisted → no descent (preserves fall-through, incl. ChainExpression #1085)
   return h(node, ctx)
 end
 
@@ -643,7 +737,11 @@ end
 function M.build(ast)
   local root = M.new("global", nil, ast, ast.strict or false)
   _scope_map = {}
-  traversal.walk_scoped(ast, visit, { scope = root, parent = nil, stmt_index = nil, in_delete = false, in_typeof = false })
+  traversal.walk_scoped(
+    ast,
+    visit,
+    { scope = root, parent = nil, stmt_index = nil, in_delete = false, in_typeof = false }
+  )
   root.scope_map = _scope_map
   _scope_map = nil
   return root

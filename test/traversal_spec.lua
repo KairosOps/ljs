@@ -295,39 +295,45 @@ describe("ljs.traversal engine", function()
       assert.are.same({ "Parent" }, seen)
     end)
 
-    it("ctx_patch applies to all children; per-child {node=, ctx_patch=} merges over shared patch", function()
-      local tree = {
-        type = "Block",
-        body = {
-          { type = "Stmt", tag = "a" },
-          { type = "Stmt", tag = "b" },
-        },
-      }
-      local results = {}
-      traversal.walk_scoped(tree, function(n, ctx)
-        if n.type == "Block" then
-          return {
-            children = {
-              { node = tree.body[1], ctx_patch = { stmt_index = 1 } },
-              { node = tree.body[2], ctx_patch = { stmt_index = 2 } },
-            },
-            ctx_patch = { in_delete = true },
-          }
-        end
-        if n.type == "Stmt" then
-          results[n.tag] = { in_delete = ctx.in_delete, stmt_index = ctx.stmt_index }
-        end
-        return nil
-      end)
-      -- Both children inherit in_delete from shared patch
-      assert.is_true(results.a.in_delete)
-      assert.is_true(results.b.in_delete)
-      -- Each child gets its own stmt_index from per-child patch
-      assert.are.equal(1, results.a.stmt_index)
-      assert.are.equal(2, results.b.stmt_index)
-    end)
+    it(
+      "ctx_patch applies to all children; per-child {node=, ctx_patch=} merges over shared patch",
+      function()
+        local tree = {
+          type = "Block",
+          body = {
+            { type = "Stmt", tag = "a" },
+            { type = "Stmt", tag = "b" },
+          },
+        }
+        local results = {}
+        traversal.walk_scoped(tree, function(n, ctx)
+          if n.type == "Block" then
+            return {
+              children = {
+                { node = tree.body[1], ctx_patch = { stmt_index = 1 } },
+                { node = tree.body[2], ctx_patch = { stmt_index = 2 } },
+              },
+              ctx_patch = { in_delete = true },
+            }
+          end
+          if n.type == "Stmt" then
+            results[n.tag] = { in_delete = ctx.in_delete, stmt_index = ctx.stmt_index }
+          end
+          return nil
+        end)
+        -- Both children inherit in_delete from shared patch
+        assert.is_true(results.a.in_delete)
+        assert.is_true(results.b.in_delete)
+        -- Each child gets its own stmt_index from per-child patch
+        assert.are.equal(1, results.a.stmt_index)
+        assert.are.equal(2, results.b.stmt_index)
+      end
+    )
 
-    it("ctx_patch with nil value deletes key from child ctx (reset semantics)", function()
+    it("ctx_patch with false value resets a flag from shared ctx_patch", function()
+      -- Verify that a per-child ctx_patch with a boolean false properly
+      -- overrides a flag set by the shared ctx_patch, exercising reset
+      -- semantics that scope.lua uses for in_delete/in_typeof.
       local tree = {
         type = "Root",
         body = {
@@ -340,9 +346,10 @@ describe("ljs.traversal engine", function()
         if n.type == "Root" then
           return {
             children = {
-              { node = tree.body[1], ctx_patch = { in_delete = true } },
-              { node = tree.body[2], ctx_patch = { in_delete = nil } },
+              { node = tree.body[1] },
+              { node = tree.body[2], ctx_patch = { in_delete = false } },
             },
+            ctx_patch = { in_delete = true },
           }
         end
         if n.type == "Stmt" then
@@ -350,8 +357,10 @@ describe("ljs.traversal engine", function()
         end
         return nil
       end)
+      -- Child a inherits in_delete=true from shared ctx_patch
       assert.is_true(results.a.in_delete)
-      assert.is_nil(results.b.in_delete)
+      -- Child b has in_delete=false via per-child override (reset)
+      assert.is_false(results.b.in_delete)
     end)
 
     it("child_ctx freshness: patch on one subtree does not leak to sibling", function()
