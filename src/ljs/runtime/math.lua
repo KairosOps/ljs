@@ -14,15 +14,15 @@ Math.SQRT1_2 = 0.7071067811865476
 
 Math.abs = _ljs_fn(function(_ljs_this, x)
   return math.abs(_ljs_to_number(x))
-end)
+end, "abs", 1)
 
 Math.ceil = _ljs_fn(function(_ljs_this, x)
   return math.ceil(_ljs_to_number(x))
-end)
+end, "ceil", 1)
 
 Math.floor = _ljs_fn(function(_ljs_this, x)
   return math.floor(_ljs_to_number(x))
-end)
+end, "floor", 1)
 
 -- round: per ECMA-262 §21.3.2.29. Not simply floor(x+0.5) — must return -0 for -0 and (-0.5, -0].
 Math.round = _ljs_fn(function(_ljs_this, x)
@@ -46,7 +46,7 @@ Math.round = _ljs_fn(function(_ljs_this, x)
     return -0.0
   end
   return math.floor(x + 0.5)
-end)
+end, "round", 1)
 
 Math.trunc = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -54,7 +54,7 @@ Math.trunc = _ljs_fn(function(_ljs_this, x)
     return math.ceil(x)
   end
   return math.floor(x)
-end)
+end, "trunc", 1)
 
 Math.sign = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -68,7 +68,7 @@ Math.sign = _ljs_fn(function(_ljs_this, x)
     return 1
   end
   return -1
-end)
+end, "sign", 1)
 
 Math.min = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
@@ -92,7 +92,7 @@ Math.min = _ljs_fn(function(_ljs_this, ...)
     end
   end
   return lowest
-end)
+end, "min", 2)
 
 Math.max = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
@@ -116,58 +116,58 @@ Math.max = _ljs_fn(function(_ljs_this, ...)
     end
   end
   return highest
-end)
+end, "max", 2)
 
 Math.random = _ljs_fn(function(_ljs_this)
   return math.random()
-end)
+end, "random", 0)
 
 -- Delegate to _ljs_pow (helpers/arithmetic.lua) so Math.pow matches the
 -- `**` operator and ECMA-262 §6.1.6.1.3 Number::exponentiate, which diverges
 -- from IEEE 754: pow(±1, ±∞) and pow(1, NaN) must be NaN, not 1.
 Math.pow = _ljs_fn(function(_ljs_this, x, y)
   return _ljs_pow(x, y)
-end)
+end, "pow", 2)
 
 Math.sqrt = _ljs_fn(function(_ljs_this, x)
   return math.sqrt(_ljs_to_number(x))
-end)
+end, "sqrt", 1)
 
 Math.log = _ljs_fn(function(_ljs_this, x)
   return math.log(_ljs_to_number(x))
-end)
+end, "log", 1)
 
 Math.exp = _ljs_fn(function(_ljs_this, x)
   return math.exp(_ljs_to_number(x))
-end)
+end, "exp", 1)
 
 Math.sin = _ljs_fn(function(_ljs_this, x)
   return math.sin(_ljs_to_number(x))
-end)
+end, "sin", 1)
 
 Math.cos = _ljs_fn(function(_ljs_this, x)
   return math.cos(_ljs_to_number(x))
-end)
+end, "cos", 1)
 
 Math.tan = _ljs_fn(function(_ljs_this, x)
   return math.tan(_ljs_to_number(x))
-end)
+end, "tan", 1)
 
 Math.asin = _ljs_fn(function(_ljs_this, x)
   return math.asin(_ljs_to_number(x))
-end)
+end, "asin", 1)
 
 Math.acos = _ljs_fn(function(_ljs_this, x)
   return math.acos(_ljs_to_number(x))
-end)
+end, "acos", 1)
 
 Math.atan = _ljs_fn(function(_ljs_this, x)
   return math.atan(_ljs_to_number(x))
-end)
+end, "atan", 1)
 
 Math.atan2 = _ljs_fn(function(_ljs_this, y, x)
   return math.atan(_ljs_to_number(y), _ljs_to_number(x))
-end)
+end, "atan2", 2)
 
 local LN2 = 0.6931471805599453
 
@@ -189,7 +189,7 @@ Math.log2 = _ljs_fn(function(_ljs_this, x)
     return 0 / 0
   end
   return math.log(x) / LN2
-end)
+end, "log2", 1)
 
 Math.log10 = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -209,7 +209,7 @@ Math.log10 = _ljs_fn(function(_ljs_this, x)
     return 0 / 0
   end
   return math.log(x) / math.log(10)
-end)
+end, "log10", 1)
 
 Math.cbrt = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -223,7 +223,7 @@ Math.cbrt = _ljs_fn(function(_ljs_this, x)
     return -((-x) ^ (1 / 3))
   end
   return x ^ (1 / 3)
-end)
+end, "cbrt", 1)
 
 Math.hypot = _ljs_fn(function(_ljs_this, ...)
   local args = { ... }
@@ -252,7 +252,7 @@ Math.hypot = _ljs_fn(function(_ljs_this, ...)
     sum = sum + args[i] ^ 2
   end
   return math.sqrt(sum)
-end)
+end, "hypot", 2)
 
 Math.expm1 = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -263,7 +263,7 @@ Math.expm1 = _ljs_fn(function(_ljs_this, x)
     return -1
   end
   return math.exp(x) - 1
-end)
+end, "expm1", 1)
 
 Math.log1p = _ljs_fn(function(_ljs_this, x)
   x = _ljs_to_number(x)
@@ -277,7 +277,7 @@ Math.log1p = _ljs_fn(function(_ljs_this, x)
     return 0 / 0
   end
   return math.log(1 + x)
-end)
+end, "log1p", 1)
 
 Math.imul = _ljs_fn(function(_ljs_this, x, y)
   local a = _ljs_to_number(x) % 0x100000000
@@ -293,7 +293,7 @@ Math.imul = _ljs_fn(function(_ljs_this, x, y)
     return product - 0x100000000
   end
   return product
-end)
+end, "imul", 2)
 
 Math.clz32 = _ljs_fn(function(_ljs_this, x)
   local n = _ljs_to_number(x) % 0x100000000
@@ -314,4 +314,4 @@ Math.clz32 = _ljs_fn(function(_ljs_this, x)
     mask = math.floor(mask / 2)
   end
   return count
-end)
+end, "clz32", 1)
