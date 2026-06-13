@@ -158,3 +158,16 @@ end)
 it("let x = 0; -x * 1 produces -0", function()
   assert_minus_zero(eval_js("(function() { var x = 0; return -x * 1; })()"), "-x * 1")
 end)
+
+-- ============================================================================
+-- Math.imul (spec: result is never -0)
+-- ============================================================================
+it("imul: (-0, 7) produces +0", function()
+  assert_plus_zero(eval_js("Math.imul(-0, 7)"), "Math.imul(-0, 7)")
+end)
+it("imul: (7, -0) produces +0", function()
+  assert_plus_zero(eval_js("Math.imul(7, -0)"), "Math.imul(7, -0)")
+end)
+it("imul: (-0, -0) produces +0", function()
+  assert_plus_zero(eval_js("Math.imul(-0, -0)"), "Math.imul(-0, -0)")
+end)
