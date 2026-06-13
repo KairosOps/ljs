@@ -556,3 +556,76 @@ end)
 it("toUpperCase preserves multibyte chars", function()
   assert_js('"h\\u00e9llo".toUpperCase()', "H\xc3\xa9LLO")
 end)
+
+-- ============================================================================
+-- String.prototype method .length / .name / prop-desc (issue #1038)
+-- Per ES spec §22.1.3 + §18 (ECMAScript Standard Built-in Objects):
+--   * each method slot: {writable:true, enumerable:false, configurable:true}
+--   * method.length/name: {writable:false, enumerable:false, configurable:true}
+--   * .length value = number of formal params before first optional/rest
+-- ============================================================================
+
+describe("String.prototype method .length/.name/descriptors (#1038)", function()
+  local methods = {
+    { "anchor", 1 },
+    { "big", 0 },
+    { "blink", 0 },
+    { "bold", 0 },
+    { "charAt", 1 },
+    { "charCodeAt", 1 },
+    { "concat", 1 },
+    { "endsWith", 1 },
+    { "fixed", 0 },
+    { "fontcolor", 1 },
+    { "fontsize", 1 },
+    { "includes", 1 },
+    { "indexOf", 1 },
+    { "italics", 0 },
+    { "link", 1 },
+    { "padEnd", 1 },
+    { "padStart", 1 },
+    { "repeat", 1 },
+    { "replace", 2 },
+    { "slice", 2 },
+    { "small", 0 },
+    { "split", 2 },
+    { "strike", 0 },
+    { "sub", 0 },
+    { "substr", 2 },
+    { "substring", 2 },
+    { "sup", 0 },
+    { "toLowerCase", 0 },
+    { "toString", 0 },
+    { "toUpperCase", 0 },
+    { "trim", 0 },
+    { "valueOf", 0 },
+    { "startsWith", 1 },
+  }
+  for _, t in ipairs(methods) do
+    local name, len = t[1], t[2]
+
+    it(name .. ".length === " .. len, function()
+      assert.are.equal(len, exec_js("return String.prototype." .. name .. ".length;"))
+    end)
+
+    it(name .. '.name === "' .. name .. '"', function()
+      assert.are.equal(name, exec_js("return String.prototype." .. name .. ".name;"))
+    end)
+
+    it("String.prototype." .. name .. " slot is writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(String.prototype,'"
+        .. name
+        .. "');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+      assert.are.equal("true,false,true", exec_js(js))
+    end)
+
+    it(name .. ".length descriptor is non-writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(String.prototype."
+        .. name
+        .. ",'length');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+      assert.are.equal("false,false,true," .. len, exec_js(js))
+    end)
+  end
+end)
