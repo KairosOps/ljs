@@ -1203,3 +1203,25 @@ end)
 Array.of = _ljs_fn(function(_ljs_this, ...)
   return _ljs_arr_lit(...)
 end)
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for Array.prototype methods.
+-- Per ES spec §23.1.3 + §17 (built-in objects rule), each method is a
+-- non-enumerable, writable, configurable data property of Array.prototype.
+-- The raw value stays in the table for direct lookup; the descriptor makes
+-- Object.getOwnPropertyDescriptor / Object.keys report correct attributes.
+-- ---------------------------------------------------------------------------
+for _, _m in ipairs({
+  "at", "concat", "copyWithin", "entries", "every", "fill", "filter",
+  "find", "findIndex", "flat", "flatMap", "forEach", "includes",
+  "indexOf", "join", "keys", "lastIndexOf", "map", "pop", "push",
+  "reduce", "reduceRight", "reverse", "shift", "slice", "some", "sort",
+  "splice", "toLocaleString", "toString", "unshift", "values",
+}) do
+  _ljs_set_desc(Array.prototype, _m, {
+    value = rawget(Array.prototype, _m),
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+end
