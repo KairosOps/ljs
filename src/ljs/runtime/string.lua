@@ -674,3 +674,26 @@ String.fromCharCode = _ljs_fn(function(_ljs_this, ...)
   end
   return table.concat(chars)
 end)
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for String.prototype methods.
+-- Per ES spec §22.1.3 + §18 (built-in objects rule), each method is a
+-- non-enumerable, writable, configurable data property of String.prototype.
+-- The raw value stays in the table for direct lookup; the descriptor makes
+-- Object.getOwnPropertyDescriptor / Object.keys report correct attributes.
+-- ---------------------------------------------------------------------------
+for _, _m in ipairs({
+  "anchor", "big", "blink", "bold", "charAt", "charCodeAt", "concat",
+  "endsWith", "fixed", "fontcolor", "fontsize", "includes", "indexOf",
+  "italics", "link", "padEnd", "padStart", "repeat", "replace", "slice",
+  "small", "split", "strike", "sub", "substr", "substring", "sup",
+  "toLowerCase", "toString", "toUpperCase", "trim", "valueOf",
+  "startsWith",
+}) do
+  _ljs_set_desc(_ljs_string_prototype, _m, {
+    value = rawget(_ljs_string_prototype, _m),
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+end
