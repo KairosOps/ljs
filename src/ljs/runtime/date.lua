@@ -72,6 +72,9 @@ do
   end
 
   local function _ljs_make_full_year(y)
+    if y ~= y or y == math.huge or y == -math.huge then
+      return 0 / 0
+    end
     if y >= 0 and y <= 99 then
       return 1900 + y
     end
