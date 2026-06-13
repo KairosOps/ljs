@@ -417,15 +417,29 @@ local function _ljs_to_number(x)
   return 0 / 0
 end
 
+-- ECMA-262 §7.1.7 ToInt32 / §7.1.8 ToUint32.
+-- Both go through ToIntegerOrInfinity (§7.1.5): NaN/+0/-0/+Inf/-Inf -> 0,
+-- otherwise truncate toward zero (NOT math.floor). Then ToFixedSizeInteger
+-- (§7.1.6): mod 2^32; +/-Inf -> 0; signed variant subtracts 2^32 if the
+-- high bit is set.
 local function _ljs_to_int32(x)
   x = _ljs_to_number(x)
-  if x ~= x then
+  if x ~= x or x == 0 or x == math.huge or x == -math.huge then
     return 0
   end
-  x = math.floor(x) % 0x100000000
+  x = (x >= 0 and math.floor(x) or math.ceil(x)) % 0x100000000
   if x >= 0x80000000 then
     x = x - 0x100000000
   end
+  return x
+end
+
+local function _ljs_to_uint32(x)
+  x = _ljs_to_number(x)
+  if x ~= x or x == 0 or x == math.huge or x == -math.huge then
+    return 0
+  end
+  x = (x >= 0 and math.floor(x) or math.ceil(x)) % 0x100000000
   return x
 end
 
@@ -589,8 +603,8 @@ local function _ljs_bnot(x)
 end
 
 local function _ljs_band(a, b)
-  a = math.floor(_ljs_to_number(a)) % 0x100000000
-  b = math.floor(_ljs_to_number(b)) % 0x100000000
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b)
   local r, m = 0, 1
   while a > 0 and b > 0 do
     if a % 2 == 1 and b % 2 == 1 then
@@ -602,8 +616,8 @@ local function _ljs_band(a, b)
 end
 
 local function _ljs_bor(a, b)
-  a = math.floor(_ljs_to_number(a)) % 0x100000000
-  b = math.floor(_ljs_to_number(b)) % 0x100000000
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b)
   local r, m = 0, 1
   while a > 0 or b > 0 do
     if a % 2 == 1 or b % 2 == 1 then
@@ -615,20 +629,8 @@ local function _ljs_bor(a, b)
 end
 
 local function _ljs_bxor(a, b)
-  local an = _ljs_to_number(a)
-  if an ~= an then
-    an = 0
-  else
-    an = math.floor(an) % 0x100000000
-  end
-  a = an
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    bn = 0
-  else
-    bn = math.floor(bn) % 0x100000000
-  end
-  b = bn
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b)
   local r, m = 0, 1
   while a > 0 or b > 0 do
     if a % 2 ~= b % 2 then
@@ -641,11 +643,7 @@ end
 
 local function _ljs_shl(a, b)
   a = _ljs_to_int32(a)
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    return a
-  end
-  b = math.floor(bn) % 32
+  b = _ljs_to_uint32(b) % 32
   if b == 0 then
     return a
   end
@@ -654,11 +652,7 @@ end
 
 local function _ljs_shr(a, b)
   a = _ljs_to_int32(a)
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    return a
-  end
-  b = math.floor(bn) % 32
+  b = _ljs_to_uint32(b) % 32
   if b == 0 then
     return a
   end
@@ -666,19 +660,8 @@ local function _ljs_shr(a, b)
 end
 
 local function _ljs_usr(a, b)
-  local an = _ljs_to_number(a)
-  if an ~= an then
-    an = 0
-  else
-    an = math.floor(an) % 0x100000000
-  end
-  a = an
-  local bn = _ljs_to_number(b)
-  if bn ~= bn then
-    b = 0
-  else
-    b = math.floor(bn) % 32
-  end
+  a = _ljs_to_uint32(a)
+  b = _ljs_to_uint32(b) % 32
   if b == 0 then
     return a
   end
@@ -6441,30 +6424,10 @@ Math.log1p = _ljs_fn(function(_ljs_this, x)
   return math.log(1 + x)
 end, "log1p", 1)
 
--- to_uint32: ECMA-262 ToUint32 = ToIntegerOrInfinity (truncate toward zero;
--- NaN/+0/-0/+Inf/-Inf -> 0) then ToFixedSizeInteger (mod 2^32; +/-Inf -> 0).
-local function to_uint32(v)
-  v = _ljs_to_number(v)
-  if v ~= v or v == 0 or v == math.huge or v == -math.huge then
-    return 0
-  end
-  -- ToIntegerOrInfinity: truncate toward zero (NOT math.floor)
-  if v >= 0 then
-    v = math.floor(v)
-  else
-    v = math.ceil(v)
-  end
-  v = v % 0x100000000
-  if v < 0 then
-    v = v + 0x100000000
-  end
-  return v
-end
-
 -- Math.imul: ECMA-262 §21.3.2.20. Result is never -0; normalize to +0.
 Math.imul = _ljs_fn(function(_ljs_this, x, y)
-  local a = to_uint32(x)
-  local b = to_uint32(y)
+  local a = _ljs_to_uint32(x)
+  local b = _ljs_to_uint32(y)
   local product = (a * b) % 0x100000000
   if product >= 0x80000000 then
     return product - 0x100000000
@@ -6476,11 +6439,7 @@ Math.imul = _ljs_fn(function(_ljs_this, x, y)
 end, "imul", 2)
 
 Math.clz32 = _ljs_fn(function(_ljs_this, x)
-  local n = _ljs_to_number(x) % 0x100000000
-  if n < 0 then
-    n = n + 0x100000000
-  end
-  n = math.floor(n)
+  local n = _ljs_to_uint32(x)
   if n == 0 then
     return 32
   end
