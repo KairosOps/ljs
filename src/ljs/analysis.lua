@@ -135,101 +135,111 @@ local function tdz_err(name)
   error(TDZ_ERROR:format(name), 0)
 end
 
---- Recursively search `node` for any Identifier whose name is in `names` and
---- resolves in `scope_node`.  Stops at function boundaries (new scope).
---- For CatchClause / BlockStatement, excludes names that are shadowed by local
---- declarations inside that block — they refer to a different binding so cannot
---- constitute a TDZ violation.
+--- Return a new name set containing only the entries of `names` that are NOT
+--- in `shadowed`. Used to drop names that a CatchClause / BlockStatement binds
+--- locally — those refer to a different binding and so cannot constitute a TDZ
+--- violation for the outer name.
+local function filter_names(names, shadowed)
+  local filtered = {}
+  for name in pairs(names) do
+    if not shadowed[name] then
+      filtered[name] = true
+    end
+  end
+  return filtered
+end
+
+--- Collect the set of names bound by block-scoped declarations directly inside
+--- a BlockStatement's body: let/const (NOT var — it is function-scoped),
+--- FunctionDeclaration, and ClassDeclaration. These shadow outer bindings for
+--- the duration of the block (§14.2.3 BlockDeclarationInstantiation).
+local function block_shadowed_names(block_node)
+  local shadowed = {}
+  for _, stmt in ipairs(block_node.body) do
+    local t = stmt.type
+    if t == ast.TYPE_VARIABLE_DECLARATION and stmt.kind ~= "var" then
+      for _, decl in ipairs(stmt.declarations) do
+        for _, n in ipairs(scope_mod.extract_binding_names(decl.name)) do
+          shadowed[n] = true
+        end
+      end
+    elseif t == ast.TYPE_FUNCTION_DECLARATION then
+      if stmt.name then
+        shadowed[stmt.name] = true
+      end
+    elseif t == ast.TYPE_CLASS_DECLARATION then
+      if stmt.name then
+        shadowed[stmt.name] = true
+      end
+    end
+  end
+  return shadowed
+end
+
+--- Search `node` for any Identifier whose name is in `names` and resolves to a
+--- real binding via `scope_mod.resolve(scope_node, name)`.  Stops at function
+--- boundaries (a nested function is a different scope).  For CatchClause /
+--- BlockStatement, names bound locally are filtered out of the search set —
+--- they refer to a different binding and so cannot constitute a TDZ violation.
+---
+--- Implemented on the shared `traversal.walk` engine. The (possibly filtered)
+--- name set is threaded through `ctx.names`: the visit callback rebinds it at
+--- CatchClause (§14.15.2 — catch param BoundNames) and BlockStatement
+--- boundaries, and each child receives a fresh copy via `child_ctx`, so a
+--- subtree's filtering never leaks to a sibling. The `descend` hook is the
+--- function barrier (FUNCTION_TYPES) plus an empty-set early exit; the
+--- `children` override skips the CatchClause param bindings.
 local function references_name_in(node, names, scope_node)
   if not node or type(node) ~= "table" then
     return nil
   end
-  local t = node.type
-  if t == "Identifier" then
-    if names[node.name] then
-      local b = scope_mod.resolve(scope_node, node.name)
-      if b then
-        return node.name
+  local found = nil
+  traversal.walk(node, function(n, ctx)
+    local t = n.type
+    if t == ast.TYPE_IDENTIFIER then
+      if ctx.names[n.name] and scope_mod.resolve(ctx.scope_node, n.name) then
+        found = n.name
+        return true -- halt the walk
       end
-    end
-    return nil
-  end
-  if FUNCTION_TYPES[t] then
-    return nil
-  end
-  if t == "CatchClause" then
-    local shadowed = {}
-    if node.param then
-      for _, n in ipairs(scope_mod.extract_binding_names(node.param)) do
-        shadowed[n] = true
-      end
-    end
-    local filtered = {}
-    local has_any = false
-    for name, _ in pairs(names) do
-      if not shadowed[name] then
-        filtered[name] = true
-        has_any = true
-      end
-    end
-    if not has_any then
       return nil
     end
-    return references_name_in(node.body, filtered, scope_node)
-  end
-  if t == "BlockStatement" then
-    local shadowed = {}
-    for _, stmt in ipairs(node.body) do
-      if stmt.type == "VariableDeclaration" and stmt.kind ~= "var" then
-        for _, decl in ipairs(stmt.declarations) do
-          for _, n in ipairs(scope_mod.extract_binding_names(decl.name)) do
-            shadowed[n] = true
-          end
-        end
-      elseif stmt.type == "FunctionDeclaration" then
-        if stmt.name then
-          shadowed[stmt.name] = true
-        end
-      elseif stmt.type == "ClassDeclaration" then
-        if stmt.name then
-          shadowed[stmt.name] = true
+    if t == ast.TYPE_CATCH_CLAUSE then
+      local shadowed = {}
+      if n.param then
+        for _, bn in ipairs(scope_mod.extract_binding_names(n.param)) do
+          shadowed[bn] = true
         end
       end
-    end
-    local filtered = {}
-    local has_any = false
-    for name, _ in pairs(names) do
-      if not shadowed[name] then
-        filtered[name] = true
-        has_any = true
-      end
-    end
-    if not has_any then
+      ctx.names = filter_names(ctx.names, shadowed)
       return nil
     end
-    for _, child in ipairs(node.body) do
-      local found = references_name_in(child, filtered, scope_node)
-      if found then
-        return found
-      end
+    if t == ast.TYPE_BLOCK_STATEMENT then
+      ctx.names = filter_names(ctx.names, block_shadowed_names(n))
+      return nil
     end
-    return nil
-  end
-  if t == "MemberExpression" and not node.computed then
-    return references_name_in(node.object, names, scope_node)
-  end
-  if t == "Property" and not node.computed then
-    return references_name_in(node.value, names, scope_node)
-  end
-  for _, child in pairs(node) do
-    if type(child) == "table" then
-      local found = references_name_in(child, names, scope_node)
-      if found then
-        return found
+  end, {
+    descend = function(n, ctx)
+      -- function barrier: a nested function opens a new scope
+      if FUNCTION_TYPES[n.type] then
+        return false
       end
-    end
-  end
-  return nil
+      -- empty-set early exit: nothing left to find in this subtree
+      if not next(ctx.names) then
+        return false
+      end
+      return true
+    end,
+    children = function(n)
+      if n.type == ast.TYPE_CATCH_CLAUSE then
+        return { n.body }
+      end
+      return nil
+    end,
+  }, {
+    names = names,
+    scope_node = scope_node,
+  })
+  return found
 end
 
 --- Check a destructuring pattern for TDZ violations in its default values.
