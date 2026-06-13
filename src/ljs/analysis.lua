@@ -703,25 +703,24 @@ end
 --- @param node table  AST node
 --- @return boolean
 function M.body_has_direct_eval(node)
-  if not node or type(node) ~= "table" then
+  if type(node) ~= "table" then
     return false
   end
-  if node.type == ast.TYPE_FUNCTION_DECLARATION or node.type == ast.TYPE_FUNCTION_EXPRESSION or node.type == ast.TYPE_ARROW_FUNCTION_EXPRESSION then
-    return false
-  end
-  if node.type == ast.TYPE_CALL_EXPRESSION then
-    if node.callee and node.callee.type == ast.TYPE_IDENTIFIER and node.callee.name == "eval" then
-      return true
-    end
-  end
-  for _, v in pairs(node) do
-    if type(v) == "table" then
-      if M.body_has_direct_eval(v) then
-        return true
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_CALL_EXPRESSION then
+      local callee = n.callee
+      if callee and callee.type == ast.TYPE_IDENTIFIER and callee.name == "eval" then
+        found = true
+        return true -- halt the walk
       end
     end
-  end
-  return false
+  end, {
+    descend = function(n)
+      return not FUNCTION_TYPES[n.type]
+    end,
+  })
+  return found
 end
 
 --- Check whether a node is a destructuring pattern.
