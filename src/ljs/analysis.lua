@@ -20,6 +20,12 @@
 ---   - scope tree construction (→ ljs.scope)
 ---   - Lua source generation     (→ ljs.codegen / ljs.transpile)
 ---
+--- The recursive walkers in groups 2 and 3 (references_identifier,
+--- body_references_arguments, body_uses_this, body_has_direct_eval, has_continue,
+--- has_continue_for, detect_control_flow, transform_control_flow) share a single
+--- depth-first traversal engine (→ ljs.traversal). Each walker states its own
+--- function/loop/switch boundary via the engine's `descend` hook.
+---
 --- ECMAScript references:
 ---   undeclared check: §9.4.1 ScriptJob abstract operation
 ---   TDZ: §14.2.1, §14.3.1.1, §14.3.2.1 (let/const/class before initialization)
