@@ -23,7 +23,9 @@
 --     duration_ms   = 0.41,                       -- os.clock() delta * 1000 (float, CPU time)
 --     message       = nil | "first line of err",  -- nil for pass & skip
 --     trace         = nil | "<stack traceback>",  -- nil for pass & skip
+--     line          = 487,                        -- source line of the it()/pending() call in record.file
 --   }
+-- (#1119 amendment: `line` added — byte-compat blocker for gtest's `file:line: ` prefix.)
 --
 -- Usage:
 --   local executor = require("runner.executor")
@@ -166,6 +168,7 @@ local function run_leaf(node, path, ctx)
     file = ctx.file,
     describe_path = copy_path(path),
     name = node.name,
+    line = node.line,
   }
 
   if node.skip then

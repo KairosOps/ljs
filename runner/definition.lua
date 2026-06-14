@@ -7,8 +7,13 @@
 --
 -- Node shapes (kind enum is exactly "describe" | "it"):
 --   describe: { kind="describe", name=display, fn=fn, tags=tagset, children={...} }
---   it:       { kind="it",       name=display, fn=fn, tags=tagset }
+--   it:       { kind="it",       name=display, fn=fn, tags=tagset, line=N }
 --   pending:  represented as kind="it" with skip=true and skip_reason=display
+--
+-- For `it` (and `pending`) the `line` field is the source line of the it()/
+-- pending() call (caller's frame), captured via debug.getinfo. Required by the
+-- gtest output handler (#1119): every result line is prefixed `file:line: `,
+-- matching busted's `element.trace.currentline`. `describe` nodes get NO line.
 --
 -- Tags are parsed from ` #tag` suffixes on names (see parse_tags) and stripped
 -- from the display name. Ancestor-tag unioning is a filtering concern (#1119);
@@ -47,6 +52,9 @@ local function parse_tags(name)
 end
 
 --- Build a node of the given kind.
+-- For `it` (covers both `it` and `pending`), capture the caller's source line:
+-- stack from inside make_node is [make_node=1, M.it/M.pending=2, spec caller=3].
+-- `describe` nodes carry no line (they are not result-emitting leaves).
 local function make_node(kind, raw_name, fn, skip)
   local display, tags = parse_tags(raw_name)
   local node = {
@@ -55,6 +63,9 @@ local function make_node(kind, raw_name, fn, skip)
     fn = fn,
     tags = tags,
   }
+  if kind == "it" then
+    node.line = debug.getinfo(3, "l").currentline
+  end
   if kind == "describe" then
     node.children = {}
   end

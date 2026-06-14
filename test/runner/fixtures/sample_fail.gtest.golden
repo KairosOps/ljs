@@ -1,0 +1,32 @@
+[==========] Running tests from scanned files.
+[----------] Global test environment setup.
+[----------] Running tests from test/runner/fixtures/sample_fail.lua
+[ RUN      ] test/runner/fixtures/sample_fail.lua:13: Sample Fail passes
+[       OK ] test/runner/fixtures/sample_fail.lua:13: Sample Fail passes (0.03 ms)
+[ RUN      ] test/runner/fixtures/sample_fail.lua:16: Sample Fail fails an assertion
+test/runner/fixtures/sample_fail.lua:17: Expected objects to be equal.
+Passed in:
+(number) 5
+Expected:
+(number) 4
+[  FAILED  ] test/runner/fixtures/sample_fail.lua:16: Sample Fail fails an assertion (0.18 ms)
+[ RUN      ] test/runner/fixtures/sample_fail.lua:19: Sample Fail errors out
+test/runner/fixtures/sample_fail.lua:20: kaboom
+[  ERROR   ] test/runner/fixtures/sample_fail.lua:19: Sample Fail errors out (0.14 ms)
+[ RUN      ] test/runner/fixtures/sample_fail.lua:22: Sample Fail is skipped
+[ SKIPPED  ] test/runner/fixtures/sample_fail.lua:22: Sample Fail is skipped (0.01 ms)
+[----------] 4 tests from test/runner/fixtures/sample_fail.lua (1.16 ms total)
+
+[----------] Global test environment teardown.
+[==========] 4 tests from 1 test file ran. (1.25 ms total)
+[  PASSED  ] 1 test.
+[ SKIPPED  ] 1 test, listed below:
+[ SKIPPED  ] test/runner/fixtures/sample_fail.lua:22: Sample Fail is skipped
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] test/runner/fixtures/sample_fail.lua:16: Sample Fail fails an assertion
+[  ERROR   ] 1 error, listed below:
+[  ERROR   ] test/runner/fixtures/sample_fail.lua:19: Sample Fail errors out
+
+ 1 SKIPPED TEST
+ 1 FAILED TEST
+ 1 ERROR

@@ -1,0 +1,12 @@
+[==========] Running tests from scanned files.
+[----------] Global test environment setup.
+[----------] Running tests from test/runner/fixtures/sample_pass.lua
+[ RUN      ] test/runner/fixtures/sample_pass.lua:11: Sample Pass passes a basic equality
+[       OK ] test/runner/fixtures/sample_pass.lua:11: Sample Pass passes a basic equality (0.05 ms)
+[ RUN      ] test/runner/fixtures/sample_pass.lua:15: Sample Pass nested group also passes
+[       OK ] test/runner/fixtures/sample_pass.lua:15: Sample Pass nested group also passes (0.02 ms)
+[----------] 2 tests from test/runner/fixtures/sample_pass.lua (0.78 ms total)
+
+[----------] Global test environment teardown.
+[==========] 2 tests from 1 test file ran. (0.88 ms total)
+[  PASSED  ] 2 tests.

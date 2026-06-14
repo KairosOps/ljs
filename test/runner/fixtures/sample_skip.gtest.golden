@@ -1,0 +1,19 @@
+[==========] Running tests from scanned files.
+[----------] Global test environment setup.
+[----------] Running tests from test/runner/fixtures/sample_skip.lua
+[ RUN      ] test/runner/fixtures/sample_skip.lua:10: Sample Skip passes normally
+[       OK ] test/runner/fixtures/sample_skip.lua:10: Sample Skip passes normally (0.04 ms)
+[ RUN      ] test/runner/fixtures/sample_skip.lua:13: Sample Skip is skipped unconditionally
+[ SKIPPED  ] test/runner/fixtures/sample_skip.lua:13: Sample Skip is skipped unconditionally (0.01 ms)
+[ RUN      ] test/runner/fixtures/sample_skip.lua:14: Sample Skip documents a parser limitation, see #977
+[ SKIPPED  ] test/runner/fixtures/sample_skip.lua:14: Sample Skip documents a parser limitation, see #977 (0.01 ms)
+[----------] 3 tests from test/runner/fixtures/sample_skip.lua (0.66 ms total)
+
+[----------] Global test environment teardown.
+[==========] 3 tests from 1 test file ran. (0.75 ms total)
+[  PASSED  ] 1 test.
+[ SKIPPED  ] 2 tests, listed below:
+[ SKIPPED  ] test/runner/fixtures/sample_skip.lua:13: Sample Skip is skipped unconditionally
+[ SKIPPED  ] test/runner/fixtures/sample_skip.lua:14: Sample Skip documents a parser limitation, see #977
+
+ 2 SKIPPED TESTS
