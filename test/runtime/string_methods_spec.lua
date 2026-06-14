@@ -389,3 +389,97 @@ for _, m in ipairs(require_object_coercible_methods) do
     )
   end
 end
+
+-- ToString receiver coercion (#1040).
+-- Per §22.1.3.x step 3, every String.prototype method applies ToString to
+-- `this` after RequireObjectCoercible. Calling a method via
+-- Function.prototype.call on a non-string receiver must therefore yield the
+-- same result as calling it on String(receiver).
+describe("String.prototype methods coerce non-string this via ToString (#1040)", function()
+  local tostring_receivers = {
+    { rcv = "42", desc = "number" },
+    { rcv = "true", desc = "boolean-true" },
+    { rcv = "false", desc = "boolean-false" },
+    { rcv = "[1,2,3]", desc = "array" },
+    { rcv = "new Number(42)", desc = "boxed-Number" },
+    { rcv = "new Object(42)", desc = "new-Object-number" },
+    { rcv = "new Boolean", desc = "boxed-Boolean" },
+  }
+
+  -- Methods returning primitives — result is comparable via ===.
+  local primitive_methods = {
+    { name = "charAt", args = "0" },
+    { name = "charAt", args = "1" },
+    { name = "charCodeAt", args = "0" },
+    { name = "indexOf", args = '"2"' },
+    { name = "slice", args = "0, 1" },
+    { name = "substring", args = "0, 1" },
+    { name = "toLowerCase", args = "" },
+    { name = "toUpperCase", args = "" },
+    { name = "trim", args = "" },
+    { name = "repeat", args = "1" },
+    { name = "startsWith", args = '"4"' },
+    { name = "endsWith", args = '"e"' },
+    { name = "includes", args = '"2"' },
+    { name = "concat", args = '"x"' },
+    { name = "replace", args = '"2", "y"' },
+    { name = "padStart", args = '5, "0"' },
+    { name = "padEnd", args = '5, "0"' },
+    { name = "substr", args = "0, 1" },
+  }
+
+  for _, m in ipairs(primitive_methods) do
+    for _, r in ipairs(tostring_receivers) do
+      it(
+        ("String.prototype.%s.call(%s) === String(%s).%s [%s] (#1040)"):format(
+          m.name,
+          r.rcv,
+          r.rcv,
+          m.name,
+          r.desc
+        ),
+        function()
+          local sep = m.args ~= "" and ", " or ""
+          local js = ([[
+          return String.prototype.%s.call(%s%s%s) === String(%s).%s(%s);
+        ]]):format(m.name, r.rcv, sep, m.args, r.rcv, m.name, m.args)
+          assert.is_true(eval_js(js), js)
+        end
+      )
+    end
+  end
+
+  -- split returns an Array; compare length + joined contents.
+  for _, r in ipairs(tostring_receivers) do
+    it(
+      ("String.prototype.split.call(%s, ',') matches String(%s).split(',') [%s] (#1040)"):format(
+        r.rcv,
+        r.rcv,
+        r.desc
+      ),
+      function()
+        local js = ([[
+        var a = String.prototype.split.call(%s, ",");
+        var b = String(%s).split(",");
+        return a.length === b.length && a.join("|") === b.join("|");
+      ]]):format(r.rcv, r.rcv)
+        assert.is_true(eval_js(js), js)
+      end
+    )
+  end
+end)
+
+-- Regression test — exact scenario from issue #1040.
+it("new Object(42).charAt(false) + .charAt(true) === '42' (#1040 regression)", function()
+  local result = exec_js([[
+    var __instance = new Object(42);
+    __instance.charAt = String.prototype.charAt;
+    return __instance.charAt(false) + __instance.charAt(true);
+  ]])
+  assert.are.equal("42", result)
+end)
+
+-- Direct call form of the canonical reproduction from the issue.
+it("String.prototype.charAt.call(42, 0) === '4' (#1040)", function()
+  assert_js("String.prototype.charAt.call(42, 0)", "4")
+end)
