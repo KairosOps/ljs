@@ -115,17 +115,22 @@ end
 
 --- Build a worker env table for `load(chunk, name, "t", env)` and bind the
 -- assert module once. The `load` call itself is #1121's job.
+-- The env carries a `_G` fallback via metatable (`__index = _G`) so loaded spec
+-- files can use `require`, `string`, `table`, etc. (#1120 §1.5: without this,
+-- every ljs spec fails on its first top-level `require("ljs.parser")`). The
+-- fallback is on the metatable, so it does NOT surface as a record key.
 -- @param definition_mod (table) runner.definition
 -- @param assert_mod (table) luassert module
--- @return table { describe, it, pending, assert }
+-- @return table env with describe/it/pending/assert; metatable __index=_G
 function M.make_worker_env(definition_mod, assert_mod)
   M.bind_assert(assert_mod)
-  return {
+  local env = {
     describe = definition_mod.describe,
     it = definition_mod.it,
     pending = definition_mod.pending,
     assert = assert_mod,
   }
+  return setmetatable(env, { __index = _G })
 end
 
 --- First line of a string (up to first `\n`), trimmed; empty -> sentinel.

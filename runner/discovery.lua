@@ -1,0 +1,146 @@
+-- runner.discovery — cross-cutting test discovery + filtering + shard slice.
+--
+-- collect(suite_names, opts) -> work_items[]. Pipeline (#1117 Decision 7):
+--   1. Suite selection (suite_names; nil/empty = all registered suites).
+--   2. Per-suite discover (suite-specific drops only — e.g. test262 feature-skip).
+--   3. Tag filter (--tags):      AND across groups, OR within a group.
+--   4. Exclude-tag filter (--exclude-tags): De Morgan dual of #3.
+--   5. --filter (Lua pattern on work-item id, keeps matching).
+--   6. --filter_out (Lua pattern on work-item id, drops matching).
+--   7. Shard slice (contiguous, reserved for #1122 worker dispatch).
+--
+-- --filter operates on the work-item `id` (file path for ljs, test rel for
+-- test262) — NOT per-it name. Behavioral narrowing vs busted (which filters
+-- per-it); consistent with #1117 Decision 3 (ljs granularity = file) and with
+-- discovery's contract (work items, not its). Matches test/test262_runner.lua
+-- line 195 (test.rel:find(opts.filter)).
+--
+-- Pure stdlib + runner.suite only. NO ljs.* imports (layering rule).
+
+local suite_mod = require("runner.suite")
+
+local M = {}
+
+--- True if `tags` (a set) contains any tag in `group` (an array).
+local function matches_any(tags, group)
+  for _, t in ipairs(group) do
+    if tags[t] then
+      return true
+    end
+  end
+  return false
+end
+
+--- Include filter: AND across groups — every group must have ≥1 matching tag.
+--- Empty groups array (or nil normalized to {}) includes everything.
+local function passes_tag_filter(tags, groups)
+  for _, g in ipairs(groups) do
+    if not matches_any(tags, g) then
+      return false
+    end
+  end
+  return true
+end
+
+--- Exclude filter (De Morgan dual of include): a work item is excluded iff EVERY
+--- group has ≥1 matching tag. If any group has no matching tag, the item is kept.
+--- Empty groups array excludes nothing.
+local function passes_exclude_filter(tags, groups)
+  if #groups == 0 then
+    return true
+  end
+  for _, g in ipairs(groups) do
+    if not matches_any(tags, g) then
+      return true -- this group doesn't match → not excluded
+    end
+  end
+  return false -- every group matched → excluded
+end
+
+--- Apply cross-cutting filters (tags → exclude_tags → filter → filter_out) to a
+--- list of work items. Tags are fetched per-item via the owning suite's
+--- tags_for.
+local function apply_filters(items, opts)
+  local tag_groups = opts.tags or {}
+  local exclude_groups = opts.exclude_tags or {}
+  local filter_in = opts.filter
+  local filter_out = opts.filter_out
+  local out = {}
+  for _, wi in ipairs(items) do
+    local suite = suite_mod.get(wi.suite)
+    local tags = suite and suite.tags_for(wi) or {}
+    if not passes_tag_filter(tags, tag_groups) then
+      -- omitted
+    elseif not passes_exclude_filter(tags, exclude_groups) then
+      -- omitted
+    elseif filter_in and not wi.id:find(filter_in) then
+      -- omitted (Lua pattern via string.find)
+    elseif filter_out and wi.id:find(filter_out) then
+      -- omitted
+    else
+      out[#out + 1] = wi
+    end
+  end
+  return out
+end
+
+--- Contiguous shard slice: ceil(n/shard_count) per shard, shard_index selects
+--- the 1-based slice. nil shard_count (or ≤1) returns items unchanged.
+local function slice(items, shard_index, shard_count)
+  if not shard_count or shard_count <= 1 then
+    return items
+  end
+  if not shard_index or shard_index < 1 or shard_index > shard_count then
+    error(string.format(
+      "runner.discovery: invalid shard %s/%s",
+      tostring(shard_index), tostring(shard_count)
+    ), 2)
+  end
+  local n = #items
+  local per = math.ceil(n / shard_count)
+  local start = (shard_index - 1) * per + 1
+  local stop = math.min(start + per - 1, n)
+  local out = {}
+  for i = start, stop do
+    out[#out + 1] = items[i]
+  end
+  return out
+end
+
+--- Collect work items from the named suites (nil/empty = all registered suites),
+--- applying cross-cutting filters and a shard slice.
+-- @param suite_names (table|nil) array of suite names; nil/empty = all
+-- @param opts (table|nil) { tags, exclude_tags, filter, filter_out,
+--                          shard_index, shard_count, ljs_root, ljs_pattern, ... }
+-- @return table array of work items
+function M.collect(suite_names, opts)
+  opts = opts or {}
+  -- 1. Suite selection.
+  local selected = {}
+  if not suite_names or #suite_names == 0 then
+    for _, s in ipairs(suite_mod.all()) do
+      selected[#selected + 1] = s
+    end
+  else
+    for _, name in ipairs(suite_names) do
+      local s = suite_mod.get(name)
+      if not s then
+        error("runner.discovery: unknown suite " .. tostring(name), 2)
+      end
+      selected[#selected + 1] = s
+    end
+  end
+  -- 2. Per-suite discover (suite-specific drops only).
+  local items = {}
+  for _, s in ipairs(selected) do
+    for _, wi in ipairs(s.discover(opts) or {}) do
+      items[#items + 1] = wi
+    end
+  end
+  -- 3-6. Cross-cutting filters (precedence: tags → exclude_tags → filter → filter_out).
+  local filtered = apply_filters(items, opts)
+  -- 7. Shard slice (reserved for #1122 worker dispatch).
+  return slice(filtered, opts.shard_index, opts.shard_count)
+end
+
+return M
