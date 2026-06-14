@@ -331,3 +331,132 @@ describe("runner.output.gtest: format", function()
     end)
   end)
 end)
+
+-- ---------------------------------------------------------------------------
+-- Golden-fixture diff tests (byte-compat with real `busted --output=gtest`).
+--
+-- For each sample fixture, synthetic records that MIRROR the fixture (known
+-- file/line/name/status/trace) are fed through the handler; the masked output
+-- is diffed against the captured `.gtest.golden`. With the documented masks
+-- applied the diff MUST be empty — this is the #1119 byte-compat acceptance
+-- criterion. The golden files are regenerated via:
+--   busted --output=gtest test/runner/fixtures/sample_<name>.lua \
+--     > test/runner/fixtures/sample_<name>.gtest.golden
+-- ---------------------------------------------------------------------------
+
+local FIXTURE_DIR = "test/runner/fixtures"
+
+--- Read a fixture golden file. Errors loudly if missing (the fixture + golden
+--- must exist before the test runs).
+local function read_golden(name)
+  local path = FIXTURE_DIR .. "/" .. name .. ".gtest.golden"
+  local f, err = io.open(path, "r")
+  if not f then
+    error("golden-diff: cannot open " .. path .. ": " .. tostring(err), 2)
+  end
+  local s = f:read("*a")
+  f:close()
+  return s
+end
+
+--- Apply the documented byte-compat masks (handoff §6):
+---   * timing — `(<n> ms` -> `(N.NN ms`  (per-test AND "X ms total")
+---   * tag-strip — drop the literal ` #977` token (#1118 tag filter; busted
+---     shows it, our definition.lua strips it)
+---   * fail/error inline-message — drop a leading `<path>:<line>: ` location
+---     prefix on any line. busted's luassert failures carry it; our #1118 table
+---     binding drops it for FAILs (content identical). Raw error() KEEPS it for
+---     ERRORs (stays a string), so stripping on both sides is a harmless no-op
+---     there. Bracket-prefixed result lines never match (they start with `[`).
+local function mask(s)
+  local out = {}
+  for line in (s .. "\n"):gmatch("([^\n]*)\n") do
+    local masked = line:gsub("%([0-9.]+ ms", "(N.NN ms)")
+    masked = masked:gsub(" #977", "")
+    masked = masked:gsub("^[^:%s]+:%d+: ", "")
+    out[#out + 1] = masked
+  end
+  return table.concat(out, "\n")
+end
+
+--- Drive the handler with synthetic records and assert the masked output equals
+--- the masked golden. On divergence, fail with a readable first-differing-line.
+local function assert_golden_diff(name, records)
+  local golden = mask(read_golden(name))
+  local buf = make_buf_io()
+  local h = output.get("gtest", { write = buf.write, flush = buf.flush })
+  run_handler(h, records)
+  local got = mask(buf.collect())
+  if golden == got then
+    return
+  end
+  local g_lines, o_lines = {}, {}
+  for line in (golden .. "\n"):gmatch("([^\n]*)\n") do
+    g_lines[#g_lines + 1] = line
+  end
+  for line in (got .. "\n"):gmatch("([^\n]*)\n") do
+    o_lines[#o_lines + 1] = line
+  end
+  local n = math.max(#g_lines, #o_lines)
+  for i = 1, n do
+    if g_lines[i] ~= o_lines[i] then
+      local function show(l)
+        return l == nil and "<EOF>" or ("[" .. l .. "]")
+      end
+      error(string.format(
+        "golden-diff %q: first divergence at line %d\n  golden: %s\n  ours:   %s",
+        name, i, show(g_lines[i]), show(o_lines[i])
+      ), 2)
+    end
+  end
+  error(string.format("golden-diff %q: masked outputs differ (%d vs %d bytes)",
+    name, #golden, #got), 2)
+end
+
+describe("runner.output.gtest: golden-diff (byte-compat with busted)", function()
+  it("sample_pass: empty masked diff vs busted golden", function()
+    local file = "test/runner/fixtures/sample_pass.lua"
+    assert_golden_diff("sample_pass", {
+      { suite = "ljs", file = file, describe_path = { "Sample Pass" },
+        name = "passes a basic equality", status = "pass",
+        duration_ms = 0.10, line = 11 },
+      { suite = "ljs", file = file, describe_path = { "Sample Pass", "nested group" },
+        name = "also passes", status = "pass", duration_ms = 0.10, line = 15 },
+    })
+  end)
+
+  it("sample_skip: empty masked diff (exercises tag-strip mask)", function()
+    local file = "test/runner/fixtures/sample_skip.lua"
+    assert_golden_diff("sample_skip", {
+      { suite = "ljs", file = file, describe_path = { "Sample Skip" },
+        name = "passes normally", status = "pass", duration_ms = 0.10, line = 10 },
+      { suite = "ljs", file = file, describe_path = { "Sample Skip" },
+        name = "is skipped unconditionally", status = "skip",
+        duration_ms = 0.01, line = 13 },
+      -- name has ` #977` STRIPPED (definition.lua tag rule); the mask drops the
+      -- token from the golden so both sides align.
+      { suite = "ljs", file = file, describe_path = { "Sample Skip" },
+        name = "documents a parser limitation, see", status = "skip",
+        duration_ms = 0.01, line = 14 },
+    })
+  end)
+
+  it("sample_fail: empty masked diff (exercises fail-msg prefix mask)", function()
+    local file = "test/runner/fixtures/sample_fail.lua"
+    assert_golden_diff("sample_fail", {
+      { suite = "ljs", file = file, describe_path = { "Sample Fail" },
+        name = "passes", status = "pass", duration_ms = 0.10, line = 13 },
+      { suite = "ljs", file = file, describe_path = { "Sample Fail" },
+        name = "fails an assertion", status = "fail", duration_ms = 0.10, line = 16,
+        trace = "Expected objects to be equal.\nPassed in:\n(number) 5\n"
+          .. "Expected:\n(number) 4\nstack traceback:\n\t[fake]" },
+      { suite = "ljs", file = file, describe_path = { "Sample Fail" },
+        name = "errors out", status = "error", duration_ms = 0.10, line = 19,
+        -- raw error() stays a string WITH the location prefix (§2.5); kept here
+        -- to mirror real executor output. The mask strips it from both sides.
+        trace = "test/runner/fixtures/sample_fail.lua:20: kaboom\nstack traceback:\n\t[fake]" },
+      { suite = "ljs", file = file, describe_path = { "Sample Fail" },
+        name = "is skipped", status = "skip", duration_ms = 0.01, line = 22 },
+    })
+  end)
+end)
