@@ -36,6 +36,16 @@ local function make_counting_flush()
   }
 end
 
+-- Drive a handler through a record list as the orchestrator (#1122) would.
+local function run_handler(h, records)
+  h.suite_start(#records, 1)
+  for _, rec in ipairs(records) do
+    h.test_start(rec)
+    h.test_end(rec)
+  end
+  h.suite_end(nil)
+end
+
 describe("runner.output registry", function()
   it("get('gtest') returns a handler with the 4 callbacks", function()
     local h = output.get("gtest", { write = function() end, flush = function() end })
@@ -64,5 +74,260 @@ describe("runner.output registry", function()
     assert.is_false(ok)
     assert.is_truthy(tostring(err):find("gtest", 1, true), "error should mention gtest: " .. tostring(err))
     assert.is_truthy(tostring(err):find("bogus", 1, true), "error should mention the bad name: " .. tostring(err))
+  end)
+end)
+
+describe("runner.output.gtest: format", function()
+  describe("single passing test", function()
+    it("emits the exact gtest byte format", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        {
+          suite = "ljs",
+          file = "test/x_spec.lua",
+          describe_path = {},
+          name = "passes",
+          status = "pass",
+          duration_ms = 0.03,
+          message = nil,
+          trace = nil,
+          line = 5,
+        },
+      })
+      local expected = table.concat({
+        "[==========] Running tests from scanned files.",
+        "[----------] Global test environment setup.",
+        "[----------] Running tests from test/x_spec.lua",
+        "[ RUN      ] test/x_spec.lua:5: passes",
+        "[       OK ] test/x_spec.lua:5: passes (0.03 ms)",
+        "[----------] 1 test from test/x_spec.lua (0.03 ms total)",
+        "",
+        "[----------] Global test environment teardown.",
+        "[==========] 1 test from 1 test file ran. (0.03 ms total)",
+        "[  PASSED  ] 1 test.",
+        "",
+      }, "\n")
+      assert.are.equal(expected, io.collect())
+    end)
+  end)
+
+  describe("describe_path", function()
+    it("space-joins ancestor names + the it name", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        {
+          suite = "ljs",
+          file = "test/x_spec.lua",
+          describe_path = { "Utilities", "escape_string" },
+          name = "plain text",
+          status = "pass",
+          duration_ms = 0.1,
+          line = 12,
+        },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find("[ RUN      ] test/x_spec.lua:12: Utilities escape_string plain text\n", 1, true),
+        "fullname should be space-joined")
+    end)
+
+    it("uses just the name when describe_path is empty", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        {
+          suite = "ljs",
+          file = "f.lua",
+          describe_path = {},
+          name = "solo",
+          status = "pass",
+          duration_ms = 0.1,
+          line = 1,
+        },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find("[ RUN      ] f.lua:1: solo\n", 1, true))
+    end)
+  end)
+
+  describe("result-line statuses", function()
+    it("emits [ SKIPPED  ] for a skip record", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "sk",
+          status = "skip", duration_ms = 0.01, line = 3 },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find("[ SKIPPED  ] f.lua:3: sk (0.01 ms)\n", 1, true))
+      assert.is_falsy(out:find("[ RUN ", 1, true) and false) -- RUN still emitted by test_start
+      assert.is_truthy(out:find("[ RUN      ] f.lua:3: sk\n", 1, true))
+    end)
+
+    it("emits the inline message then [  FAILED  ] for a fail record", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      local trace = "Expected objects to be equal.\nPassed in:\n(number) 4\n"
+        .. "Expected:\n(number) 5\nstack traceback:\n\t[fake]"
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "boom",
+          status = "fail", duration_ms = 0.35, line = 6, trace = trace },
+      })
+      local out = io.collect()
+      -- inline message block (everything before stack traceback) comes first
+      assert.is_truthy(out:find("Expected objects to be equal.\nPassed in:\n(number) 4\nExpected:\n(number) 5\n", 1, true))
+      -- then the FAILED line with duration
+      assert.is_truthy(out:find("[  FAILED  ] f.lua:6: boom (0.35 ms)\n", 1, true))
+      -- inline message must precede the FAILED line
+      local msg_pos = out:find("Expected objects", 1, true)
+      local fail_pos = out:find("FAILED  ] f.lua:6", 1, true)
+      assert.is_truthy(msg_pos and fail_pos and msg_pos < fail_pos)
+      -- the stack traceback must NOT appear (non-verbose)
+      assert.is_falsy(out:find("stack traceback", 1, true))
+    end)
+
+    it("emits the inline message then [  ERROR   ] for an error record", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      local trace = "f.lua:10: kaboom\nstack traceback:\n\t[fake]"
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "err",
+          status = "error", duration_ms = 0.28, line = 9, trace = trace },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find("f.lua:10: kaboom\n", 1, true))
+      assert.is_truthy(out:find("[  ERROR   ] f.lua:9: err (0.28 ms)\n", 1, true))
+    end)
+
+    it("emits no inline message for a traceless fail (defensive)", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "x",
+          status = "fail", duration_ms = 0.1, line = 1, trace = nil },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find("[  FAILED  ] f.lua:1: x (0.10 ms)\n", 1, true))
+    end)
+  end)
+
+  describe("file transitions", function()
+    it("emits a file-end block then a new file-start when record.file changes", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "a_spec.lua", describe_path = {}, name = "a1",
+          status = "pass", duration_ms = 0.1, line = 1 },
+        { suite = "ljs", file = "b_spec.lua", describe_path = {}, name = "b1",
+          status = "pass", duration_ms = 0.2, line = 2 },
+      })
+      local out = io.collect()
+      -- first file-start
+      assert.is_truthy(out:find("[----------] Running tests from a_spec.lua\n", 1, true))
+      -- first file-end with \n\n trailing
+      assert.is_truthy(out:find("[----------] 1 test from a_spec.lua (0.10 ms total)\n\n", 1, true))
+      -- second file-start
+      assert.is_truthy(out:find("[----------] Running tests from b_spec.lua\n", 1, true))
+      -- second file-end
+      assert.is_truthy(out:find("[----------] 1 test from b_spec.lua (0.20 ms total)\n\n", 1, true))
+      -- suite summary reports 2 test FILES
+      assert.is_truthy(out:find("[==========] 2 tests from 2 test files ran.", 1, true))
+    end)
+  end)
+
+  describe("pluralization", function()
+    it("uses singular 'test'/'file' at count==1 and plural 'tests'/'files' at count>1", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "a.lua", describe_path = {}, name = "a1",
+          status = "pass", duration_ms = 0.1, line = 1 },
+        { suite = "ljs", file = "a.lua", describe_path = {}, name = "a2",
+          status = "pass", duration_ms = 0.1, line = 2 },
+      })
+      local out = io.collect()
+      -- count==2 in one file → "2 tests", "1 test file"
+      assert.is_truthy(out:find("[----------] 2 tests from a.lua", 1, true))
+      assert.is_truthy(out:find("[==========] 2 tests from 1 test file ran.", 1, true))
+      assert.is_truthy(out:find("[  PASSED  ] 2 tests.\n", 1, true))
+    end)
+
+    it("pluralizes the summary footers (SKIPPED TESTS / FAILED TESTS / ERRORS)", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "s1",
+          status = "skip", duration_ms = 0, line = 1 },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "s2",
+          status = "skip", duration_ms = 0, line = 2 },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "fa1",
+          status = "fail", duration_ms = 0.1, line = 3, trace = "boom\nstack traceback:\n" },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "fa2",
+          status = "fail", duration_ms = 0.1, line = 4, trace = "boom\nstack traceback:\n" },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "e1",
+          status = "error", duration_ms = 0.1, line = 5, trace = "err\nstack traceback:\n" },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "e2",
+          status = "error", duration_ms = 0.1, line = 6, trace = "err\nstack traceback:\n" },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find(" 2 SKIPPED TESTS\n", 1, true))
+      assert.is_truthy(out:find(" 2 FAILED TESTS\n", 1, true))
+      assert.is_truthy(out:find(" 2 ERRORS\n", 1, true)) -- ERROR plural, no keyword
+      -- headers use lowercase plural
+      assert.is_truthy(out:find("[ SKIPPED  ] 2 tests, listed below:\n", 1, true))
+      assert.is_truthy(out:find("[  FAILED  ] 2 tests, listed below:\n", 1, true))
+      assert.is_truthy(out:find("[  ERROR   ] 2 errors, listed below:\n", 1, true))
+    end)
+
+    it("uses singular in the summary footers at count==1 (TEST / ERROR)", function()
+      local io = make_buf_io()
+      local h = output.get("gtest", { write = io.write, flush = io.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "s1",
+          status = "skip", duration_ms = 0, line = 1 },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "fa1",
+          status = "fail", duration_ms = 0.1, line = 2, trace = "boom\nstack traceback:\n" },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "e1",
+          status = "error", duration_ms = 0.1, line = 3, trace = "err\nstack traceback:\n" },
+      })
+      local out = io.collect()
+      assert.is_truthy(out:find(" 1 SKIPPED TEST\n", 1, true))
+      assert.is_truthy(out:find(" 1 FAILED TEST\n", 1, true))
+      assert.is_truthy(out:find(" 1 ERROR\n", 1, true)) -- singular, no keyword
+    end)
+  end)
+
+  describe("flush frequency (no per-record flush storms)", function()
+    it("flushes exactly 4 times for a single-file suite (start, file-open, file-close, final)", function()
+      local cf = make_counting_flush()
+      local h = output.get("gtest", { write = cf.write, flush = cf.flush })
+      run_handler(h, {
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "a",
+          status = "pass", duration_ms = 0.1, line = 1 },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "b",
+          status = "pass", duration_ms = 0.1, line = 2 },
+        { suite = "ljs", file = "f.lua", describe_path = {}, name = "c",
+          status = "pass", duration_ms = 0.1, line = 3 },
+      })
+      -- 3 records, but only 4 flushes: suite_start, file-open, file-close, final.
+      assert.are.equal(4, cf.count())
+    end)
+
+    it("flushes 2*F+2 times for F files (no per-record flush)", function()
+      local cf = make_counting_flush()
+      local h = output.get("gtest", { write = cf.write, flush = cf.flush })
+      local records = {}
+      for i = 1, 5 do
+        records[#records + 1] = { suite = "ljs", file = "file" .. i .. ".lua",
+          describe_path = {}, name = "t", status = "pass", duration_ms = 0.1, line = 1 }
+        records[#records + 1] = { suite = "ljs", file = "file" .. i .. ".lua",
+          describe_path = {}, name = "t2", status = "pass", duration_ms = 0.1, line = 2 }
+      end
+      run_handler(h, records)
+      -- F=5 files, 10 records. Flushes = suite_start(1) + first-open(1) +
+      -- 4 transitions*(close+open=2) + suite_end(close+final=2) = 1+1+8+2 = 12.
+      assert.are.equal(12, cf.count())
+    end)
   end)
 end)
