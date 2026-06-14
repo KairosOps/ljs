@@ -220,10 +220,8 @@ describe("eval transpiler errors are proper Error objects (#900)", function()
 end)
 
 describe("eval dynamic env has all codegen-emitted identifiers (#1097)", function()
-  -- _ljs_delete, _ljs_delete_strict, _ljs_new_regexp, _ljs_map_param are emitted
-  -- by codegen but were missing from _ljs_populate_dynamic_env's table literal.
-  -- They worked only via the env's { __index = _G } fallback. rawget bypasses
-  -- the metatable, so it returns nil unless the key is a real entry.
+  -- rawget bypasses the { __index = _G } fallback, so it returns nil for
+  -- identifiers that are not real entries in the env table.
   it("_ljs_populate_dynamic_env result contains _ljs_delete (rawget)", function()
     local env = exec_js("return _ljs_populate_dynamic_env();")
     assert.is_not_nil(rawget(env, "_ljs_delete"))

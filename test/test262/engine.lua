@@ -14,13 +14,9 @@ local t262x = require("test.helpers.test262_transpile")
 local syntax_filter = require("test.helpers.syntax_filter")
 
 -- ===========================================================================
--- Runtime environment factory (preamble env isolation, #968)
+-- Runtime environment factory
 -- ===========================================================================
--- The ~181 KB preamble is compiled ONCE into a factory thunk on first use; each
--- test re-executes the preamble via the factory to get a fresh, isolated env
--- (fresh locals, prototypes, _ljs_global). User code (transpiled with
--- preamble=false) is then loaded against this env. This saves the per-test
--- preamble compilation cost while preserving per-test isolation.
+-- Lazily-compiled preamble factory; each call yields a fresh isolated env.
 local _make_env = nil
 
 local function get_runtime_factory()
@@ -443,9 +439,7 @@ local function run_single_test(test)
     return status, detail
   end
 
-  -- Load the generated Lua code into a callable function. The user code was
-  -- transpiled with preamble=false, so load it against a fresh runtime env
-  -- (preamble env isolation, #968).
+  -- Load user code (transpiled with preamble=false) against a fresh env.
   local env = get_runtime_factory()()
   local fn, load_err = load(lua_code, test.rel, "t", env)
   if not fn then

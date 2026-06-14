@@ -1,11 +1,11 @@
 local t262x = require("test.helpers.test262_transpile")
 local ljs = require("ljs")
 
--- try_transpile now returns user code only (preamble=false, #968); load it
--- against a fresh runtime env to execute.
+-- try_transpile returns user code only (preamble=false); load it against a
+-- fresh runtime env to execute.
+local _factory = ljs.load_runtime()
 local function load_with_env(lua_code)
-  local env = ljs.load_runtime()()
-  return load(lua_code, nil, "t", env)
+  return load(lua_code, nil, "t", _factory())
 end
 
 describe("try_transpile error handling", function()

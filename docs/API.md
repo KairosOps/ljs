@@ -115,6 +115,7 @@ local code = ljs.transpile_ast(ast)
 
 **Parameters:**
 - `ast` (`table`) — AST root node (Program)
+- `opts` (`table|nil`) — same options as `ljs.transpile`, including `preamble`
 
 **Returns:**
 - `code` (`string`) — Lua source code
@@ -189,8 +190,8 @@ returned thunk re-executes the preamble and produces a fresh, isolated
 environment table (fresh locals, prototypes, `_ljs_global`).
 
 Use this when running many transpiled snippets that each need their own clean
-JS environment — the preamble compile cost (~3 ms for ~190 KB) is paid once,
-while every thunk call pays only preamble-execution cost (~0.4 ms).
+JS environment — the preamble compile cost is paid once, while every thunk call
+pays only preamble-execution cost.
 
 ```lua
 local factory = ljs.load_runtime()
