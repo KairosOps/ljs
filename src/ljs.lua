@@ -101,6 +101,9 @@ end
 -- @return (function|nil) Callable Lua function, or nil on failure
 -- @return (table|nil) ParseError {message, line, col}, or nil on success
 function ljs.load(source, opts)
+  if opts and opts.preamble == false then
+    error("ljs.load does not support preamble=false (use ljs.load_runtime + load directly)", 2)
+  end
   local transpiler = require("ljs.transpile")
   local merged_opts = { mode = "eval" }
   if opts then
