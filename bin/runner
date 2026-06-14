@@ -1,0 +1,312 @@
+#!/usr/bin/env lua
+-- bin/runner — single-process test runner CLI (Phase 4, #1121).
+--
+-- Thin wiring over the merged runner layers (definition / executor / output /
+-- suite / discovery). NO business logic here: every behavior lives in a
+-- runner.* module. This script is the user-facing entry point and the place
+-- where CLI flags become runner.discovery opts + the per-work-item
+-- register/collect/run seam (#1121 handoff §1).
+--
+-- NO ljs.* imports (layering rule — the runner core is ljs-free; only suites
+-- and spec files pull in ljs.* via the worker env / LUA_PATH).
+--
+-- Modes:
+--   bin/runner [flags]                 run discovered work items, gtest output
+--   bin/runner --list [flags]          print discovered work-item ids, exit 0
+--   bin/runner -h | --help             usage, exit 0
+--
+-- Exit codes:
+--   0  all passed (or --help / --list)
+--   1  at least one test failed or errored
+--   2  CLI error or --jobs>1 (parallel orchestrator is #1122)
+
+-- ===========================================================================
+-- LUA_PATH bootstrap (mirrors bin/transpile-dump; adds <root>/?.lua so
+-- require("runner.*") resolves when CWD != repo root).
+-- ===========================================================================
+
+local function setup_lua_path()
+  local source = debug.getinfo(1, "S").source
+  local script_path = source and source:match("@(.+)")
+  if not script_path then
+    return
+  end
+  local bin_dir = script_path:match("(.*/)")
+  local project_root = bin_dir and bin_dir:match("(.+)/bin/")
+  -- Relative-path fallback (e.g. when invoked as `lua bin/runner`).
+  if not project_root and bin_dir == "bin/" then
+    project_root = "."
+  end
+  if project_root then
+    package.path = project_root .. "/src/?.lua;" .. project_root .. "/?.lua;" .. package.path
+  end
+end
+
+setup_lua_path()
+
+-- ===========================================================================
+-- Usage text
+-- ===========================================================================
+
+local function usage()
+  return [[
+Usage: bin/runner [options]
+
+Single-process test runner. Discovers specs, registers, runs, and emits
+gtest-compatible output to stdout.
+
+Suite / discovery:
+  --suite=NAME[,NAME]      Suite(s) to run; comma-split + repeat = union.
+                           Default: all registered suites (ljs, test262).
+  --root=PATH              ljs discovery root (default: test).
+  --pattern=PATTERN        ljs file pattern, Lua regex (default: _spec%.lua$).
+  --list                   Print discovered work-item ids and exit (no run).
+
+Filtering:
+  --tags=TAG[,TAG]         Keep items matching; comma = OR within a group,
+                           repeat = AND across groups.
+  --exclude-tags=TAG[,TAG] Drop items matching; same group shape as --tags.
+  --filter=PATTERN         Lua pattern on work-item id (keep matching).
+  --filter-out=PATTERN     Lua pattern on work-item id (drop matching).
+                           Default: "test/runner/" unless this flag is given
+                           (runner self-specs use busted hooks; #1117 D5).
+
+Execution:
+  --jobs=N                 Reserved. Omitted/0/1 = single-process (this mode).
+                           N>1 errors (parallel orchestrator is #1122).
+  --output=NAME            Output handler (default: gtest; only gtest shipped).
+
+Help:
+  -h, --help               Show this help and exit.
+
+Exit codes:
+  0  all passed (or --help / --list)
+  1  at least one test failed or errored
+  2  CLI error or --jobs>1
+]]
+end
+
+-- ===========================================================================
+-- Arg parsing (--key=value | --key value | --flag)
+-- ===========================================================================
+
+-- Split a comma-separated string into an array of non-empty tokens.
+local function split_csv(s)
+  local out = {}
+  for token in tostring(s):gmatch("[^,]+") do
+    out[#out + 1] = token
+  end
+  return out
+end
+
+-- Parse the CLI arg list into an opts table. Throws (level 0) on bad input so
+-- the top-level pcall surfaces a clean stderr line.
+--
+-- opts fields:
+--   suite_names    = array (comma-split + repeat-union)
+--   tags           = array of groups (comma→one group, repeat→push group)
+--   exclude_tags   = array of groups (same shape as tags)
+--   filter         = string | nil  (Lua pattern on wi.id)
+--   filter_out     = string | nil  (Lua pattern on wi.id)
+--   user_filter_out= boolean       (true iff user passed --filter-out)
+--   jobs           = number | nil
+--   output         = string | nil
+--   ljs_root       = string | nil
+--   ljs_pattern    = string | nil
+--   list           = boolean
+--   help           = boolean
+local function parse_args(args)
+  local opts = {
+    suite_names = {},
+    tags = {},
+    exclude_tags = {},
+    filter = nil,
+    filter_out = nil,
+    user_filter_out = false,
+    jobs = nil,
+    output = nil,
+    ljs_root = nil,
+    ljs_pattern = nil,
+    list = false,
+    help = false,
+  }
+
+  local i = 1
+  while i <= #args do
+    local a = args[i]
+    local val
+    local eq = a:find("=", 1, true)
+    if eq then
+      val = a:sub(eq + 1)
+      a = a:sub(1, eq - 1)
+    end
+
+    -- Fetch a flag's value: prefer --key=value, else consume the next arg.
+    local function take(flag)
+      if val ~= nil then
+        return val
+      end
+      if args[i + 1] == nil then
+        error(string.format("runner: %s requires a value", flag), 0)
+      end
+      i = i + 1
+      return args[i]
+    end
+
+    if a == "-h" or a == "--help" then
+      opts.help = true
+    elseif a == "--list" then
+      opts.list = true
+    elseif a == "--suite" then
+      for _, n in ipairs(split_csv(take("--suite"))) do
+        opts.suite_names[#opts.suite_names + 1] = n
+      end
+    elseif a == "--tags" then
+      opts.tags[#opts.tags + 1] = split_csv(take("--tags"))
+    elseif a == "--exclude-tags" then
+      opts.exclude_tags[#opts.exclude_tags + 1] = split_csv(take("--exclude-tags"))
+    elseif a == "--filter" then
+      opts.filter = take("--filter")
+    elseif a == "--filter-out" then
+      opts.filter_out = take("--filter-out")
+      opts.user_filter_out = true
+    elseif a == "--output" then
+      opts.output = take("--output")
+    elseif a == "--root" then
+      opts.ljs_root = take("--root")
+    elseif a == "--pattern" then
+      opts.ljs_pattern = take("--pattern")
+    elseif a == "--jobs" then
+      local raw = take("--jobs")
+      local n = tonumber(raw)
+      if not n then
+        error(string.format("runner: --jobs expects a number, got %q", raw), 0)
+      end
+      opts.jobs = n
+    else
+      error(string.format("runner: unknown flag: %s", a), 0)
+    end
+
+    i = i + 1
+  end
+
+  return opts
+end
+
+-- ===========================================================================
+-- Main flow
+-- ===========================================================================
+
+-- Build the discovery opts table from parsed CLI opts, applying the D6 default
+-- (filter_out = "test/runner/" unless the user passed --filter-out).
+local function build_discovery_opts(opts)
+  local d = {
+    tags = opts.tags,
+    exclude_tags = opts.exclude_tags,
+    filter = opts.filter,
+    filter_out = opts.filter_out,
+    ljs_root = opts.ljs_root,
+    ljs_pattern = opts.ljs_pattern,
+  }
+  if not opts.user_filter_out then
+    d.filter_out = "test/runner/"
+  end
+  return d
+end
+
+local function main(opts)
+  if opts.help then
+    io.write(usage())
+    return 0
+  end
+
+  -- D5: --jobs gate pre-#1122. Omitted/0/1 = single-process; >1 = error.
+  local jobs = opts.jobs or 1
+  if jobs == 0 then
+    jobs = 1
+  end
+  if jobs > 1 then
+    io.stderr:write(
+      "runner: --jobs>1 not yet supported (parallel orchestrator is #1122); use --jobs=1\n")
+    return 2
+  end
+
+  local discovery = require("runner.discovery")
+  local discovery_opts = build_discovery_opts(opts)
+  local items = discovery.collect(opts.suite_names, discovery_opts)
+
+  if opts.list then
+    for _, wi in ipairs(items) do
+      io.write(wi.id .. "\n")
+    end
+    return 0
+  end
+
+  -- Lazy-load the heavy modules only when actually running.
+  local suite_mod = require("runner.suite")
+  local definition = require("runner.definition")
+  local executor = require("runner.executor")
+  local output = require("runner.output")
+  local assert_mod = require("luassert")
+
+  local handler = output.get(opts.output or "gtest", {
+    write = io.write,
+    flush = io.flush,
+  })
+
+  handler.suite_start(#items, #opts.suite_names)
+
+  local had_failure = false
+  for _, wi in ipairs(items) do
+    definition.reset()
+    local env = executor.make_worker_env(definition, assert_mod)
+    -- pcall around collect: register runs the loaded chunk which may throw
+    -- post-loadfile (e.g. nil before_each). Synthesize an error record so the
+    -- failure is visible without aborting the whole run.
+    local ok, tree_or_err = pcall(definition.collect, function()
+      suite_mod.get(wi.suite).register(wi, env)
+    end)
+    local records
+    if ok then
+      records = executor.run(tree_or_err, { suite = wi.suite, file = wi.id })
+    else
+      records = { {
+        suite = wi.suite,
+        file = wi.id,
+        describe_path = {},
+        name = "<register>",
+        status = "error",
+        duration_ms = 0,
+        message = tostring(tree_or_err),
+        trace = nil,
+        line = 0,
+      } }
+    end
+    for _, r in ipairs(records) do
+      handler.test_start(r)
+      handler.test_end(r)
+      if r.status == "fail" or r.status == "error" then
+        had_failure = true
+      end
+    end
+  end
+
+  handler.suite_end(nil)
+
+  return had_failure and 1 or 0
+end
+
+-- ===========================================================================
+-- Entry
+-- ===========================================================================
+
+local args = { ... }
+local ok, err = pcall(function()
+  local opts = parse_args(args)
+  local code = main(opts)
+  os.exit(code, true)
+end)
+if not ok then
+  io.stderr:write(tostring(err) .. "\n")
+  os.exit(2, true)
+end
