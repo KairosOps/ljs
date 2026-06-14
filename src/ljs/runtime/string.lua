@@ -57,7 +57,7 @@ end
 
 _ljs_string_prototype.charCodeAt = _ljs_fn(function(_ljs_this, index)
   _ljs_require_string_receiver(_ljs_this, "charCodeAt")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   index = _ljs_trunc(index or 0)
   local len = _ljs_utf8_len(s)
   if index < 0 or index >= len then
@@ -72,7 +72,7 @@ end, "charCodeAt", 1)
 
 _ljs_string_prototype.indexOf = _ljs_fn(function(_ljs_this, searchString, position)
   _ljs_require_string_receiver(_ljs_this, "indexOf")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   if type(searchString) == "nil" then
     searchString = "undefined"
   else
@@ -138,7 +138,7 @@ end
 
 _ljs_string_prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
   _ljs_require_string_receiver(_ljs_this, "slice")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local len = _ljs_utf8_len(s)
   local int_start
   if start_val == nil or _ljs_is_undef(start_val) then
@@ -209,7 +209,7 @@ local _ljs_whitespace = {
 
 _ljs_string_prototype.trim = _ljs_fn(function(_ljs_this)
   _ljs_require_string_receiver(_ljs_this, "trim")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   if s == "" then
     return ""
   end
@@ -238,7 +238,7 @@ end, "trim", 0)
 
 _ljs_string_prototype.toUpperCase = _ljs_fn(function(_ljs_this)
   _ljs_require_string_receiver(_ljs_this, "toUpperCase")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local result = {}
   local i = 1
   while i <= #s do
@@ -256,7 +256,7 @@ end, "toUpperCase", 0)
 
 _ljs_string_prototype.toLowerCase = _ljs_fn(function(_ljs_this)
   _ljs_require_string_receiver(_ljs_this, "toLowerCase")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local result = {}
   local i = 1
   while i <= #s do
@@ -274,7 +274,7 @@ end, "toLowerCase", 0)
 
 _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   _ljs_require_string_receiver(_ljs_this, "split")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   if limit ~= nil then
     limit = tonumber(limit)
     if limit == nil or limit ~= limit or limit == math.huge or limit == -math.huge then
@@ -344,7 +344,7 @@ end, "split", 2)
 
 _ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replaceValue)
   _ljs_require_string_receiver(_ljs_this, "replace")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local searchString
   if searchValue == nil then
     searchString = "undefined"
@@ -371,7 +371,7 @@ end, "replace", 2)
 
 _ljs_string_prototype.charAt = _ljs_fn(function(_ljs_this, pos)
   _ljs_require_string_receiver(_ljs_this, "charAt")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local position = _ljs_trunc(pos or 0)
   if position < 0 or position >= _ljs_utf8_len(s) then
     return ""
@@ -382,7 +382,7 @@ end, "charAt", 1)
 
 _ljs_string_prototype.substring = _ljs_fn(function(_ljs_this, start, end_)
   _ljs_require_string_receiver(_ljs_this, "substring")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local len = _ljs_utf8_len(s)
   local finalStart = _ljs_trunc(start or 0)
   if finalStart ~= finalStart then
@@ -415,7 +415,7 @@ end, "substring", 2)
 
 _ljs_string_prototype["repeat"] = _ljs_fn(function(_ljs_this, count)
   _ljs_require_string_receiver(_ljs_this, "repeat")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local n = _ljs_to_number(count)
   if n ~= n then
     n = 0
@@ -443,7 +443,7 @@ end
 
 _ljs_string_prototype.padStart = _ljs_fn(function(_ljs_this, maxLength, fillString)
   _ljs_require_string_receiver(_ljs_this, "padStart")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local mLen = _ljs_to_int_inf(maxLength)
   local sLen = _ljs_utf8_len(s)
   if mLen <= sLen then
@@ -469,7 +469,7 @@ end, "padStart", 1)
 
 _ljs_string_prototype.padEnd = _ljs_fn(function(_ljs_this, maxLength, fillString)
   _ljs_require_string_receiver(_ljs_this, "padEnd")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local mLen = _ljs_to_int_inf(maxLength)
   local sLen = _ljs_utf8_len(s)
   if mLen <= sLen then
@@ -564,7 +564,7 @@ end, "sup", 0)
 
 _ljs_string_prototype.substr = _ljs_fn(function(_ljs_this, start, length)
   _ljs_require_object_coercible(_ljs_this)
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local size = _ljs_utf8_len(s)
   local intStart = _ljs_to_int_inf(start)
   if intStart == -math.huge then
@@ -592,7 +592,7 @@ end, "substr", 2)
 
 _ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, position)
   _ljs_require_string_receiver(_ljs_this, "startsWith")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local search = _ljs_tostring(searchString)
   local pos = _ljs_to_int_inf(position or 0)
   local len = _ljs_utf8_len(s)
@@ -603,7 +603,7 @@ end, "startsWith", 1)
 
 _ljs_string_prototype.endsWith = _ljs_fn(function(_ljs_this, searchString, endPosition)
   _ljs_require_string_receiver(_ljs_this, "endsWith")
-  local s = _ljs_this._ljs_string_data
+  local s = _ljs_tostring(_ljs_this)
   local search = _ljs_tostring(searchString)
   local len = _ljs_utf8_len(s)
   local endPos = len
@@ -625,12 +625,16 @@ end, "endsWith", 1)
 
 _ljs_string_prototype.includes = _ljs_fn(function(_ljs_this, searchString, position)
   _ljs_require_string_receiver(_ljs_this, "includes")
-  return _ljs_call_member(_ljs_this, "indexOf", searchString, position) ~= -1
+  -- §22.1.3.8 step 3: ToString(thisValue), then step 11 uses the abstract
+  -- op StringIndexOf on the resulting string — not a recursive this.indexOf
+  -- call, which would re-dispatch on the receiver's own prototype.
+  local s = _ljs_tostring(_ljs_this)
+  return _ljs_call_member(s, "indexOf", searchString, position) ~= -1
 end, "includes", 1)
 
 _ljs_string_prototype.concat = _ljs_fn(function(_ljs_this, ...)
   _ljs_require_string_receiver(_ljs_this, "concat")
-  local result = _ljs_this._ljs_string_data
+  local result = _ljs_tostring(_ljs_this)
   for i = 1, select("#", ...) do
     result = result .. _ljs_tostring(select(i, ...))
   end
