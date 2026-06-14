@@ -287,4 +287,144 @@ function M.nproc()
   return n
 end
 
+-- ===========================================================================
+-- Parent loop
+-- ===========================================================================
+
+--- Read a whole file into a string; returns "" if unreadable.
+local function read_file(path)
+  local f = io.open(path, "r")
+  if not f then
+    return ""
+  end
+  local s = f:read("*a")
+  f:close()
+  return s or ""
+end
+
+--- Run work items through a pool of `jobs` worker subprocesses. Records are
+--- buffered by item index and emitted to the handler in SUBMISSION ORDER
+--- (deterministic: identical output for --jobs=1 and --jobs=N modulo per-test
+--- ms). On worker crash/timeout/nonzero-exit, ONE error record is synthesized
+--- for the item and the run continues.
+--
+-- opts:
+--   jobs           = number (default 1; minimum 1)
+--   handler        = output handler (suite_start/test_start/test_end/suite_end); nil = no I/O
+--   runner_script  = path to bin/runner (required to spawn workers)
+--   timeout        = per-worker seconds (default 300)
+--   extra_args     = array of extra argv strings echoed to workers (optional)
+-- @param work_items (table) array of work items
+-- @param opts (table)
+-- @return summary {pass,fail,error,skip}
+function M.run(work_items, opts)
+  opts = opts or {}
+  local jobs = opts.jobs or 1
+  if jobs < 1 then jobs = 1 end
+  local handler = opts.handler
+  local runner_script = opts.runner_script
+  local timeout_s = opts.timeout or 300
+  local n = #work_items
+
+  -- Write the items-file (one serialized item per physical line).
+  local items_file = os.tmpname()
+  local f = assert(io.open(items_file, "w"))
+  for i = 1, n do
+    f:write(M.serialize(work_items[i]) .. "\n")
+  end
+  f:close()
+
+  if handler then handler.suite_start(n) end
+
+  -- records_by_index[i] = array of records produced for item i.
+  local records_by_index = {}
+
+  -- Slot pool: each slot owns a stdout tmpfile + stderr tmpfile (reused across
+  -- items dispatched to that slot). At most `jobs` workers run concurrently.
+  local slots = {}
+  for s = 1, jobs do
+    slots[s] = {
+      out = os.tmpname(),
+      err = os.tmpname(),
+      handle = nil,
+      item_index = nil,
+    }
+  end
+
+  local function launch(s, i)
+    local cmd = M.build_worker_cmd(
+      runner_script, items_file, i, slots[s].out, slots[s].err, timeout_s, opts.extra_args)
+    slots[s].item_index = i
+    slots[s].handle = io.popen(cmd, "r")
+  end
+
+  local function reap(s)
+    local ok = slots[s].handle:close()
+    local parsed = M.parse_worker_output(read_file(slots[s].out))
+    local i = slots[s].item_index
+    if ok == true and parsed ~= nil then
+      records_by_index[i] = parsed.records
+    else
+      records_by_index[i] = { M.synthesize_error(work_items[i], read_file(slots[s].err)) }
+    end
+    slots[s].handle = nil
+    slots[s].item_index = nil
+  end
+
+  -- Initial fill: launch up to `jobs` workers in index order.
+  local next_item = 1
+  for s = 1, jobs do
+    if next_item <= n then
+      launch(s, next_item)
+      next_item = next_item + 1
+    end
+  end
+
+  -- Round-robin reap + refill until no slot is busy. io.popen launches are
+  -- concurrent (workers run in the background); close() blocks on THAT worker
+  -- only. While one slot's close() blocks (e.g. a hang), other slots' workers
+  -- keep executing OS-scheduled and are reaped quickly once we reach them.
+  while true do
+    local any_busy = false
+    for s = 1, jobs do
+      if slots[s].handle ~= nil then
+        any_busy = true
+        reap(s)
+        if next_item <= n then
+          launch(s, next_item)
+          next_item = next_item + 1
+        end
+      end
+    end
+    if not any_busy then break end
+  end
+
+  -- Emit records to the handler in submission (item-index) order, tallying.
+  local summary = { pass = 0, fail = 0, error = 0, skip = 0 }
+  for i = 1, n do
+    for _, r in ipairs(records_by_index[i] or {}) do
+      if handler then
+        handler.test_start(r)
+        handler.test_end(r)
+      end
+      local st = r.status
+      if st == "pass" then summary.pass = summary.pass + 1
+      elseif st == "fail" then summary.fail = summary.fail + 1
+      elseif st == "error" then summary.error = summary.error + 1
+      elseif st == "skip" then summary.skip = summary.skip + 1 end
+    end
+  end
+
+  if handler then handler.suite_end(summary) end
+
+  -- Cleanup tmpfiles.
+  os.remove(items_file)
+  for s = 1, jobs do
+    os.remove(slots[s].out)
+    os.remove(slots[s].err)
+  end
+
+  return summary
+end
+
 return M

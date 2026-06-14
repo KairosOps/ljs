@@ -219,3 +219,132 @@ describe("runner.orchestrator wire helpers", function()
     end)
   end)
 end)
+
+-- ---------------------------------------------------------------------------
+-- run() parent-loop tests (mock-worker subprocesses).
+-- These exercise the parent loop (launch/reap/buffer-by-index/emit/summary) via
+-- tiny mock worker scripts instead of the real bin/runner, for fast isolated
+-- coverage. Full end-to-end coverage lives in orchestrator_e2e_spec.lua.
+-- ---------------------------------------------------------------------------
+
+local lfs = require("lfs")
+
+local function make_tmpdir()
+  local tmp = os.tmpname()
+  os.remove(tmp)
+  assert(lfs.mkdir(tmp), "could not mkdir " .. tmp)
+  return tmp
+end
+
+local function rm_rf(dir)
+  if dir and lfs.attributes(dir) then
+    for f in lfs.dir(dir) do
+      if f ~= "." and f ~= ".." then
+        os.remove(dir .. "/" .. f)
+      end
+    end
+    lfs.rmdir(dir)
+  end
+end
+
+-- Write a mock worker lua script that emits one pass record per item, tagged
+-- with the item index so the test can assert submission-order emission.
+local function write_pass_worker(tmp)
+  local path = tmp .. "/worker.lua"
+  local f = assert(io.open(path, "w"))
+  f:write([[
+    local items_file, index
+    local i = 1
+    while i <= #arg do
+      local a = arg[i]
+      local v = a:match("^%-%-items%-file=(.*)$"); if v then items_file = v end
+      local idx = a:match("^%-%-item%-index=(.*)$"); if idx then index = tonumber(idx) end
+      i = i + 1
+    end
+    io.write("READY\n")
+    io.write('{["suite"]="mock",["file"]="item' .. index .. '",["describe_path"]={},["name"]="test' .. index .. '",["status"]="pass",["duration_ms"]=0.1,["line"]=1}\n')
+    io.write("DONE 1 0 0 0\n")
+    io.flush()
+    os.exit(0, true)
+  ]])
+  f:close()
+  return path
+end
+
+-- A mock worker that crashes (nonzero exit, no DONE) to exercise synthesize.
+local function write_crash_worker(tmp)
+  local path = tmp .. "/crash_worker.lua"
+  local f = assert(io.open(path, "w"))
+  f:write([[
+    io.write("READY\n")
+    io.flush()
+    os.exit(99)
+  ]])
+  f:close()
+  return path
+end
+
+describe("runner.orchestrator run() parent loop", function()
+  local tmp
+  before_each(function() tmp = make_tmpdir() end)
+  after_each(function() rm_rf(tmp) end)
+
+  it("buffers records by item index and emits in submission order (jobs=2)", function()
+    local worker = write_pass_worker(tmp)
+    local items = {}
+    for i = 1, 3 do
+      items[i] = { suite = "mock", id = "item" .. i, payload = "item" .. i }
+    end
+
+    -- Capture handler calls in arrival order.
+    local seen = {}
+    local handler = {
+      suite_start = function() end,
+      test_start = function(r) seen[#seen + 1] = "S:" .. r.name end,
+      test_end = function(r) seen[#seen + 1] = "E:" .. r.name end,
+      suite_end = function() end,
+    }
+
+    local summary = orchestrator.run(items, {
+      jobs = 2, handler = handler, runner_script = worker, timeout = 10,
+    })
+
+    -- Submission order is test1, test2, test3 regardless of completion order.
+    assert.are.same({
+      "S:test1", "E:test1", "S:test2", "E:test2", "S:test3", "E:test3",
+    }, seen)
+    assert.are.same({ pass = 3, fail = 0, error = 0, skip = 0 }, summary)
+  end)
+
+  it("synthesizes one error record when a worker crashes (exit nonzero)", function()
+    local worker = write_crash_worker(tmp)
+    local items = { { suite = "mock", id = "boom", payload = "boom" } }
+    local errs = {}
+    local handler = {
+      suite_start = function() end,
+      test_start = function() end,
+      test_end = function(r) errs[#errs + 1] = r end,
+      suite_end = function() end,
+    }
+    local summary = orchestrator.run(items, {
+      jobs = 1, handler = handler, runner_script = worker, timeout = 10,
+    })
+    assert.are.equal(1, #errs)
+    assert.are.equal("error", errs[1].status)
+    assert.are.equal(0, errs[1].line)
+    assert.are.same({ pass = 0, fail = 0, error = 1, skip = 0 }, summary)
+  end)
+
+  it("handles an empty work-item list without spawning or erroring", function()
+    local handler = {
+      suite_start = function() end,
+      test_start = function() error("should not be called") end,
+      test_end = function() error("should not be called") end,
+      suite_end = function() end,
+    }
+    local summary = orchestrator.run({}, {
+      jobs = 4, handler = handler, runner_script = "/nonexistent", timeout = 5,
+    })
+    assert.are.same({ pass = 0, fail = 0, error = 0, skip = 0 }, summary)
+  end)
+end)
