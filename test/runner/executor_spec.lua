@@ -2,7 +2,8 @@ local definition = require("runner.definition")
 local executor = require("runner.executor")
 local assert_mod = require("luassert")
 
--- Allowed keys on a result record (handoff §3 frozen schema).
+-- Allowed keys on a result record (handoff §3 frozen schema, amended by #1119
+-- to add `line` — byte-compat blocker for the gtest output handler).
 local ALLOWED_KEYS = {
   suite = true,
   file = true,
@@ -12,6 +13,7 @@ local ALLOWED_KEYS = {
   duration_ms = true,
   message = true,
   trace = true,
+  line = true,
 }
 
 local function assert_no_extra_keys(rec)
@@ -273,6 +275,44 @@ describe("runner.executor", function()
         assert.are.equal("test262", r.suite)
         assert.are.equal("test/parser/x_spec.lua", r.file)
       end
+    end)
+  end)
+
+  describe("run: line attribution (#1119 amendment)", function()
+    it("captures the it() call line in rec.line", function()
+      local expected
+      local tree = definition.collect(function()
+        expected = debug.getinfo(1, "l").currentline + 1
+        definition.it("top", function() end) -- captured line
+      end)
+      local records = executor.run(tree, { suite = "ljs", file = "f.lua" })
+      assert.are.equal("number", type(records[1].line))
+      assert.are.equal(expected, records[1].line)
+    end)
+
+    it("captures the pending() call line in rec.line", function()
+      local expected
+      local tree = definition.collect(function()
+        expected = debug.getinfo(1, "l").currentline + 1
+        definition.pending("todo") -- captured line
+      end)
+      local records = executor.run(tree, { suite = "ljs", file = "f.lua" })
+      assert.are.equal(expected, records[1].line)
+    end)
+
+    it("reflects the actual it() line, not the executor/definition internals", function()
+      local first, second
+      local tree = definition.collect(function()
+        definition.describe("g", function()
+          first = debug.getinfo(1, "l").currentline + 1
+          definition.it("a", function() end) -- first
+          second = debug.getinfo(1, "l").currentline + 1
+          definition.it("b", function() end) -- second
+        end)
+      end)
+      local records = executor.run(tree, { suite = "ljs", file = "f.lua" })
+      assert.are.equal(first, records[1].line)
+      assert.are.equal(second, records[2].line)
     end)
   end)
 
