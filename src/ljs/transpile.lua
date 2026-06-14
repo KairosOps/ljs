@@ -4391,7 +4391,7 @@ end
 --
 -- @return function  Thunk: call it to get a fresh env table
 function M.load_runtime()
-  return load(M.preamble() .. "\nreturn _ljs_populate_dynamic_env()\n")
+  return load(M.preamble() .. read_runtime("dynamic_env"))
 end
 
 -- ============================================================================
