@@ -134,7 +134,7 @@ describe("runner.lanes_pool", function()
         ]])
         write_spec(tmp, "slow_spec.lua", [[
           describe("slow", function()
-            it("sleeps", function() os.execute("sleep 1") assert.is_true(true) end)
+            it("sleeps", function() os.execute("sleep 2") assert.is_true(true) end)
           end)
         ]])
         local items = { item(tmp .. "/fast_spec.lua"), item(tmp .. "/slow_spec.lua") }
@@ -143,14 +143,14 @@ describe("runner.lanes_pool", function()
         local t_first
         function h.test_result(rec)
           h.records[#h.records + 1] = rec
-          if not t_first then t_first = os.clock() end
+          if not t_first then t_first = os.time() end
         end
-        local t0 = os.clock()
+        local t0 = os.time()
         lanes_pool.run(items, { jobs = 2, handler = h })
         assert.is_truthy(t_first, "expected at least one record")
-        local elapsed = t_first - t0
-        assert.is_true(elapsed < 0.9,
-          "first record took " .. tostring(elapsed) .. "s; streaming not working (expected < 0.9s)")
+        local elapsed = os.difftime(t_first, t0)
+        assert.is_true(elapsed < 2,
+          "first record took " .. tostring(elapsed) .. "s; streaming not working (expected < 2s)")
       end)
     end)
   end)
