@@ -40,6 +40,16 @@
 
 local M = {}
 
+-- Sentinel prefix marking every protocol line on the worker→parent stdout
+-- channel: a single SOH (0x01) byte. Control bytes never appear inside a
+-- serialized record (quote() escapes them) and are essentially absent from test
+-- code output, so stray stdout from the code under test (e.g. a console.log
+-- that bypasses the test helper's io.stdout capture — observed in real specs)
+-- cannot corrupt the protocol: parse_worker_output simply ignores non-prefixed
+-- lines. The worker writes PROTO_PREFIX.."READY"/record/DONE; the parent strips
+-- it on read.
+M.PROTO_PREFIX = "\x01"
+
 -- ===========================================================================
 -- Serialization
 -- ===========================================================================
@@ -145,7 +155,9 @@ end
 -- ===========================================================================
 
 --- Parse a worker's complete stdout (captured to a tmpfile and read in full).
---- Expected shape:
+--- Protocol lines are those prefixed with PROTO_PREFIX; ALL other (stray) lines
+--- — e.g. console.log output leaked by the code under test — are ignored. Among
+--- protocol lines the shape is:
 ---   READY\n
 ---   <record-line>...\n   (zero or more)
 ---   DONE <pass> <fail> <error> <skip>\n
@@ -158,42 +170,40 @@ function M.parse_worker_output(text)
   if text == nil or text == "" then
     return nil
   end
-  local lines = {}
-  for ln in (text .. "\n"):gmatch("([^\n]*)\n") do
-    lines[#lines + 1] = ln
-  end
+  local prefix = M.PROTO_PREFIX
+  local plen = #prefix
 
-  -- Skip leading blank lines, then require READY.
-  local idx = 1
-  while idx <= #lines and lines[idx] == "" do
-    idx = idx + 1
+  -- Collect protocol lines (prefix stripped); ignore stray non-prefixed lines.
+  local protos = {}
+  for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+    if line:sub(1, plen) == prefix then
+      protos[#protos + 1] = line:sub(plen + 1)
+    end
   end
-  if idx > #lines or lines[idx] ~= "READY" then
+  if #protos == 0 or protos[1] ~= "READY" then
     return nil
   end
-  idx = idx + 1
 
   -- Collect record lines until DONE.
   local records = {}
-  while idx <= #lines do
-    local line = lines[idx]
-    if line == "DONE" or line:sub(1, 5) == "DONE " then
+  local i = 2
+  while i <= #protos do
+    local pl = protos[i]
+    if pl == "DONE" or pl:sub(1, 5) == "DONE " then
       break
     end
-    if line ~= "" then
-      local rec = M.deserialize_line(line)
-      if rec == nil then
-        return nil  -- corrupt record line
-      end
-      records[#records + 1] = rec
+    local rec = M.deserialize_line(pl)
+    if rec == nil then
+      return nil  -- corrupt record line
     end
-    idx = idx + 1
+    records[#records + 1] = rec
+    i = i + 1
   end
-  if idx > #lines then
+  if i > #protos then
     return nil  -- ran off the end with no DONE
   end
 
-  local done_line = lines[idx]
+  local done_line = protos[i]
   local p, f, e, s = done_line:match("^DONE%s+(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)$")
   if not p then
     return nil  -- malformed DONE

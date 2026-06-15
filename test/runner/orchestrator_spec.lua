@@ -112,8 +112,11 @@ describe("runner.orchestrator wire helpers", function()
   end)
 
   describe("parse_worker_output()", function()
+    -- Every protocol line is prefixed with the sentinel; stray lines (e.g.
+    -- console.log output from the code under test) are ignored.
+    local P = orchestrator.PROTO_PREFIX
     local function rec(name, status)
-      return orchestrator.serialize({
+      return P .. orchestrator.serialize({
         suite = "ljs", file = "f", describe_path = {}, name = name,
         status = status, duration_ms = 0, line = 1, message = nil, trace = nil,
       })
@@ -121,11 +124,11 @@ describe("runner.orchestrator wire helpers", function()
 
     it("parses a valid READY/records/DONE block", function()
       local text = table.concat({
-        "READY",
+        P .. "READY",
         rec("a", "pass"),
         rec("b", "fail"),
         rec("c", "skip"),
-        "DONE 1 1 0 1",
+        P .. "DONE 1 1 0 1",
       }, "\n") .. "\n"
       local parsed = orchestrator.parse_worker_output(text)
       assert.is_truthy(parsed, "should parse")
@@ -134,24 +137,43 @@ describe("runner.orchestrator wire helpers", function()
     end)
 
     it("accepts an empty record stream (READY then DONE 0 0 0 0)", function()
-      local text = "READY\nDONE 0 0 0 0\n"
+      local text = P .. "READY\n" .. P .. "DONE 0 0 0 0\n"
       local parsed = orchestrator.parse_worker_output(text)
       assert.is_truthy(parsed)
       assert.are.equal(0, #parsed.records)
     end)
 
+    it("ignores stray non-prefixed lines (robust to console.log leaks)", function()
+      -- Mirrors issue_755: a spec's console.log leaks "42\n" onto the worker's
+      -- stdout. Sentinel-prefixed protocol lines survive; stray lines ignored.
+      local text = table.concat({
+        "42",                       -- stray (before READY)
+        P .. "READY",
+        "stray mid-stream line",    -- stray (between READY and records)
+        rec("a", "pass"),
+        rec("b", "pass"),
+        "1 2 3",                    -- stray (between records)
+        P .. "DONE 2 0 0 0",
+        "leftover junk",            -- stray (after DONE)
+      }, "\n") .. "\n"
+      local parsed = orchestrator.parse_worker_output(text)
+      assert.is_truthy(parsed, "should parse despite stray lines")
+      assert.are.equal(2, #parsed.records)
+      assert.are.same({ pass = 2, fail = 0, error = 0, skip = 0 }, parsed.counts)
+    end)
+
     it("returns nil when READY is missing", function()
-      local text = rec("a", "pass") .. "\nDONE 1 0 0 0\n"
+      local text = rec("a", "pass") .. "\n" .. P .. "DONE 1 0 0 0\n"
       assert.is_nil(orchestrator.parse_worker_output(text))
     end)
 
     it("returns nil when DONE is missing", function()
-      local text = "READY\n" .. rec("a", "pass") .. "\n"
+      local text = P .. "READY\n" .. rec("a", "pass") .. "\n"
       assert.is_nil(orchestrator.parse_worker_output(text))
     end)
 
     it("returns nil when record count != DONE tally", function()
-      local text = "READY\n" .. rec("a", "pass") .. "\nDONE 2 0 0 0\n"
+      local text = P .. "READY\n" .. rec("a", "pass") .. "\n" .. P .. "DONE 2 0 0 0\n"
       assert.is_nil(orchestrator.parse_worker_output(text))
     end)
 
@@ -249,10 +271,12 @@ end
 
 -- Write a mock worker lua script that emits one pass record per item, tagged
 -- with the item index so the test can assert submission-order emission.
+-- Protocol lines carry the sentinel prefix (mirrors the real worker).
 local function write_pass_worker(tmp)
   local path = tmp .. "/worker.lua"
   local f = assert(io.open(path, "w"))
   f:write([[
+    local P = "\x01"
     local items_file, index
     local i = 1
     while i <= #arg do
@@ -261,9 +285,9 @@ local function write_pass_worker(tmp)
       local idx = a:match("^%-%-item%-index=(.*)$"); if idx then index = tonumber(idx) end
       i = i + 1
     end
-    io.write("READY\n")
-    io.write('{["suite"]="mock",["file"]="item' .. index .. '",["describe_path"]={},["name"]="test' .. index .. '",["status"]="pass",["duration_ms"]=0.1,["line"]=1}\n')
-    io.write("DONE 1 0 0 0\n")
+    io.write(P .. "READY\n")
+    io.write(P .. '{["suite"]="mock",["file"]="item' .. index .. '",["describe_path"]={},["name"]="test' .. index .. '",["status"]="pass",["duration_ms"]=0.1,["line"]=1}\n')
+    io.write(P .. "DONE 1 0 0 0\n")
     io.flush()
     os.exit(0, true)
   ]])
@@ -276,7 +300,8 @@ local function write_crash_worker(tmp)
   local path = tmp .. "/crash_worker.lua"
   local f = assert(io.open(path, "w"))
   f:write([[
-    io.write("READY\n")
+    local P = "\x01"
+    io.write(P .. "READY\n")
     io.flush()
     os.exit(99)
   ]])

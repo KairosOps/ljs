@@ -288,6 +288,7 @@ end
 
 local function run_worker(opts)
   local orchestrator = require("runner.orchestrator")
+  local P = orchestrator.PROTO_PREFIX
   local f, open_err = io.open(opts.items_file, "r")
   if not f then
     io.stderr:write(string.format(
@@ -317,6 +318,13 @@ local function run_worker(opts)
   local executor = require("runner.executor")
   local assert_mod = require("luassert")
 
+  -- Emit READY FIRST (flushed). The test bodies run AFTER this, so any stray
+  -- stdout they leak (e.g. a console.log that bypasses the test helper's
+  -- io.stdout capture) lands BETWEEN protocol lines — the parent ignores all
+  -- non-prefixed lines, so the leak cannot corrupt the stream.
+  io.write(P .. "READY\n")
+  io.flush()
+
   definition.reset()
   local env = executor.make_worker_env(definition, assert_mod)
   -- pcall around collect: register runs the loaded chunk which may throw
@@ -342,20 +350,18 @@ local function run_worker(opts)
     } }
   end
 
-  -- Emit the wire protocol. READY first (flushed so it lands even if a record
-  -- body crashes); records; DONE tally last. Hard-exit so no parent state leaks.
-  io.write("READY\n")
-  io.flush()
+  -- Emit records + DONE tally (each prefixed). Hard-exit so no parent state
+  -- leaks. Exit 0 regardless of test outcomes — fail/error live in records.
   local p, fa, e, s = 0, 0, 0, 0
   for _, r in ipairs(records) do
-    io.write(orchestrator.serialize(r) .. "\n")
+    io.write(P .. orchestrator.serialize(r) .. "\n")
     local st = r.status
     if st == "pass" then p = p + 1
     elseif st == "fail" then fa = fa + 1
     elseif st == "error" then e = e + 1
     elseif st == "skip" then s = s + 1 end
   end
-  io.write(string.format("DONE %d %d %d %d\n", p, fa, e, s))
+  io.write(P .. string.format("DONE %d %d %d %d\n", p, fa, e, s))
   io.flush()
   os.exit(0, true)
 end
