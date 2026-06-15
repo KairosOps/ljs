@@ -56,36 +56,37 @@ describe("bin/runner CLI", function()
     end)
   end)
 
-  describe("--jobs (pre-#1122)", function()
-    it("omitted runs single-process (exit 0 on --help-less empty run path)", function()
+  describe("--jobs (parallel orchestrator)", function()
+    it("omitted defaults to nproc and runs via the orchestrator (exit 0 on empty run)", function()
       -- --list against a nonexistent root yields 0 items, exit 0.
       local code = run({ "--list", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
-    it("--jobs=1 runs single-process (exit 0)", function()
+    it("--jobs=1 runs via the orchestrator (exit 0)", function()
       local code = run({ "--list", "--jobs=1", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
-    it("--jobs=0 is treated as single-process (exit 0)", function()
+    it("--jobs=0 is clamped to 1 (exit 0)", function()
       local code = run({ "--list", "--jobs=0", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
-    it("--jobs=2 exits 2 with a specific stderr message", function()
+    it("--jobs=2 is accepted (runs via the orchestrator; exit 0 on empty run)", function()
+      -- Pre-#1122 this exited 2 with "--jobs>1 not yet supported". Now the gate
+      -- is removed and --jobs>=1 routes through the parallel orchestrator.
       local code, out = run({ "--jobs=2", "--root=does/not/exist" })
-      assert.are.equal(2, code)
-      assert.is_truthy(
-        out:find("--jobs>1 not yet supported"),
-        "should mention --jobs>1 + #1122; got:\n" .. out
-      )
+      assert.are.equal(0, code,
+        "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out)
+      assert.is_falsy(out:find("--jobs>1 not yet supported"),
+        "the #1121 gate message must be gone; got:\n" .. out)
     end)
 
-    it("--jobs=5 (space form) exits 2 with the same message", function()
+    it("--jobs=5 (space form) is accepted (exit 0 on empty run)", function()
       local code, out = run({ "--jobs", "5", "--root=does/not/exist" })
-      assert.are.equal(2, code)
-      assert.is_truthy(out:find("--jobs>1 not yet supported"))
+      assert.are.equal(0, code)
+      assert.is_falsy(out:find("--jobs>1 not yet supported"))
     end)
 
     it("--jobs=abc (non-numeric) exits 2", function()

@@ -174,14 +174,16 @@ describe("bin/runner end-to-end", function()
     end)
   end)
 
-  describe("--jobs gate (e2e confirmation)", function()
-    it("--jobs=2 exits 2 with the #1122 message even with a valid root", function()
+  describe("--jobs parallel", function()
+    it("--jobs=2 runs successfully via the orchestrator (no longer gated)", function()
       write_spec(tmp, "ok_spec.lua", [[
-        describe("OK", function() it("passes", function() end) end)
+        describe("OK", function() it("passes", function() assert.is_true(true) end) end)
       ]])
       local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
-      assert.are.equal(2, code)
-      assert.is_truthy(out:find("--jobs>1 not yet supported"))
+      assert.are.equal(0, code,
+        "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out)
+      assert.is_truthy(out:find("%[       OK %]"),
+        "should emit an OK line; got:\n" .. out)
     end)
   end)
 
