@@ -4,10 +4,13 @@
 --   Parent writes ALL work items to one items-file (one serialized item per line).
 --   Each worker is spawned as:  timeout T lua <runner_script> --worker \
 --       --items-file=F --item-index=I  > <tmpfile> 2> <errfile>
---   Worker emits to its stdout (→ tmpfile):
---     READY\n
---     <record-line-1>\n ...
---     DONE <pass> <fail> <error> <skip>\n
+--   Worker emits to its stdout (→ tmpfile), EVERY protocol line prefixed with
+--   PROTO_PREFIX (a 0x01 sentinel) so stray stdout from the code under test
+--   (e.g. a console.log leak) cannot corrupt the stream — parse_worker_output
+--   ignores all non-prefixed lines:
+--     <PROTO_PREFIX>READY\n
+--     <PROTO_PREFIX><record-line-1>\n ...
+--     <PROTO_PREFIX>DONE <pass> <fail> <error> <skip>\n
 --   Each <record-line-N> is a single-line serialized record (see serialize()).
 --   Worker MUST io.flush() then os.exit(0, true) after DONE.
 --
