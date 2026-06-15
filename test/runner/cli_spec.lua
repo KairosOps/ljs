@@ -59,32 +59,37 @@ describe("bin/runner CLI", function()
   describe("--jobs (parallel orchestrator)", function()
     it("omitted defaults to nproc and runs via the orchestrator (exit 0 on empty run)", function()
       -- --list against a nonexistent root yields 0 items, exit 0.
-      local code = run({ "--list", "--root=does/not/exist" })
+      local code = run({ "--list", "--suite=ljs", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
     it("--jobs=1 runs via the orchestrator (exit 0)", function()
-      local code = run({ "--list", "--jobs=1", "--root=does/not/exist" })
+      local code = run({ "--list", "--suite=ljs", "--jobs=1", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
     it("--jobs=0 is clamped to 1 (exit 0)", function()
-      local code = run({ "--list", "--jobs=0", "--root=does/not/exist" })
+      local code = run({ "--list", "--suite=ljs", "--jobs=0", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
     it("--jobs=2 is accepted (runs via the orchestrator; exit 0 on empty run)", function()
       -- Pre-#1122 this exited 2 with "--jobs>1 not yet supported". Now the gate
       -- is removed and --jobs>=1 routes through the parallel orchestrator.
-      local code, out = run({ "--jobs=2", "--root=does/not/exist" })
-      assert.are.equal(0, code,
-        "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out)
-      assert.is_falsy(out:find("--jobs>1 not yet supported"),
-        "the #1121 gate message must be gone; got:\n" .. out)
+      local code, out = run({ "--suite=ljs", "--jobs=2", "--root=does/not/exist" })
+      assert.are.equal(
+        0,
+        code,
+        "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out
+      )
+      assert.is_falsy(
+        out:find("--jobs>1 not yet supported"),
+        "the #1121 gate message must be gone; got:\n" .. out
+      )
     end)
 
     it("--jobs=5 (space form) is accepted (exit 0 on empty run)", function()
-      local code, out = run({ "--jobs", "5", "--root=does/not/exist" })
+      local code, out = run({ "--suite=ljs", "--jobs", "5", "--root=does/not/exist" })
       assert.are.equal(0, code)
       assert.is_falsy(out:find("--jobs>1 not yet supported"))
     end)
@@ -135,7 +140,7 @@ describe("bin/runner CLI", function()
     -- discovered and run like any other ljs spec. The dev-time default exclude
     -- (#1117 D5) was removed once the runner specs were refactored.
     it("--list --root=test discovers test/runner/*_spec.lua (no default exclude)", function()
-      local code, out = run({ "--list", "--root=test" })
+      local code, out = run({ "--list", "--suite=ljs", "--root=test" })
       assert.are.equal(0, code)
       local saw_runner_spec = false
       for line in out:gmatch("[^\n]+") do
@@ -152,13 +157,11 @@ describe("bin/runner CLI", function()
 
     it("--filter-out drops matching ids", function()
       -- User passes --filter-out matching the runner specs; they disappear.
-      local code, out = run({ "--list", "--root=test/runner", "--filter-out=cli_spec" })
+      local code, out =
+        run({ "--list", "--suite=ljs", "--root=test/runner", "--filter-out=cli_spec" })
       assert.are.equal(0, code)
       for line in out:gmatch("[^\n]+") do
-        assert.is_not_truthy(
-          line:find("cli_spec"),
-          "cli_spec should be filtered out: " .. line
-        )
+        assert.is_not_truthy(line:find("cli_spec"), "cli_spec should be filtered out: " .. line)
       end
     end)
   end)
