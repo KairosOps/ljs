@@ -21,7 +21,7 @@
 --     name          = "plain text",               -- it display name (tags stripped)
 --     status        = "pass" | "fail" | "error" | "skip",
 --     duration_ms   = 0.41,                       -- os.clock() delta * 1000 (float, CPU time)
---     message       = nil | "first line of err",  -- nil for pass & skip
+--     message       = nil | "first line of err",  -- nil for pass; nil|reason for skip
 --     trace         = nil | "<stack traceback>",  -- nil for pass & skip
 --     line          = 487,                        -- source line of the it()/pending() call in record.file
 --   }
@@ -55,6 +55,33 @@ end
 -- @return boolean
 function M.is_failure(obj)
   return type(obj) == "table" and getmetatable(obj) == M.FAILURE_MT
+end
+
+--- Sentinel metatable carried by a body-signaled skip (#1126). Symmetric to
+--- FAILURE_MT: lets a test body `error(executor.tag_skip(reason))` to classify
+--- the outcome as status="skip" (vs the registration-time node.skip path).
+M.SKIP_MT = {
+  __type = "runner.skip",
+  __tostring = function(e)
+    return e.message
+  end,
+}
+
+--- Build a tagged skip value carrying SKIP_MT.
+-- @param msg (any) value to embed; coerced to string
+-- @return table { message = string } with SKIP_MT
+function M.tag_skip(msg)
+  local e = { message = tostring(msg) }
+  setmetatable(e, M.SKIP_MT)
+  return e
+end
+
+--- Whether a value is a tagged body-signaled skip. Distinct from is_failure:
+-- a value carries exactly one metatable, so the two are mutually exclusive.
+-- @param obj (any) value thrown from a test body
+-- @return boolean
+function M.is_skip(obj)
+  return type(obj) == "table" and getmetatable(obj) == M.SKIP_MT
 end
 
 -- Set of already-bound assert modules. Stored module-locally (NOT on the
@@ -207,6 +234,12 @@ local function run_leaf(node, path, ctx)
     rec.status = "fail"
     rec.message = info.msg_first
     rec.trace = info.trace
+  elseif M.is_skip(info.err) then
+    -- Body-signaled skip (#1126): message = reason first-line, trace = nil.
+    -- duration_ms stays the real measured value (the body ran up to the skip).
+    rec.status = "skip"
+    rec.message = info.msg_first
+    rec.trace = nil
   else
     rec.status = "error"
     rec.message = info.msg_first
