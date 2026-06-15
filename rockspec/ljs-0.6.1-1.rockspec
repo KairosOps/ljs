@@ -25,6 +25,7 @@ dependencies = {
 test_dependencies = {
   "busted >= 2.0",
   "luassert",
+  "lanes >= 4.0",
 }
 
 build = {
