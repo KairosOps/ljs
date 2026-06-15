@@ -31,16 +31,18 @@
 --   strings/numbers/booleans/nil/tables; SEQUENCE tables (keys 1..n) are emitted
 --   positionally so ipairs works after deserialize via load("return "..line)().
 --
--- TEMP-FILE FAN-OUT: each worker writes its record stream to its OWN tmpfile
---   via shell redirection; the parent launches up to `jobs` workers concurrently
---   via io.popen, reaps round-robin via close(), and reads each tmpfile AFTER its
---   worker exits (file is complete; no partial reads, no pipe-buffer deadlock).
---   Tradeoff: no live per-test streaming. This is a TRANSPORT limitation (stock
---   Lua has no select()/non-blocking IO, so concurrent live pipe-reads would
---   deadlock on pipe buffers), NOT a formatting one — the one-line-per-test
---   format (#1130) changes record granularity but not the pipe-buffer physics.
---   Live streaming is deferred to a future transport rework (Lanes, copas, or
---   OS-level non-blocking IO).
+-- TEMP-FILE FAN-OUT + STREAMING: each worker writes its record stream to its
+--   OWN tmpfile via shell redirection; the parent launches up to `jobs` workers
+--   concurrently via io.popen, reaps round-robin via close(), and reads each
+--   tmpfile AFTER its worker exits (file is complete; no partial reads, no
+--   pipe-buffer deadlock — that deadlock only afflicts concurrent live PIPE
+--   reads, which we never do). The reaped worker's records are emitted to the
+--   handler IMMEDIATELY (streaming): output appears continuously as files/tests
+--   finish, not buffered until the end. Granularity is per work item — per FILE
+--   for the ljs suite, per TEST for test262. Output order is completion order
+--   (non-deterministic across runs); this is valid because the one-line-per-test
+--   format (#1130) is self-contained per test and the correctness contract is
+--   SET-equality across job counts, not byte-order.
 --
 -- LAYERING: pure Lua stdlib only (io, os, string, table, math). NO imports of
 --   runner.* or ljs.*. The output handler and runner-script path are passed IN
@@ -320,15 +322,15 @@ local function read_file(path)
   return s or ""
 end
 
---- Run work items through a pool of `jobs` worker subprocesses. Records are
---- buffered by item index and emitted to the handler in STABLE SUBMISSION
---- ORDER (item-index order) for readability + reproducibility. This ordering
---- is INCIDENTAL — it is NOT a correctness guarantee: tests are independent,
---- and any permutation of the per-test lines is valid output. The correctness
---- contract is SET-equality across job counts (same fixture, --jobs=1 vs
---- --jobs=N produce the same set of result lines modulo per-test ms + the
---- summary's wall-clock seconds). On worker crash/timeout/nonzero-exit, ONE
---- error record is synthesized for the item and the run continues.
+--- Run work items through a pool of `jobs` worker subprocesses. Each worker's
+--- records are emitted to the handler the moment that worker completes
+--- (STREAMING, in completion order) — NOT buffered to the end. Output order is
+--- therefore non-deterministic across runs; this is valid because the
+--- one-line-per-test format is self-contained per test. The correctness contract
+--- is SET-equality across job counts (same fixture, --jobs=1 vs --jobs=N produce
+--- the same SET of result lines modulo per-test ms + the summary's wall-clock
+--- seconds). On worker crash/timeout/nonzero-exit, ONE error record is
+--- synthesized for the item and the run continues.
 --
 -- opts:
 --   jobs           = number (default 1; minimum 1)
@@ -358,8 +360,8 @@ function M.run(work_items, opts)
 
   if handler then handler.suite_start(n) end
 
-  -- records_by_index[i] = array of records produced for item i.
-  local records_by_index = {}
+  -- Summary tallied as each worker's records stream out (see reap()).
+  local summary = { pass = 0, fail = 0, error = 0, skip = 0 }
 
   -- Slot pool: each slot owns a stdout tmpfile + stderr tmpfile (reused across
   -- items dispatched to that slot). At most `jobs` workers run concurrently.
@@ -380,14 +382,29 @@ function M.run(work_items, opts)
     slots[s].handle = io.popen(cmd, "r")
   end
 
+  -- Reap one slot: wait for its worker to exit, read + parse the tmpfile, then
+  -- EMIT each record to the handler IMMEDIATELY (streaming) and tally. The
+  -- one-line-per-test format is self-contained per test, so completion order is
+  -- valid output. On crash/timeout/nonzero-exit, synthesize one error record.
   local function reap(s)
     local ok = slots[s].handle:close()
     local parsed = M.parse_worker_output(read_file(slots[s].out))
     local i = slots[s].item_index
+    local records
     if ok == true and parsed ~= nil then
-      records_by_index[i] = parsed.records
+      records = parsed.records
     else
-      records_by_index[i] = { M.synthesize_error(work_items[i], read_file(slots[s].err)) }
+      records = { M.synthesize_error(work_items[i], read_file(slots[s].err)) }
+    end
+    for _, r in ipairs(records) do
+      if handler then
+        handler.test_result(r)
+      end
+      local st = r.status
+      if st == "pass" then summary.pass = summary.pass + 1
+      elseif st == "fail" then summary.fail = summary.fail + 1
+      elseif st == "error" then summary.error = summary.error + 1
+      elseif st == "skip" then summary.skip = summary.skip + 1 end
     end
     slots[s].handle = nil
     slots[s].item_index = nil
@@ -404,7 +421,9 @@ function M.run(work_items, opts)
 
   -- Round-robin reap + refill until no slot is busy. io.popen launches are
   -- concurrent (workers run in the background); close() blocks on THAT worker
-  -- only. While one slot's close() blocks (e.g. a hang), other slots' workers
+  -- only. Each reaped worker's records stream out immediately — no buffering,
+  -- so output appears continuously as files/tests finish rather than all at
+  -- the end. While one slot's close() blocks (e.g. a hang), other slots' workers
   -- keep executing OS-scheduled and are reaped quickly once we reach them.
   while true do
     local any_busy = false
@@ -419,21 +438,6 @@ function M.run(work_items, opts)
       end
     end
     if not any_busy then break end
-  end
-
-  -- Emit records to the handler in submission (item-index) order, tallying.
-  local summary = { pass = 0, fail = 0, error = 0, skip = 0 }
-  for i = 1, n do
-    for _, r in ipairs(records_by_index[i] or {}) do
-      if handler then
-        handler.test_result(r)
-      end
-      local st = r.status
-      if st == "pass" then summary.pass = summary.pass + 1
-      elseif st == "fail" then summary.fail = summary.fail + 1
-      elseif st == "error" then summary.error = summary.error + 1
-      elseif st == "skip" then summary.skip = summary.skip + 1 end
-    end
   end
 
   if handler then handler.summary(summary) end

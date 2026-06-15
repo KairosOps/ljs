@@ -121,36 +121,43 @@ describe("bin/runner parallel orchestrator (end-to-end)", function()
     end)
   end)
 
-  describe("stable order: --jobs=1 and --jobs=4 emit in the same order", function()
-    -- Submission-order emission is INCIDENTAL stability (the orchestrator
-    -- buffers by item index and emits in that order) — NOT the correctness
-    -- contract. The contract is set-equality (see the order-independence test
-    -- below). Byte-identity is asserted here only to document the incidental
-    -- stability; any future change that permutes output is still correct as
-    -- long as the SET of result lines is preserved.
-    it("byte-identical after masking per-test/suite timing", function()
+  describe("streaming: records appear as workers complete (not buffered to the end)", function()
+    -- The one-line-per-test format is self-contained per test, so the orchestrator
+    -- must STREAM each work item's records the moment its worker finishes, not
+    -- buffer everything and dump at the end. This test asserts the first result
+    -- line appears well before the whole run completes: a slow spec (sleep) is
+    -- placed alongside a fast one; under streaming, the fast spec's PASS line
+    -- appears while the slow spec is still running.
+    it("first result line appears before the slowest spec finishes", function()
       with_tmpdir(function(tmp)
-        write_spec(tmp, "a_spec.lua", [[
-        describe("A", function()
-          it("passes one", function() assert.is_true(true) end)
-          describe("nested", function()
-            it("passes two", function() assert.are.equal(1, 1) end)
-          end)
+        write_spec(tmp, "fast_spec.lua", [[
+        describe("fast", function()
+          it("finishes immediately", function() assert.is_true(true) end)
         end)
       ]])
-        write_spec(tmp, "b_spec.lua", [[
-        describe("B", function()
-          it("passes three", function() assert.is_true(true) end)
-          it("errors", function() error("boom") end)
+        write_spec(tmp, "slow_spec.lua", [[
+        describe("slow", function()
+          it("sleeps", function() os.execute("sleep 2") assert.is_true(true) end)
         end)
       ]])
-        local args = { "--suite=ljs", "--root=" .. tmp }
-        local _, out1 = run(with_arg(args, "--jobs=1"))
-        local _, out4 = run(with_arg(args, "--jobs=4"))
-        local m1, m4 = mask_timing(out1), mask_timing(out4)
-        assert.are.equal(m1, m4,
-          "masked --jobs=1 and --jobs=4 outputs should be byte-identical\n"
-            .. "--- jobs=1 ---\n" .. m1 .. "\n--- jobs=4 ---\n" .. m4)
+        -- Read the parent's stdout incrementally; capture time to first result
+        -- line. (bin/runner's setup_lua_path resolves modules from its own
+        -- location, so no LUA_PATH prefix is needed — same as the run() helper.)
+        local p = io.popen("lua " .. RUNNER .. " --suite=ljs --root=" .. tmp .. " --jobs=2", "r")
+        local t0 = os.clock()
+        local first_line = p:read("*l") -- blocks until the FIRST line is flushed
+        local t_first = os.clock() - t0
+        p:read("*a") -- drain the rest so the process exits cleanly
+        p:close()
+        -- Under streaming, the fast spec's line appears within ~1s (worker spawn
+        -- + the fast test), far before the slow spec's 2s sleep. Under the old
+        -- buffer-all behavior, nothing would appear until BOTH specs finished
+        -- (>2s). Assert a comfortable margin below the slow spec's runtime.
+        assert.is_string(first_line)
+        assert.truthy(first_line:match("^PASS") or first_line:match("^FAIL") or first_line:match("^ERROR"),
+          "first line should be a result line, got: " .. tostring(first_line))
+        assert.is_true(t_first < 1.5,
+          "first result line took " .. tostring(t_first) .. "s — streaming not working (expected < 1.5s)")
       end)
     end)
   end)

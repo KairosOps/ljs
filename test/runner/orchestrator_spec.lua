@@ -318,7 +318,7 @@ local function write_crash_worker(tmp)
 end
 
 describe("runner.orchestrator run() parent loop", function()
-  it("buffers records by item index and emits in submission order (jobs=2)", function()
+  it("streams records as workers complete (completion order); set-equal contract (jobs=2)", function()
     with_tmpdir(function(tmp)
       local worker = write_pass_worker(tmp)
       local items = {}
@@ -326,7 +326,7 @@ describe("runner.orchestrator run() parent loop", function()
         items[i] = { suite = "mock", id = "item" .. i, payload = "item" .. i }
       end
 
-      -- Capture handler calls in arrival order.
+      -- Capture handler calls in arrival (completion) order.
       local seen = {}
       local handler = {
         suite_start = function() end,
@@ -338,7 +338,8 @@ describe("runner.orchestrator run() parent loop", function()
         jobs = 2, handler = handler, runner_script = worker, timeout = 10,
       })
 
-      -- Submission order is test1, test2, test3 regardless of completion order.
+      -- Completion order is non-deterministic; the contract is SET-equality.
+      table.sort(seen)
       assert.are.same({ "test1", "test2", "test3" }, seen)
       assert.are.same({ pass = 3, fail = 0, error = 0, skip = 0 }, summary)
     end)
