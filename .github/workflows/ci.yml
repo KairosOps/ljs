@@ -30,8 +30,8 @@ jobs:
       - name: Extract test results
         if: always()
         run: |
-          PASSED=$(grep -oP '\[\s+PASSED\s+\]\s+\K\d+' test-output.txt | tail -1)
-          FAILED=$(grep -oP '\[\s+FAILED\s+\]\s+\K\d+' test-output.txt | tail -1)
+          PASSED=$(grep -oP '\d+(?= passed)' test-output.txt | tail -1)
+          FAILED=$(grep -oP '\d+(?= failed)' test-output.txt | tail -1)
           PASSED=${PASSED:-0}
           FAILED=${FAILED:-0}
           echo "TEST_PASSED=$PASSED" >> $GITHUB_ENV
