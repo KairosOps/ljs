@@ -82,7 +82,8 @@ local function run_lua_source(code)
   end
 
   local ok, result = pcall(function()
-    local fn, load_err = load(code)
+    local env = setmetatable({}, { __index = _G })
+    local fn, load_err = load(code, "run_lua_source", "t", env)
     if not fn then
       return tostring(load_err) .. "\n"
     end
@@ -116,7 +117,8 @@ local function eval_js(js)
   if not code then
     error("transpile failed: " .. tostring(err2))
   end
-  local fn, load_err = load(code)
+  local env = setmetatable({}, { __index = _G })
+  local fn, load_err = load(code, js, "t", env)
   if not fn then
     error("load failed: " .. tostring(load_err))
   end
