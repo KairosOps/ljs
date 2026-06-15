@@ -98,6 +98,14 @@ local function run_register(suite_mod, work_item)
   return executor.run(tree, { suite = "test262", file = work_item.payload.rel })
 end
 
+-- Inlined cleanup wrapper (replaces busted finally): always run `cleanup`, then
+-- rethrow any error from `body` so cleanup-on-failure semantics are preserved.
+local function with_cleanup(cleanup, body)
+  local ok, err = pcall(body)
+  cleanup()
+  if not ok then error(err) end
+end
+
 describe("runner.suite.test262", function()
   describe("factory + default instance", function()
     it("module is the default make_suite() instance and exposes make_suite", function()
@@ -130,22 +138,23 @@ describe("runner.suite.test262", function()
         { suite = "test/dir2", name = "a.js", status = "pass" },
         { suite = "test/dir2", name = "b.js", status = "pass" },
       })
-      finally(cleanup)
-      local m = require("runner.suite.test262").make_suite({
-        engine = make_fake_engine(suite_to_tests),
-        syntax_filter = FakeFilter,
-        frontmatter = FakeFM,
-      })
-      local items = m.discover({})
-      assert.are.equal(4, #items)
-      for _, wi in ipairs(items) do
-        assert.are.equal("test262", wi.suite)
-        assert.are.equal("string", type(wi.id))
-        assert.are.equal("table", type(wi.payload))
-        assert.are.equal("string", type(wi.payload.path))
-        assert.are.equal("string", type(wi.payload.rel))
-        assert.are.equal(wi.id, wi.payload.rel)
-      end
+      with_cleanup(cleanup, function()
+        local m = require("runner.suite.test262").make_suite({
+          engine = make_fake_engine(suite_to_tests),
+          syntax_filter = FakeFilter,
+          frontmatter = FakeFM,
+        })
+        local items = m.discover({})
+        assert.are.equal(4, #items)
+        for _, wi in ipairs(items) do
+          assert.are.equal("test262", wi.suite)
+          assert.are.equal("string", type(wi.id))
+          assert.are.equal("table", type(wi.payload))
+          assert.are.equal("string", type(wi.payload.path))
+          assert.are.equal("string", type(wi.payload.rel))
+          assert.are.equal(wi.id, wi.payload.rel)
+        end
+      end)
     end)
 
     it("drops frontmatter-skipped tests (_skip: true)", function()
@@ -153,15 +162,16 @@ describe("runner.suite.test262", function()
         { suite = "test/dir1", name = "keep.js", status = "pass", content = "" },
         { suite = "test/dir1", name = "skip.js", status = "pass", content = "_skip: true" },
       })
-      finally(cleanup)
-      local m = require("runner.suite.test262").make_suite({
-        engine = make_fake_engine(suite_to_tests),
-        syntax_filter = FakeFilter,
-        frontmatter = FakeFM,
-      })
-      local items = m.discover({})
-      assert.are.equal(1, #items)
-      assert.is_truthy(items[1].id:find("keep.js"))
+      with_cleanup(cleanup, function()
+        local m = require("runner.suite.test262").make_suite({
+          engine = make_fake_engine(suite_to_tests),
+          syntax_filter = FakeFilter,
+          frontmatter = FakeFM,
+        })
+        local items = m.discover({})
+        assert.are.equal(1, #items)
+        assert.is_truthy(items[1].id:find("keep.js"))
+      end)
     end)
 
     it("drops syntax-skipped tests (SYNTAXSKIP)", function()
@@ -169,15 +179,16 @@ describe("runner.suite.test262", function()
         { suite = "test/dir1", name = "keep.js", status = "pass", content = "" },
         { suite = "test/dir1", name = "synskip.js", status = "pass", content = "function* gen(){} SYNTAXSKIP" },
       })
-      finally(cleanup)
-      local m = require("runner.suite.test262").make_suite({
-        engine = make_fake_engine(suite_to_tests),
-        syntax_filter = FakeFilter,
-        frontmatter = FakeFM,
-      })
-      local items = m.discover({})
-      assert.are.equal(1, #items)
-      assert.is_truthy(items[1].id:find("keep.js"))
+      with_cleanup(cleanup, function()
+        local m = require("runner.suite.test262").make_suite({
+          engine = make_fake_engine(suite_to_tests),
+          syntax_filter = FakeFilter,
+          frontmatter = FakeFM,
+        })
+        local items = m.discover({})
+        assert.are.equal(1, #items)
+        assert.is_truthy(items[1].id:find("keep.js"))
+      end)
     end)
   end)
 
@@ -186,49 +197,56 @@ describe("runner.suite.test262", function()
       local suite_to_tests, cleanup = make_tmp_files({
         { suite = "test/dir1", name = "x.js", status = status, detail = detail, content = "" },
       })
-      finally(cleanup)
       local m = require("runner.suite.test262").make_suite({
         engine = make_fake_engine(suite_to_tests),
         syntax_filter = FakeFilter,
         frontmatter = FakeFM,
       })
       local items = m.discover({})
-      return m, items[1]
+      return m, items[1], cleanup
     end
 
     it("maps engine 'pass' to status=pass", function()
-      local m, wi = make_single("pass")
-      local records = run_register(m, wi)
-      assert.are.equal(1, #records)
-      assert.are.equal("pass", records[1].status)
-      assert.are.equal(nil, records[1].message)
+      local m, wi, cleanup = make_single("pass")
+      with_cleanup(cleanup, function()
+        local records = run_register(m, wi)
+        assert.are.equal(1, #records)
+        assert.are.equal("pass", records[1].status)
+        assert.are.equal(nil, records[1].message)
+      end)
     end)
 
     it("maps engine 'fail' to status=fail via executor.tag_failure", function()
-      local m, wi = make_single("fail", "expected 5 but got 4")
-      local records = run_register(m, wi)
-      assert.are.equal(1, #records)
-      assert.are.equal("fail", records[1].status)
-      assert.is_truthy(records[1].message:find("expected 5"))
+      local m, wi, cleanup = make_single("fail", "expected 5 but got 4")
+      with_cleanup(cleanup, function()
+        local records = run_register(m, wi)
+        assert.are.equal(1, #records)
+        assert.are.equal("fail", records[1].status)
+        assert.is_truthy(records[1].message:find("expected 5"))
+      end)
     end)
 
     it("maps engine 'error' to status=error (raw error, NOT tag_failure)", function()
-      local m, wi = make_single("error", "transpile crashed: boom")
-      local records = run_register(m, wi)
-      assert.are.equal(1, #records)
-      assert.are.equal("error", records[1].status)
-      assert.is_truthy(records[1].message:find("transpile crashed"))
+      local m, wi, cleanup = make_single("error", "transpile crashed: boom")
+      with_cleanup(cleanup, function()
+        local records = run_register(m, wi)
+        assert.are.equal(1, #records)
+        assert.are.equal("error", records[1].status)
+        assert.is_truthy(records[1].message:find("transpile crashed"))
+      end)
     end)
 
     -- #1126: a body-signaled skip via executor.tag_skip classifies as
     -- status="skip" (was status="error" while the executor had no skip
     -- sentinel). See runner/suite/test262.lua header for the mapping.
     it("maps engine 'skip' to status=skip via executor.tag_skip (#1126)", function()
-      local m, wi = make_single("skip", "feature not supported")
-      local records = run_register(m, wi)
-      assert.are.equal(1, #records)
-      assert.are.equal("skip", records[1].status)
-      assert.is_truthy(records[1].message:find("feature not supported"))
+      local m, wi, cleanup = make_single("skip", "feature not supported")
+      with_cleanup(cleanup, function()
+        local records = run_register(m, wi)
+        assert.are.equal(1, #records)
+        assert.are.equal("skip", records[1].status)
+        assert.is_truthy(records[1].message:find("feature not supported"))
+      end)
     end)
   end)
 
@@ -237,18 +255,19 @@ describe("runner.suite.test262", function()
       local suite_to_tests, cleanup = make_tmp_files({
         { suite = "test/dir1", name = "x.js", status = "pass", content = "" },
       })
-      finally(cleanup)
-      local m = require("runner.suite.test262").make_suite({
-        engine = make_fake_engine(suite_to_tests),
-        syntax_filter = FakeFilter,
-        frontmatter = FakeFM,
-      })
-      local wi = m.discover({})[1]
-      local records = run_register(m, wi)
-      assert.are.equal(1, #records)
-      assert.are.same({ "test262", "dir1" }, records[1].describe_path)
-      -- name is the test rel (the it's own name).
-      assert.are.equal("test/dir1/x.js", records[1].name)
+      with_cleanup(cleanup, function()
+        local m = require("runner.suite.test262").make_suite({
+          engine = make_fake_engine(suite_to_tests),
+          syntax_filter = FakeFilter,
+          frontmatter = FakeFM,
+        })
+        local wi = m.discover({})[1]
+        local records = run_register(m, wi)
+        assert.are.equal(1, #records)
+        assert.are.same({ "test262", "dir1" }, records[1].describe_path)
+        -- name is the test rel (the it's own name).
+        assert.are.equal("test/dir1/x.js", records[1].name)
+      end)
     end)
   end)
 
