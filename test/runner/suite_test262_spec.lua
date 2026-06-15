@@ -220,18 +220,14 @@ describe("runner.suite.test262", function()
       assert.is_truthy(records[1].message:find("transpile crashed"))
     end)
 
-    -- NOTE (#1120 handoff §1.4 deviation): the runner's executor has no
-    -- body-signaled skip mechanism (only node.skip set at registration via
-    -- pending(), unusable from inside a body because the definition scope stack
-    -- is empty during execution). Rather than give register a test-execution
-    -- side effect (pre-run, which violates the two-phase model and would
-    -- surprise #1121 dry-run mode), a defensive engine 'skip' surfaces as
-    -- status=error so it stays visible. See runner/suite/test262.lua header.
-    it("maps engine 'skip' to status=error (defensive — no body-signaled skip)", function()
+    -- #1126: a body-signaled skip via executor.tag_skip classifies as
+    -- status="skip" (was status="error" while the executor had no skip
+    -- sentinel). See runner/suite/test262.lua header for the mapping.
+    it("maps engine 'skip' to status=skip via executor.tag_skip (#1126)", function()
       local m, wi = make_single("skip", "feature not supported")
       local records = run_register(m, wi)
       assert.are.equal(1, #records)
-      assert.are.equal("error", records[1].status)
+      assert.are.equal("skip", records[1].status)
       assert.is_truthy(records[1].message:find("feature not supported"))
     end)
   end)
