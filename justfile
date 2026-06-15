@@ -6,9 +6,9 @@ _rockspec := "rockspec/ljs-0.6.1-1.rockspec"
 default:
   @just --list
 
-# Run all Lua tests
+# Run all tests (ljs + test262), natively parallel. Selectors pass through.
 test *ARGS:
-  @LUA_PATH="src/?.lua;${LUA_PATH:-};" busted --output=gtest test/ {{ ARGS }}
+  @LUA_PATH="src/?.lua;test/?.lua;runner/?.lua;${LUA_PATH:-};" lua bin/runner {{ ARGS }}
 
 # Run lua-language-server type checking
 lint:
@@ -28,14 +28,6 @@ install: rock
 # Uninstall the rock
 uninstall:
   @luarocks remove ljs
-
-# Run test262 conformance suite (custom runner)
-test262 *ARGS:
-  @LUA_PATH="src/?.lua;test/?.lua;${LUA_PATH:-};" lua test/test262_runner.lua {{ ARGS }}
-
-# Run test262 via busted (legacy, for comparison)
-test262-busted *ARGS:
-  @LUA_PATH="src/?.lua;test/?.lua;${LUA_PATH:-};" busted --output=gtest --helper=test/test262_helper.lua --pattern=never {{ ARGS }}
 
 # Generate examples
 examples:
