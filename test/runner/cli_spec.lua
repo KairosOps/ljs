@@ -56,14 +56,14 @@ describe("bin/runner CLI", function()
     end)
   end)
 
-  describe("--jobs (parallel orchestrator)", function()
-    it("omitted defaults to nproc and runs via the orchestrator (exit 0 on empty run)", function()
+  describe("--jobs (lanes_pool)", function()
+    it("omitted defaults to 4 and runs via lanes_pool (exit 0 on empty run)", function()
       -- --list against a nonexistent root yields 0 items, exit 0.
       local code = run({ "--list", "--suite=ljs", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
 
-    it("--jobs=1 runs via the orchestrator (exit 0)", function()
+    it("--jobs=1 runs via lanes_pool (exit 0)", function()
       local code = run({ "--list", "--suite=ljs", "--jobs=1", "--root=does/not/exist" })
       assert.are.equal(0, code)
     end)
@@ -73,14 +73,12 @@ describe("bin/runner CLI", function()
       assert.are.equal(0, code)
     end)
 
-    it("--jobs=2 is accepted (runs via the orchestrator; exit 0 on empty run)", function()
-      -- Pre-#1122 this exited 2 with "--jobs>1 not yet supported". Now the gate
-      -- is removed and --jobs>=1 routes through the parallel orchestrator.
+    it("--jobs=2 is accepted (runs via lanes_pool; exit 0 on empty run)", function()
       local code, out = run({ "--suite=ljs", "--jobs=2", "--root=does/not/exist" })
       assert.are.equal(
         0,
         code,
-        "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out
+        "--jobs=2 should run via lanes_pool and exit 0; got:\n" .. out
       )
       assert.is_falsy(
         out:find("--jobs>1 not yet supported"),

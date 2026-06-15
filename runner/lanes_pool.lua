@@ -20,26 +20,26 @@ local lanes = require("lanes").configure({ with_timers = false })
 
 local M = {}
 
+local function synth_err(suite, file, name, msg)
+  return {
+    suite = suite,
+    file = file,
+    describe_path = {},
+    name = name,
+    status = "error",
+    duration_ms = 0,
+    message = tostring(msg),
+    trace = nil,
+    line = 0,
+  }
+end
+
 local function lane_main(work_q, results, job_id)
   local ok, err = xpcall(function()
     local definition = require("runner.definition")
     local executor = require("runner.executor")
     local suite_mod = require("runner.suite")
     local assert_mod = require("luassert")
-
-    local function synth(suite, file, name, msg)
-      return {
-        suite = suite,
-        file = file,
-        describe_path = {},
-        name = name,
-        status = "error",
-        duration_ms = 0,
-        message = tostring(msg),
-        trace = nil,
-        line = 0,
-      }
-    end
 
     while true do
       local key, item = work_q:receive(nil, "item", "stop")
@@ -61,7 +61,7 @@ local function lane_main(work_q, results, job_id)
       if cok then
         executor.run(tree_or_err, { suite = suite, file = file }, on_record)
       else
-        on_record(synth(suite, file, "<register>", tree_or_err))
+        on_record(synth_err(suite, file, "<register>", tree_or_err))
       end
     end
   end, function(e)
@@ -118,21 +118,13 @@ function M.run(work_items, opts)
       if st == "pass" then summary.pass = summary.pass + 1
       elseif st == "fail" then summary.fail = summary.fail + 1
       elseif st == "error" then summary.error = summary.error + 1
-      elseif st == "skip" then summary.skip = summary.skip + 1 end
+      elseif st == "skip" then summary.skip = summary.skip + 1
+      else summary.error = summary.error + 1 end
     elseif key == "lane_done" then
       done = done + 1
     elseif key == "lane_err" then
-      local rec = {
-        suite = "?",
-        file = "?",
-        describe_path = {},
-        name = "<lane>",
-        status = "error",
-        duration_ms = 0,
-        message = "lane " .. tostring(val.job) .. " crashed: " .. tostring(val.err),
-        trace = nil,
-        line = 0,
-      }
+      local rec = synth_err("?", "?", "<lane>",
+        "lane " .. tostring(val.job) .. " crashed: " .. tostring(val.err))
       if handler then handler.test_result(rec) end
       summary.error = summary.error + 1
       done = done + 1
