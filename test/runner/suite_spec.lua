@@ -10,36 +10,41 @@ local function fake_suite(name)
   }
 end
 
-describe("runner.suite registry", function()
-  before_each(function()
-    suite_mod.reset()
-    -- Register stand-ins for the built-in suite names so registry mechanics can
-    -- be tested in isolation here. The real ljs/test262 modules are exercised in
-    -- suite_ljs_spec / suite_test262_spec.
-    suite_mod.register("ljs", fake_suite("ljs"))
-    suite_mod.register("test262", fake_suite("test262"))
-  end)
+-- Inlined per-test setup (replaces the busted before_each): reset the registry
+-- and seed stand-ins for the built-in suite names so registry mechanics can be
+-- tested in isolation here. The real ljs/test262 modules are exercised in
+-- suite_ljs_spec / suite_test262_spec.
+local function fresh_registry()
+  suite_mod.reset()
+  suite_mod.register("ljs", fake_suite("ljs"))
+  suite_mod.register("test262", fake_suite("test262"))
+end
 
+describe("runner.suite registry", function()
   describe("register / get", function()
     it("register then get returns the same suite", function()
+      fresh_registry()
       local s = fake_suite("x")
       suite_mod.register("x", s)
       assert.are.equal(s, suite_mod.get("x"))
     end)
 
     it("get returns nil for an unknown suite", function()
+      fresh_registry()
       assert.is_nil(suite_mod.get("does-not-exist"))
     end)
   end)
 
   describe("register: validation", function()
     it("errors when name is not a non-empty string", function()
+      fresh_registry()
       assert.has_error(function() suite_mod.register("", fake_suite("y")) end)
       assert.has_error(function() suite_mod.register(nil, fake_suite("y")) end)
       assert.has_error(function() suite_mod.register(123, fake_suite("y")) end)
     end)
 
     it("errors when suite lacks discover/register/tags_for", function()
+      fresh_registry()
       assert.has_error(function() suite_mod.register("z", {}) end)
       assert.has_error(function()
         suite_mod.register("z", { name = "z", discover = function() end })
@@ -50,12 +55,14 @@ describe("runner.suite registry", function()
     end)
 
     it("accepts a well-shaped suite without error", function()
+      fresh_registry()
       assert.has_no_error(function() suite_mod.register("ok", fake_suite("ok")) end)
     end)
   end)
 
   describe("lazy-load built-ins", function()
     it("requiring runner.suite does NOT eagerly load either built-in (#1120 §1.2)", function()
+      fresh_registry()
       -- Clear any cached built-ins from previous tests, then re-require the
       -- registry (cached — module init does not re-run). The lazy-load invariant:
       -- neither built-in module should be present in package.loaded just from
@@ -70,6 +77,7 @@ describe("runner.suite registry", function()
 
   describe("all()", function()
     it("returns built-ins in [ljs, test262] order, then user-registered in order", function()
+      fresh_registry()
       suite_mod.register("alpha", fake_suite("alpha"))
       suite_mod.register("beta", fake_suite("beta"))
       local list = suite_mod.all()
@@ -79,6 +87,7 @@ describe("runner.suite registry", function()
     end)
 
     it("dedups when a user-registered name collides with a built-in", function()
+      fresh_registry()
       suite_mod.register("ljs", fake_suite("custom-ljs"))
       local list = suite_mod.all()
       local count_ljs = 0
@@ -92,6 +101,7 @@ describe("runner.suite registry", function()
     end)
 
     it("returns only user-registered suites when built-ins are not yet loaded", function()
+      fresh_registry()
       -- After reset, no get("ljs")/get("test262") yet → all() still triggers them
       -- lazily. To verify user-registration alone, check that user names appear
       -- in registration order regardless.
@@ -105,6 +115,7 @@ describe("runner.suite registry", function()
 
   describe("reset()", function()
     it("clears user registrations; fresh registrations appear after", function()
+      fresh_registry()
       suite_mod.register("tmp", fake_suite("tmp"))
       assert.truthy(suite_mod.get("tmp"))
       suite_mod.reset()
