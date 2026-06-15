@@ -104,26 +104,24 @@ describe("runner.suite.ljs", function()
   end)
 
   describe("register", function()
-    local tmpdir
-    before_each(function()
-      definition.reset()
-      -- Create an isolated tmp dir for spec files.
-      tmpdir = os.tmpname()
-      os.remove(tmpdir)
-      lfs.mkdir(tmpdir)
-    end)
-    after_each(function()
-      if tmpdir and lfs.attributes(tmpdir) then
-        for f in lfs.dir(tmpdir) do
+    -- Inlined per-test tmpdir lifecycle (replaces busted before_each/after_each).
+    local function with_tmpdir(body)
+      local dir = os.tmpname()
+      os.remove(dir)
+      lfs.mkdir(dir)
+      local ok, err = pcall(body, dir)
+      if lfs.attributes(dir) then
+        for f in lfs.dir(dir) do
           if f ~= "." and f ~= ".." then
-            os.remove(tmpdir .. "/" .. f)
+            os.remove(dir .. "/" .. f)
           end
         end
-        lfs.rmdir(tmpdir)
+        lfs.rmdir(dir)
       end
-    end)
+      if not ok then error(err) end
+    end
 
-    local function write_spec(name, body)
+    local function write_spec(tmpdir, name, body)
       local path = tmpdir .. "/" .. name
       local f = assert(io.open(path, "w"))
       f:write(body)
@@ -140,27 +138,33 @@ describe("runner.suite.ljs", function()
     end
 
     it("loads a spec file and attaches its top-level describe/it to the tree", function()
-      local path = write_spec("ok_spec.lua", [[
-        describe("group", function()
-          it("passes", function() end)
-          it("fails", function() assert.is_true(false) end)
-        end)
-      ]])
-      local records = run_register({ suite = "ljs", id = path, payload = path })
-      assert.are.equal(2, #records)
-      assert.are.equal("pass", records[1].status)
-      assert.are.equal("fail", records[2].status)
-      assert.are.same({ "group" }, records[1].describe_path)
+      with_tmpdir(function(tmpdir)
+        definition.reset()
+        local path = write_spec(tmpdir, "ok_spec.lua", [[
+          describe("group", function()
+            it("passes", function() end)
+            it("fails", function() assert.is_true(false) end)
+          end)
+        ]])
+        local records = run_register({ suite = "ljs", id = path, payload = path })
+        assert.are.equal(2, #records)
+        assert.are.equal("pass", records[1].status)
+        assert.are.equal("fail", records[2].status)
+        assert.are.same({ "group" }, records[1].describe_path)
+      end)
     end)
 
     it("a loadfile failure surfaces as a single synthetic error it named 'load'", function()
-      local path = write_spec("broken_spec.lua", "this is not valid lua ((((")
-      local records = run_register({ suite = "ljs", id = path, payload = path })
-      assert.are.equal(1, #records)
-      local r = records[1]
-      assert.are.equal("error", r.status)
-      assert.is_truthy(r.name:find("load"), "name should be the synthetic 'load' it: " .. r.name)
-      assert.is_truthy(r.message:find("loadfile"), "message should mention loadfile: " .. tostring(r.message))
+      with_tmpdir(function(tmpdir)
+        definition.reset()
+        local path = write_spec(tmpdir, "broken_spec.lua", "this is not valid lua ((((")
+        local records = run_register({ suite = "ljs", id = path, payload = path })
+        assert.are.equal(1, #records)
+        local r = records[1]
+        assert.are.equal("error", r.status)
+        assert.is_truthy(r.name:find("load"), "name should be the synthetic 'load' it: " .. r.name)
+        assert.is_truthy(r.message:find("loadfile"), "message should mention loadfile: " .. tostring(r.message))
+      end)
     end)
   end)
 
