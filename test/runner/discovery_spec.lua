@@ -1,4 +1,5 @@
 local suite_mod = require("runner.suite")
+local discovery = require("runner.discovery")
 
 -- Build a fake suite with a controlled discover output + tags_for.
 local function fake_suite(name, items, tags_by_id)
@@ -26,19 +27,10 @@ local function work_items(spec)
   end)()
 end
 
-local discovery
-
-setup(function()
-  discovery = require("runner.discovery")
-end)
-
 describe("runner.discovery", function()
-  before_each(function()
-    suite_mod.reset()
-  end)
-
   describe("collect: suite selection", function()
     it("collect({name}, {}) returns that suite's items in order", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "a" }, { id = "b" }, { id = "c" },
       })
@@ -50,6 +42,7 @@ describe("runner.discovery", function()
     end)
 
     it("collect(nil, {}) returns items from all registered suites in order", function()
+      suite_mod.reset()
       local items1 = { { suite = "fake1", id = "x1", payload = "x1" } }
       local items2 = { { suite = "fake2", id = "x2", payload = "x2" } }
       -- Register in a known order. all() yields built-ins first (lazy-loaded),
@@ -66,11 +59,13 @@ describe("runner.discovery", function()
     end)
 
     it("collect({unknown}, {}) errors mentioning 'unknown suite'", function()
+      suite_mod.reset()
       assert.has_error(function() discovery.collect({ "nope" }, {}) end,
         "runner.discovery: unknown suite nope")
     end)
 
     it("collect with empty suite_names returns all (default)", function()
+      suite_mod.reset()
       suite_mod.register("ljs", fake_suite("ljs", {}, {}))
       suite_mod.register("test262", fake_suite("test262", {}, {}))
       suite_mod.register("only", fake_suite("only", {
@@ -84,6 +79,7 @@ describe("runner.discovery", function()
 
   describe("collect: tag include filter (--tags)", function()
     it("OR within a single group: keeps items with A OR B", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "a", tags = { A = true } },
         { id = "b", tags = { B = true } },
@@ -98,6 +94,7 @@ describe("runner.discovery", function()
     end)
 
     it("AND across groups: keeps items with both A AND B", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "a", tags = { A = true } },
         { id = "b", tags = { A = true, B = true } },
@@ -111,6 +108,7 @@ describe("runner.discovery", function()
     end)
 
     it("empty tags keeps everything", function()
+      suite_mod.reset()
       local items, tags = work_items({ { id = "a" }, { id = "b" } })
       suite_mod.register("fake", fake_suite("fake", items, tags))
       local out = discovery.collect({ "fake" }, { tags = {} })
@@ -120,6 +118,7 @@ describe("runner.discovery", function()
 
   describe("collect: tag exclude filter (--exclude-tags)", function()
     it("OR within a single group: drops items with A OR B", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "a", tags = { A = true } },
         { id = "b", tags = { B = true } },
@@ -133,6 +132,7 @@ describe("runner.discovery", function()
     end)
 
     it("AND across groups (De Morgan): drops only items with BOTH A AND B", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "a", tags = { A = true } },
         { id = "b", tags = { A = true, B = true } },
@@ -149,6 +149,7 @@ describe("runner.discovery", function()
 
   describe("collect: combined tag filters", function()
     it("tags={A} AND exclude_tags={B}: keeps items with A but not B", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "a", tags = { A = true } },
         { id = "b", tags = { A = true, B = true } },
@@ -167,6 +168,7 @@ describe("runner.discovery", function()
 
   describe("collect: filter / filter_out (--filter / --filter_out)", function()
     it("filter keeps items whose id matches the Lua pattern", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "test/parser_spec.lua" },
         { id = "test/codegen_spec.lua" },
@@ -180,6 +182,7 @@ describe("runner.discovery", function()
     end)
 
     it("filter_out drops items whose id matches the Lua pattern", function()
+      suite_mod.reset()
       local items, tags = work_items({
         { id = "test/parser_spec.lua" },
         { id = "test/codegen_spec.lua" },
@@ -194,6 +197,7 @@ describe("runner.discovery", function()
 
   describe("collect: filter precedence", function()
     it("tags -> exclude_tags -> filter -> filter_out (applied in order)", function()
+      suite_mod.reset()
       -- Items: a(A,keep) b(A,drop) c(B) d(none)
       -- tags={A}: keeps a, b (both have A); drops c, d.
       -- exclude_tags={drop}: drops b (has drop). keeps a.
@@ -220,14 +224,15 @@ describe("runner.discovery", function()
   end)
 
   describe("collect: shard slice", function()
-    local items
-    before_each(function()
+    -- Lifted to a describe-local (replaces busted before_each): built once.
+    local items = (function()
       local spec = {}
       for i = 1, 10 do spec[i] = { id = string.format("%02d", i) } end
-      items = work_items(spec)
-    end)
+      return work_items(spec)
+    end)()
 
     it("shard_count=3 splits into 3 contiguous slices that reconstruct the list", function()
+      suite_mod.reset()
       suite_mod.register("fake", fake_suite("fake", items, {}))
       local s1 = discovery.collect({ "fake" }, { shard_count = 3, shard_index = 1 })
       local s2 = discovery.collect({ "fake" }, { shard_count = 3, shard_index = 2 })
@@ -252,18 +257,21 @@ describe("runner.discovery", function()
     end)
 
     it("shard_count=1 returns all", function()
+      suite_mod.reset()
       suite_mod.register("fake", fake_suite("fake", items, {}))
       local out = discovery.collect({ "fake" }, { shard_count = 1, shard_index = 1 })
       assert.are.equal(10, #out)
     end)
 
     it("shard_count=nil returns all", function()
+      suite_mod.reset()
       suite_mod.register("fake", fake_suite("fake", items, {}))
       local out = discovery.collect({ "fake" }, {})
       assert.are.equal(10, #out)
     end)
 
     it("shard_index=0 errors", function()
+      suite_mod.reset()
       suite_mod.register("fake", fake_suite("fake", items, {}))
       assert.has_error(function()
         discovery.collect({ "fake" }, { shard_count = 3, shard_index = 0 })
@@ -271,6 +279,7 @@ describe("runner.discovery", function()
     end)
 
     it("shard_index > shard_count errors", function()
+      suite_mod.reset()
       suite_mod.register("fake", fake_suite("fake", items, {}))
       assert.has_error(function()
         discovery.collect({ "fake" }, { shard_count = 3, shard_index = 4 })
@@ -280,6 +289,7 @@ describe("runner.discovery", function()
 
   describe("collect: integration with built-in ljs suite", function()
     it("collect({'ljs'}, {}) returns a non-empty, dynamically-sized list", function()
+      suite_mod.reset()
       -- This pulls in the real ljs suite (lazy-load). Count is dynamic.
       local out = discovery.collect({ "ljs" }, {})
       assert.is_true(#out > 0)
