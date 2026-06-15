@@ -12,8 +12,7 @@
 -- --filter operates on the work-item `id` (file path for ljs, test rel for
 -- test262) — NOT per-it name. Behavioral narrowing vs busted (which filters
 -- per-it); consistent with #1117 Decision 3 (ljs granularity = file) and with
--- discovery's contract (work items, not its). Matches test/test262_runner.lua
--- line 195 (test.rel:find(opts.filter)).
+-- discovery's contract (work items, not its).
 --
 -- Pure stdlib + runner.suite only. NO ljs.* imports (layering rule).
 

@@ -77,7 +77,7 @@ local function make_suite(opts)
 
   --- Derive the inner describe label from a test rel: parent dir with leading
   --- "test/" stripped (e.g. "test/language/expressions/call/foo.js" →
-  --- "language/expressions/call"). Mirrors test262_runner.lua's label.
+  --- "language/expressions/call").
   local function suite_label_for(rel)
     local parent = rel:match("^(.+)/[^/]+$") or rel
     return parent:gsub("^test/", "")
