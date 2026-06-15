@@ -29,8 +29,9 @@
 -- "skip" post-discovery — but is now classified correctly as status="skip" via
 -- the executor's body-signaled skip sentinel (#1126: SKIP_MT, the symmetric
 -- mirror of FAILURE_MT), rather than surfaced as a status=error deviation. If a
--- skip does leak through, its record carries the reason as `message` (gtest
--- ignores `message` for skip → byte-safe) and `trace=nil`, aiding diagnosis.
+-- skip does leak through, its record carries the reason as `message` (the
+-- output handler renders `message` for skip → no rendering impact) and
+-- `trace=nil`, aiding diagnosis.
 
 local default_executor = require("runner.executor")
 

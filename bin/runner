@@ -13,7 +13,7 @@
 -- Modes:
 --   bin/runner [flags]                 parent: discover, fan out to a pool of
 --                                      --jobs worker subprocesses, aggregate
---                                      results deterministically, gtest output
+--                                      results, emit one-line-per-test output
 --   bin/runner --worker [flags]        worker: run ONE work item (read from the
 --                                      shared items-file by --item-index) and
 --                                      emit the wire protocol to stdout
@@ -83,8 +83,9 @@ local function usage()
 Usage: bin/runner [options]
 
 Parallel test runner. Discovers specs, fans them out to a pool of --jobs worker
-subprocesses (one fresh process per work item), aggregates results
-deterministically, and emits gtest-compatible output to stdout.
+subprocesses (one fresh process per work item), aggregates results, and emits
+one-line-per-test output to stdout (PASS/FAIL/SKIP/ERROR prefix per test + a
+summary line).
 
 Suite / discovery:
   --suite=NAME[,NAME]      Suite(s) to run; comma-split + repeat = union.
@@ -107,7 +108,7 @@ Execution:
   --timeout=SECONDS        Per-worker timeout before the worker is killed
                            (default: 300). A killed worker yields one error
                            record; the run continues.
-  --output=NAME            Output handler (default: gtest; only gtest shipped).
+  --output=NAME            Output handler (default: plain; only plain shipped).
 
 Worker mode (internal; spawned by the orchestrator, not for users):
   --worker                 Run as a worker: read one item and emit the wire
@@ -390,7 +391,7 @@ local function main(opts)
   local orchestrator = require("runner.orchestrator")
   local output = require("runner.output")
 
-  local handler = output.get(opts.output or "gtest", {
+  local handler = output.get(opts.output or "plain", {
     write = io.write,
     flush = io.flush,
   })

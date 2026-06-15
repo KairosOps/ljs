@@ -330,9 +330,8 @@ describe("runner.orchestrator run() parent loop", function()
       local seen = {}
       local handler = {
         suite_start = function() end,
-        test_start = function(r) seen[#seen + 1] = "S:" .. r.name end,
-        test_end = function(r) seen[#seen + 1] = "E:" .. r.name end,
-        suite_end = function() end,
+        test_result = function(r) seen[#seen + 1] = r.name end,
+        summary = function() end,
       }
 
       local summary = orchestrator.run(items, {
@@ -340,9 +339,7 @@ describe("runner.orchestrator run() parent loop", function()
       })
 
       -- Submission order is test1, test2, test3 regardless of completion order.
-      assert.are.same({
-        "S:test1", "E:test1", "S:test2", "E:test2", "S:test3", "E:test3",
-      }, seen)
+      assert.are.same({ "test1", "test2", "test3" }, seen)
       assert.are.same({ pass = 3, fail = 0, error = 0, skip = 0 }, summary)
     end)
   end)
@@ -354,9 +351,8 @@ describe("runner.orchestrator run() parent loop", function()
       local errs = {}
       local handler = {
         suite_start = function() end,
-        test_start = function() end,
-        test_end = function(r) errs[#errs + 1] = r end,
-        suite_end = function() end,
+        test_result = function(r) errs[#errs + 1] = r end,
+        summary = function() end,
       }
       local summary = orchestrator.run(items, {
         jobs = 1, handler = handler, runner_script = worker, timeout = 10,
@@ -372,9 +368,8 @@ describe("runner.orchestrator run() parent loop", function()
     with_tmpdir(function(tmp)
       local handler = {
         suite_start = function() end,
-        test_start = function() error("should not be called") end,
-        test_end = function() error("should not be called") end,
-        suite_end = function() end,
+        test_result = function() error("should not be called") end,
+        summary = function() end,
       }
       local summary = orchestrator.run({}, {
         jobs = 4, handler = handler, runner_script = "/nonexistent", timeout = 5,

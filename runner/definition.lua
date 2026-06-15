@@ -12,8 +12,8 @@
 --
 -- For `it` (and `pending`) the `line` field is the source line of the it()/
 -- pending() call (caller's frame), captured via debug.getinfo. Required by the
--- gtest output handler (#1119): every result line is prefixed `file:line: `,
--- matching busted's `element.trace.currentline`. `describe` nodes get NO line.
+-- output handler (#1119): every result line is prefixed `file:line`.
+-- `describe` nodes get NO line.
 --
 -- Tags are parsed from ` #tag` suffixes on names (see parse_tags) and stripped
 -- from the display name. Ancestor-tag unioning is a filtering concern (#1119);

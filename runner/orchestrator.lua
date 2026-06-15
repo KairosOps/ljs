@@ -21,9 +21,9 @@
 --   process would let an earlier file's _G pollution leak into later files (e.g.
 --   strict_mode's `y = 1` ReferenceError check fails once an earlier spec set
 --   _G.y). Only a fresh process per item guarantees fresh _G, which makes
---   --jobs=1 byte-identical to --jobs=N AND fixes Delta 1. The Phase-3 shard
---   slice in runner.discovery stays in place but is unused by dispatch
---   (available for a future test262 per-shard optimization).
+--   --jobs=1 and --jobs=N produce the same SET of results AND fixes Delta 1.
+--   The Phase-3 shard slice in runner.discovery stays in place but is unused by
+--   dispatch (available for a future test262 per-shard optimization).
 --
 -- SERIALIZATION: a custom byte-wise quote() (NOT string.format("%q") — Lua 5.5's
 --   %q emits ACTUAL newlines inside literals for readability, which would
@@ -35,7 +35,12 @@
 --   via shell redirection; the parent launches up to `jobs` workers concurrently
 --   via io.popen, reaps round-robin via close(), and reads each tmpfile AFTER its
 --   worker exits (file is complete; no partial reads, no pipe-buffer deadlock).
---   Tradeoff: no live progress streaming (accepted for v1).
+--   Tradeoff: no live per-test streaming. This is a TRANSPORT limitation (stock
+--   Lua has no select()/non-blocking IO, so concurrent live pipe-reads would
+--   deadlock on pipe buffers), NOT a formatting one — the one-line-per-test
+--   format (#1130) changes record granularity but not the pipe-buffer physics.
+--   Live streaming is deferred to a future transport rework (Lanes, copas, or
+--   OS-level non-blocking IO).
 --
 -- LAYERING: pure Lua stdlib only (io, os, string, table, math). NO imports of
 --   runner.* or ljs.*. The output handler and runner-script path are passed IN
@@ -226,8 +231,8 @@ end
 
 --- Build a single error record for a work item whose worker crashed/timed out/
 --- exited nonzero. Shape mirrors bin/runner's <register> synthetic record;
---- line=0 so gtest's %d format is happy. The worker's stderr (if any) is folded
---- into `trace` for diagnosis.
+--- line=0 so the output handler's %d format is happy. The worker's stderr (if
+--- any) is folded into `trace` for diagnosis.
 -- @param work_item (table) { suite=, id=, ... }
 -- @param stderr_text (string|nil) the worker's captured stderr
 -- @return table result record
@@ -316,14 +321,18 @@ local function read_file(path)
 end
 
 --- Run work items through a pool of `jobs` worker subprocesses. Records are
---- buffered by item index and emitted to the handler in SUBMISSION ORDER
---- (deterministic: identical output for --jobs=1 and --jobs=N modulo per-test
---- ms). On worker crash/timeout/nonzero-exit, ONE error record is synthesized
---- for the item and the run continues.
+--- buffered by item index and emitted to the handler in STABLE SUBMISSION
+--- ORDER (item-index order) for readability + reproducibility. This ordering
+--- is INCIDENTAL — it is NOT a correctness guarantee: tests are independent,
+--- and any permutation of the per-test lines is valid output. The correctness
+--- contract is SET-equality across job counts (same fixture, --jobs=1 vs
+--- --jobs=N produce the same set of result lines modulo per-test ms + the
+--- summary's wall-clock seconds). On worker crash/timeout/nonzero-exit, ONE
+--- error record is synthesized for the item and the run continues.
 --
 -- opts:
 --   jobs           = number (default 1; minimum 1)
---   handler        = output handler (suite_start/test_start/test_end/suite_end); nil = no I/O
+--   handler        = output handler (suite_start/test_result/summary); nil = no I/O
 --   runner_script  = path to bin/runner (required to spawn workers)
 --   timeout        = per-worker seconds (default 300)
 --   extra_args     = array of extra argv strings echoed to workers (optional)
@@ -417,8 +426,7 @@ function M.run(work_items, opts)
   for i = 1, n do
     for _, r in ipairs(records_by_index[i] or {}) do
       if handler then
-        handler.test_start(r)
-        handler.test_end(r)
+        handler.test_result(r)
       end
       local st = r.status
       if st == "pass" then summary.pass = summary.pass + 1
@@ -428,7 +436,7 @@ function M.run(work_items, opts)
     end
   end
 
-  if handler then handler.suite_end(summary) end
+  if handler then handler.summary(summary) end
 
   -- Cleanup tmpfiles.
   os.remove(items_file)

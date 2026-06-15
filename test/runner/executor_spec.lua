@@ -3,7 +3,7 @@ local executor = require("runner.executor")
 local assert_mod = require("luassert")
 
 -- Allowed keys on a result record (handoff §3 frozen schema, amended by #1119
--- to add `line` — byte-compat blocker for the gtest output handler).
+-- to add `line` — used by the output handler's file:line field).
 local ALLOWED_KEYS = {
   suite = true,
   file = true,
