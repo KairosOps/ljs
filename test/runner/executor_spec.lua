@@ -317,6 +317,68 @@ describe("runner.executor", function()
     end)
   end)
 
+  describe("run: on_record callback (#1137)", function()
+    it("invokes on_record once per leaf in declaration order", function()
+      local tree = definition.collect(function()
+        definition.describe("a", function()
+          definition.it("a1", function() end)
+          definition.describe("a-b", function()
+            definition.it("a-b-1", function() end)
+          end)
+          definition.it("a2", function() end)
+        end)
+        definition.it("top", function() end)
+      end)
+      local seen = {}
+      executor.run(tree, { suite = "ljs", file = "f.lua" }, function(rec)
+        seen[#seen + 1] = rec.name
+      end)
+      assert.are.same({ "a1", "a-b-1", "a2", "top" }, seen)
+    end)
+
+    it("returns the same records list whether or not on_record is supplied", function()
+      local tree = definition.collect(function()
+        definition.it("x", function() end)
+        definition.it("y", function() end)
+      end)
+      local ctx = { suite = "ljs", file = "f.lua" }
+      local plain = executor.run(tree, ctx)
+      local streamed = executor.run(tree, ctx, function() end)
+      assert.are.equal(2, #plain)
+      assert.are.equal(2, #streamed)
+      for i = 1, 2 do
+        assert.are.equal(plain[i].name, streamed[i].name)
+        assert.are.equal(plain[i].status, streamed[i].status)
+        assert.are.same(plain[i].describe_path, streamed[i].describe_path)
+      end
+    end)
+
+    it("does not error when on_record is nil or omitted", function()
+      local ctx = { suite = "ljs", file = "f.lua" }
+      local t1 = definition.collect(function()
+        definition.it("ok", function() end)
+      end)
+      local r1 = executor.run(t1, ctx, nil)
+      assert.are.equal(1, #r1)
+      local t2 = definition.collect(function()
+        definition.it("ok", function() end)
+      end)
+      local r2 = executor.run(t2, ctx)
+      assert.are.equal(1, #r2)
+    end)
+
+    it("passes the same record table to on_record that it returns", function()
+      local captured
+      local tree = definition.collect(function()
+        definition.it("x", function() end)
+      end)
+      local records = executor.run(tree, { suite = "ljs", file = "f.lua" }, function(rec)
+        captured = rec
+      end)
+      assert.is_true(captured == records[1])
+    end)
+  end)
+
   describe("run: attribution from ctx", function()
     it("copies suite and file into every record", function()
       local tree = definition.collect(function()

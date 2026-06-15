@@ -252,8 +252,12 @@ end
 --- Walk the tree depth-first in declaration order, emitting one record per leaf.
 -- @param tree (table) array of root-level nodes from definition.collect
 -- @param ctx (table) { suite = string, file = string }
--- @return table array of result records in walk order
-function M.run(tree, ctx)
+-- @param on_record (function|nil) if non-nil, invoked once per leaf with its
+--   result record immediately after the leaf runs, in walk order. The record
+--   is the same table appended to the returned list.
+-- @return table array of result records in walk order (identical whether or
+--   not on_record is supplied)
+function M.run(tree, ctx, on_record)
   local records = {}
 
   local function walk(nodes, path)
@@ -263,7 +267,9 @@ function M.run(tree, ctx)
         table.insert(child_path, node.name)
         walk(node.children, child_path)
       else
-        records[#records + 1] = run_leaf(node, path, ctx)
+        local rec = run_leaf(node, path, ctx)
+        records[#records + 1] = rec
+        if on_record then on_record(rec) end
       end
     end
   end
