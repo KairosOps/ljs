@@ -20,19 +20,17 @@
 -- status is mapped faithfully:
 --   pass  → normal return                        (status="pass")
 --   fail  → error(executor.tag_failure(detail))  (status="fail")
+--   skip  → error(executor.tag_skip(detail))     (status="skip")
 --   error → error(detail)  raw                   (status="error")
---   skip  → error(detail)                        (status="error" — see note)
 --
 -- The fail/error distinction (D10) is preserved via executor.tag_failure (fail)
 -- vs raw error() (error). The skip case is DEFENSIVE — discovery already drops
 -- frontmatter/syntax-skipped tests, so engine.run_single_test should not return
--- "skip" post-discovery. The runner's executor has no body-signaled skip
--- mechanism (only node.skip set at registration via pending(), which can't be
--- used from inside a body since the definition scope stack is empty during
--- execution). Rather than give register a test-execution side effect (pre-run,
--- which would violate the two-phase model and surprise #1121 dry-run/list mode),
--- we surface the unexpected skip as status=error so it is visible. Follow-up
--- issue: teach executor to recognize a skip sentinel thrown from a body.
+-- "skip" post-discovery — but is now classified correctly as status="skip" via
+-- the executor's body-signaled skip sentinel (#1126: SKIP_MT, the symmetric
+-- mirror of FAILURE_MT), rather than surfaced as a status=error deviation. If a
+-- skip does leak through, its record carries the reason as `message` (gtest
+-- ignores `message` for skip → byte-safe) and `trace=nil`, aiding diagnosis.
 
 local default_executor = require("runner.executor")
 
@@ -102,9 +100,9 @@ local function make_suite(opts)
             return
           elseif status == "fail" then
             error(executor.tag_failure(detail or "fail"))
-          else -- "error" OR "skip" (defensive). The executor has no body-signaled
-            -- skip mechanism, so a defensive skip surfaces as status=error to
-            -- remain visible. See module header for the full rationale.
+          elseif status == "skip" then
+            error(executor.tag_skip(detail or "skipped by feature/flag"))
+          else -- "error"
             error(detail or status or "error")
           end
         end)
