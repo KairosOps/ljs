@@ -66,6 +66,22 @@ local function has_line(out, prefix)
   return out:find("\n" .. prefix, 1, true) ~= nil
 end
 
+-- Mask every "(N.NN ms...)" per-test timing field AND the summary's
+-- "(ran in Ns)" wall-clock seconds so comparison ignores run-to-run noise.
+local function mask_timing(out)
+  out = out:gsub("%(%d+%.%d+ ms[^)]*%)", "(T ms)")
+  out = out:gsub("%(ran in %d+s%)", "(ran in Ts)")
+  return out
+end
+
+-- Return a shallow copy of `arr` with `extra` appended.
+local function with_arg(arr, extra)
+  local out = {}
+  for i = 1, #arr do out[i] = arr[i] end
+  out[#out + 1] = extra
+  return out
+end
+
 describe("bin/runner end-to-end", function()
   describe("--list", function()
     it("prints each discovered work-item id (file path for ljs)", function()
@@ -205,16 +221,49 @@ describe("bin/runner end-to-end", function()
   end)
 
   describe("--jobs parallel", function()
-    it("--jobs=2 runs successfully via the orchestrator (no longer gated)", function()
+    it("--jobs=2 runs successfully via lanes_pool", function()
       with_tmpdir(function(tmp)
         write_spec(tmp, "ok_spec.lua", [[
         describe("OK", function() it("passes", function() assert.is_true(true) end) end)
       ]])
         local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
         assert.are.equal(0, code,
-          "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out)
+          "--jobs=2 should run via lanes_pool and exit 0; got:\n" .. out)
         assert.is_truthy(has_line(out, "PASS "),
           "should emit a PASS line; got:\n" .. out)
+      end)
+    end)
+
+    it("--jobs=1 and --jobs=4 produce the same SET of masked output lines", function()
+      with_tmpdir(function(tmp)
+        write_spec(tmp, "a_spec.lua", [[
+        describe("A", function()
+          it("passes one", function() assert.is_true(true) end)
+          describe("nested", function()
+            it("passes two", function() assert.are.equal(1, 1) end)
+          end)
+        end)
+      ]])
+        write_spec(tmp, "b_spec.lua", [[
+        describe("B", function()
+          it("passes three", function() assert.is_true(true) end)
+          it("errors", function() error("boom") end)
+        end)
+      ]])
+        local args = { "--suite=ljs", "--root=" .. tmp }
+        local _, out1 = run(with_arg(args, "--jobs=1"))
+        local _, out4 = run(with_arg(args, "--jobs=4"))
+        local function sorted_lines(out)
+          local lines = {}
+          for line in (mask_timing(out) .. "\n"):gmatch("([^\n]*)\n") do
+            if line ~= "" then lines[#lines + 1] = line end
+          end
+          table.sort(lines)
+          return lines
+        end
+        assert.are.same(sorted_lines(out1), sorted_lines(out4),
+          "masked --jobs=1 and --jobs=4 outputs should be set-equal\n"
+            .. "--- jobs=1 ---\n" .. out1 .. "\n--- jobs=4 ---\n" .. out4)
       end)
     end)
   end)
