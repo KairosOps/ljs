@@ -23,10 +23,6 @@ local function assert_no_extra_keys(rec)
 end
 
 describe("runner.executor", function()
-  before_each(function()
-    definition.reset()
-  end)
-
   describe("failure-tagging helpers", function()
     it("FAILURE_MT is a table", function()
       assert.are.equal("table", type(executor.FAILURE_MT))

@@ -130,25 +130,12 @@ describe("bin/runner CLI", function()
     end)
   end)
 
-  describe("default exclude of test/runner/", function()
-    -- The default-exclude is observable: --list --root=test should NOT print
-    -- any test/runner/*_spec.lua ids (they're busted-style and would error
-    -- under the runner; #1117 Decision 5).
-    it("--list --root=test excludes test/runner/*_spec.lua by default", function()
+  describe("no default exclude of test/runner/ (D6 dropped)", function()
+    -- Runner self-specs are first-class: they use no busted hooks, so they're
+    -- discovered and run like any other ljs spec. The dev-time default exclude
+    -- (#1117 D5) was removed once the runner specs were refactored.
+    it("--list --root=test discovers test/runner/*_spec.lua (no default exclude)", function()
       local code, out = run({ "--list", "--root=test" })
-      assert.are.equal(0, code)
-      for line in out:gmatch("[^\n]+") do
-        assert.is_not_truthy(
-          line:find("^test/runner/"),
-          "test/runner/ id leaked past default exclude: " .. line
-        )
-      end
-    end)
-
-    it("--filter-out overrides the default (user's value wins)", function()
-      -- User passes a filter-out that matches NOTHING; test/runner/* should
-      -- then appear in --list because the default was dropped.
-      local code, out = run({ "--list", "--root=test/runner", "--filter-out=__nomatch__" })
       assert.are.equal(0, code)
       local saw_runner_spec = false
       for line in out:gmatch("[^\n]+") do
@@ -159,8 +146,20 @@ describe("bin/runner CLI", function()
       end
       assert.is_truthy(
         saw_runner_spec,
-        "user --filter-out should drop the default exclude; got:\n" .. out
+        "test/runner/*_spec.lua should be discovered (no default exclude); got:\n" .. out
       )
+    end)
+
+    it("--filter-out drops matching ids", function()
+      -- User passes --filter-out matching the runner specs; they disappear.
+      local code, out = run({ "--list", "--root=test/runner", "--filter-out=cli_spec" })
+      assert.are.equal(0, code)
+      for line in out:gmatch("[^\n]+") do
+        assert.is_not_truthy(
+          line:find("cli_spec"),
+          "cli_spec should be filtered out: " .. line
+        )
+      end
     end)
   end)
 end)

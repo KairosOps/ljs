@@ -17,9 +17,9 @@ jobs:
       - name: Install luafilesystem
         run: luarocks install luafilesystem
 
-      - name: Install busted
+      - name: Install luassert
         run: |
-          luarocks install busted
+          luarocks install luassert
           echo "$(luarocks path --lr-bin)" >> $GITHUB_PATH
 
       - name: Run tests

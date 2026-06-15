@@ -23,61 +23,46 @@ git commit -m "feat(transpile): transpile foo expressions"
 just test
 ```
 
-All tests must pass (exit code 0). Busted automatically discovers and
-runs `*_spec.lua` files under `test/`.
+All tests must pass (exit code 0). The runner discovers `*_spec.lua` files under
+`test/` (the ljs suite) plus the test262 conformance suite (if the submodule is
+checked out). Runs natively parallel across `--jobs` worker processes (default:
+nproc); each work item runs in its own subprocess for isolation.
 
-### Filtering
-
-```sh
-# Lua pattern match on test names
-just test --filter=parser
-
-# Run only tests with a given #tag (busted it/describe strings)
-just test --tags=transpile
-
-# Exclude by tag
-just test --exclude-tags=integration
-```
-
-### Triage
-
-Group failures by test prefix to find high-impact clusters:
+### Selectors
 
 ```sh
-just test --output=json 2>/dev/null \
-  | jq -r '.failures[]?.name' \
-  | sort | uniq -c | sort -rn | head -20
+just test --suite=ljs             # only the ljs spec suite
+just test --suite=test262         # only test262
+just test --tags=Math             # tag selection (comma = OR, repeat = AND)
+just test --exclude-tags=slow
+just test --filter=parser         # Lua pattern on work-item id (file/test path)
+just test --filter-out=runner
+just test --jobs=1                # serialize (identical output to --jobs=N)
+just test --list                  # print discovered work-item ids, no run
 ```
 
-## Running test262 conformance suite
+`--filter` is a Lua pattern matched on the work-item id: the spec file path for
+ljs (e.g. `test/parser/expressions_spec.lua`) or the test262 relative path.
+Hyphens in patterns must be escaped as `%-`.
 
-The test262 suite is an external ECMAScript spec conformance suite
-checked in as a git submodule. Unlike our native Lua tests, test262
-tests are JavaScript files that get transpiled to Lua on-the-fly.
+Output is gtest-format; group failures by grepping `[  FAILED  ]` lines.
 
-First-time setup:
+### test262
+
+test262 is an external ECMAScript conformance suite checked in as a git
+submodule. First-time setup:
 
 ```sh
-git submodule update --init
+git submodule update --init   # ~1.5 GB
 ```
 
-Run all curated suites (only tests ljs can potentially handle):
+With the submodule absent, `just test` runs the ljs suite only (test262
+contributes 0 tests). Narrow test262 with tags/filters:
 
 ```sh
-just test262
+just test --suite=test262 --tags=Math
+just test --suite=test262 --filter=for-in
 ```
-
-test262 is huge — narrow the run with busted's `--filter`:
-
-```sh
-# Lua pattern match on test path (hyphens must be escaped as %-)
-just test262 --filter=for-in
-just test262 --filter=template%-literal
-just test262 --filter=super
-just test262 --filter=switch
-```
-
-See `test/test262_helper.lua` for the test discovery and skip logic.
 
 ## Test structure
 

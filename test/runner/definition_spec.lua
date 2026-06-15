@@ -1,10 +1,6 @@
 local definition = require("runner.definition")
 
 describe("runner.definition", function()
-  before_each(function()
-    definition.reset()
-  end)
-
   describe("collect", function()
     it("returns an empty table when nothing is registered", function()
       local tree = definition.collect(function() end)

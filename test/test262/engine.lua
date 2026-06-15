@@ -1,8 +1,8 @@
 --[[
   engine.lua — pure test262 discovery, filtering, and execution logic.
 
-  Extracted from test262_helper.lua so that both the busted helper and a
-  custom runner can share the same code without duplicating any logic.
+  Used by runner/suite/test262.lua to drive the test262 conformance suite
+  through bin/runner.
 
   This module has ZERO dependency on busted — all functions are pure
   (or cache-local) and return simple values.

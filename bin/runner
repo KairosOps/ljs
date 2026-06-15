@@ -43,7 +43,10 @@ local function setup_lua_path()
     project_root = "."
   end
   if project_root then
-    package.path = project_root .. "/src/?.lua;" .. project_root .. "/?.lua;" .. package.path
+    package.path = project_root .. "/src/?.lua;"
+      .. project_root .. "/?.lua;"
+      .. project_root .. "/?/init.lua;"
+      .. package.path
   end
 end
 
@@ -96,8 +99,6 @@ Filtering:
   --exclude-tags=TAG[,TAG] Drop items matching; same group shape as --tags.
   --filter=PATTERN         Lua pattern on work-item id (keep matching).
   --filter-out=PATTERN     Lua pattern on work-item id (drop matching).
-                           Default: "test/runner/" unless this flag is given
-                           (runner self-specs use busted hooks; #1117 D5).
 
 Execution:
   --jobs=N                 Worker pool size (default: nproc). Each work item
@@ -146,7 +147,6 @@ end
 --   exclude_tags   = array of groups (same shape as tags)
 --   filter         = string | nil  (Lua pattern on wi.id)
 --   filter_out     = string | nil  (Lua pattern on wi.id)
---   user_filter_out= boolean       (true iff user passed --filter-out)
 --   jobs           = number | nil
 --   output         = string | nil
 --   ljs_root       = string | nil
@@ -164,7 +164,6 @@ local function parse_args(args)
     exclude_tags = {},
     filter = nil,
     filter_out = nil,
-    user_filter_out = false,
     jobs = nil,
     output = nil,
     ljs_root = nil,
@@ -215,7 +214,6 @@ local function parse_args(args)
       opts.filter = take("--filter")
     elseif a == "--filter-out" then
       opts.filter_out = take("--filter-out")
-      opts.user_filter_out = true
     elseif a == "--output" then
       opts.output = take("--output")
     elseif a == "--root" then
@@ -261,10 +259,9 @@ end
 -- Main flow
 -- ===========================================================================
 
--- Build the discovery opts table from parsed CLI opts, applying the D6 default
--- (filter_out = "test/runner/" unless the user passed --filter-out).
+-- Build the discovery opts table from parsed CLI opts.
 local function build_discovery_opts(opts)
-  local d = {
+  return {
     tags = opts.tags,
     exclude_tags = opts.exclude_tags,
     filter = opts.filter,
@@ -272,10 +269,6 @@ local function build_discovery_opts(opts)
     ljs_root = opts.ljs_root,
     ljs_pattern = opts.ljs_pattern,
   }
-  if not opts.user_filter_out then
-    d.filter_out = "test/runner/"
-  end
-  return d
 end
 
 -- ===========================================================================

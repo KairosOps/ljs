@@ -269,6 +269,14 @@ local function rm_rf(dir)
   end
 end
 
+-- Inlined per-test tmpdir lifecycle (replaces busted before_each/after_each).
+local function with_tmpdir(body)
+  local dir = make_tmpdir()
+  local ok, err = pcall(body, dir)
+  rm_rf(dir)
+  if not ok then error(err) end
+end
+
 -- Write a mock worker lua script that emits one pass record per item, tagged
 -- with the item index so the test can assert submission-order emission.
 -- Protocol lines carry the sentinel prefix (mirrors the real worker).
@@ -310,66 +318,68 @@ local function write_crash_worker(tmp)
 end
 
 describe("runner.orchestrator run() parent loop", function()
-  local tmp
-  before_each(function() tmp = make_tmpdir() end)
-  after_each(function() rm_rf(tmp) end)
-
   it("buffers records by item index and emits in submission order (jobs=2)", function()
-    local worker = write_pass_worker(tmp)
-    local items = {}
-    for i = 1, 3 do
-      items[i] = { suite = "mock", id = "item" .. i, payload = "item" .. i }
-    end
+    with_tmpdir(function(tmp)
+      local worker = write_pass_worker(tmp)
+      local items = {}
+      for i = 1, 3 do
+        items[i] = { suite = "mock", id = "item" .. i, payload = "item" .. i }
+      end
 
-    -- Capture handler calls in arrival order.
-    local seen = {}
-    local handler = {
-      suite_start = function() end,
-      test_start = function(r) seen[#seen + 1] = "S:" .. r.name end,
-      test_end = function(r) seen[#seen + 1] = "E:" .. r.name end,
-      suite_end = function() end,
-    }
+      -- Capture handler calls in arrival order.
+      local seen = {}
+      local handler = {
+        suite_start = function() end,
+        test_start = function(r) seen[#seen + 1] = "S:" .. r.name end,
+        test_end = function(r) seen[#seen + 1] = "E:" .. r.name end,
+        suite_end = function() end,
+      }
 
-    local summary = orchestrator.run(items, {
-      jobs = 2, handler = handler, runner_script = worker, timeout = 10,
-    })
+      local summary = orchestrator.run(items, {
+        jobs = 2, handler = handler, runner_script = worker, timeout = 10,
+      })
 
-    -- Submission order is test1, test2, test3 regardless of completion order.
-    assert.are.same({
-      "S:test1", "E:test1", "S:test2", "E:test2", "S:test3", "E:test3",
-    }, seen)
-    assert.are.same({ pass = 3, fail = 0, error = 0, skip = 0 }, summary)
+      -- Submission order is test1, test2, test3 regardless of completion order.
+      assert.are.same({
+        "S:test1", "E:test1", "S:test2", "E:test2", "S:test3", "E:test3",
+      }, seen)
+      assert.are.same({ pass = 3, fail = 0, error = 0, skip = 0 }, summary)
+    end)
   end)
 
   it("synthesizes one error record when a worker crashes (exit nonzero)", function()
-    local worker = write_crash_worker(tmp)
-    local items = { { suite = "mock", id = "boom", payload = "boom" } }
-    local errs = {}
-    local handler = {
-      suite_start = function() end,
-      test_start = function() end,
-      test_end = function(r) errs[#errs + 1] = r end,
-      suite_end = function() end,
-    }
-    local summary = orchestrator.run(items, {
-      jobs = 1, handler = handler, runner_script = worker, timeout = 10,
-    })
-    assert.are.equal(1, #errs)
-    assert.are.equal("error", errs[1].status)
-    assert.are.equal(0, errs[1].line)
-    assert.are.same({ pass = 0, fail = 0, error = 1, skip = 0 }, summary)
+    with_tmpdir(function(tmp)
+      local worker = write_crash_worker(tmp)
+      local items = { { suite = "mock", id = "boom", payload = "boom" } }
+      local errs = {}
+      local handler = {
+        suite_start = function() end,
+        test_start = function() end,
+        test_end = function(r) errs[#errs + 1] = r end,
+        suite_end = function() end,
+      }
+      local summary = orchestrator.run(items, {
+        jobs = 1, handler = handler, runner_script = worker, timeout = 10,
+      })
+      assert.are.equal(1, #errs)
+      assert.are.equal("error", errs[1].status)
+      assert.are.equal(0, errs[1].line)
+      assert.are.same({ pass = 0, fail = 0, error = 1, skip = 0 }, summary)
+    end)
   end)
 
   it("handles an empty work-item list without spawning or erroring", function()
-    local handler = {
-      suite_start = function() end,
-      test_start = function() error("should not be called") end,
-      test_end = function() error("should not be called") end,
-      suite_end = function() end,
-    }
-    local summary = orchestrator.run({}, {
-      jobs = 4, handler = handler, runner_script = "/nonexistent", timeout = 5,
-    })
-    assert.are.same({ pass = 0, fail = 0, error = 0, skip = 0 }, summary)
+    with_tmpdir(function(tmp)
+      local handler = {
+        suite_start = function() end,
+        test_start = function() error("should not be called") end,
+        test_end = function() error("should not be called") end,
+        suite_end = function() end,
+      }
+      local summary = orchestrator.run({}, {
+        jobs = 4, handler = handler, runner_script = "/nonexistent", timeout = 5,
+      })
+      assert.are.same({ pass = 0, fail = 0, error = 0, skip = 0 }, summary)
+    end)
   end)
 end)
