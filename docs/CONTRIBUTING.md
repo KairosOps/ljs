@@ -45,7 +45,10 @@ just test --list                  # print discovered work-item ids, no run
 ljs (e.g. `test/parser/expressions_spec.lua`) or the test262 relative path.
 Hyphens in patterns must be escaped as `%-`.
 
-Output is gtest-format; group failures by grepping `[  FAILED  ]` lines.
+Output is one line per test, prefixed `PASS`/`FAIL`/`SKIP`/`ERROR`. Group
+failures with `grep '^FAIL'`. A summary line (`N passed, M failed, X errored,
+Y skipped  (ran in Ts)`) is emitted at the end; CI parses it for the test-count
+badge.
 
 ### test262
 

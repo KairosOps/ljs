@@ -25,7 +25,8 @@
 --     trace         = nil | "<stack traceback>",  -- nil for pass & skip
 --     line          = 487,                        -- source line of the it()/pending() call in record.file
 --   }
--- (#1119 amendment: `line` added — byte-compat blocker for gtest's `file:line: ` prefix.)
+-- (#1119 amendment: `line` added — used by the output handler's `file:line`
+--  field on every per-test line.)
 --
 -- Usage:
 --   local executor = require("runner.executor")

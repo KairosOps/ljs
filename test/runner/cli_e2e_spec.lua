@@ -1,9 +1,9 @@
 -- End-to-end subprocess tests for bin/runner (#1121).
 --
 -- Spawns `bin/runner --suite=ljs --root=<tmp>` against throwaway spec files to
--- exercise the full register/collect/run seam + gtest output. Asserts exit
--- codes and key output markers. Isolation: each invocation is a fresh
--- subprocess, so the test process's _G / package.loaded are untouched.
+-- exercise the full register/collect/run seam + one-line-per-test output.
+-- Asserts exit codes and key output markers. Isolation: each invocation is a
+-- fresh subprocess, so the test process's _G / package.loaded are untouched.
 
 local lfs = require("lfs")
 
@@ -57,6 +57,15 @@ local function with_tmpdir(body)
   if not ok then error(err) end
 end
 
+-- True iff some line of `out` begins with `prefix` (a status prefix like
+-- "PASS " or "FAIL "). Robust to the prefix appearing at the very start.
+local function has_line(out, prefix)
+  if out:sub(1, #prefix) == prefix then
+    return true
+  end
+  return out:find("\n" .. prefix, 1, true) ~= nil
+end
+
 describe("bin/runner end-to-end", function()
   describe("--list", function()
     it("prints each discovered work-item id (file path for ljs)", function()
@@ -75,7 +84,7 @@ describe("bin/runner end-to-end", function()
   end)
 
   describe("all-passing spec", function()
-    it("exits 0 and emits gtest [       OK ] lines", function()
+    it("exits 0 and emits PASS lines", function()
       with_tmpdir(function(tmp)
         write_spec(tmp, "ok_spec.lua", [[
         describe("OK Group", function()
@@ -91,19 +100,19 @@ describe("bin/runner end-to-end", function()
       ]])
         local code, out = run({ "--suite=ljs", "--root=" .. tmp })
         assert.are.equal(0, code)
-        assert.is_truthy(out:find("%[       OK %]"),
-          "should emit an OK line; got:\n" .. out)
-        assert.is_truthy(out:find("%[  PASSED  %] 2 tests"),
+        assert.is_truthy(has_line(out, "PASS "),
+          "should emit a PASS line; got:\n" .. out)
+        assert.is_truthy(out:find("2 passed,", 1, true),
           "should report 2 passed; got:\n" .. out)
         -- No failure markers.
-        assert.is_falsy(out:find("%[  FAILED  %]"))
-        assert.is_falsy(out:find("%[  ERROR   %]"))
+        assert.is_falsy(has_line(out, "FAIL "))
+        assert.is_falsy(has_line(out, "ERROR "))
       end)
     end)
   end)
 
   describe("spec with a failure", function()
-    it("exits 1 and emits a gtest [  FAILED  ] line", function()
+    it("exits 1 and emits a FAIL line", function()
       with_tmpdir(function(tmp)
         write_spec(tmp, "fail_spec.lua", [[
         describe("Fail Group", function()
@@ -114,14 +123,14 @@ describe("bin/runner end-to-end", function()
       ]])
         local code, out = run({ "--suite=ljs", "--root=" .. tmp })
         assert.are.equal(1, code)
-        assert.is_truthy(out:find("%[  FAILED  %]"),
-          "should emit a FAILED line; got:\n" .. out)
-        assert.is_truthy(out:find("fails an assertion"),
+        assert.is_truthy(has_line(out, "FAIL "),
+          "should emit a FAIL line; got:\n" .. out)
+        assert.is_truthy(out:find("fails an assertion", 1, true),
           "should name the failing test; got:\n" .. out)
       end)
     end)
 
-    it("an error() inside a body exits 1 and emits [  ERROR   ]", function()
+    it("an error() inside a body exits 1 and emits an ERROR line", function()
       with_tmpdir(function(tmp)
         write_spec(tmp, "err_spec.lua", [[
         describe("Err Group", function()
@@ -132,9 +141,9 @@ describe("bin/runner end-to-end", function()
       ]])
         local code, out = run({ "--suite=ljs", "--root=" .. tmp })
         assert.are.equal(1, code)
-        assert.is_truthy(out:find("%[  ERROR   %]"),
+        assert.is_truthy(has_line(out, "ERROR "),
           "should emit an ERROR line; got:\n" .. out)
-        assert.is_truthy(out:find("kaboom"),
+        assert.is_truthy(out:find("kaboom", 1, true),
           "should carry the error message; got:\n" .. out)
       end)
     end)
@@ -167,7 +176,7 @@ describe("bin/runner end-to-end", function()
   end)
 
   describe("multiple files", function()
-    it("emits per-file boundary lines and a correct file count", function()
+    it("emits per-test lines carrying 2 distinct file: prefixes", function()
       with_tmpdir(function(tmp)
         write_spec(tmp, "a_spec.lua", [[
         describe("A", function() it("passes", function() end) end)
@@ -177,10 +186,20 @@ describe("bin/runner end-to-end", function()
       ]])
         local code, out = run({ "--suite=ljs", "--root=" .. tmp })
         assert.are.equal(0, code)
-        -- The summary line: "N tests from M test files ran."
-        local files_str = out:match("from (%d+) test files? ran")
-        assert.is_truthy(files_str, "summary should report file count; got:\n" .. out)
-        assert.are.equal(2, tonumber(files_str))
+        -- The one-line format has no file-count in the summary; instead count
+        -- distinct <file> fields among the status lines
+        -- ("<STATUS>  <file>:<line>  ...").
+        local files_seen = {}
+        local count = 0
+        for line in (out .. "\n"):gmatch("([^\n]*)\n") do
+          local _, file = line:match("^(%u+)  ([^:]+):%d+  ")
+          if file and not files_seen[file] then
+            files_seen[file] = true
+            count = count + 1
+          end
+        end
+        assert.are.equal(2, count,
+          "should see 2 distinct file: prefixes; got:\n" .. out)
       end)
     end)
   end)
@@ -194,8 +213,8 @@ describe("bin/runner end-to-end", function()
         local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
         assert.are.equal(0, code,
           "--jobs=2 should run via the orchestrator and exit 0; got:\n" .. out)
-        assert.is_truthy(out:find("%[       OK %]"),
-          "should emit an OK line; got:\n" .. out)
+        assert.is_truthy(has_line(out, "PASS "),
+          "should emit a PASS line; got:\n" .. out)
       end)
     end)
   end)
@@ -215,9 +234,9 @@ describe("bin/runner end-to-end", function()
       ]])
         local code, out = run({ "--suite=ljs", "--root=" .. tmp })
         assert.are.equal(1, code)
-        assert.is_truthy(out:find("%[  ERROR   %]"),
+        assert.is_truthy(has_line(out, "ERROR "),
           "should emit an ERROR line for the synthetic record; got:\n" .. out)
-        assert.is_truthy(out:find("<register>"),
+        assert.is_truthy(out:find("<register>", 1, true),
           "synthetic record should be named '<register>'; got:\n" .. out)
       end)
     end)
