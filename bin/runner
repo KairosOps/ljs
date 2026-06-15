@@ -1,24 +1,29 @@
 #!/usr/bin/env lua
--- bin/runner — single-process test runner CLI (Phase 4, #1121).
+-- bin/runner — parallel test runner CLI (#1121 single-process + #1122 parallel).
 --
 -- Thin wiring over the merged runner layers (definition / executor / output /
--- suite / discovery). NO business logic here: every behavior lives in a
--- runner.* module. This script is the user-facing entry point and the place
--- where CLI flags become runner.discovery opts + the per-work-item
+-- suite / discovery / orchestrator). NO business logic here: every behavior
+-- lives in a runner.* module. This script is the user-facing entry point and
+-- the place where CLI flags become runner.discovery opts + the per-work-item
 -- register/collect/run seam (#1121 handoff §1).
 --
 -- NO ljs.* imports (layering rule — the runner core is ljs-free; only suites
 -- and spec files pull in ljs.* via the worker env / LUA_PATH).
 --
 -- Modes:
---   bin/runner [flags]                 run discovered work items, gtest output
+--   bin/runner [flags]                 parent: discover, fan out to a pool of
+--                                      --jobs worker subprocesses, aggregate
+--                                      results deterministically, gtest output
+--   bin/runner --worker [flags]        worker: run ONE work item (read from the
+--                                      shared items-file by --item-index) and
+--                                      emit the wire protocol to stdout
 --   bin/runner --list [flags]          print discovered work-item ids, exit 0
 --   bin/runner -h | --help             usage, exit 0
 --
--- Exit codes:
+-- Exit codes (parent mode):
 --   0  all passed (or --help / --list)
 --   1  at least one test failed or errored
---   2  CLI error or --jobs>1 (parallel orchestrator is #1122)
+--   2  CLI error
 
 -- ===========================================================================
 -- LUA_PATH bootstrap (mirrors bin/transpile-dump; adds <root>/?.lua so
@@ -45,6 +50,28 @@ end
 setup_lua_path()
 
 -- ===========================================================================
+-- Resolve this script's absolute path so the orchestrator can spawn workers
+-- (`lua <RUNNER_SCRIPT> --worker ...`) regardless of the parent's CWD.
+-- ===========================================================================
+
+local function resolve_runner_script()
+  local src = debug.getinfo(1, "S").source
+  local path = src and src:match("@(.+)")
+  if not path or path == "" then
+    path = (arg and arg[0]) or "bin/runner"
+  end
+  if path:sub(1, 1) ~= "/" then
+    local pwd = os.getenv("PWD")
+    if pwd and pwd ~= "" then
+      path = pwd .. "/" .. path
+    end
+  end
+  return path
+end
+
+local RUNNER_SCRIPT = resolve_runner_script()
+
+-- ===========================================================================
 -- Usage text
 -- ===========================================================================
 
@@ -52,8 +79,9 @@ local function usage()
   return [[
 Usage: bin/runner [options]
 
-Single-process test runner. Discovers specs, registers, runs, and emits
-gtest-compatible output to stdout.
+Parallel test runner. Discovers specs, fans them out to a pool of --jobs worker
+subprocesses (one fresh process per work item), aggregates results
+deterministically, and emits gtest-compatible output to stdout.
 
 Suite / discovery:
   --suite=NAME[,NAME]      Suite(s) to run; comma-split + repeat = union.
@@ -72,17 +100,27 @@ Filtering:
                            (runner self-specs use busted hooks; #1117 D5).
 
 Execution:
-  --jobs=N                 Reserved. Omitted/0/1 = single-process (this mode).
-                           N>1 errors (parallel orchestrator is #1122).
+  --jobs=N                 Worker pool size (default: nproc). Each work item
+                           runs in its OWN subprocess (fresh _G), so --jobs=1
+                           and --jobs=N produce identical output modulo timing.
+  --timeout=SECONDS        Per-worker timeout before the worker is killed
+                           (default: 300). A killed worker yields one error
+                           record; the run continues.
   --output=NAME            Output handler (default: gtest; only gtest shipped).
+
+Worker mode (internal; spawned by the orchestrator, not for users):
+  --worker                 Run as a worker: read one item and emit the wire
+                           protocol. Requires --items-file and --item-index.
+  --items-file=PATH        Shared items-file written by the parent.
+  --item-index=N           1-based index of this worker's item in that file.
 
 Help:
   -h, --help               Show this help and exit.
 
-Exit codes:
+Exit codes (parent mode):
   0  all passed (or --help / --list)
   1  at least one test failed or errored
-  2  CLI error or --jobs>1
+  2  CLI error
 ]]
 end
 
@@ -113,8 +151,12 @@ end
 --   output         = string | nil
 --   ljs_root       = string | nil
 --   ljs_pattern    = string | nil
+--   timeout        = number | nil  (per-worker seconds)
 --   list           = boolean
 --   help           = boolean
+--   worker         = boolean       (worker mode)
+--   items_file     = string | nil  (worker mode: shared items-file)
+--   item_index     = number | nil  (worker mode: 1-based item index)
 local function parse_args(args)
   local opts = {
     suite_names = {},
@@ -127,8 +169,12 @@ local function parse_args(args)
     output = nil,
     ljs_root = nil,
     ljs_pattern = nil,
+    timeout = nil,
     list = false,
     help = false,
+    worker = false,
+    items_file = nil,
+    item_index = nil,
   }
 
   local i = 1
@@ -183,6 +229,24 @@ local function parse_args(args)
         error(string.format("runner: --jobs expects a number, got %q", raw), 0)
       end
       opts.jobs = n
+    elseif a == "--timeout" then
+      local raw = take("--timeout")
+      local n = tonumber(raw)
+      if not n then
+        error(string.format("runner: --timeout expects a number, got %q", raw), 0)
+      end
+      opts.timeout = n
+    elseif a == "--worker" then
+      opts.worker = true
+    elseif a == "--items-file" then
+      opts.items_file = take("--items-file")
+    elseif a == "--item-index" then
+      local raw = take("--item-index")
+      local n = tonumber(raw)
+      if not n then
+        error(string.format("runner: --item-index expects a number, got %q", raw), 0)
+      end
+      opts.item_index = n
     else
       error(string.format("runner: unknown flag: %s", a), 0)
     end
@@ -214,21 +278,106 @@ local function build_discovery_opts(opts)
   return d
 end
 
+-- ===========================================================================
+-- Worker mode (internal — spawned by the orchestrator, one per work item).
+-- Reads its item by 1-based index from the shared items-file, runs the SAME
+-- register/collect/run seam as #1121's single-process path, and emits the wire
+-- protocol to stdout (READY / records / DONE counts), then hard-exits. This is
+-- the per-item subprocess that guarantees fresh _G (#1121 Delta 1 fix).
+-- ===========================================================================
+
+local function run_worker(opts)
+  local orchestrator = require("runner.orchestrator")
+  local P = orchestrator.PROTO_PREFIX
+  local f, open_err = io.open(opts.items_file, "r")
+  if not f then
+    io.stderr:write(string.format(
+      "runner worker: cannot open items-file %q: %s\n",
+      tostring(opts.items_file), tostring(open_err)))
+    os.exit(1, true)
+  end
+  local line
+  for _ = 1, opts.item_index do
+    line = f:read("*l")
+  end
+  f:close()
+  if not line then
+    io.stderr:write(string.format(
+      "runner worker: item-index %d out of range for %s\n",
+      opts.item_index, tostring(opts.items_file)))
+    os.exit(1, true)
+  end
+  local wi = orchestrator.deserialize_line(line)
+  if type(wi) ~= "table" then
+    io.stderr:write("runner worker: malformed item line\n")
+    os.exit(1, true)
+  end
+
+  local suite_mod = require("runner.suite")
+  local definition = require("runner.definition")
+  local executor = require("runner.executor")
+  local assert_mod = require("luassert")
+
+  -- Emit READY FIRST (flushed). The test bodies run AFTER this, so any stray
+  -- stdout they leak (e.g. a console.log that bypasses the test helper's
+  -- io.stdout capture) lands BETWEEN protocol lines — the parent ignores all
+  -- non-prefixed lines, so the leak cannot corrupt the stream.
+  io.write(P .. "READY\n")
+  io.flush()
+
+  definition.reset()
+  local env = executor.make_worker_env(definition, assert_mod)
+  -- pcall around collect: register runs the loaded chunk which may throw
+  -- post-loadfile (e.g. nil before_each). Synthesize an error record so the
+  -- failure is visible without aborting the whole run.
+  local ok, tree_or_err = pcall(definition.collect, function()
+    suite_mod.get(wi.suite).register(wi, env)
+  end)
+  local records
+  if ok then
+    records = executor.run(tree_or_err, { suite = wi.suite, file = wi.id })
+  else
+    records = { {
+      suite = wi.suite,
+      file = wi.id,
+      describe_path = {},
+      name = "<register>",
+      status = "error",
+      duration_ms = 0,
+      message = tostring(tree_or_err),
+      trace = nil,
+      line = 0,
+    } }
+  end
+
+  -- Emit records + DONE tally (each prefixed). Hard-exit so no parent state
+  -- leaks. Exit 0 regardless of test outcomes — fail/error live in records.
+  local p, fa, e, s = 0, 0, 0, 0
+  for _, r in ipairs(records) do
+    io.write(P .. orchestrator.serialize(r) .. "\n")
+    local st = r.status
+    if st == "pass" then p = p + 1
+    elseif st == "fail" then fa = fa + 1
+    elseif st == "error" then e = e + 1
+    elseif st == "skip" then s = s + 1 end
+  end
+  io.write(P .. string.format("DONE %d %d %d %d\n", p, fa, e, s))
+  io.flush()
+  os.exit(0, true)
+end
+
+-- ===========================================================================
+-- Main flow
+-- ===========================================================================
+
 local function main(opts)
   if opts.help then
     io.write(usage())
     return 0
   end
 
-  -- D5: --jobs gate pre-#1122. Omitted/0/1 = single-process; >1 = error.
-  local jobs = opts.jobs or 1
-  if jobs == 0 then
-    jobs = 1
-  end
-  if jobs > 1 then
-    io.stderr:write(
-      "runner: --jobs>1 not yet supported (parallel orchestrator is #1122); use --jobs=1\n")
-    return 2
+  if opts.worker then
+    return run_worker(opts)
   end
 
   local discovery = require("runner.discovery")
@@ -242,58 +391,31 @@ local function main(opts)
     return 0
   end
 
-  -- Lazy-load the heavy modules only when actually running.
-  local suite_mod = require("runner.suite")
-  local definition = require("runner.definition")
-  local executor = require("runner.executor")
+  -- Parallel parent mode: fan out to a pool of --jobs worker subprocesses.
+  -- --jobs>=1 routes THROUGH the orchestrator (per-item subprocess), so
+  -- --jobs=1 and --jobs=N produce identical output AND both fix #1121 Delta 1.
+  local orchestrator = require("runner.orchestrator")
   local output = require("runner.output")
-  local assert_mod = require("luassert")
 
   local handler = output.get(opts.output or "gtest", {
     write = io.write,
     flush = io.flush,
   })
 
-  handler.suite_start(#items, #opts.suite_names)
+  local jobs = opts.jobs or orchestrator.nproc()
+  if jobs < 1 then jobs = 1 end
 
-  local had_failure = false
-  for _, wi in ipairs(items) do
-    definition.reset()
-    local env = executor.make_worker_env(definition, assert_mod)
-    -- pcall around collect: register runs the loaded chunk which may throw
-    -- post-loadfile (e.g. nil before_each). Synthesize an error record so the
-    -- failure is visible without aborting the whole run.
-    local ok, tree_or_err = pcall(definition.collect, function()
-      suite_mod.get(wi.suite).register(wi, env)
-    end)
-    local records
-    if ok then
-      records = executor.run(tree_or_err, { suite = wi.suite, file = wi.id })
-    else
-      records = { {
-        suite = wi.suite,
-        file = wi.id,
-        describe_path = {},
-        name = "<register>",
-        status = "error",
-        duration_ms = 0,
-        message = tostring(tree_or_err),
-        trace = nil,
-        line = 0,
-      } }
-    end
-    for _, r in ipairs(records) do
-      handler.test_start(r)
-      handler.test_end(r)
-      if r.status == "fail" or r.status == "error" then
-        had_failure = true
-      end
-    end
+  local summary = orchestrator.run(items, {
+    jobs = jobs,
+    handler = handler,
+    runner_script = RUNNER_SCRIPT,
+    timeout = opts.timeout or 300,
+  })
+
+  if summary.fail > 0 or summary.error > 0 then
+    return 1
   end
-
-  handler.suite_end(nil)
-
-  return had_failure and 1 or 0
+  return 0
 end
 
 -- ===========================================================================

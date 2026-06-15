@@ -1,0 +1,195 @@
+-- End-to-end subprocess tests for the parallel orchestrator (#1122).
+--
+-- Drives bin/runner --jobs=N against throwaway spec files to exercise the full
+-- parent/worker pipeline: items-file fan-out, per-item subprocess isolation,
+-- deterministic reordering, and crash/hang containment. Each invocation is a
+-- fresh parent subprocess (its own pool of worker subprocesses).
+
+local lfs = require("lfs")
+
+local RUNNER = "bin/runner"
+
+local function write_spec(dir, name, body)
+  local path = dir .. "/" .. name
+  local f = assert(io.open(path, "w"))
+  f:write(body)
+  f:close()
+  return path
+end
+
+local function run(args)
+  local cmd = "lua " .. RUNNER .. " " .. table.concat(args, " ")
+  local p = io.popen(cmd .. ' 2>&1; printf "\\n__EXIT__%d" "$?"', "r")
+  local out = p:read("*a")
+  p:close()
+  local code_str = out:match("__EXIT__(%d+)%s*$")
+  out = out:gsub("__EXIT__%d+%s*$", "")
+  return tonumber(code_str) or -1, out
+end
+
+local function make_tmpdir()
+  local tmp = os.tmpname()
+  os.remove(tmp)
+  assert(lfs.mkdir(tmp), "could not mkdir " .. tmp)
+  return tmp
+end
+
+local function rm_rf(dir)
+  if dir and lfs.attributes(dir) then
+    for f in lfs.dir(dir) do
+      if f ~= "." and f ~= ".." then
+        os.remove(dir .. "/" .. f)
+      end
+    end
+    lfs.rmdir(dir)
+  end
+end
+
+-- Mask every "(N.NN ms...)" timing field so deterministic comparison ignores
+-- per-run float noise from os.clock().
+local function mask_timing(out)
+  return out:gsub("%(%d+%.%d+ ms[^)]*%)", "(T ms)")
+end
+
+-- Return a shallow copy of `arr` with `extra` appended.
+local function with_arg(arr, extra)
+  local out = {}
+  for i = 1, #arr do out[i] = arr[i] end
+  out[#out + 1] = extra
+  return out
+end
+
+describe("bin/runner parallel orchestrator (end-to-end)", function()
+  local tmp
+  before_each(function() tmp = make_tmpdir() end)
+  after_each(function() rm_rf(tmp) end)
+
+  describe("--jobs=2 happy paths", function()
+    it("all-passing specs exit 0 with [       OK ] markers", function()
+      write_spec(tmp, "a_spec.lua", [[
+        describe("A", function()
+          it("passes one", function() assert.is_true(true) end)
+          it("passes two", function() assert.are.equal(1, 1) end)
+        end)
+      ]])
+      write_spec(tmp, "b_spec.lua", [[
+        describe("B", function()
+          it("also passes", function() assert.is_true(true) end)
+        end)
+      ]])
+      local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
+      assert.are.equal(0, code, "should exit 0; got:\n" .. out)
+      assert.is_truthy(out:find("%[       OK %]"), "should emit OK; got:\n" .. out)
+      assert.is_truthy(out:find("%[  PASSED  %] 3 tests"),
+        "should report 3 passed; got:\n" .. out)
+      assert.is_falsy(out:find("%[  FAILED  %]"))
+    end)
+
+    it("a failing spec exits 1 with a [  FAILED  ] line", function()
+      write_spec(tmp, "ok_spec.lua", [[
+        describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+      ]])
+      write_spec(tmp, "bad_spec.lua", [[
+        describe("Bad", function()
+          it("fails", function() assert.are.equal(4, 5) end)
+        end)
+      ]])
+      local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
+      assert.are.equal(1, code, "should exit 1; got:\n" .. out)
+      assert.is_truthy(out:find("%[  FAILED  %]"), "should emit FAILED; got:\n" .. out)
+      -- The passing item still passed (other slot, isolated).
+      assert.is_truthy(out:find("%[       OK %]"))
+    end)
+  end)
+
+  describe("determinism: --jobs=1 and --jobs=4 produce identical output", function()
+    it("byte-identical after masking per-test/file/suite timing", function()
+      write_spec(tmp, "a_spec.lua", [[
+        describe("A", function()
+          it("passes one", function() assert.is_true(true) end)
+          describe("nested", function()
+            it("passes two", function() assert.are.equal(1, 1) end)
+          end)
+        end)
+      ]])
+      write_spec(tmp, "b_spec.lua", [[
+        describe("B", function()
+          it("passes three", function() assert.is_true(true) end)
+          it("errors", function() error("boom") end)
+        end)
+      ]])
+      local args = { "--suite=ljs", "--root=" .. tmp }
+      local _, out1 = run(with_arg(args, "--jobs=1"))
+      local _, out4 = run(with_arg(args, "--jobs=4"))
+      local m1, m4 = mask_timing(out1), mask_timing(out4)
+      assert.are.equal(m1, m4,
+        "masked --jobs=1 and --jobs=4 outputs should be byte-identical\n"
+          .. "--- jobs=1 ---\n" .. m1 .. "\n--- jobs=4 ---\n" .. m4)
+    end)
+  end)
+
+  describe("per-item isolation (Delta-1 microcosm)", function()
+    it("spec A pollutes _G; spec B asserts it is nil — BOTH pass under --jobs=2", function()
+      write_spec(tmp, "a_spec.lua", [[
+        describe("A", function()
+          it("leaks a global", function()
+            _G.leaked = "x"
+            assert.are.equal("x", _G.leaked)
+          end)
+        end)
+      ]])
+      write_spec(tmp, "b_spec.lua", [[
+        describe("B", function()
+          it("sees a fresh _G", function()
+            assert.is_nil(_G.leaked)
+          end)
+        end)
+      ]])
+      local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
+      assert.are.equal(0, code,
+        "both specs should pass (fresh _G per item); got:\n" .. out)
+      assert.is_truthy(out:find("%[  PASSED  %] 2 tests"),
+        "both tests should pass; got:\n" .. out)
+    end)
+  end)
+
+  describe("crash containment", function()
+    it("a spec that os.exit(99) yields an error record; the other item passes", function()
+      write_spec(tmp, "crash_spec.lua", [[
+        describe("Crash", function()
+          it("crashes the worker", function() os.exit(99) end)
+        end)
+      ]])
+      write_spec(tmp, "ok_spec.lua", [[
+        describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+      ]])
+      local code, out = run({ "--suite=ljs", "--root=" .. tmp, "--jobs=2" })
+      assert.are.equal(1, code, "should exit 1 (one error); got:\n" .. out)
+      assert.is_truthy(out:find("%[  ERROR   %]"),
+        "should synthesize an ERROR record for the crash; got:\n" .. out)
+      assert.is_truthy(out:find("%[       OK %]"),
+        "the other item should still pass; got:\n" .. out)
+    end)
+  end)
+
+  describe("hang containment (timeout)", function()
+    it("a hanging spec is killed by --timeout; the other item still passes", function()
+      write_spec(tmp, "hang_spec.lua", [[
+        describe("Hang", function()
+          it("hangs forever", function() while true do end end)
+        end)
+      ]])
+      write_spec(tmp, "ok_spec.lua", [[
+        describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+      ]])
+      local code, out = run({
+        "--suite=ljs", "--root=" .. tmp, "--jobs=2", "--timeout=2",
+      })
+      assert.are.equal(1, code, "should exit 1 (one error); got:\n" .. out)
+      assert.is_truthy(out:find("%[  ERROR   %]"),
+        "should synthesize an ERROR record for the hang; got:\n" .. out)
+      assert.is_truthy(out:find("%[       OK %]"),
+        "the other item should still pass; got:\n" .. out)
+    end)
+  end)
+end)
