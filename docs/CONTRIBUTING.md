@@ -28,6 +28,17 @@ All tests must pass (exit code 0). The runner discovers `*_spec.lua` files under
 checked out). Runs natively parallel across `--jobs` worker processes (default:
 nproc); each work item runs in its own subprocess for isolation.
 
+`just test` requires **Lua Lanes 4.0.0** (used by the lanes-based dispatcher).
+The released `luarocks install lanes` (3.17.2) is broken on Lua 5.5; install
+4.0.0 explicitly:
+
+```sh
+luarocks install lanes CC=g++ CFLAGS="-O2 -fPIC -std=c++20"
+```
+
+(The 4.0.0 rockspec omits the C++20 flags its sources require, so `CC=g++` and
+`CFLAGS="-O2 -fPIC -std=c++20"` must be supplied on the command line.)
+
 ### Selectors
 
 ```sh
