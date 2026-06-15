@@ -28,22 +28,29 @@ local M = {}
 
 local HANDLERS = {
   gtest = "runner.output.gtest",
+  plain = "runner.output.plain",
 }
 
 --- Construct a handler by name. `name` defaults to "gtest"; `opts` is passed
 --- through to the handler constructor (write/flush injection for testability).
 -- @param name (string|nil) handler key; defaults to "gtest"
 -- @param opts (table|nil) handler constructor options
--- @return table handler with suite_start/test_start/test_end/suite_end
+-- @return table handler with suite_start/test_start/test_end/suite_end (gtest)
+--   or suite_start/test_result/summary (plain)
 function M.get(name, opts)
   if name == nil then
     name = "gtest"
   end
   local mod_name = HANDLERS[name]
   if not mod_name then
+    local available = {}
+    for k in pairs(HANDLERS) do
+      available[#available + 1] = k
+    end
+    table.sort(available)
     error(string.format(
-      "runner.output: unknown output handler %q (available: gtest)",
-      name
+      "runner.output: unknown output handler %q (available: %s)",
+      name, table.concat(available, ", ")
     ), 2)
   end
   return require(mod_name).new(opts)
