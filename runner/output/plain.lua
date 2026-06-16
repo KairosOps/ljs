@@ -18,7 +18,7 @@
 --
 -- The handler SELF-TALLIES counts from the test_result stream and SELF-TIMES
 -- via os.time() recorded at suite_start → delta at summary. The summary_arg
--- passed by the orchestrator is IGNORED (the orchestrator computes counts for
+-- passed by the dispatcher is IGNORED (the dispatcher computes counts for
 -- its own exit-code return; the handler doesn't trust it) — so it is fully
 -- testable with summary(nil) and a fake record stream.
 --

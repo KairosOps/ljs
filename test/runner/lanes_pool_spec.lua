@@ -1,7 +1,7 @@
 -- Isolated unit/integration tests for runner.lanes_pool (#1142, B1).
 --
 -- Drives M.run directly against throwaway ljs spec files (no bin/runner, no
--- orchestrator). Exercises: set-equality across job counts, live streaming,
+-- dispatcher). Exercises: set-equality across job counts, live streaming,
 -- intra-lane per-item isolation (the #1136 sandbox under lanes — the
 -- load-bearing Delta-1 assertion), <register>-time error containment, and
 -- lane-crash containment.

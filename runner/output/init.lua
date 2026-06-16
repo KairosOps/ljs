@@ -1,17 +1,17 @@
 -- runner.output — output-handler interface + registry.
 --
--- A handler is a table with three callbacks the orchestrator (#1122) invokes
+-- A handler is a table with three callbacks the dispatcher (#1122) invokes
 -- in stable submission order (incidental; NOT a correctness guarantee — see
--- orchestrator.lua):
+-- lanes_pool.lua):
 --
 --   handler.suite_start(total_tests)   -- record the wall-clock t0 (no header)
 --   handler.test_result(record)        -- emit one self-contained line per test; tally
 --   handler.summary(summary_arg)       -- emit the summary line; flush
 --
 -- The handler performs ALL I/O via injected `write`/`flush` (constructor opts);
--- the executor/orchestrator do none. `record` is the frozen result record
+-- the executor/dispatcher do none. `record` is the frozen result record
 -- (including `line`, per the #1119 schema amendment). `summary_arg` is provided
--- by the orchestrator for its own exit-code use; the plain handler is
+-- by the dispatcher for its own exit-code use; the plain handler is
 -- SELF-TALLYING and ignores it (so it is fully testable with `summary(nil)` and
 -- a fake record stream).
 --
