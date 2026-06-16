@@ -18,7 +18,8 @@ end
 
 local function exec_js(js)
   local code = transpile_js(js)
-  local fn, load_err = load(code)
+  local env = setmetatable({}, { __index = _G })
+  local fn, load_err = load(code, js, "t", env)
   if not fn then
     error("load failed: " .. tostring(load_err) .. "\ncode:\n" .. code)
   end

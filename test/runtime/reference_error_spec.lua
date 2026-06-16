@@ -56,8 +56,7 @@ it("chained compound assignment a = b += 5 with undeclared b throws ReferenceErr
 end)
 
 it("simple assignment to undeclared creates global (sloppy mode)", function()
-  exec_js("globalTestVar = 42;")
-  assert_js("globalTestVar", 42)
+  assert_js("(globalTestVar = 42, globalTestVar)", 42)
 end)
 
 it("undeclared in return throws ReferenceError", function()
