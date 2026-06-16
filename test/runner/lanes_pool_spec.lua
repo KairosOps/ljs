@@ -248,6 +248,57 @@ describe("runner.lanes_pool", function()
         assert.are.equal(1, summary.pass, "the well-formed item should still pass")
       end)
     end)
+
+    it("real crash with no surviving lanes (jobs=1) respawns and completes", function()
+      with_tmpdir(function(tmp)
+        write_spec(tmp, "ok_spec.lua", [[
+          describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+        ]])
+        local items = {
+          42,
+          item(tmp .. "/ok_spec.lua"),
+        }
+        local h = capture_handler()
+        local summary = lanes_pool.run(items, { jobs = 1, handler = h })
+
+        local lane_errors = 0
+        for _, r in ipairs(h.records) do
+          if r.status == "error" and r.name == "<lane>" then
+            lane_errors = lane_errors + 1
+          end
+        end
+        assert.are.equal(1, lane_errors,
+          "expected one <lane> error record for the crashed lane; got " .. lane_errors)
+        assert.are.equal(1, summary.error)
+        assert.are.equal(1, summary.pass, "the respawned lane should pick up the remaining ok item")
+      end)
+    end)
+
+    it("all lanes crash with remaining items (jobs=2, n=3) terminates", function()
+      with_tmpdir(function(tmp)
+        write_spec(tmp, "ok_spec.lua", [[
+          describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+        ]])
+        local items = {
+          42,
+          42,
+          item(tmp .. "/ok_spec.lua"),
+        }
+        local h = capture_handler()
+        local summary = lanes_pool.run(items, { jobs = 2, handler = h })
+
+        local lane_errors = 0
+        for _, r in ipairs(h.records) do
+          if r.status == "error" and r.name == "<lane>" then
+            lane_errors = lane_errors + 1
+          end
+        end
+        assert.are.equal(2, lane_errors,
+          "expected two <lane> error records; got " .. lane_errors)
+        assert.are.equal(2, summary.error)
+        assert.are.equal(1, summary.pass, "a respawned lane should pick up the remaining ok item")
+      end)
+    end)
   end)
 
   describe("hang containment (per-item watchdog)", function()

@@ -266,6 +266,7 @@ function M.run(work_items, opts)
           if handler then handler.test_result(rec) end
           summary.error = summary.error + 1
           accounted = accounted + 1
+          spawn_lane(st.slot)
         end
       end
     end
