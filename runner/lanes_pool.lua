@@ -15,10 +15,23 @@
 -- MANY items in its lifetime sharing one Lua state, but each item's transpiled
 -- JS executes in a fresh load() env (not the lane's _G), so intra-lane global
 -- writes do not leak across items.
+--
+-- PROTOCOL: each lane tags every results message with its unique monotonic
+-- `lane_id` so the parent can attribute activity (and, with the hang watchdog,
+-- per-lane deadlines). Message slots: "started" (picked up an item), "rec"
+-- (per-test record), "item_done" (item finished), "lane_done" (clean exit on
+-- stop sentinel), "lane_err" (xpcall caught an error).
 
 local lanes = require("lanes").configure({ with_timers = false })
 
 local M = {}
+
+local function item_field(item, field)
+  if type(item) == "table" then
+    return item[field]
+  end
+  return nil
+end
 
 local function synth_err(suite, file, name, msg)
   return {
@@ -34,7 +47,14 @@ local function synth_err(suite, file, name, msg)
   }
 end
 
-local function lane_main(work_q, results, job_id)
+local function synth_lane_err(lane_id, item, err)
+  local suite = item_field(item, "suite") or "?"
+  local file = item_field(item, "id") or "?"
+  return synth_err(suite, file, "<lane>",
+    "lane " .. tostring(lane_id) .. " crashed: " .. tostring(err))
+end
+
+local function lane_main(work_q, results, lane_id)
   local ok, err = xpcall(function()
     local definition = require("runner.definition")
     local executor = require("runner.executor")
@@ -47,9 +67,13 @@ local function lane_main(work_q, results, job_id)
         break
       end
 
+      results:send("started", { lane_id = lane_id, item = item })
+
       local suite = item.suite
       local file = item.id
-      local on_record = function(rec) results:send("rec", rec) end
+      local on_record = function(rec)
+        results:send("rec", { lane_id = lane_id, rec = rec })
+      end
 
       definition.reset()
       local env = executor.make_worker_env(definition, assert_mod)
@@ -63,15 +87,17 @@ local function lane_main(work_q, results, job_id)
       else
         on_record(synth_err(suite, file, "<register>", tree_or_err))
       end
+
+      results:send("item_done", { lane_id = lane_id, item_id = file })
     end
   end, function(e)
-    return tostring(e)
+    return e
   end)
 
   if ok then
-    results:send("lane_done", { job = job_id })
+    results:send("lane_done", { lane_id = lane_id })
   else
-    results:send("lane_err", { job = job_id, err = err })
+    results:send("lane_err", { lane_id = lane_id, err = err })
   end
 end
 
@@ -104,30 +130,83 @@ function M.run(work_items, opts)
     { required = { "runner.definition", "runner.executor", "runner.suite", "luassert" } },
     lane_main)
 
+  local lane_state = {}
   local handles = {}
-  for j = 1, jobs do
-    handles[j] = gen(work_q, results, j)
+  local next_lane_id = 0
+
+  local function spawn_lane(slot)
+    next_lane_id = next_lane_id + 1
+    local id = next_lane_id
+    local h = gen(work_q, results, id)
+    lane_state[id] = {
+      handle = h,
+      slot = slot,
+      current_item = nil,
+      started_at = nil,
+      dead = false,
+      terminated = false,
+    }
+    handles[#handles + 1] = h
+    return id
   end
 
-  local done = 0
-  while done < jobs do
-    local key, val = results:receive(nil, "rec", "lane_done", "lane_err")
-    if key == "rec" then
-      if handler then handler.test_result(val) end
-      local st = val.status
-      if st == "pass" then summary.pass = summary.pass + 1
-      elseif st == "fail" then summary.fail = summary.fail + 1
-      elseif st == "error" then summary.error = summary.error + 1
-      elseif st == "skip" then summary.skip = summary.skip + 1
-      else summary.error = summary.error + 1 end
+  for j = 1, jobs do
+    spawn_lane(j)
+  end
+
+  local accounted = 0
+  local lanes_alive = jobs
+
+  while accounted < n or lanes_alive > 0 do
+    local key, val = results:receive(nil, "started", "rec", "item_done", "lane_done", "lane_err")
+
+    if key == "started" then
+      local st = lane_state[val.lane_id]
+      if st and not st.dead then
+        st.current_item = val.item
+        st.started_at = os.time()
+      end
+
+    elseif key == "rec" then
+      local st = lane_state[val.lane_id]
+      if st and not st.dead then
+        if handler then handler.test_result(val.rec) end
+        local status = val.rec.status
+        if status == "pass" then summary.pass = summary.pass + 1
+        elseif status == "fail" then summary.fail = summary.fail + 1
+        elseif status == "error" then summary.error = summary.error + 1
+        elseif status == "skip" then summary.skip = summary.skip + 1
+        else summary.error = summary.error + 1 end
+        st.started_at = os.time()
+      end
+
+    elseif key == "item_done" then
+      local st = lane_state[val.lane_id]
+      if st and not st.dead then
+        st.current_item = nil
+        st.started_at = nil
+        accounted = accounted + 1
+      end
+
     elseif key == "lane_done" then
-      done = done + 1
+      local st = lane_state[val.lane_id]
+      if st and not st.terminated then
+        st.terminated = true
+        lanes_alive = lanes_alive - 1
+      end
+
     elseif key == "lane_err" then
-      local rec = synth_err("?", "?", "<lane>",
-        "lane " .. tostring(val.job) .. " crashed: " .. tostring(val.err))
-      if handler then handler.test_result(rec) end
-      summary.error = summary.error + 1
-      done = done + 1
+      local st = lane_state[val.lane_id]
+      if st and not st.terminated then
+        st.terminated = true
+        lanes_alive = lanes_alive - 1
+        if not st.dead then
+          local rec = synth_lane_err(val.lane_id, st.current_item, val.err)
+          if handler then handler.test_result(rec) end
+          summary.error = summary.error + 1
+          accounted = accounted + 1
+        end
+      end
     end
   end
 
