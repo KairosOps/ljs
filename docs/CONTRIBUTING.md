@@ -39,6 +39,21 @@ luarocks install lanes CC=g++ CFLAGS="-O2 -fPIC -std=c++20"
 (The 4.0.0 rockspec omits the C++20 flags its sources require, so `CC=g++` and
 `CFLAGS="-O2 -fPIC -std=c++20"` must be supplied on the command line.)
 
+### Parallelism and isolation
+
+The runner uses Lua Lanes: each work item runs in its own lane (a fresh Lua
+state) sharing one OS process with the parent and all sibling lanes. Two
+consequences for spec authors:
+
+- **Do not call `os.exit(N)` from a spec or transpiled-JS body.** Under the old
+  per-process worker pool, `os.exit` killed only the worker subprocess and the
+  parent synthesised one ERROR record; the run continued. Under lanes, `os.exit`
+  terminates the **entire process** — every lane plus the parent — with no
+  summary line and exit code `N`. There is no per-lane containment for it. Use
+  `error()`/assertions to signal failure instead.
+- **Ctrl+C** stops the run cleanly: the parent cancels outstanding lanes and
+  exits; nothing is left orphaned.
+
 ### Selectors
 
 ```sh
