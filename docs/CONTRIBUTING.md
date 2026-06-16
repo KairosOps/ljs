@@ -26,7 +26,10 @@ just test
 All tests must pass (exit code 0). The runner discovers `*_spec.lua` files under
 `test/` (the ljs suite) plus the test262 conformance suite (if the submodule is
 checked out). Runs natively parallel across `--jobs` lanes (OS threads, default:
-4); each work item runs in its own lane (fresh Lua state) for isolation.
+4); each work item runs in its own lane (fresh Lua state) for isolation. A
+per-item hang watchdog cancels any spec that runs longer than `--timeout`
+(default: 300s); the cancelled item yields one synthetic `<hang>` ERROR record
+and the run continues with the remaining items.
 
 `just test` requires **Lua Lanes 4.0.0** (used by the lanes-based dispatcher).
 The released `luarocks install lanes` (3.17.2) is broken on Lua 5.5; install
