@@ -80,6 +80,10 @@ Execution:
   --jobs=N                 Lane pool size (default: 4). Each work item runs in
                            its OWN lane (fresh Lua state), so --jobs=1 and
                            --jobs=N produce identical output modulo timing.
+  --timeout=SECONDS        Per-item hang watchdog (default: 300). A spec that
+                           hangs longer than this is cancelled, yields one
+                           synthetic <hang> ERROR record, and the run continues
+                           with the remaining items.
   --output=NAME            Output handler (default: plain; only plain shipped).
 
 Help:
@@ -115,6 +119,7 @@ end
 --   filter         = string | nil  (Lua pattern on wi.id)
 --   filter_out     = string | nil  (Lua pattern on wi.id)
 --   jobs           = number | nil
+--   timeout        = number | nil  (per-item hang watchdog seconds)
 --   output         = string | nil
 --   ljs_root       = string | nil
 --   ljs_pattern    = string | nil
@@ -128,6 +133,7 @@ local function parse_args(args)
     filter = nil,
     filter_out = nil,
     jobs = nil,
+    timeout = nil,
     output = nil,
     ljs_root = nil,
     ljs_pattern = nil,
@@ -186,6 +192,13 @@ local function parse_args(args)
         error(string.format("runner: --jobs expects a number, got %q", raw), 0)
       end
       opts.jobs = n
+    elseif a == "--timeout" then
+      local raw = take("--timeout")
+      local t = tonumber(raw)
+      if not t or t <= 0 then
+        error(string.format("runner: --timeout expects a positive number, got %q", raw), 0)
+      end
+      opts.timeout = t
     else
       error(string.format("runner: unknown flag: %s", a), 0)
     end
@@ -247,6 +260,7 @@ local function main(opts)
   local summary = lanes_pool.run(items, {
     jobs = jobs,
     handler = handler,
+    timeout = opts.timeout or 300,
   })
 
   if summary.fail > 0 or summary.error > 0 then

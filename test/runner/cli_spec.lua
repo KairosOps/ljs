@@ -99,6 +99,45 @@ describe("bin/runner CLI", function()
     end)
   end)
 
+  describe("--timeout (hang watchdog flag)", function()
+    it("--timeout=10 is accepted (exit 0 on empty run)", function()
+      local code, out = run({ "--suite=ljs", "--timeout=10", "--root=does/not/exist" })
+      assert.are.equal(0, code,
+        "--timeout=10 should be accepted; got:\n" .. out)
+    end)
+
+    it("--timeout appears in --help", function()
+      local code, out = run({ "--help" })
+      assert.are.equal(0, code)
+      assert.is_truthy(out:find("--timeout"),
+        "usage should mention --timeout; got:\n" .. out)
+    end)
+
+    it("--timeout (space form) is accepted (exit 0 on empty run)", function()
+      local code, out = run({ "--suite=ljs", "--timeout", "10", "--root=does/not/exist" })
+      assert.are.equal(0, code)
+    end)
+
+    it("--timeout with no value exits 2", function()
+      local code = run({ "--timeout" })
+      assert.are.equal(2, code)
+    end)
+
+    it("--timeout=0 is rejected (exit 2)", function()
+      local code, out = run({ "--timeout=0", "--root=does/not/exist" })
+      assert.are.equal(2, code)
+      assert.is_truthy(out:find("--timeout"),
+        "error should mention --timeout; got:\n" .. out)
+    end)
+
+    it("--timeout=abc (non-numeric) exits 2", function()
+      local code, out = run({ "--timeout=abc", "--root=does/not/exist" })
+      assert.are.equal(2, code)
+      assert.is_truthy(out:find("--timeout"),
+        "error should mention --timeout; got:\n" .. out)
+    end)
+  end)
+
   describe("--suite selection", function()
     it("unknown suite exits 2", function()
       local code, out = run({ "--suite=bogus", "--root=does/not/exist" })
