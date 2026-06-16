@@ -35,7 +35,7 @@ local function make_counting_flush()
   }
 end
 
--- Drive a plain handler through a record list as the orchestrator (#1122)
+-- Drive a plain handler through a record list as the dispatcher (#1122)
 -- does: suite_start → test_result (×N) → summary.
 local function run_handler(h, records)
   h.suite_start(#records)
