@@ -249,4 +249,64 @@ describe("runner.lanes_pool", function()
       end)
     end)
   end)
+
+  describe("hang containment (per-item watchdog)", function()
+    it("a pure-Lua hang yields exactly one <hang> error; the other item still passes", function()
+      with_tmpdir(function(tmp)
+        write_spec(tmp, "hang_spec.lua", [[
+          describe("Hang", function()
+            it("hangs forever", function() while true do end end)
+          end)
+        ]])
+        write_spec(tmp, "ok_spec.lua", [[
+          describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+        ]])
+        local items = { item(tmp .. "/hang_spec.lua"), item(tmp .. "/ok_spec.lua") }
+        local h = capture_handler()
+        local summary = lanes_pool.run(items, {
+          jobs = 2, handler = h, timeout = 2,
+        })
+
+        local hang_errors = 0
+        for _, r in ipairs(h.records) do
+          if r.status == "error" and r.name == "<hang>" then
+            hang_errors = hang_errors + 1
+          end
+        end
+        assert.are.equal(1, hang_errors,
+          "expected exactly one <hang> error record; got " .. hang_errors)
+        assert.are.equal(1, summary.error)
+        assert.are.equal(1, summary.pass, "the other item should still pass")
+      end)
+    end)
+
+    it("watchdog fires with no parallelism (jobs=1)", function()
+      with_tmpdir(function(tmp)
+        write_spec(tmp, "hang_spec.lua", [[
+          describe("Hang", function()
+            it("hangs forever", function() while true do end end)
+          end)
+        ]])
+        write_spec(tmp, "ok_spec.lua", [[
+          describe("OK", function() it("passes", function() assert.is_true(true) end) end)
+        ]])
+        local items = { item(tmp .. "/hang_spec.lua"), item(tmp .. "/ok_spec.lua") }
+        local h = capture_handler()
+        local summary = lanes_pool.run(items, {
+          jobs = 1, handler = h, timeout = 2,
+        })
+
+        local hang_errors = 0
+        for _, r in ipairs(h.records) do
+          if r.status == "error" and r.name == "<hang>" then
+            hang_errors = hang_errors + 1
+          end
+        end
+        assert.are.equal(1, hang_errors,
+          "expected exactly one <hang> error record (jobs=1); got " .. hang_errors)
+        assert.are.equal(1, summary.error)
+        assert.are.equal(1, summary.pass, "the other item should still pass (jobs=1)")
+      end)
+    end)
+  end)
 end)

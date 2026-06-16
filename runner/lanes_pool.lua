@@ -26,6 +26,11 @@ local lanes = require("lanes").configure({ with_timers = false })
 
 local M = {}
 
+local HOOKCOUNT = 1000
+local CANCEL_TIMEOUT = 2.0
+
+local now = lanes.now_secs
+
 local function item_field(item, field)
   if type(item) == "table" then
     return item[field]
@@ -52,6 +57,22 @@ local function synth_lane_err(lane_id, item, err)
   local file = item_field(item, "id") or "?"
   return synth_err(suite, file, "<lane>",
     "lane " .. tostring(lane_id) .. " crashed: " .. tostring(err))
+end
+
+local function synth_hang(item, timeout)
+  local suite = item_field(item, "suite") or "?"
+  local file = item_field(item, "id") or "?"
+  return {
+    suite = suite,
+    file = file,
+    describe_path = {},
+    name = "<hang>",
+    status = "error",
+    duration_ms = math.floor(timeout * 1000),
+    message = "spec exceeded --timeout=" .. timeout .. "s (hang watchdog)",
+    trace = nil,
+    line = 0,
+  }
 end
 
 local function lane_main(work_q, results, lane_id)
@@ -106,6 +127,8 @@ function M.run(work_items, opts)
   local jobs = opts.jobs or 4
   if jobs < 1 then jobs = 1 end
   local handler = opts.handler
+  local hang_timeout = opts.timeout or 300
+  if hang_timeout < 1 then hang_timeout = 1 end
   local n = #work_items
 
   local summary = { pass = 0, fail = 0, error = 0, skip = 0 }
@@ -154,17 +177,55 @@ function M.run(work_items, opts)
     spawn_lane(j)
   end
 
+  local function next_timeout()
+    local earliest
+    for _, st in pairs(lane_state) do
+      if not st.terminated and not st.dead and st.started_at then
+        local d = st.started_at + hang_timeout
+        if not earliest or d < earliest then
+          earliest = d
+        end
+      end
+    end
+    if not earliest then
+      return nil
+    end
+    local remaining = earliest - now()
+    if remaining < 0 then remaining = 0 end
+    return remaining
+  end
+
   local accounted = 0
   local lanes_alive = jobs
 
   while accounted < n or lanes_alive > 0 do
-    local key, val = results:receive(nil, "started", "rec", "item_done", "lane_done", "lane_err")
+    local wait = next_timeout()
+    local key, val = results:receive(wait, "started", "rec", "item_done", "lane_done", "lane_err")
 
-    if key == "started" then
+    if key == nil then
+      local clock = now()
+      for id, st in pairs(lane_state) do
+        if not st.terminated and not st.dead and st.started_at
+           and (st.started_at + hang_timeout) <= clock then
+          local rec = synth_hang(st.current_item, hang_timeout)
+          if handler then handler.test_result(rec) end
+          summary.error = summary.error + 1
+          accounted = accounted + 1
+          st.dead = true
+          st.started_at = nil
+          local ok_cancel, reason = st.handle:cancel("line", HOOKCOUNT, CANCEL_TIMEOUT)
+          if ok_cancel == false and reason == "timeout" then
+            st.handle:cancel("all", HOOKCOUNT, 5.0)
+          end
+          spawn_lane(st.slot)
+        end
+      end
+
+    elseif key == "started" then
       local st = lane_state[val.lane_id]
       if st and not st.dead then
         st.current_item = val.item
-        st.started_at = os.time()
+        st.started_at = now()
       end
 
     elseif key == "rec" then
@@ -177,7 +238,7 @@ function M.run(work_items, opts)
         elseif status == "error" then summary.error = summary.error + 1
         elseif status == "skip" then summary.skip = summary.skip + 1
         else summary.error = summary.error + 1 end
-        st.started_at = os.time()
+        st.started_at = now()
       end
 
     elseif key == "item_done" then
@@ -200,7 +261,7 @@ function M.run(work_items, opts)
       if st and not st.terminated then
         st.terminated = true
         lanes_alive = lanes_alive - 1
-        if not st.dead then
+        if not st.dead and val.err ~= lanes.cancel_error then
           local rec = synth_lane_err(val.lane_id, st.current_item, val.err)
           if handler then handler.test_result(rec) end
           summary.error = summary.error + 1
