@@ -20,30 +20,42 @@ local function fresh_registry()
   suite_mod.register("test262", fake_suite("test262"))
 end
 
+local function with_isolation(fn)
+  return function()
+    local saved_ljs = package.loaded["runner.suite.ljs"]
+    local saved_t262 = package.loaded["runner.suite.test262"]
+    local ok, err = pcall(fn)
+    suite_mod.reset()
+    package.loaded["runner.suite.ljs"] = saved_ljs
+    package.loaded["runner.suite.test262"] = saved_t262
+    if not ok then error(err, 0) end
+  end
+end
+
 describe("runner.suite registry", function()
   describe("register / get", function()
-    it("register then get returns the same suite", function()
+    it("register then get returns the same suite", with_isolation(function()
       fresh_registry()
       local s = fake_suite("x")
       suite_mod.register("x", s)
       assert.are.equal(s, suite_mod.get("x"))
-    end)
+    end))
 
-    it("get returns nil for an unknown suite", function()
+    it("get returns nil for an unknown suite", with_isolation(function()
       fresh_registry()
       assert.is_nil(suite_mod.get("does-not-exist"))
-    end)
+    end))
   end)
 
   describe("register: validation", function()
-    it("errors when name is not a non-empty string", function()
+    it("errors when name is not a non-empty string", with_isolation(function()
       fresh_registry()
       assert.has_error(function() suite_mod.register("", fake_suite("y")) end)
       assert.has_error(function() suite_mod.register(nil, fake_suite("y")) end)
       assert.has_error(function() suite_mod.register(123, fake_suite("y")) end)
-    end)
+    end))
 
-    it("errors when suite lacks discover/register/tags_for", function()
+    it("errors when suite lacks discover/register/tags_for", with_isolation(function()
       fresh_registry()
       assert.has_error(function() suite_mod.register("z", {}) end)
       assert.has_error(function()
@@ -52,16 +64,16 @@ describe("runner.suite registry", function()
       assert.has_error(function()
         suite_mod.register("z", { name = "z", register = "not a fn" })
       end)
-    end)
+    end))
 
-    it("accepts a well-shaped suite without error", function()
+    it("accepts a well-shaped suite without error", with_isolation(function()
       fresh_registry()
       assert.has_no_error(function() suite_mod.register("ok", fake_suite("ok")) end)
-    end)
+    end))
   end)
 
   describe("lazy-load built-ins", function()
-    it("requiring runner.suite does NOT eagerly load either built-in (#1120 §1.2)", function()
+    it("requiring runner.suite does NOT eagerly load either built-in (#1120 §1.2)", with_isolation(function()
       fresh_registry()
       -- Clear any cached built-ins from previous tests, then re-require the
       -- registry (cached — module init does not re-run). The lazy-load invariant:
@@ -72,11 +84,11 @@ describe("runner.suite registry", function()
       require("runner.suite")
       assert.is_nil(package.loaded["runner.suite.ljs"])
       assert.is_nil(package.loaded["runner.suite.test262"])
-    end)
+    end))
   end)
 
   describe("all()", function()
-    it("returns built-ins in [ljs, test262] order, then user-registered in order", function()
+    it("returns built-ins in [ljs, test262] order, then user-registered in order", with_isolation(function()
       fresh_registry()
       suite_mod.register("alpha", fake_suite("alpha"))
       suite_mod.register("beta", fake_suite("beta"))
@@ -84,9 +96,9 @@ describe("runner.suite registry", function()
       local names = {}
       for _, s in ipairs(list) do names[#names + 1] = s.name end
       assert.are.same({ "ljs", "test262", "alpha", "beta" }, names)
-    end)
+    end))
 
-    it("dedups when a user-registered name collides with a built-in", function()
+    it("dedups when a user-registered name collides with a built-in", with_isolation(function()
       fresh_registry()
       suite_mod.register("ljs", fake_suite("custom-ljs"))
       local list = suite_mod.all()
@@ -98,14 +110,14 @@ describe("runner.suite registry", function()
       end
       -- The user registration shadows the built-in by name; only one entry.
       assert.are.equal(1, count_ljs)
-    end)
+    end))
 
-    it("does not leak the previous test's fake 'ljs' into the next item #isolation", function()
+    it("does not leak the previous test's fake 'ljs' into the next item #isolation", with_isolation(function()
       local left = suite_mod.get("ljs")
       assert.are.equal("ljs", left.name)
-    end)
+    end))
 
-    it("returns only user-registered suites when built-ins are not yet loaded", function()
+    it("returns only user-registered suites when built-ins are not yet loaded", with_isolation(function()
       fresh_registry()
       -- After reset, no get("ljs")/get("test262") yet → all() still triggers them
       -- lazily. To verify user-registration alone, check that user names appear
@@ -115,11 +127,11 @@ describe("runner.suite registry", function()
       local list = suite_mod.all()
       local tail = { list[#list - 1].name, list[#list].name }
       assert.are.same({ "only_a", "only_b" }, tail)
-    end)
+    end))
   end)
 
   describe("reset()", function()
-    it("clears user registrations; fresh registrations appear after", function()
+    it("clears user registrations; fresh registrations appear after", with_isolation(function()
       fresh_registry()
       suite_mod.register("tmp", fake_suite("tmp"))
       assert.truthy(suite_mod.get("tmp"))
@@ -128,6 +140,6 @@ describe("runner.suite registry", function()
       -- After reset, a new registration is visible.
       suite_mod.register("fresh", fake_suite("fresh"))
       assert.are.equal("fresh", suite_mod.get("fresh").name)
-    end)
+    end))
   end)
 end)
