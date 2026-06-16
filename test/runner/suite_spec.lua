@@ -100,6 +100,11 @@ describe("runner.suite registry", function()
       assert.are.equal(1, count_ljs)
     end)
 
+    it("does not leak the previous test's fake 'ljs' into the next item #isolation", function()
+      local left = suite_mod.get("ljs")
+      assert.are.equal("ljs", left.name)
+    end)
+
     it("returns only user-registered suites when built-ins are not yet loaded", function()
       fresh_registry()
       -- After reset, no get("ljs")/get("test262") yet → all() still triggers them
