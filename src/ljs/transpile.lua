@@ -320,11 +320,17 @@ local function super_top(ctx)
 end
 
 -- Lua expr for the super BASE (GetSuperBase): _ljs_get_proto(home).
--- Returns nil when no super binding is in scope.
+-- Raises a transpile error when no super binding is in scope: SuperProperty
+-- is only valid inside a method/constructor (or direct eval inside one), so
+-- reaching here with an empty stack means invalid `super` usage (spec
+-- §9.1.1.3.4 HasSuperBinding is false). For direct eval this error is raised
+-- inside transpile.emit, whose caller (runtime/globals.lua eval) is pcall'd
+-- and surfaces it as a SyntaxError — matching the spec requirement that
+-- `eval('super.x')` outside a method is a SyntaxError (§19.2.1.1 step 11.e.v).
 local function super_base_expr(ctx)
   local entry = ctx.super_stack[#ctx.super_stack]
   if not entry then
-    return nil
+    error("'super' keyword is only valid inside a class method or object method", 0)
   end
   return cg.call("_ljs_get_proto", { entry.home })
 end
