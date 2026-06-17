@@ -127,11 +127,22 @@ Functions (`FunctionDeclaration`, `FunctionExpression`) are wrapped in `_ljs_cto
 - `ParentCtor` is the `_ljs_ctor`-wrapped callable table; `__call` dispatches to the underlying function with the instance as `_ljs_this`
 
 **`super.method()` in methods:**
-- Lowers to `_ljs_super_call(Parent.prototype, "method", _ljs_arrow_this, args...)`
+- Lowers to `_ljs_super_call(_ljs_get_proto(home), "method", _ljs_arrow_this, args...)`
 - `_ljs_super_call` looks up `proto[key]` and calls it with the current instance as `_ljs_this`
 
 **`super.prop` (property access):**
-- Lowers to `Parent.prototype.prop` (via `cg.member_dot`)
+- The super base is GetSuperBase (spec §9.1.1.3.5): `_ljs_get_proto(home)`,
+  where `home` is the method's [[HomeObject]], evaluated **lazily** at each
+  access. Read lowers to `_ljs_to_object(_ljs_get_proto(home)).prop`.
+- `home` values: class instance method/ctor → `Class.prototype`; class static
+  method → `Class`; object-literal method → `_r` (the object); direct eval in
+  a method → `_ljs_super_home` (threaded through the scope snapshot).
+- Laziness means `super.prop` reflects runtime prototype mutation
+  (`Object.setPrototypeOf`) and throws TypeError when the prototype is null.
+- `ctx.super_stack` holds one `{ home, parent_ctor }` entry per enclosing
+  method/constructor (every method has a super binding regardless of
+  `extends` — §9.1.1.3.4 HasSuperBinding). SuperCall uses `parent_ctor`;
+  SuperProperty uses `home`.
 
 **Class expressions:**
 - Wrapped in IIFE because lowering produces multiple statements
