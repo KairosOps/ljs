@@ -81,6 +81,10 @@ do
     return y
   end
 
+  local function _ljs_is_finite(x)
+    return x == x and x ~= math.huge and x ~= -math.huge
+  end
+
   local function _ljs_date_to_string(tv)
     if tv ~= tv then
       return "Invalid Date"
@@ -306,11 +310,19 @@ do
       local s = nargs > 5 and _ljs_to_number(select(6, ...)) or 0
       local milli = nargs > 6 and _ljs_to_number(select(7, ...)) or 0
       y = _ljs_make_full_year(y)
-      if y ~= y then
-        dv = 0 / 0
-      else
+      -- ECMA-262 §21.4.1.28 MakeDay step 1 (year/month/date) and
+      -- §21.4.1.27 MakeTime step 1 (hour/min/sec/ms): any non-finite
+      -- component short-circuits to a NaN time value (MakeDate → TimeClip).
+      -- _ljs_make_full_year already returns NaN for non-finite year, so
+      -- _ljs_is_finite(y) subsumes the old year-only guard.
+      if _ljs_is_finite(y) and _ljs_is_finite(mo) and _ljs_is_finite(dt)
+        and _ljs_is_finite(h) and _ljs_is_finite(min) and _ljs_is_finite(s)
+        and _ljs_is_finite(milli)
+      then
         local t = os.time({ year = y, month = mo + 1, day = dt, hour = h, min = min, sec = s })
         dv = _ljs_time_clip(t * 1000 + milli)
+      else
+        dv = 0 / 0
       end
     end
     _ljs_this._ljs_date_data = dv
