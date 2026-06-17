@@ -56,6 +56,21 @@ describe("Compile-time errors", function()
   it("destructured const array reassignment errors", function()
     assert_transpile_error("const [a] = [1]; a = 2;", "Assignment to constant variable")
   end)
+
+  it("const array destructuring with default errors (#1004)", function()
+    assert_transpile_error("const f = 42; [f = 10] = [1];", "Assignment to constant variable")
+  end)
+
+  it("const object destructuring with default errors (#1004)", function()
+    assert_transpile_error(
+      "const g = 1; ({g: g = 10} = {g: 1});",
+      "Assignment to constant variable"
+    )
+  end)
+
+  it("const nested array destructuring with default errors (#1004)", function()
+    assert_transpile_error("const h = 1; [[h = 1]] = [[2]];", "Assignment to constant variable")
+  end)
 end)
 
 describe("Valid code that must still work", function()
