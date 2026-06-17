@@ -213,4 +213,16 @@ describe("Integration tests — Object.prototype methods", function()
   ]])
     assert.are.equal("true\n", out)
   end)
+
+  it("hasOwnProperty.call(null, key) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.hasOwnProperty.call(null, "x");
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
 end)

@@ -107,6 +107,7 @@ end
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
+  _ljs_this = _ljs_to_object(_ljs_this)
   local sdata = rawget(_ljs_this, "_ljs_string_data")
   if sdata ~= nil then
     if lua_key == "length" then
