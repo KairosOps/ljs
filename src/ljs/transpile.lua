@@ -1919,7 +1919,11 @@ local function lower_class(node, indent, ctx, opts)
   -- parent constructor, which is already in scope).
   local needs_name_fwd = false
   if constructor_method then
-    needs_name_fwd = analysis.uses_super_property(constructor_method.value.body)
+    -- super.x may appear in the body or in a parameter default; both are
+    -- emitted inside the constructor closure and reference Class.prototype.
+    local ctor = constructor_method.value
+    needs_name_fwd = analysis.uses_super_property(ctor.body)
+      or analysis.uses_super_property(ctor.params)
     local prev_derived_ctor = ctx.in_derived_ctor
     ctx.in_derived_ctor = has_super
     ctx.super_stack[#ctx.super_stack + 1] = { home = proto_home, parent_ctor = parent_ctor }
@@ -3984,10 +3988,17 @@ gen.ObjectExpression = function(node, indent, ctx)
   -- bound to a local (_r) BEFORE the method closures are created so they
   -- capture it as an upvalue; this forces the IIFE path when any method uses
   -- super OR contains a direct eval (eval'd code may resolve super against
-  -- the method's HomeObject, spec §19.2.1.1 step 10).
+  -- the method's HomeObject, spec §19.2.1.1 step 10). super may also appear
+  -- in a parameter default value, which is emitted inside the same closure, so
+  -- params are checked alongside the body.
   local function method_needs_home(value)
-    return value.is_method
-      and (analysis.uses_super(value.body) or analysis.body_has_direct_eval(value.body))
+    if not value.is_method then
+      return false
+    end
+    return analysis.uses_super(value.body)
+      or analysis.uses_super(value.params)
+      or analysis.body_has_direct_eval(value.body)
+      or analysis.body_has_direct_eval(value.params)
   end
   local force_r_path = false
   for _, prop in ipairs(node.properties) do
