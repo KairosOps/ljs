@@ -307,3 +307,25 @@ Math.clz32 = _ljs_fn(function(_ljs_this, x)
   end
   return count
 end, "clz32", 1)
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for Math method slots.
+-- Per ES spec §21.3 + §18 (built-in objects rule: "every other data property
+-- described in clauses 19 through 27 ... has the attributes { [[Writable]]: true,
+-- [[Enumerable]]: false, [[Configurable]]: true }"), each method is a
+-- non-enumerable, writable, configurable data property of Math. The raw value
+-- stays in the table for direct lookup; the descriptor makes
+-- Object.getOwnPropertyDescriptor / Object.keys report correct attributes.
+-- ---------------------------------------------------------------------------
+for _, _m in ipairs({
+  "abs", "ceil", "floor", "round", "trunc", "sign", "min", "max", "random",
+  "pow", "sqrt", "log", "exp", "sin", "cos", "tan", "asin", "acos", "atan",
+  "atan2", "log2", "log10", "cbrt", "hypot", "expm1", "log1p", "imul", "clz32",
+}) do
+  _ljs_set_desc(Math, _m, {
+    value = rawget(Math, _m),
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+end
