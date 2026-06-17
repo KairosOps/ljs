@@ -303,6 +303,38 @@ local function emit_test(node, indent, ctx)
   return cg.call("_ljs_to_boolean", { emit(node, indent, ctx) })
 end
 
+-- === Super-context accessors ===
+-- ctx.super_stack holds one entry per enclosing method/constructor that has a
+-- super binding. Each entry is { home = <lua_expr>, parent_ctor = <lua_expr|nil> }:
+--   * home        — the [[HomeObject]] Lua expression. GetSuperBase (spec
+--                   §9.1.1.3.5) is home.[[GetPrototypeOf]](), evaluated LAZILY
+--                   at each super-property access (so runtime prototype
+--                   mutation is observed and null proto yields a TypeError).
+--   * parent_ctor — the [[GetPrototypeOf]] of the constructor for SuperCall
+--                   (spec §13.3.7.2 GetSuperConstructor); nil for non-derived
+--                   contexts where super() is invalid.
+--
+-- Read top of super_stack (table or nil when no super binding is in scope).
+local function super_top(ctx)
+  return ctx.super_stack[#ctx.super_stack]
+end
+
+-- Lua expr for the super BASE (GetSuperBase): _ljs_get_proto(home).
+-- Returns nil when no super binding is in scope.
+local function super_base_expr(ctx)
+  local entry = ctx.super_stack[#ctx.super_stack]
+  if not entry then
+    return nil
+  end
+  return cg.call("_ljs_get_proto", { entry.home })
+end
+
+-- Lua expr for the super CONSTRUCTOR (GetSuperConstructor) or nil.
+local function super_ctor_expr(ctx)
+  local entry = ctx.super_stack[#ctx.super_stack]
+  return entry and entry.parent_ctor or nil
+end
+
 --- Emit a sequence of statements, concatenating their output.
 -- @param stmts (table) Array of AST statement nodes
 -- @param indent (number) Current indentation level
@@ -1848,9 +1880,16 @@ local function lower_class(node, indent, ctx, opts)
   local has_super = node.superClass ~= nil
   local super_code = has_super and emit(node.superClass, indent, ctx) or nil
 
-  if has_super then
-    ctx.super_stack[#ctx.super_stack + 1] = super_code
-  end
+  -- Per §15.7.14 ClassDefinitionEvaluation:
+  --   * constructor / instance-method HomeObject = Class.prototype (steps 15, 26)
+  --   * static-method HomeObject                  = Class itself  (step 26)
+  -- HasSuperBinding (§9.1.1.3.4) holds for EVERY method/constructor regardless
+  -- of `extends`, so each method gets its own super_stack entry while it is
+  -- being emitted. SuperCall (super()) additionally needs the parent
+  -- constructor, which is only valid in derived constructors.
+  local proto_home = cg.member_dot(class_name, "prototype")
+  local static_home = class_name
+  local parent_ctor = has_super and super_code or nil
 
   local constructor_method = nil
   local methods = {}
@@ -1867,10 +1906,19 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   local ctor_fn
+  -- super.x in a constructor references Class.prototype (its [[HomeObject]]).
+  -- The constructor closure is created as part of the class local's
+  -- initializer, so it cannot capture that local unless the caller forward-
+  -- declares the class name. Only super-PROPERTY needs this (super() uses the
+  -- parent constructor, which is already in scope).
+  local needs_name_fwd = false
   if constructor_method then
+    needs_name_fwd = analysis.uses_super_property(constructor_method.value.body)
     local prev_derived_ctor = ctx.in_derived_ctor
     ctx.in_derived_ctor = has_super
+    ctx.super_stack[#ctx.super_stack + 1] = { home = proto_home, parent_ctor = parent_ctor }
     ctor_fn = emit_fn(constructor_method.value, indent, ctx, extra_scope, true)
+    ctx.super_stack[#ctx.super_stack] = nil
     ctx.in_derived_ctor = prev_derived_ctor
   elseif has_super then
     local params = { "_ljs_this", "..." }
@@ -1898,7 +1946,9 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   for _, m in ipairs(methods) do
+    ctx.super_stack[#ctx.super_stack + 1] = { home = proto_home, parent_ctor = nil }
     local m_fn = emit_fn(m.value, indent, ctx, extra_scope, true)
+    ctx.super_stack[#ctx.super_stack] = nil
     local m_name = method_key(m)
     local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
@@ -1909,7 +1959,9 @@ local function lower_class(node, indent, ctx, opts)
   end
 
   for _, m in ipairs(statics) do
+    ctx.super_stack[#ctx.super_stack + 1] = { home = static_home, parent_ctor = nil }
     local m_fn = emit_fn(m.value, indent, ctx, extra_scope, true)
+    ctx.super_stack[#ctx.super_stack] = nil
     local m_name = method_key(m)
     local m_len = tostring(expected_arg_count(m.value.params))
     stmts[#stmts + 1] = cg.binop(
@@ -1919,14 +1971,11 @@ local function lower_class(node, indent, ctx, opts)
     )
   end
 
-  if has_super then
-    ctx.super_stack[#ctx.super_stack] = nil
-  end
-
   return {
     class_name = class_name,
     ctor_init_expr = cg.call("_ljs_ctor", { ctor_fn, cg.string(raw_name), "0" }),
     stmts = stmts,
+    needs_name_fwd = needs_name_fwd,
   }
 end
 
@@ -1937,7 +1986,15 @@ gen.ClassDeclaration = function(node, indent, ctx)
     raw_name = node.name,
     extra_scope = nil,
   })
-  local out = cg.local_decl(result.class_name, result.ctor_init_expr, indent)
+  local out
+  if result.needs_name_fwd then
+    -- local Class; Class = ctor — so the constructor closure can capture
+    -- Class (its [[HomeObject]] is Class.prototype) as an upvalue.
+    out = cg.local_decl(result.class_name, nil, indent)
+      .. cg.expr_stmt(cg.binop("=", result.class_name, result.ctor_init_expr), indent)
+  else
+    out = cg.local_decl(result.class_name, result.ctor_init_expr, indent)
+  end
   for _, s in ipairs(result.stmts) do
     out = out .. cg.expr_stmt(s, indent)
   end
@@ -1952,7 +2009,12 @@ gen.ClassExpression = function(node, indent, ctx)
     extra_scope = extra_scope,
   })
   local iife_stmts = {}
-  iife_stmts[#iife_stmts + 1] = cg.local_inline(result.class_name, result.ctor_init_expr)
+  if result.needs_name_fwd then
+    iife_stmts[#iife_stmts + 1] = cg.local_inline(result.class_name, cg.nil_val())
+    iife_stmts[#iife_stmts + 1] = cg.binop("=", result.class_name, result.ctor_init_expr)
+  else
+    iife_stmts[#iife_stmts + 1] = cg.local_inline(result.class_name, result.ctor_init_expr)
+  end
   for _, s in ipairs(result.stmts) do
     iife_stmts[#iife_stmts + 1] = s
   end
@@ -3055,8 +3117,8 @@ member_ref = function(node, indent, ctx)
   end
   local obj
   if node.object.type == ast.TYPE_SUPER_EXPRESSION then
-    local super_parent = ctx.super_stack[#ctx.super_stack]
-    obj = cg.member_dot(super_parent, "prototype")
+    -- GetSuperBase (spec §9.1.1.3.5): home.[[GetPrototypeOf]](), lazy.
+    obj = super_base_expr(ctx)
   else
     obj = emit(node.object, indent, ctx)
   end
@@ -3524,7 +3586,7 @@ gen.CallExpression = function(node, indent, ctx)
     local unpack_call = cg.call("_ljs_unpack", { "_s" })
 
     if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
-      local super_parent = ctx.super_stack[#ctx.super_stack]
+      local super_parent = super_ctor_expr(ctx)
       local call_code = cg.call("_ljs_call_this", { super_parent, "_ljs_arrow_this", unpack_call })
       if ctx.in_derived_ctor then
         local result_tmp = fresh_tmp()
@@ -3545,8 +3607,7 @@ gen.CallExpression = function(node, indent, ctx)
       node.callee.type == ast.TYPE_MEMBER_EXPRESSION
       and node.callee.object.type == ast.TYPE_SUPER_EXPRESSION
     then
-      local super_parent = ctx.super_stack[#ctx.super_stack]
-      local proto = cg.member_dot(super_parent, "prototype")
+      local proto = super_base_expr(ctx)
       local key_expr = member_key(node.callee, indent, ctx)
       return cg.iife({
         cg.local_inline("_s", build_call),
@@ -3657,7 +3718,7 @@ gen.CallExpression = function(node, indent, ctx)
   end
 
   if node.callee.type == ast.TYPE_SUPER_EXPRESSION then
-    local super_parent = ctx.super_stack[#ctx.super_stack]
+    local super_parent = super_ctor_expr(ctx)
     local call_args = { super_parent, "_ljs_arrow_this" }
     for _, a in ipairs(args) do
       call_args[#call_args + 1] = a
@@ -3677,8 +3738,7 @@ gen.CallExpression = function(node, indent, ctx)
     node.callee.type == ast.TYPE_MEMBER_EXPRESSION
     and node.callee.object.type == ast.TYPE_SUPER_EXPRESSION
   then
-    local super_parent = ctx.super_stack[#ctx.super_stack]
-    local proto = cg.member_dot(super_parent, "prototype")
+    local proto = super_base_expr(ctx)
     local key_expr = member_key(node.callee, indent, ctx)
     local call_args = { proto, key_expr, "_ljs_arrow_this" }
     for _, a in ipairs(args) do
@@ -3734,8 +3794,8 @@ gen.MemberExpression = function(node, indent, ctx)
   local obj
   local is_super = node.object.type == ast.TYPE_SUPER_EXPRESSION
   if is_super then
-    local super_parent = ctx.super_stack[#ctx.super_stack]
-    obj = cg.member_dot(super_parent, "prototype")
+    -- GetSuperBase (spec §9.1.1.3.5): home.[[GetPrototypeOf]](), lazy.
+    obj = super_base_expr(ctx)
   else
     obj = emit(node.object, indent, ctx)
   end
@@ -3886,12 +3946,42 @@ gen.ObjectExpression = function(node, indent, ctx)
       break
     end
   end
+  -- A shorthand method's [[HomeObject]] is the object literal itself (spec
+  -- §9.1.1.3.5 GetSuperBase = home.[[GetPrototypeOf]]()). If any method uses
+  -- super, the object must be bound to a local (_r) BEFORE the method closures
+  -- are created so they capture it as an upvalue; this forces the IIFE path
+  -- even without spread.
+  local has_super_methods = false
+  for _, prop in ipairs(node.properties) do
+    if
+      prop.type ~= ast.TYPE_SPREAD_ELEMENT
+      and prop.value.is_method
+      and analysis.uses_super(prop.value.body)
+    then
+      has_super_methods = true
+      break
+    end
+  end
   local obj_ctx = {}
   for k, v in pairs(ctx) do
     obj_ctx[k] = v
   end
   obj_ctx.force_expr = true
-  ctx.super_stack[#ctx.super_stack + 1] = "Object"
+
+  -- Emit a property value, pushing { home = "_r" } for shorthand methods that
+  -- reference super so GetSuperBase resolves to _ljs_get_proto(_r).
+  local function emit_prop_value(value)
+    local push_super = value.is_method and analysis.uses_super(value.body)
+    if push_super then
+      ctx.super_stack[#ctx.super_stack + 1] = { home = "_r", parent_ctor = nil }
+    end
+    local code = emit(value, indent, obj_ctx)
+    if push_super then
+      ctx.super_stack[#ctx.super_stack] = nil
+    end
+    return code
+  end
+
   if has_spread then
     local stmts = {}
     stmts[#stmts + 1] = cg.local_inline("_r", cg.call("_ljs_object", { cg.object({}) }))
@@ -3919,12 +4009,11 @@ gen.ObjectExpression = function(node, indent, ctx)
             obj_ctx.inferred_name = prop_name
           end
         end
-        stmts[#stmts + 1] = cg.call("rawset", { "_r", key_expr, emit(prop.value, indent, obj_ctx) })
+        stmts[#stmts + 1] = cg.call("rawset", { "_r", key_expr, emit_prop_value(prop.value) })
         obj_ctx.inferred_name = nil
       end
     end
     stmts[#stmts + 1] = cg.return_inline("_r")
-    ctx.super_stack[#ctx.super_stack] = nil
     return cg.iife(stmts)
   end
   local fields = {}
@@ -3965,10 +4054,28 @@ gen.ObjectExpression = function(node, indent, ctx)
         obj_ctx.inferred_name = prop_name
       end
     end
-    fields[#fields + 1] = { key = key, value = emit(prop.value, indent, obj_ctx) }
+    fields[#fields + 1] = { key = key, value = emit_prop_value(prop.value) }
     obj_ctx.inferred_name = nil
   end
-  ctx.super_stack[#ctx.super_stack] = nil
+  if has_super_methods then
+    -- Forward-declare _r, then assign so method closures capture it. The
+    -- closures are created while evaluating _ljs_object_ordered, at which
+    -- point _r (the local) already exists; they read it lazily at call time.
+    local key_strs = {}
+    for _, prop in ipairs(node.properties) do
+      if prop.key.type == ast.TYPE_IDENTIFIER then
+        key_strs[#key_strs + 1] = cg.string(prop.key.name)
+      else
+        key_strs[#key_strs + 1] = cg.string(prop.key.value)
+      end
+    end
+    local stmts = {}
+    stmts[#stmts + 1] = cg.local_inline("_r", cg.nil_val())
+    stmts[#stmts + 1] =
+      cg.binop("=", "_r", cg.call("_ljs_object_ordered", { cg.array(key_strs), cg.object(fields) }))
+    stmts[#stmts + 1] = cg.return_inline("_r")
+    return cg.iife(stmts)
+  end
   if #fields > 0 then
     local key_strs = {}
     for _, prop in ipairs(node.properties) do
