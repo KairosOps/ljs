@@ -1921,9 +1921,14 @@ local function lower_class(node, indent, ctx, opts)
   if constructor_method then
     -- super.x may appear in the body or in a parameter default; both are
     -- emitted inside the constructor closure and reference Class.prototype.
+    -- A direct eval in the ctor also references Class.prototype (the super
+    -- binding is threaded as _ljs_super_home), so the class name must be
+    -- capturable by the closure in that case too.
     local ctor = constructor_method.value
     needs_name_fwd = analysis.uses_super_property(ctor.body)
       or analysis.uses_super_property(ctor.params)
+      or analysis.body_has_direct_eval(ctor.body)
+      or analysis.body_has_direct_eval(ctor.params)
     local prev_derived_ctor = ctx.in_derived_ctor
     ctx.in_derived_ctor = has_super
     ctx.super_stack[#ctx.super_stack + 1] = { home = proto_home, parent_ctor = parent_ctor }
