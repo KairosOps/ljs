@@ -118,6 +118,12 @@ it("new Array() creates empty array (#290)", function()
   assert.are.equal(0, arr.length)
 end)
 
+it("Array() as function call creates array with elements (#1052)", function()
+  local arr = eval_js("Array(undefined, 1, null, 3)")
+  assert.are.equal(4, arr.length)
+  assert.are.equal(",1,,3", exec_js("return Array(undefined, 1, null, 3).join();"))
+end)
+
 -- ============================================================================
 -- Object.prototype.toString
 -- ============================================================================
