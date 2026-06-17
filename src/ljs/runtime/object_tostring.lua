@@ -29,7 +29,9 @@ _ljs_object_prototype.toString = _ljs_fn(function(_ljs_this)
     if mt and mt.__index == _ljs_boolean_prototype then
       return "[object Boolean]"
     end
-    if mt and mt.__index == _ljs_number_prototype then
+    if
+      mt and (mt.__index == _ljs_number_prototype or rawget(_ljs_this, "_ljs_number_data") ~= nil)
+    then
       return "[object Number]"
     end
     if mt and (mt.__index == _ljs_string_prototype or mt.__index == _ljs_string_box_index) then

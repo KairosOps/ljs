@@ -449,8 +449,9 @@ _ljs_number_prototype.toPrecision = _ljs_fn(function(_ljs_this, precision)
 end)
 
 setmetatable(_ljs_number_prototype, { __index = _ljs_object_prototype })
+_ljs_number_prototype._ljs_number_data = 0
 
-local Number = _ljs_fn(function(_ljs_this, ...)
+local _ljs_number_ctor = function(_ljs_this, ...)
   local value
   if select("#", ...) == 0 then
     value = 0
@@ -462,7 +463,8 @@ local Number = _ljs_fn(function(_ljs_this, ...)
   end
   _ljs_this._ljs_number_data = value
   return _ljs_this
-end)
+end
+local Number = _ljs_fn(_ljs_number_ctor, "Number", 1)
 Number.prototype = _ljs_number_prototype
 _ljs_number_prototype.constructor = Number
 

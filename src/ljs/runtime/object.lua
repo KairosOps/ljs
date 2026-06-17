@@ -105,7 +105,6 @@ function _ljs_put_strict(t, k, v)
   rawset(t, k, v)
 end
 
-
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
   local sdata = rawget(_ljs_this, "_ljs_string_data")
@@ -121,6 +120,34 @@ _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
     return true
   end
   return _ljs_get_desc(_ljs_this, lua_key) ~= nil
+end)
+_ljs_object_prototype.isPrototypeOf = _ljs_fn(function(_ljs_this, obj)
+  if _ljs_is_nilish(obj) then
+    return false
+  end
+  local mt = getmetatable(obj)
+  local proto
+  if mt then
+    proto = mt.__index
+    if type(proto) ~= "table" then
+      proto = mt.__ljs_proto
+    end
+  end
+  while proto ~= nil do
+    if proto == _ljs_this then
+      return true
+    end
+    local mt = getmetatable(proto)
+    if mt then
+      proto = mt.__index
+      if type(proto) ~= "table" then
+        proto = mt.__ljs_proto
+      end
+    else
+      proto = nil
+    end
+  end
+  return false
 end)
 _ljs_object_prototype.valueOf = _ljs_fn(function(_ljs_this)
   return _ljs_this
@@ -247,7 +274,10 @@ end
 function _ljs_delete_strict(obj, lua_key)
   local result = _ljs_delete(obj, lua_key)
   if not result then
-    error(_ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)), 0)
+    error(
+      _ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)),
+      0
+    )
   end
   return result
 end
