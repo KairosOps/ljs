@@ -270,21 +270,35 @@ _ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
   if x >= 1e21 then
     return sign .. _ljs_tostring(x)
   end
-  local scale = 10 ^ f
-  local shifted = x * scale
-  local floor_val = math.floor(shifted)
-  local diff = shifted - floor_val
-  local int_value
-  if diff > 0.5 or (diff == 0.5) then
-    int_value = floor_val + 1
-  else
-    int_value = floor_val
-  end
   local digit_string
-  if int_value == 0 then
-    digit_string = "0"
+  -- For exact integer x, construct digit_string via string ops to avoid
+  -- IEEE 754 overflow in x * 10^f when f is large. The spec requires the
+  -- closest intValue such that intValue / 10^f approximates x; for integer x
+  -- this is simply x * 10^f, which we build as a decimal string directly.
+  if math.floor(x) == x then
+    local x_str
+    if x == 0 then
+      x_str = "0"
+    else
+      x_str = string.format("%.0f", x)
+    end
+    digit_string = x_str .. string.rep("0", f)
   else
-    digit_string = string.format("%.0f", int_value)
+    local scale = 10 ^ f
+    local shifted = x * scale
+    local floor_val = math.floor(shifted)
+    local diff = shifted - floor_val
+    local int_value
+    if diff > 0.5 or (diff == 0.5) then
+      int_value = floor_val + 1
+    else
+      int_value = floor_val
+    end
+    if int_value == 0 then
+      digit_string = "0"
+    else
+      digit_string = string.format("%.0f", int_value)
+    end
   end
   if f == 0 then
     return sign .. digit_string
@@ -297,7 +311,7 @@ _ljs_number_prototype.toFixed = _ljs_fn(function(_ljs_this, fractionDigits)
   local integer_part = digit_string:sub(1, digit_count - f)
   local fractional_part = digit_string:sub(digit_count - f + 1)
   return sign .. integer_part .. "." .. fractional_part
-end)
+end, "toFixed", 1)
 
 _ljs_number_prototype.toExponential = _ljs_fn(function(_ljs_this, fractionDigits)
   local x = _ljs_this_number_value(_ljs_this)
