@@ -292,3 +292,53 @@ describe("Date.prototype.setYear", function()
     assert(err.name == "TypeError", "expected TypeError, got: " .. tostring(err.name))
   end)
 end)
+
+-- ECMA-262 §21.4.1.28 MakeDay step 1 and §21.4.1.27 MakeTime step 1:
+-- any non-finite component short-circuits to a NaN time value.
+describe("Date constructor with non-finite args (issue #1095)", function()
+  -- Crash-repro slots: month, day, hour, min, sec are passed to os.time.
+  local slots = {
+    { name = "month", expr = "new Date(2024, %s).getTime()" },
+    { name = "day", expr = "new Date(2024, 0, %s).getTime()" },
+    { name = "hour", expr = "new Date(2024, 0, 1, %s).getTime()" },
+    { name = "min", expr = "new Date(2024, 0, 1, 0, %s).getTime()" },
+    { name = "sec", expr = "new Date(2024, 0, 1, 0, 0, %s).getTime()" },
+  }
+  local nonfinite = { "Infinity", "-Infinity", "NaN" }
+
+  for _, slot in ipairs(slots) do
+    for _, nf in ipairs(nonfinite) do
+      it(("non-finite %s = %s yields NaN"):format(slot.name, nf), function()
+        local val = eval_js((slot.expr):format(nf))
+        assert(val ~= val, "expected NaN")
+      end)
+    end
+  end
+
+  -- ms slot: already returns NaN via _ljs_time_clip; guard for spec
+  -- consistency and regression safety (MakeTime step 1 includes ms).
+  for _, nf in ipairs(nonfinite) do
+    it(("non-finite ms = %s yields NaN"):format(nf), function()
+      local val = eval_js(("new Date(2024, 0, 1, 0, 0, 0, %s).getTime()"):format(nf))
+      assert(val ~= val, "expected NaN")
+    end)
+  end
+
+  it("non-finite month toString is 'Invalid Date'", function()
+    assert.are.equal("Invalid Date", eval_js("new Date(2024, Infinity).toString()"))
+  end)
+
+  it("finite all-seven args still work (regression)", function()
+    local ms = exec_js("return new Date(2024, 0, 1, 12, 30, 45, 500).getTime();")
+    local expected = os.time({ year = 2024, month = 1, day = 1, hour = 12, min = 30, sec = 45 })
+        * 1000
+      + 500
+    assert.are.equal(expected, ms)
+  end)
+
+  it("finite year 0-99 still maps to 1900+y (regression)", function()
+    local ms = exec_js("return new Date(50, 0).getTime();")
+    local expected = os.time({ year = 1950, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) * 1000
+    assert.are.equal(expected, ms)
+  end)
+end)
