@@ -213,4 +213,99 @@ describe("Integration tests — Object.prototype methods", function()
   ]])
     assert.are.equal("true\n", out)
   end)
+
+  it("hasOwnProperty.call(null, key) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.hasOwnProperty.call(null, "x");
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
+
+  it("hasOwnProperty.call(undefined, key) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.hasOwnProperty.call(undefined, "x");
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
+
+  it("isPrototypeOf.call(null, {}) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.isPrototypeOf.call(null, {});
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
+
+  it("isPrototypeOf.call(undefined, {}) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.isPrototypeOf.call(undefined, {});
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
+
+  it("valueOf.call(null) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.valueOf.call(null);
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
+
+  it("valueOf.call(undefined) throws TypeError (#1171)", function()
+    local out = run_js([[
+    try {
+      Object.prototype.valueOf.call(undefined);
+      console.log("no error");
+    } catch(e) {
+      console.log("error");
+    }
+  ]])
+    assert.are.equal("error\n", out)
+  end)
+
+  it("hasOwnProperty.call(42, 'toString') returns false (no error) (#1171)", function()
+    local out = run_js([[
+    console.log(Object.prototype.hasOwnProperty.call(42, "toString"));
+  ]])
+    assert.are.equal("false\n", out)
+  end)
+
+  it("isPrototypeOf.call('hello', String.prototype) returns false (no error) (#1171)", function()
+    local out = run_js([[
+    console.log(Object.prototype.isPrototypeOf.call("hello", String.prototype));
+  ]])
+    assert.are.equal("false\n", out)
+  end)
+
+  it("valueOf.call(42) returns a Number object (no error) (#1171)", function()
+    local out = run_js([[
+    let v = Object.prototype.valueOf.call(42);
+    console.log(typeof v);
+    console.log(v instanceof Number);
+  ]])
+    assert.are.equal("object\ntrue\n", out)
+  end)
 end)

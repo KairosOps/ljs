@@ -107,6 +107,7 @@ end
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
+  _ljs_this = _ljs_to_object(_ljs_this)
   local sdata = rawget(_ljs_this, "_ljs_string_data")
   if sdata ~= nil then
     if lua_key == "length" then
@@ -125,6 +126,7 @@ _ljs_object_prototype.isPrototypeOf = _ljs_fn(function(_ljs_this, obj)
   if _ljs_is_nilish(obj) then
     return false
   end
+  _ljs_this = _ljs_to_object(_ljs_this)
   local mt = getmetatable(obj)
   local proto
   if mt then
@@ -150,7 +152,7 @@ _ljs_object_prototype.isPrototypeOf = _ljs_fn(function(_ljs_this, obj)
   return false
 end)
 _ljs_object_prototype.valueOf = _ljs_fn(function(_ljs_this)
-  return _ljs_this
+  return _ljs_to_object(_ljs_this)
 end)
 _ljs_object_prototype.toLocaleString = _ljs_fn(function(_ljs_this)
   return _ljs_call_member(_ljs_this, "toString")
