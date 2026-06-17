@@ -3657,6 +3657,13 @@ gen.CallExpression = function(node, indent, ctx)
   then
     local scope_names = collect_eval_scope(ctx, node)
     local arrow_this_guard = "(_ljs_arrow_this ~= nil and _ljs_arrow_this or _ljs_undefined)"
+    -- Direct eval inside a method/constructor inherits the caller's super
+    -- binding (spec §19.2.1.1 step 10: inMethod = HasSuperBinding()). Thread
+    -- the [[HomeObject]] expr through the scope snapshot so the inner
+    -- transpile can resolve super.x against it.
+    local super_entry = ctx.super_stack[#ctx.super_stack]
+    local in_super = super_entry ~= nil
+    local super_home_expr = in_super and super_entry.home or nil
     if scope_names then
       local all_fields = {}
       local mutable = {}
@@ -3668,6 +3675,9 @@ gen.CallExpression = function(node, indent, ctx)
         end
       end
       all_fields[#all_fields + 1] = { key = "_ljs_arrow_this", value = arrow_this_guard }
+      if in_super then
+        all_fields[#all_fields + 1] = { key = "_ljs_super_home", value = super_home_expr }
+      end
       local scope_table = cg.object(all_fields)
       if #mutable > 0 then
         local eval_args = { "eval" }
@@ -3703,6 +3713,10 @@ gen.CallExpression = function(node, indent, ctx)
       end
       return cg.call("_ljs_call", call_args)
     elseif ctx.strict then
+      local strict_fields = { { key = "_ljs_arrow_this", value = arrow_this_guard } }
+      if in_super then
+        strict_fields[#strict_fields + 1] = { key = "_ljs_super_home", value = super_home_expr }
+      end
       local call_args = { "eval" }
       for _, a in ipairs(args) do
         call_args[#call_args + 1] = a
@@ -3710,9 +3724,22 @@ gen.CallExpression = function(node, indent, ctx)
       if #args == 0 then
         call_args[#call_args + 1] = "nil"
       end
-      call_args[#call_args + 1] =
-        cg.object({ { key = "_ljs_arrow_this", value = arrow_this_guard } })
+      call_args[#call_args + 1] = cg.object(strict_fields)
       call_args[#call_args + 1] = "true"
+      return cg.call("_ljs_call", call_args)
+    elseif in_super then
+      -- Sloppy eval with no captured scope but inside a method: still build a
+      -- minimal snapshot so the super binding propagates to the inner code.
+      local snap_fields = { { key = "_ljs_arrow_this", value = arrow_this_guard } }
+      snap_fields[#snap_fields + 1] = { key = "_ljs_super_home", value = super_home_expr }
+      local call_args = { "eval" }
+      for _, a in ipairs(args) do
+        call_args[#call_args + 1] = a
+      end
+      if #args == 0 then
+        call_args[#call_args + 1] = "nil"
+      end
+      call_args[#call_args + 1] = cg.object(snap_fields)
       return cg.call("_ljs_call", call_args)
     end
   end
@@ -3947,18 +3974,19 @@ gen.ObjectExpression = function(node, indent, ctx)
     end
   end
   -- A shorthand method's [[HomeObject]] is the object literal itself (spec
-  -- §9.1.1.3.5 GetSuperBase = home.[[GetPrototypeOf]]()). If any method uses
-  -- super, the object must be bound to a local (_r) BEFORE the method closures
-  -- are created so they capture it as an upvalue; this forces the IIFE path
-  -- even without spread.
-  local has_super_methods = false
+  -- §9.1.1.3.5 GetSuperBase = home.[[GetPrototypeOf]]()). The object must be
+  -- bound to a local (_r) BEFORE the method closures are created so they
+  -- capture it as an upvalue; this forces the IIFE path when any method uses
+  -- super OR contains a direct eval (eval'd code may resolve super against
+  -- the method's HomeObject, spec §19.2.1.1 step 10).
+  local function method_needs_home(value)
+    return value.is_method
+      and (analysis.uses_super(value.body) or analysis.body_has_direct_eval(value.body))
+  end
+  local force_r_path = false
   for _, prop in ipairs(node.properties) do
-    if
-      prop.type ~= ast.TYPE_SPREAD_ELEMENT
-      and prop.value.is_method
-      and analysis.uses_super(prop.value.body)
-    then
-      has_super_methods = true
+    if prop.type ~= ast.TYPE_SPREAD_ELEMENT and method_needs_home(prop.value) then
+      force_r_path = true
       break
     end
   end
@@ -3969,9 +3997,10 @@ gen.ObjectExpression = function(node, indent, ctx)
   obj_ctx.force_expr = true
 
   -- Emit a property value, pushing { home = "_r" } for shorthand methods that
-  -- reference super so GetSuperBase resolves to _ljs_get_proto(_r).
+  -- reference super (or contain direct eval, whose code may use super) so
+  -- GetSuperBase resolves to _ljs_get_proto(_r).
   local function emit_prop_value(value)
-    local push_super = value.is_method and analysis.uses_super(value.body)
+    local push_super = method_needs_home(value)
     if push_super then
       ctx.super_stack[#ctx.super_stack + 1] = { home = "_r", parent_ctor = nil }
     end
@@ -4057,7 +4086,7 @@ gen.ObjectExpression = function(node, indent, ctx)
     fields[#fields + 1] = { key = key, value = emit_prop_value(prop.value) }
     obj_ctx.inferred_name = nil
   end
-  if has_super_methods then
+  if force_r_path then
     -- Forward-declare _r, then assign so method closures capture it. The
     -- closures are created while evaluating _ljs_object_ordered, at which
     -- point _r (the local) already exists; they read it lazily at call time.
@@ -4382,9 +4411,19 @@ function M.emit(ast, opts)
   label_counter = 0
   opts = opts or {}
   local scope_tree = opts._scope_tree or scope_mod.build(ast)
+  -- Direct eval inside a method/constructor inherits the caller's super
+  -- binding (spec §19.2.1.1 step 10). opts.eval_super_home is the name under
+  -- which the [[HomeObject]] expr was stored in the scope snapshot; the
+  -- generated code resolves it through the env metatable at runtime.
+  local super_stack
+  if opts.eval_super_home then
+    super_stack = { { home = opts.eval_super_home, parent_ctor = nil } }
+  else
+    super_stack = {}
+  end
   local ctx = {
     eval_mode = (opts.mode == "eval"),
-    super_stack = {},
+    super_stack = super_stack,
     fwd = {},
     scope_tree = scope_tree,
     scope_map = scope_tree.scope_map,
