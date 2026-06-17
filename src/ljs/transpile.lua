@@ -1516,7 +1516,16 @@ local function emit_assign_target(target, access, indent, ctx, out)
     local var_name
     if inner.type == ast.TYPE_IDENTIFIER then
       var_name = cg.mangle_ident(inner.name)
-      out[#out + 1] = cg.expr_stmt(cg.binop("=", var_name, access), indent)
+      local ican_assign, istrict_ref = check_assign(ctx, inner, inner.name)
+      if istrict_ref then
+        out[#out + 1] = cg.expr_stmt(
+          cg.call("_ljs_strict_write", { cg.string(inner.name), var_name }),
+          indent
+        )
+        out[#out + 1] = cg.expr_stmt(cg.binop("=", var_name, access), indent)
+      elseif ican_assign then
+        out[#out + 1] = cg.expr_stmt(cg.binop("=", var_name, access), indent)
+      end
     elseif inner.type == ast.TYPE_MEMBER_EXPRESSION then
       var_name = fresh_tmp()
       out[#out + 1] = cg.local_decl(var_name, access, indent)
