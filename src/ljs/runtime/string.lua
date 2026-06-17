@@ -11,6 +11,21 @@ local function _ljs_trunc(n)
   return n >= 0 and math.floor(n) or -math.floor(-n)
 end
 
+-- §7.2.6 IsRegExp
+local function _ljs_is_regexp(arg)
+  if type(arg) ~= "table" then
+    return false
+  end
+  local matcher = arg[Symbol.match]
+  if matcher ~= nil and not _ljs_is_undef(matcher) then
+    return _ljs_to_boolean(matcher)
+  end
+  if rawget(arg, "_lua_pattern") ~= nil then
+    return true
+  end
+  return false
+end
+
 setmetatable(_ljs_string_prototype, { __index = _ljs_object_prototype })
 
 local utf8 = require("ljs.utf8")
@@ -592,6 +607,11 @@ end, "substr", 2)
 
 _ljs_string_prototype.startsWith = _ljs_fn(function(_ljs_this, searchString, position)
   _ljs_require_string_receiver(_ljs_this, "startsWith")
+  if _ljs_is_regexp(searchString) then
+    _ljs_type_error(
+      "First argument to String.prototype.startsWith must not be a regular expression"
+    )
+  end
   local s = _ljs_this._ljs_string_data
   local search = _ljs_tostring(searchString)
   local pos = _ljs_to_int_inf(position or 0)
@@ -603,6 +623,9 @@ end, "startsWith", 1)
 
 _ljs_string_prototype.endsWith = _ljs_fn(function(_ljs_this, searchString, endPosition)
   _ljs_require_string_receiver(_ljs_this, "endsWith")
+  if _ljs_is_regexp(searchString) then
+    _ljs_type_error("First argument to String.prototype.endsWith must not be a regular expression")
+  end
   local s = _ljs_this._ljs_string_data
   local search = _ljs_tostring(searchString)
   local len = _ljs_utf8_len(s)
@@ -625,6 +648,9 @@ end, "endsWith", 1)
 
 _ljs_string_prototype.includes = _ljs_fn(function(_ljs_this, searchString, position)
   _ljs_require_string_receiver(_ljs_this, "includes")
+  if _ljs_is_regexp(searchString) then
+    _ljs_type_error("First argument to String.prototype.includes must not be a regular expression")
+  end
   return _ljs_call_member(_ljs_this, "indexOf", searchString, position) ~= -1
 end, "includes", 1)
 

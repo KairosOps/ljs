@@ -110,6 +110,12 @@ it("startsWith with UTF-8", function()
   assert_js('"caf\\u00e9".startsWith("\\u00e9", 3)', true)
 end)
 
+it("startsWith throws TypeError on RegExp", function()
+  local ok, err = pcall(exec_js, 'return "hello".startsWith(/he/)')
+  assert.is.False(ok)
+  assert(err.name == "TypeError")
+end)
+
 -- String.prototype.endsWith
 it("endsWith basic", function()
   assert_js('"hello".endsWith("lo")', true)
@@ -125,6 +131,12 @@ it("endsWith with UTF-8", function()
   assert_js('"\\u65e5\\u672c\\u8a9e".endsWith("\\u8a9e")', true)
 end)
 
+it("endsWith throws TypeError on RegExp", function()
+  local ok, err = pcall(exec_js, 'return "hello".endsWith(/lo/)')
+  assert.is.False(ok)
+  assert(err.name == "TypeError")
+end)
+
 -- String.prototype.includes
 it("includes basic", function()
   assert_js('"hello".includes("ell")', true)
@@ -134,6 +146,12 @@ end)
 it("includes with position", function()
   assert_js('"hello".includes("ell", 1)', true)
   assert_js('"hello".includes("ell", 2)', false)
+end)
+
+it("includes throws TypeError on RegExp", function()
+  local ok, err = pcall(exec_js, 'return "hello".includes(/ell/)')
+  assert.is.False(ok)
+  assert(err.name == "TypeError")
 end)
 
 -- String.prototype.concat
