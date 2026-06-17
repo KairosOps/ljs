@@ -25,6 +25,9 @@ local function _ljs_arr_newindex(t, k, v)
 end
 
 Array = _ljs_ctor(function(_ljs_this, ...)
+  if _ljs_this == nil then
+    return _ljs_new(Array, ...)
+  end
   local mt = getmetatable(_ljs_this)
   mt.__newindex = _ljs_arr_newindex
   local n = select("#", ...)
