@@ -6,6 +6,7 @@ local _ljs_internal_keys = {
   _ljs_number_data = true,
   _ljs_string_data = true,
   _ljs_boolean_data = true,
+  _ljs_len = true,
 }
 
 local function _ljs_escape_string(s)

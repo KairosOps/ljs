@@ -37,6 +37,6 @@ local function _ljs_arr_lit(...)
   for _i = 1, _n do
     rawset(_t, _i, select(_i, ...))
   end
-  rawset(_t, "length", _n)
+  rawset(_t, "_ljs_len", _n)
   return _t
 end

@@ -18,11 +18,34 @@ local function _ljs_json_wrap(val)
   if rawget(val, "_ljs_arr") then
     rawset(val, "_ljs_arr", nil)
     local n = #val
-    for i = 1, n do
-      val[i] = _ljs_json_wrap(val[i])
+    -- Set up proper Array instance with descriptor hooks + _ljs_len
+    local mt = getmetatable(val)
+    if not mt then
+      mt = {}
+      setmetatable(val, mt)
     end
-    setmetatable(val, { __index = Array.prototype })
-    val.length = n
+    mt.__index = Array.prototype
+    mt.__ljs_proto = Array.prototype
+    _ljs_install_descriptor_hooks(val)
+    _ljs_set_desc(val, "length", {
+      get = function(t)
+        return rawget(t, "_ljs_len")
+      end,
+      set = function(t, v)
+        local new_len = _ljs_to_uint32(v)
+        local num_len = _ljs_to_number(v)
+        if new_len ~= num_len then
+          _ljs_range_error("Invalid array length")
+        end
+        rawset(t, "_ljs_len", new_len)
+      end,
+      enumerable = false,
+      configurable = false,
+    })
+    for i = 1, n do
+      rawset(val, i, _ljs_json_wrap(val[i]))
+    end
+    rawset(val, "_ljs_len", n)
     return val
   end
   local result = _ljs_object({})
@@ -50,23 +73,10 @@ local function _ljs_is_fn(val)
   return mt and mt.__call ~= nil
 end
 
--- Check if a value is an Array instance by walking its __index chain
--- looking for Array.prototype. Needed because JSON.stringify must distinguish
--- arrays from plain objects.
+-- Check if a value is an Array instance via _ljs_instanceof.
+-- Needed because JSON.stringify must distinguish arrays from plain objects.
 local function _ljs_is_array(val)
-  local mt = getmetatable(val)
-  if not mt then
-    return false
-  end
-  local proto = mt.__index
-  while proto ~= nil do
-    if proto == Array.prototype then
-      return true
-    end
-    local pmt = getmetatable(proto)
-    proto = pmt and pmt.__index
-  end
-  return false
+  return _ljs_instanceof(val, Array)
 end
 
 -- Custom stringify that understands ljs runtime objects: uses rawget for array

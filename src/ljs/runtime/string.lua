@@ -278,7 +278,7 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   if separator == nil then
     local arr = _ljs_new(Array)
     rawset(arr, 1, s)
-    rawset(arr, "length", 1)
+    rawset(arr, "_ljs_len", 1)
     return arr
   end
   separator = _ljs_tostring(separator)
@@ -290,13 +290,13 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
     for i = 1, out_len do
       rawset(arr, i, _ljs_codepoint_at(s, i))
     end
-    rawset(arr, "length", out_len)
+    rawset(arr, "_ljs_len", out_len)
     return arr
   end
   if s == "" then
     local arr = _ljs_new(Array)
     rawset(arr, 1, s)
-    rawset(arr, "length", 1)
+    rawset(arr, "_ljs_len", 1)
     return arr
   end
   local substrings = {}
@@ -312,7 +312,7 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
       for i = 1, #substrings do
         rawset(arr, i, substrings[i])
       end
-      rawset(arr, "length", #substrings)
+      rawset(arr, "_ljs_len", #substrings)
       return arr
     end
     search_start = found + #separator
@@ -322,7 +322,7 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   for i = 1, #substrings do
     rawset(arr, i, substrings[i])
   end
-  rawset(arr, "length", #substrings)
+  rawset(arr, "_ljs_len", #substrings)
   return arr
 end)
 
@@ -482,8 +482,8 @@ local function _ljs_create_html(contents, tag, attribute, attrValue)
   local p1 = "<" .. tag
   if attribute ~= "" then
     local attrValueStr = _ljs_tostring(attrValue)
-    local escaped = attrValueStr:gsub('"', '&quot;')
-    p1 = p1 .. ' ' .. attribute .. '="' .. escaped .. '"'
+    local escaped = attrValueStr:gsub('"', "&quot;")
+    p1 = p1 .. " " .. attribute .. '="' .. escaped .. '"'
   end
   return p1 .. ">" .. contentsStr .. "</" .. tag .. ">"
 end

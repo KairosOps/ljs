@@ -10,6 +10,7 @@ local _ljs_internal_keys = {
   _ljs_boolean_data = true,
   _ljs_date_data = true,
   _ljs_param_map = true,
+  _ljs_len = true,
 }
 
 _ljs_prop_descs = setmetatable({}, { __mode = "k" })
@@ -104,7 +105,6 @@ function _ljs_put_strict(t, k, v)
   end
   rawset(t, k, v)
 end
-
 
 _ljs_object_prototype.hasOwnProperty = _ljs_fn(function(_ljs_this, key)
   local lua_key = _ljs_index(key)
@@ -247,7 +247,10 @@ end
 function _ljs_delete_strict(obj, lua_key)
   local result = _ljs_delete(obj, lua_key)
   if not result then
-    error(_ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)), 0)
+    error(
+      _ljs_type_error("Cannot delete property '" .. tostring(lua_key) .. "' of " .. tostring(obj)),
+      0
+    )
   end
   return result
 end
@@ -469,7 +472,7 @@ Object.keys = _ljs_fn(function(_ljs_this, obj)
   for i, k in ipairs(keyList) do
     rawset(result, i, k)
   end
-  rawset(result, "length", #keyList)
+  rawset(result, "_ljs_len", #keyList)
   return result
 end)
 
@@ -483,7 +486,7 @@ Object.values = _ljs_fn(function(_ljs_this, obj)
   for i, e in ipairs(entries) do
     rawset(result, i, e[2])
   end
-  rawset(result, "length", #entries)
+  rawset(result, "_ljs_len", #entries)
   return result
 end)
 
@@ -498,10 +501,10 @@ Object.entries = _ljs_fn(function(_ljs_this, obj)
     local pair = _ljs_new(Array)
     rawset(pair, 1, e[1])
     rawset(pair, 2, e[2])
-    rawset(pair, "length", 2)
+    rawset(pair, "_ljs_len", 2)
     rawset(result, i, pair)
   end
-  rawset(result, "length", #entries)
+  rawset(result, "_ljs_len", #entries)
   return result
 end)
 
@@ -553,7 +556,7 @@ Object.getOwnPropertyNames = _ljs_fn(function(_ljs_this, obj)
   for i, k in ipairs(keyList) do
     rawset(result, i, k)
   end
-  rawset(result, "length", #keyList)
+  rawset(result, "_ljs_len", #keyList)
   return result
 end)
 

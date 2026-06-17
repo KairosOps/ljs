@@ -80,6 +80,15 @@ local function _ljs_to_int32(x)
   return x
 end
 
+local function _ljs_to_uint32(x)
+  x = _ljs_to_number(x)
+  if x ~= x then
+    return 0
+  end
+  x = math.floor(x) % 0x100000000
+  return x
+end
+
 local function _ljs_to_float(x)
   if math.type(x) == "integer" then
     return x * 1.0

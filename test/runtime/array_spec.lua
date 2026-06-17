@@ -94,11 +94,17 @@ it("new Array(false) creates [false] (#516)", function()
 end)
 
 it("new Array(null) creates [null] (#516)", function()
-  assert.are.equal(true, exec_js("var a = new Array(null); return a.length === 1 && a[0] === null;"))
+  assert.are.equal(
+    true,
+    exec_js("var a = new Array(null); return a.length === 1 && a[0] === null;")
+  )
 end)
 
 it("new Array(undefined) creates [undefined] (#516)", function()
-  assert.are.equal(true, exec_js("var a = new Array(undefined); return a.length === 1 && a[0] === undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("var a = new Array(undefined); return a.length === 1 && a[0] === undefined;")
+  )
 end)
 
 it("new Array(3.5) throws RangeError (#290)", function()
@@ -147,10 +153,13 @@ end)
 -- ============================================================================
 
 it("Object.create inherits properties", function()
-  assert.are.equal("hi", exec_js([[
+  assert.are.equal(
+    "hi",
+    exec_js([[
   let proto = { greet: function() { return "hi"; } };
   return Object.create(proto).greet();
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -421,21 +430,43 @@ it("toString with mixed types", function()
 end)
 
 it("toString falls back to Object.prototype.toString when join is null", function()
-  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();"))
+  assert.are.equal(
+    "[object Array]",
+    exec_js("let arr = [1, 2, 3]; arr.join = null; return arr.toString();")
+  )
 end)
 
 it("toString falls back to Object.prototype.toString when join is a number", function()
-  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = 42; return arr.toString();"))
+  assert.are.equal(
+    "[object Array]",
+    exec_js("let arr = [1, 2, 3]; arr.join = 42; return arr.toString();")
+  )
 end)
 
 it("toString falls back to Object.prototype.toString when join is a string", function()
-  assert.are.equal("[object Array]", exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();"))
+  assert.are.equal(
+    "[object Array]",
+    exec_js("let arr = [1, 2, 3]; arr.join = 'hello'; return arr.toString();")
+  )
 end)
 
 it("toString uses custom join when join is callable", function()
-  assert.are.equal("custom", exec_js(
-    "let arr = [1, 2, 3]; arr.join = function() { return 'custom'; }; return arr.toString();"
-  ))
+  assert.are.equal(
+    "custom",
+    exec_js(
+      "let arr = [1, 2, 3]; arr.join = function() { return 'custom'; }; return arr.toString();"
+    )
+  )
+end)
+
+-- ============================================================================
+-- Array .length validation on assignment (#989)
+-- ============================================================================
+
+it("arr.length = -1 throws RangeError (#989)", function()
+  local ok, err = pcall(exec_js, "var a = [1, 2, 3]; a.length = -1;")
+  assert(not ok, "expected RangeError")
+  assert(err.name == "RangeError", "expected RangeError in: " .. tostring(err.name))
 end)
 
 -- ============================================================================
@@ -877,10 +908,13 @@ it("some short-circuits on first match", function()
 end)
 
 it("some with thisArg", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var ctx = { threshold: 3 };
   return [1, 2, 4].some(function(x) { return x > this.threshold; }, ctx);
-    ]]))
+    ]])
+  )
 end)
 
 it("some skips holes in sparse array", function()
@@ -959,10 +993,13 @@ it("every short-circuits on first mismatch", function()
 end)
 
 it("every with thisArg", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   var ctx = { max: 5 };
   return [1, 2, 3].every(function(x) { return x < this.max; }, ctx);
-    ]]))
+    ]])
+  )
 end)
 
 it("every skips holes in sparse array", function()
@@ -1176,7 +1213,10 @@ it("find returns first matching element", function()
 end)
 
 it("find returns undefined when nothing matches", function()
-  assert.are.equal(true, exec_js("return [1, 2, 3].find(function(x) { return x > 10; }) === undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("return [1, 2, 3].find(function(x) { return x > 10; }) === undefined;")
+  )
 end)
 
 it("find with index argument", function()
@@ -1188,10 +1228,13 @@ it("find with array argument", function()
 end)
 
 it("find with thisArg", function()
-  assert.are.equal(3, exec_js([[
+  assert.are.equal(
+    3,
+    exec_js([[
   var ctx = { threshold: 2 };
   return [1, 2, 3].find(function(x) { return x > this.threshold; }, ctx);
-    ]]))
+    ]])
+  )
 end)
 
 it("find throws TypeError on non-function", function()
@@ -1223,11 +1266,14 @@ it("find with all falsy elements returns undefined (#243)", function()
 end)
 
 it("find does not skip holes", function()
-  assert.are.equal(true, exec_js([=[
+  assert.are.equal(
+    true,
+    exec_js([=[
   var found = false;
   [1,,3].find(function(x) { if (x === undefined) found = true; return false; });
   return found;
-    ]=]))
+    ]=])
+  )
 end)
 
 it("find on empty array returns undefined", function()
@@ -1251,14 +1297,20 @@ it("findIndex with index argument", function()
 end)
 
 it("findIndex with array argument", function()
-  assert.are.equal(2, exec_js("return [1, 2, 3].findIndex(function(x, i, a) { return x === a[2]; });"))
+  assert.are.equal(
+    2,
+    exec_js("return [1, 2, 3].findIndex(function(x, i, a) { return x === a[2]; });")
+  )
 end)
 
 it("findIndex with thisArg", function()
-  assert.are.equal(2, exec_js([[
+  assert.are.equal(
+    2,
+    exec_js([[
   var ctx = { threshold: 2 };
   return [1, 2, 3].findIndex(function(x) { return x > this.threshold; }, ctx);
-    ]]))
+    ]])
+  )
 end)
 
 it("findIndex throws TypeError on non-function", function()
@@ -1290,11 +1342,14 @@ it("findIndex with all falsy elements returns -1 (#243)", function()
 end)
 
 it("findIndex does not skip holes", function()
-  assert.are.equal(true, exec_js([=[
+  assert.are.equal(
+    true,
+    exec_js([=[
   var found = false;
   [1,,3].findIndex(function(x) { if (x === undefined) found = true; return false; });
   return found;
-    ]=]))
+    ]=])
+  )
 end)
 
 it("findIndex on empty array returns -1", function()
@@ -1497,15 +1552,24 @@ it("reduce basic sum", function()
 end)
 
 it("reduce with initialValue", function()
-  assert.are.equal(16, exec_js("return [1, 2, 3].reduce(function(acc, x) { return acc + x; }, 10);"))
+  assert.are.equal(
+    16,
+    exec_js("return [1, 2, 3].reduce(function(acc, x) { return acc + x; }, 10);")
+  )
 end)
 
 it("reduce with index argument", function()
-  assert.are.equal(3, exec_js("return [10, 20, 30].reduce(function(acc, x, i) { return acc + i; }, 0);"))
+  assert.are.equal(
+    3,
+    exec_js("return [10, 20, 30].reduce(function(acc, x, i) { return acc + i; }, 0);")
+  )
 end)
 
 it("reduce with array argument", function()
-  assert.are.equal(3, exec_js("return [1, 2, 3].reduce(function(acc, x, i, a) { return a.length; }, 0);"))
+  assert.are.equal(
+    3,
+    exec_js("return [1, 2, 3].reduce(function(acc, x, i, a) { return a.length; }, 0);")
+  )
 end)
 
 it("reduce on empty array with initialValue returns initialValue", function()
@@ -1551,19 +1615,31 @@ end)
 -- ============================================================================
 
 it("reduceRight basic sum right-to-left", function()
-  assert.are.equal(6, exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; });"))
+  assert.are.equal(
+    6,
+    exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; });")
+  )
 end)
 
 it("reduceRight with initialValue", function()
-  assert.are.equal(16, exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; }, 10);"))
+  assert.are.equal(
+    16,
+    exec_js("return [1, 2, 3].reduceRight(function(acc, x) { return acc + x; }, 10);")
+  )
 end)
 
 it("reduceRight iterates indices in descending order", function()
-  assert.are.equal(3, exec_js("return [10, 20, 30].reduceRight(function(acc, x, i) { return acc + i; }, 0);"))
+  assert.are.equal(
+    3,
+    exec_js("return [10, 20, 30].reduceRight(function(acc, x, i) { return acc + i; }, 0);")
+  )
 end)
 
 it("reduceRight passes array as fourth argument", function()
-  assert.are.equal(3, exec_js("return [1, 2, 3].reduceRight(function(acc, x, i, a) { return a.length; }, 0);"))
+  assert.are.equal(
+    3,
+    exec_js("return [1, 2, 3].reduceRight(function(acc, x, i, a) { return a.length; }, 0);")
+  )
 end)
 
 it("reduceRight empty array with initialValue returns initialValue", function()
@@ -2005,10 +2081,13 @@ it("copyWithin with overlap copies correctly", function()
 end)
 
 it("copyWithin returns same reference", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
     var a = [1, 2, 3];
     return a.copyWithin(0, 1) === a;
-  ]]))
+  ]])
+  )
 end)
 
 it("copyWithin on empty array", function()
@@ -2130,7 +2209,10 @@ it("unshift on sparse array", function()
   ]=])
   assert.are.equal(4, arr.length)
   assert.are.equal(0, arr[1])
-  assert.are.equal(true, exec_js("var a=[,,3]; a.unshift(0); return a[1]===undefined && a[2]===undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("var a=[,,3]; a.unshift(0); return a[1]===undefined && a[2]===undefined;")
+  )
   assert.are.equal(3, arr[4])
 end)
 
@@ -2307,7 +2389,10 @@ it("sort sparse array removes holes", function()
   assert.are.equal(1, arr[1])
   assert.are.equal(2, arr[2])
   assert.are.equal(3, arr[3])
-  assert.are.equal(true, exec_js("var a=[3,,1,,2]; a.sort(); return a[3]===undefined && a[4]===undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("var a=[3,,1,,2]; a.sort(); return a[3]===undefined && a[4]===undefined;")
+  )
 end)
 
 it("sort throws TypeError on non-callable comparator", function()
@@ -2362,7 +2447,10 @@ it("sort moves multiple undefined to end", function()
   assert.are.equal(4, arr.length)
   assert.are.equal(1, arr[1])
   assert.are.equal(3, arr[2])
-  assert.are.equal(true, exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("var a=[undefined,3,undefined,1].sort(); return a[3]===undefined && a[4]===undefined;")
+  )
 end)
 
 it("sort moves undefined to end with custom comparator", function()
@@ -2371,7 +2459,10 @@ it("sort moves undefined to end with custom comparator", function()
   assert.are.equal(3, arr[1])
   assert.are.equal(2, arr[2])
   assert.are.equal(1, arr[3])
-  assert.are.equal(true, exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;"))
+  assert.are.equal(
+    true,
+    exec_js("return [3, undefined, 1, 2].sort(function(a,b){return b-a;})[4] === undefined;")
+  )
 end)
 
 it("sort moves undefined to end with string values", function()
@@ -2405,7 +2496,10 @@ it("Object.prototype.toLocaleString delegates to toString", function()
 end)
 
 it("Object.prototype.toLocaleString uses custom toString", function()
-  assert.are.equal("custom", exec_js("return ({toString: function() { return 'custom'; }}).toLocaleString();"))
+  assert.are.equal(
+    "custom",
+    exec_js("return ({toString: function() { return 'custom'; }}).toLocaleString();")
+  )
 end)
 
 -- ============================================================================
@@ -2441,7 +2535,10 @@ it("toLocaleString nested arrays", function()
 end)
 
 it("toLocaleString with object having toString", function()
-  assert.are.equal("a", exec_js("return [{toString: function() { return 'a'; }}].toLocaleString();"))
+  assert.are.equal(
+    "a",
+    exec_js("return [{toString: function() { return 'a'; }}].toLocaleString();")
+  )
 end)
 
 it("toLocaleString generic call", function()
@@ -2459,36 +2556,48 @@ end)
 -- ============================================================================
 
 it("for-in on array yields 0-based keys (#289)", function()
-  assert.are.equal("012", exec_js([[
+  assert.are.equal(
+    "012",
+    exec_js([[
   var r = "";
   for (var k in [10, 20, 30]) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on single-element array (#289)", function()
-  assert.are.equal("0", exec_js([[
+  assert.are.equal(
+    "0",
+    exec_js([[
   var r = "";
   for (var k in [10]) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on sparse array yields only existing keys (#289)", function()
-  assert.are.equal("5", exec_js([[
+  assert.are.equal(
+    "5",
+    exec_js([[
   var arr = []; arr[5] = 'x';
   var r = "";
   for (var k in arr) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on empty array yields nothing (#289)", function()
-  assert.are.equal("", exec_js([[
+  assert.are.equal(
+    "",
+    exec_js([[
   var r = "";
   for (var k in []) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on object still works (#289)", function()
@@ -2506,65 +2615,86 @@ end)
 -- ============================================================================
 
 it("for-in on string yields 0-based keys (#350)", function()
-  assert.are.equal("012", exec_js([[
+  assert.are.equal(
+    "012",
+    exec_js([[
   var r = "";
   for (var k in "abc") { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on single-char string (#350)", function()
-  assert.are.equal("0", exec_js([[
+  assert.are.equal(
+    "0",
+    exec_js([[
   var r = "";
   for (var k in "x") { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on empty string yields nothing (#350)", function()
-  assert.are.equal("", exec_js([[
+  assert.are.equal(
+    "",
+    exec_js([[
   var r = "";
   for (var k in "") { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on string variable (#350)", function()
-  assert.are.equal("01234", exec_js([[
+  assert.are.equal(
+    "01234",
+    exec_js([[
   var s = "hello";
   var r = "";
   for (var k in s) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 -- for-in on boxed strings (#393)
 -- ============================================================================
 
 it("for-in on new String yields index keys (#393)", function()
-  assert.are.equal("012", exec_js([[
+  assert.are.equal(
+    "012",
+    exec_js([[
   var r = "";
   for (var k in new String("abc")) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on new String with extra property (#393)", function()
-  assert.are.equal("012custom", exec_js([[
+  assert.are.equal(
+    "012custom",
+    exec_js([[
   var s = new String("abc");
   s.custom = "x";
   var r = "";
   for (var k in s) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 it("for-in on new String('') yields nothing (#393)", function()
-  assert.are.equal("", exec_js([[
+  assert.are.equal(
+    "",
+    exec_js([[
   var r = "";
   for (var k in new String("")) { r += k; }
   return r;
-    ]]))
+    ]])
+  )
 end)
 
 -- ============================================================================
@@ -2572,35 +2702,47 @@ end)
 -- ============================================================================
 
 it("for-in on object literal preserves insertion order (#824)", function()
-  assert.are.equal("x,y,zoom", exec_js([[
+  assert.are.equal(
+    "x,y,zoom",
+    exec_js([[
     var keys = [];
     for (var k in {x: 1, y: 2, zoom: 3}) { keys.push(k); }
     return keys.join(",");
-  ]]))
+  ]])
+  )
 end)
 
 it("for-in on empty object literal yields nothing (#824)", function()
-  assert.are.equal("", exec_js([[
+  assert.are.equal(
+    "",
+    exec_js([[
     var r = "";
     for (var k in {}) { r += k; }
     return r;
-  ]]))
+  ]])
+  )
 end)
 
 it("for-in on single-property object literal (#824)", function()
-  assert.are.equal("a", exec_js([[
+  assert.are.equal(
+    "a",
+    exec_js([[
     var keys = [];
     for (var k in {a: 42}) { keys.push(k); }
     return keys.join(",");
-  ]]))
+  ]])
+  )
 end)
 
 it("for-in on object literal with non-alphabetical keys preserves order (#824)", function()
-  assert.are.equal("b,a,c", exec_js([[
+  assert.are.equal(
+    "b,a,c",
+    exec_js([[
     var keys = [];
     for (var k in {b: 1, a: 2, c: 3}) { keys.push(k); }
     return keys.join(",");
-  ]]))
+  ]])
+  )
 end)
 
 -- ============================================================================
@@ -2609,424 +2751,574 @@ end)
 
 describe("array-like objects (#987)", function()
   it("forEach with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       var result = [];
       Array.prototype.forEach.call(obj, function(v) { result.push(v); });
       return result.length === 2 && result[0] === "a" && result[1] === "b";
-    ]]))
+    ]])
+    )
   end)
 
   it("map with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: 1, 1: 2, length: "2"};
       var result = Array.prototype.map.call(obj, function(v) { return v * 10; });
       return result.length === 2 && result[0] === 10 && result[1] === 20;
-    ]]))
+    ]])
+    )
   end)
 
   it("filter with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: 1, 1: 2, 2: 3, length: "3"};
       var result = Array.prototype.filter.call(obj, function(v) { return v > 1; });
       return result.length === 2 && result[0] === 2 && result[1] === 3;
-    ]]))
+    ]])
+    )
   end)
 
   it("reduce with string length", function()
-    assert.are.equal(6, exec_js([[
+    assert.are.equal(
+      6,
+      exec_js([[
       var obj = {0: 1, 1: 2, 2: 3, length: "3"};
       return Array.prototype.reduce.call(obj, function(a, b) { return a + b; });
-    ]]))
+    ]])
+    )
   end)
 
   it("some with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: 1, 1: 2, length: "2"};
       return Array.prototype.some.call(obj, function(v) { return v > 1; });
-    ]]))
+    ]])
+    )
   end)
 
   it("every with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: 1, 1: 2, length: "2"};
       return Array.prototype.every.call(obj, function(v) { return v > 0; });
-    ]]))
+    ]])
+    )
   end)
 
   it("indexOf with string length", function()
-    assert.are.equal(1, exec_js([[
+    assert.are.equal(
+      1,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.indexOf.call(obj, "b");
-    ]]))
+    ]])
+    )
   end)
 
   it("includes with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.includes.call(obj, "b");
-    ]]))
+    ]])
+    )
   end)
 
   it("find with string length", function()
-    assert.are.equal(2, exec_js([[
+    assert.are.equal(
+      2,
+      exec_js([[
       var obj = {0: 1, 1: 2, length: "2"};
       return Array.prototype.find.call(obj, function(v) { return v > 1; });
-    ]]))
+    ]])
+    )
   end)
 
   it("findIndex with string length", function()
-    assert.are.equal(1, exec_js([[
+    assert.are.equal(
+      1,
+      exec_js([[
       var obj = {0: 1, 1: 2, length: "2"};
       return Array.prototype.findIndex.call(obj, function(v) { return v > 1; });
-    ]]))
+    ]])
+    )
   end)
 
   it("slice with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", 2: "c", length: "3"};
       var result = Array.prototype.slice.call(obj, 1);
       return result.length === 2 && result[0] === "b" && result[1] === "c";
-    ]]))
+    ]])
+    )
   end)
 
   it("reverse with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       Array.prototype.reverse.call(obj);
       return obj[0] === "b" && obj[1] === "a";
-    ]]))
+    ]])
+    )
   end)
 
   it("join with string length", function()
-    assert.are.equal("a,b", exec_js([[
+    assert.are.equal(
+      "a,b",
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.join.call(obj);
-    ]]))
+    ]])
+    )
   end)
 
   it("push with undefined length (array-like)", function()
-    assert.are.equal(1, exec_js([[
+    assert.are.equal(
+      1,
+      exec_js([[
       var obj = {0: "a", 1: "b"};
       return Array.prototype.push.call(obj, "c");
-    ]]))
+    ]])
+    )
   end)
 
   it("pop with string length", function()
-    assert.are.equal("b", exec_js([[
+    assert.are.equal(
+      "b",
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.pop.call(obj);
-    ]]))
+    ]])
+    )
   end)
 
   it("at with string length", function()
-    assert.are.equal("b", exec_js([[
+    assert.are.equal(
+      "b",
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.at.call(obj, 1);
-    ]]))
+    ]])
+    )
   end)
 
   it("fill with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       Array.prototype.fill.call(obj, "x");
       return obj[0] === "x" && obj[1] === "x";
-    ]]))
+    ]])
+    )
   end)
 
   it("copyWithin with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", 2: "c", length: "3"};
       Array.prototype.copyWithin.call(obj, 0, 1);
       return obj[0] === "b" && obj[1] === "c";
-    ]]))
+    ]])
+    )
   end)
 
   it("shift with string length", function()
-    assert.are.equal("a", exec_js([[
+    assert.are.equal(
+      "a",
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.shift.call(obj);
-    ]]))
+    ]])
+    )
   end)
 
   it("unshift with string length", function()
-    assert.are.equal(4, exec_js([[
+    assert.are.equal(
+      4,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       return Array.prototype.unshift.call(obj, "x", "y");
-    ]]))
+    ]])
+    )
   end)
 
   it("splice with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", 2: "c", length: "3"};
       var removed = Array.prototype.splice.call(obj, 1, 1);
       return removed.length === 1 && removed[0] === "b";
-    ]]))
+    ]])
+    )
   end)
 
   it("sort with string length", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: 3, 1: 1, 2: 2, length: "3"};
       Array.prototype.sort.call(obj);
       return obj[0] === 1 && obj[1] === 2 && obj[2] === 3;
-    ]]))
+    ]])
+    )
   end)
 
   it("flat with string length on inner array", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: 1, 1: 2, length: "2"};
       var result = Array.prototype.flat.call(obj);
       return result.length === 2 && result[0] === 1 && result[1] === 2;
-    ]]))
+    ]])
+    )
   end)
 
   it("reduceRight with string length", function()
-    assert.are.equal(6, exec_js([[
+    assert.are.equal(
+      6,
+      exec_js([[
       var obj = {0: 1, 1: 2, 2: 3, length: "3"};
       return Array.prototype.reduceRight.call(obj, function(a, b) { return a + b; });
-    ]]))
+    ]])
+    )
   end)
 
   it("lastIndexOf with string length", function()
-    assert.are.equal(2, exec_js([[
+    assert.are.equal(
+      2,
+      exec_js([[
       var obj = {0: "a", 1: "b", 2: "a", length: "3"};
       return Array.prototype.lastIndexOf.call(obj, "a");
-    ]]))
+    ]])
+    )
   end)
 
   it("forEach with undefined length", function()
-    assert.are.equal(0, exec_js([[
+    assert.are.equal(
+      0,
+      exec_js([[
       var obj = {};
       var count = 0;
       Array.prototype.forEach.call(obj, function() { count++; });
       return count;
-    ]]))
+    ]])
+    )
   end)
 
   it("Array.from with string length property", function()
-    assert.are.equal(true, exec_js([[
+    assert.are.equal(
+      true,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: "2"};
       var arr = Array.from(obj);
       return arr.length === 2 && arr[0] === "a" && arr[1] === "b";
-    ]]))
+    ]])
+    )
   end)
 
   it("forEach with length: null", function()
-    assert.are.equal(0, exec_js([[
+    assert.are.equal(
+      0,
+      exec_js([[
       var obj = {0: "a", length: null};
       var count = 0;
       Array.prototype.forEach.call(obj, function() { count++; });
       return count;
-    ]]))
+    ]])
+    )
   end)
 
   it("forEach with length: NaN", function()
-    assert.are.equal(0, exec_js([[
+    assert.are.equal(
+      0,
+      exec_js([[
       var obj = {0: "a", length: 0/0};
       var count = 0;
       Array.prototype.forEach.call(obj, function() { count++; });
       return count;
-    ]]))
+    ]])
+    )
   end)
 
   it("forEach with length: true", function()
-    assert.are.equal(1, exec_js([[
+    assert.are.equal(
+      1,
+      exec_js([[
       var obj = {0: "a", length: true};
       var count = 0;
       Array.prototype.forEach.call(obj, function() { count++; });
       return count;
-    ]]))
+    ]])
+    )
   end)
 
-  it("forEach with length: \"-1\"", function()
-    assert.are.equal(0, exec_js([[
+  it('forEach with length: "-1"', function()
+    assert.are.equal(
+      0,
+      exec_js([[
       var obj = {0: "a", length: "-1"};
       var count = 0;
       Array.prototype.forEach.call(obj, function() { count++; });
       return count;
-    ]]))
+    ]])
+    )
   end)
 
   it("forEach with length: valueOf", function()
-    assert.are.equal(2, exec_js([[
+    assert.are.equal(
+      2,
+      exec_js([[
       var obj = {0: "a", 1: "b", length: {valueOf: function() { return 2; }}};
       var count = 0;
       Array.prototype.forEach.call(obj, function() { count++; });
       return count;
-    ]]))
+    ]])
+    )
   end)
 end)
 
 describe("sparse array holes / prototype chain (#988)", function()
   it("every visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var visited = [];
       var result = [, , ,].every(function(v, i) { visited.push(v); return true; });
       var ok = visited.length === 1 && visited[0] === 42;
       delete Array.prototype[1];
       return ok && result;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("every skips holes without inherited property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var visited = [];
       [1, , 3].every(function(v) { visited.push(v); return true; });
       return visited.length === 2 && visited[0] === 1 && visited[1] === 3;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("some visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var visited = [];
       var result = [, , ,].some(function(v) { visited.push(v); return v === 42; });
       var ok = visited.length === 1 && visited[0] === 42;
       delete Array.prototype[1];
       return ok && result;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("forEach visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var visited = [];
       [, , ,].forEach(function(v) { visited.push(v); });
       var ok = visited.length === 1 && visited[0] === 42;
       delete Array.prototype[1];
       return ok;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("map visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var result = [, , ,].map(function(v) { return v * 2; });
       var ok = result.length === 3 && result[0] === undefined && result[1] === 84 && result[2] === undefined;
       delete Array.prototype[1];
       return ok;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("filter visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var visited = [];
       var result = [, , ,].filter(function(v) { visited.push(v); return v > 0; });
       var ok = visited.length === 1 && visited[0] === 42 && result.length === 1 && result[0] === 42;
       delete Array.prototype[1];
       return ok;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("reduce visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var result = [, , ,].reduce(function(acc, v) { return acc + v; }, 0);
       delete Array.prototype[1];
       return result === 42;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("reduce without initialValue uses inherited property as accumulator", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[0] = 10;
       var result = [, , ,].reduce(function(acc, v) { return acc + v; });
       delete Array.prototype[0];
       return result === 10;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("reduceRight visits inherited Array.prototype property", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[1] = 42;
       var result = [, , ,].reduceRight(function(acc, v) { return acc + v; }, 0);
       delete Array.prototype[1];
       return result === 42;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("reduceRight without initialValue uses inherited property as accumulator", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       Array.prototype[2] = 10;
       var result = [, , ,].reduceRight(function(acc, v) { return acc + v; });
       delete Array.prototype[2];
       return result === 10;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("every on array-like with inherited properties", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var proto = {0: "a", 1: "b"};
       var obj = Object.create(proto);
       obj.length = 2;
       var visited = [];
       Array.prototype.every.call(obj, function(v) { visited.push(v); return true; });
       return visited.length === 2 && visited[0] === "a" && visited[1] === "b";
-    ]=]))
+    ]=])
+    )
   end)
 
   it("every on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       var visited = [];
       Array.prototype.every.call(obj, function(v) { visited.push(v); return true; });
       return visited.length === 1 && visited[0] === 99;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("forEach on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       var visited = [];
       Array.prototype.forEach.call(obj, function(v) { visited.push(v); });
       return visited.length === 1 && visited[0] === 99;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("map on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       var result = Array.prototype.map.call(obj, function(v) { return v * 2; });
       return result.length === 1 && result[0] === 198;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("filter on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       var result = Array.prototype.filter.call(obj, function(v) { return v > 50; });
       return result.length === 1 && result[0] === 99;
-    ]=]))
+    ]=])
+    )
   end)
 
   it("some on array-like via Object.defineProperty getter", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       return Array.prototype.some.call(obj, function(v) { return v > 50; });
-    ]=]))
+    ]=])
+    )
   end)
 
   it("reduce on array-like via Object.defineProperty getter", function()
-    assert.are.equal(99, exec_js([=[
+    assert.are.equal(
+      99,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       return Array.prototype.reduce.call(obj, function(a, v) { return a + v; }, 0);
-    ]=]))
+    ]=])
+    )
   end)
 
   it("reduceRight on array-like via Object.defineProperty getter", function()
-    assert.are.equal(99, exec_js([=[
+    assert.are.equal(
+      99,
+      exec_js([=[
       var obj = {length: 1};
       Object.defineProperty(obj, "0", { get: function() { return 99; } });
       return Array.prototype.reduceRight.call(obj, function(a, v) { return a + v; }, 0);
-    ]=]))
+    ]=])
+    )
   end)
 
   it("every still returns true for empty array", function()
@@ -3038,9 +3330,12 @@ describe("sparse array holes / prototype chain (#988)", function()
   end)
 
   it("map still preserves holes in output", function()
-    assert.are.equal(true, exec_js([=[
+    assert.are.equal(
+      true,
+      exec_js([=[
       var result = [1,,3].map(function(x) { return x * 2; });
       return result.length === 3 && result[0] === 2 && result[1] === undefined && result[2] === 6;
-    ]=]))
+    ]=])
+    )
   end)
 end)
