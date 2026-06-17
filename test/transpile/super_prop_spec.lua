@@ -95,12 +95,16 @@ describe("super property resolution (GetSuperBase) — #916 #996 #997", function
   end)
 
   it("super.x in static method WITH extends resolves to parent ctor props", function()
-    -- Latent pre-existing bug: static super used to resolve to <Parent>.prototype
-    -- instead of <Parent> itself (GetSuperBase on HomeObject = Class, not proto).
+    -- GetSuperBase on a static method's HomeObject (the class itself) must be
+    -- Object.getPrototypeOf(Class), i.e. the parent constructor — NOT
+    -- <Parent>.prototype (the previous latent bug). The proto chain is wired
+    -- explicitly here because class lowering does not yet set the static
+    -- (constructor) chain B -> A — see #1159.
     local out = run_js([[
       class A {}
       A.staticProp = "onA";
       class B extends A { static m() { return super.staticProp; } }
+      Object.setPrototypeOf(B, A);
       console.log(B.m());
     ]])
     assert.are.equal("onA\n", out)
