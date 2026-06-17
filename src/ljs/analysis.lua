@@ -717,9 +717,9 @@ function M.body_uses_this(node)
 end
 
 --- Check whether an AST subtree references `super` (SuperProperty / SuperCall).
---- Stops at every nested function boundary (regular AND arrow): a nested
---- function has its own HomeObject/super binding, so its `super` does not
---- belong to the enclosing method.
+--- Arrow functions inherit `super` from the enclosing method, so the walk
+--- descends into them; only regular FunctionDeclaration/Expression are
+--- barriers (their own super binding).
 ---
 --- @param node table  AST node (typically a function body)
 --- @return boolean
@@ -735,7 +735,7 @@ function M.uses_super(node)
     end
   end, {
     descend = function(n)
-      return not FUNCTION_TYPES[n.type]
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
     end,
   })
   return found
@@ -779,7 +779,8 @@ end
 --- Used to decide whether a constructor closure must capture its own class
 --- name (the [[HomeObject]] is Class.prototype) — super() alone only needs
 --- the parent constructor, which is already in scope.
---- Stops at every nested function boundary (own HomeObject/super binding).
+--- Arrow functions inherit `super`, so the walk descends into them; only
+--- regular FunctionDeclaration/Expression are barriers.
 ---
 --- @param node table  AST node (typically a function body)
 --- @return boolean
@@ -799,7 +800,7 @@ function M.uses_super_property(node)
     end
   end, {
     descend = function(n)
-      return not FUNCTION_TYPES[n.type]
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
     end,
   })
   return found
