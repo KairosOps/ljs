@@ -2,12 +2,11 @@ local H = require("test.helpers.transpile")
 local expr_code, run_js, emit_ok = H.expr_code, H.run_js, H.emit_ok
 
 describe("Super Object tests", function()
-  it("super.prop in object literal method emits Object.prototype", function()
+  it("super.prop in object literal method resolves via runtime prototype", function()
+    -- GetSuperBase is _ljs_get_proto(theObject), evaluated lazily, NOT a
+    -- hardcoded Object.prototype reference.
     local code = H.transpile_ok([[var obj = { method() { return super.toString; } }]])
-    assert(
-      code:find("Object%.prototype"),
-      "expected Object.prototype reference for super in object literal"
-    )
+    assert(code:find("_ljs_get_proto"), "expected _ljs_get_proto for super base in object literal")
   end)
 
   it("super.prop in object method returns Object.prototype property", function()
@@ -27,10 +26,11 @@ describe("Super Object tests", function()
   end)
 
   it("super[expr] computed access in object literal method", function()
+    -- Computed super also resolves through the lazy runtime prototype.
     local code = H.transpile_ok([[var obj = { method() { return super["toString"]; } }]])
     assert(
-      code:find("Object%.prototype"),
-      "expected Object.prototype reference for computed super in object literal"
+      code:find("_ljs_get_proto"),
+      "expected _ljs_get_proto for computed super in object literal"
     )
   end)
 
