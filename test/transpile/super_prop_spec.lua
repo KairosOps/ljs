@@ -124,4 +124,46 @@ describe("direct eval super binding inside method (#916)", function()
     ]])
     assert.are.equal("undefined\n262\n", out)
   end)
+
+  it("direct eval super.method() inside derived class method resolves", function()
+    local out = run_js([[
+      var got = null;
+      class A { speak() { return "hi"; } }
+      class B extends A { m() { got = eval('super.speak();'); } }
+      (new B()).m();
+      console.log(got);
+    ]])
+    assert.are.equal("hi\n", out)
+  end)
+
+  it("direct eval super.x inside class method resolves the HomeObject proto", function()
+    local out = run_js([[
+      var got = null;
+      class C { m() { got = eval('super.toString;') && typeof eval('super.toString;'); } }
+      (new C()).m();
+      console.log(got);
+    ]])
+    assert.are.equal("function\n", out)
+  end)
+end)
+
+describe("super in nested arrow functions", function()
+  it("arrow inherits super from enclosing class method", function()
+    -- Arrows have no HomeObject of their own; super resolves via the nearest
+    -- enclosing non-arrow function (§9.1.1.3).
+    local out = run_js([[
+      class A { val() { return "v"; } }
+      class B extends A { m() { return (() => super.val())(); } }
+      console.log((new B()).m());
+    ]])
+    assert.are.equal("v\n", out)
+  end)
+
+  it("arrow inherits super from enclosing object method", function()
+    local out = run_js([[
+      var o = { m() { return (() => super.toString())(); } };
+      console.log(typeof o.m());
+    ]])
+    assert.are.equal("string\n", out)
+  end)
 end)
