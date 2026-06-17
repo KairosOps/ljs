@@ -64,12 +64,21 @@ describe("Class tests", function()
   it("super.method() uses _ljs_super_call", function()
     local code = H.transpile_ok("class Dog extends Animal { speak() { return super.speak(); } }")
     assert(code:find("_ljs_super_call"), "expected _ljs_super_call")
-    assert(code:find("Animal%.prototype"), "expected parent prototype reference")
+    -- GetSuperBase resolves to _ljs_get_proto(Dog.prototype) (the HomeObject's
+    -- proto), not a hardcoded parent reference.
+    assert(code:find("_ljs_get_proto"), "expected _ljs_get_proto for super base")
   end)
 
   it("super.prop property access", function()
-    local code = H.transpile_ok("class Dog extends Animal { get() { return super.x; } }")
-    assert(code:find("_ljs_to_object%(Animal%.prototype%)%.x"), "expected super property access")
+    -- Behavioral: super.x reads through GetSuperBase = the prototype of the
+    -- method's HomeObject (Dog.prototype), so it resolves to Animal.prototype.x.
+    local out = run_js([[
+      class Animal { speak() { return "woof"; } }
+      Animal.prototype.x = 42;
+      class Dog extends Animal { get() { return super.x; } }
+      console.log((new Dog()).get());
+    ]])
+    assert.are.equal("42\n", out)
   end)
 
   it("basic class construct + method call", function()

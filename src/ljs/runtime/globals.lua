@@ -23,7 +23,17 @@ eval = _ljs_fn(function(_ljs_this, x, _ljs_scope_snap, _ljs_caller_strict)
     e.stack = _ljs_capture_stack("SyntaxError", msg)
     error(e, 0)
   end
-  local emit_ok, lua_code_or_err = pcall(transpile_mod.emit, ast, { mode = "eval", runtime_ref_check = true })
+  local emit_opts = { mode = "eval", runtime_ref_check = true }
+  -- Direct eval inside a method/constructor inherits the caller's super
+  -- binding (spec §19.2.1.1 step 10). The outer transpile stores the
+  -- [[HomeObject]] expr under _ljs_super_home in the scope snapshot; thread
+  -- its name through so the inner transpile can resolve super.x against it.
+  -- rawget: the snapshot proxies to _ljs_dynamic_env via metatable; we only
+  -- want explicitly-set values.
+  if _ljs_scope_snap and rawget(_ljs_scope_snap, "_ljs_super_home") ~= nil then
+    emit_opts.eval_super_home = "_ljs_super_home"
+  end
+  local emit_ok, lua_code_or_err = pcall(transpile_mod.emit, ast, emit_opts)
   if not emit_ok then
     local msg = tostring(lua_code_or_err)
     local e = setmetatable({ message = msg }, { __index = SyntaxError.prototype })

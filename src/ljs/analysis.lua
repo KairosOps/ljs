@@ -716,6 +716,31 @@ function M.body_uses_this(node)
   return found
 end
 
+--- Check whether an AST subtree references `super` (SuperProperty / SuperCall).
+--- Arrow functions inherit `super` from the enclosing method, so the walk
+--- descends into them; only regular FunctionDeclaration/Expression are
+--- barriers (their own super binding).
+---
+--- @param node table  AST node (typically a function body)
+--- @return boolean
+function M.uses_super(node)
+  if type(node) ~= "table" then
+    return false
+  end
+  local found = false
+  traversal.walk(node, function(n)
+    if n.type == ast.TYPE_SUPER_EXPRESSION then
+      found = true
+      return true -- halt the walk
+    end
+  end, {
+    descend = function(n)
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
+    end,
+  })
+  return found
+end
+
 --- Check whether a function body contains a direct eval call
 --- (an unshadowed `eval(...)` call, not inside a nested function).
 --- Eval can access `this`, so the caller must bind _ljs_arrow_this.
@@ -747,6 +772,38 @@ end
 --- @return boolean  true if ArrayPattern or ObjectPattern
 function M.is_pattern(p)
   return p.type == ast.TYPE_ARRAY_PATTERN or p.type == ast.TYPE_OBJECT_PATTERN
+end
+
+--- Check whether an AST subtree contains a SuperProperty access
+--- (super.x / super[k]), as opposed to a SuperCall (super()).
+--- Used to decide whether a constructor closure must capture its own class
+--- name (the [[HomeObject]] is Class.prototype) — super() alone only needs
+--- the parent constructor, which is already in scope.
+--- Arrow functions inherit `super`, so the walk descends into them; only
+--- regular FunctionDeclaration/Expression are barriers.
+---
+--- @param node table  AST node (typically a function body)
+--- @return boolean
+function M.uses_super_property(node)
+  if type(node) ~= "table" then
+    return false
+  end
+  local found = false
+  traversal.walk(node, function(n)
+    if
+      n.type == ast.TYPE_MEMBER_EXPRESSION
+      and n.object ~= nil
+      and n.object.type == ast.TYPE_SUPER_EXPRESSION
+    then
+      found = true
+      return true -- halt the walk
+    end
+  end, {
+    descend = function(n)
+      return n.type ~= ast.TYPE_FUNCTION_DECLARATION and n.type ~= ast.TYPE_FUNCTION_EXPRESSION
+    end,
+  })
+  return found
 end
 
 --- Check whether any parameter default value in a params list references `arguments`.
