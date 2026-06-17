@@ -304,6 +304,15 @@ it("Number.prototype.toFixed: TypeError for non-number this", function()
   assert.are.equal("TypeError", err.name)
 end)
 
+it("Number.prototype.toFixed.length is 1", function()
+  assert.are.equal(1, eval_js("Number.prototype.toFixed.length"))
+end)
+
+it("Number.prototype.toFixed: (3).toFixed(100) returns correct long precision", function()
+  local expected = "3." .. string.rep("0", 100)
+  assert.are.equal(expected, exec_js("return (3).toFixed(100);"))
+end)
+
 -- ============================================================================
 -- Number.isInteger (ECMA-262 §21.1.2.3)
 -- ============================================================================
@@ -401,9 +410,12 @@ it("Number.NaN is NaN", function()
 end)
 
 it("Number subclassing", function()
-  assert.are.equal(true, exec_js([[
+  assert.are.equal(
+    true,
+    exec_js([[
   class MyNumber extends Number {}
   const n = new MyNumber(42);
   return n.valueOf() === 42 && n instanceof MyNumber && n instanceof Number;
-    ]]))
+    ]])
+  )
 end)
