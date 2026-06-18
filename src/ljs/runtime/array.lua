@@ -550,7 +550,7 @@ Array.prototype.indexOf = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
   if fromIndex == nil then
     n = 0
   else
-    local num = tonumber(fromIndex)
+    local num = _ljs_to_number(fromIndex)
     if num == nil or num ~= num then
       n = 0
     elseif num == math.huge then
@@ -596,7 +596,7 @@ Array.prototype.lastIndexOf = _ljs_fn(function(_ljs_this, searchElement, fromInd
   if fromIndex == nil then
     n = len - 1
   else
-    local num = tonumber(fromIndex)
+    local num = _ljs_to_number(fromIndex)
     if num == nil or num ~= num then
       n = 0
     elseif num == -math.huge then
@@ -649,7 +649,7 @@ Array.prototype.includes = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
   if fromIndex == nil then
     n = 0
   else
-    local num = tonumber(fromIndex)
+    local num = _ljs_to_number(fromIndex)
     if num == nil or num ~= num then
       n = 0
     elseif num == math.huge then
