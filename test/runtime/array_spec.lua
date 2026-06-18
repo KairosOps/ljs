@@ -3093,3 +3093,73 @@ describe("Array.prototype method .length/.name/descriptors (#1043)", function()
     end)
   end
 end)
+
+-- ============================================================================
+-- Array constructor / Array.prototype.{constructor,length} / Array statics
+-- descriptor + name/length values (#1099)
+-- Per ES spec §23.1.1, §23.1.2, §23.1.3, §23.1.3.3 + §18:
+--   * Array.name === "Array", Array.length === 1 (special override in §23.1.2)
+--   * Array.prototype.constructor slot: {writable:true, enumerable:false, configurable:true}
+--   * Array.prototype.length: {value:0, writable:true, enumerable:false, configurable:false}
+--   * each static slot: {writable:true, enumerable:false, configurable:true}
+-- ============================================================================
+
+describe("Array constructor name/length descriptors (#1099)", function()
+  it("Array.name === 'Array'", function()
+    assert.are.equal("Array", exec_js("return Array.name;"))
+  end)
+  it("Array.length === 1", function()
+    assert.are.equal(1, exec_js("return Array.length;"))
+  end)
+  it("Array.length slot is non-writable/non-enum/configurable, value 1", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(Array,'length');"
+            .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+    assert.are.equal("false,false,true,1", exec_js(js))
+  end)
+end)
+
+describe("Array.prototype.constructor descriptor (#1099)", function()
+  it("Array.prototype.constructor === Array", function()
+    assert.are.equal(true, exec_js("return Array.prototype.constructor === Array;"))
+  end)
+  it("Array.prototype.constructor slot is writable/non-enum/configurable", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(Array.prototype,'constructor');"
+            .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+    assert.are.equal("true,false,true", exec_js(js))
+  end)
+end)
+
+describe("Array.prototype.length descriptor (#1099)", function()
+  it("Array.prototype.length === 0", function()
+    assert.are.equal(0, exec_js("return Array.prototype.length;"))
+  end)
+  it("Array.prototype.length slot is writable/non-enum/NON-configurable, value 0", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(Array.prototype,'length');"
+            .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+    assert.are.equal("true,false,false,0", exec_js(js))
+  end)
+end)
+
+describe("Array static method .length/.name/descriptors (#1099)", function()
+  local statics = { {"isArray", 1}, {"from", 1}, {"of", 0} }
+  for _, t in ipairs(statics) do
+    local name, len = t[1], t[2]
+
+    it("Array." .. name .. ".length === " .. len, function()
+      assert.are.equal(len, exec_js("return Array." .. name .. ".length;"))
+    end)
+    it("Array." .. name .. '.name === "' .. name .. '"', function()
+      assert.are.equal(name, exec_js("return Array." .. name .. ".name;"))
+    end)
+    it("Array." .. name .. " slot is writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Array,'" .. name .. "');"
+              .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+      assert.are.equal("true,false,true", exec_js(js))
+    end)
+    it(name .. ".length descriptor is non-writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Array." .. name .. ",'length');"
+              .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+      assert.are.equal("false,false,true," .. len, exec_js(js))
+    end)
+  end
+end)

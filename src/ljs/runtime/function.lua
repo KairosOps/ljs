@@ -7,7 +7,7 @@ _ljs_function_prototype.call = _ljs_fn(function(_ljs_this, thisArg, ...)
     return raw(thisArg, ...)
   end
   return _ljs_this(thisArg, ...)
-end)
+end, "call", 1)
 -- apply: uses args.length (not #args) because ljs arrays store length explicitly.
 -- Falls back to no-args if args is nil.
 _ljs_function_prototype.apply = _ljs_fn(function(_ljs_this, thisArg, args)
@@ -23,13 +23,13 @@ _ljs_function_prototype.apply = _ljs_fn(function(_ljs_this, thisArg, args)
     return raw(thisArg, _unpack(args, 1, args.length))
   end
   return _ljs_this(thisArg, _unpack(args, 1, args.length))
-end)
+end, "apply", 2)
 -- toString: returns native-code representation matching Node.js behavior for
 -- built-in functions. All ljs functions are Lua-native, so source text is
 -- unavailable.
 _ljs_function_prototype.toString = _ljs_fn(function(_ljs_this)
   return "function () { [native code] }"
-end)
+end, "toString", 0)
 _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
   if not _ljs_is_function(_ljs_this) then
     _ljs_type_error(_ljs_value_repr(_ljs_this) .. " is not a function")
@@ -64,7 +64,7 @@ _ljs_function_prototype.bind = _ljs_fn(function(_ljs_this, thisArg, ...)
   rawset(boundFn, "_ljs_bound_args_count", boundArgsCount)
   rawset(boundFn, "_ljs_bound_this", thisArg)
   return boundFn
-end)
+end, "bind", 1)
 setmetatable(_ljs_function_prototype, {
   __call = function() end,
   __index = function(self, k)
@@ -86,6 +86,22 @@ setmetatable(_ljs_function_prototype, {
 })
 _ljs_set_desc(_ljs_function_prototype, "name", { value = "", writable = false, enumerable = false, configurable = true })
 _ljs_set_desc(_ljs_function_prototype, "length", { value = 0, writable = false, enumerable = false, configurable = true })
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for Function.prototype method slots.
+-- Per ES spec §20.2.3 + §18 (built-in objects rule), each method is a
+-- non-enumerable, writable, configurable data property of Function.prototype.
+-- The raw value stays in the table for direct lookup; the descriptor makes
+-- Object.getOwnPropertyDescriptor / Object.keys report correct attributes.
+-- ---------------------------------------------------------------------------
+for _, _m in ipairs({ "call", "apply", "bind", "toString" }) do
+  _ljs_set_desc(_ljs_function_prototype, _m, {
+    value = rawget(_ljs_function_prototype, _m),
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+end
 
 local _ljs_dynamic_env
 local _ljs_populate_dynamic_env

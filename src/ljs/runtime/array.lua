@@ -50,7 +50,7 @@ Array = _ljs_ctor(function(_ljs_this, ...)
     end
     rawset(_ljs_this, "length", n)
   end
-end)
+end, "Array", 1)
 -- push supports multiple arguments (matching JS Array.prototype.push semantics).
 Array.prototype.push = _ljs_fn(function(_ljs_this, ...)
   local n = select("#", ...)
@@ -1154,7 +1154,7 @@ end, "toLocaleString", 0)
 -- Wrapped in _ljs_fn (no .prototype) since it's a static utility.
 Array.isArray = _ljs_fn(function(_ljs_this, x)
   return _ljs_instanceof(x, Array)
-end)
+end, "isArray", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.from
@@ -1198,14 +1198,14 @@ Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
     return arr
   end
   return arr
-end)
+end, "from", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.of
 -- ---------------------------------------------------------------------------
 Array.of = _ljs_fn(function(_ljs_this, ...)
   return _ljs_arr_lit(...)
-end)
+end, "of", 0)
 
 -- ---------------------------------------------------------------------------
 -- Property descriptors for Array.prototype methods.
@@ -1223,6 +1223,49 @@ for _, _m in ipairs({
 }) do
   _ljs_set_desc(Array.prototype, _m, {
     value = rawget(Array.prototype, _m),
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+end
+
+-- ---------------------------------------------------------------------------
+-- Array.prototype.constructor descriptor.
+-- Per ES spec §23.1.3.3 + §18, this is a non-enumerable, writable,
+-- configurable data property whose value is the Array constructor.
+-- (The table literal in _ljs_ctor registers no descriptor, hence the bug.)
+-- ---------------------------------------------------------------------------
+_ljs_set_desc(Array.prototype, "constructor", {
+  value = Array,
+  writable = true,
+  enumerable = false,
+  configurable = true,
+})
+
+-- ---------------------------------------------------------------------------
+-- Array.prototype.length descriptor.
+-- Per ES spec §23.1.3, the Array prototype object itself "has a length property
+-- whose initial value is +0 and whose attributes are
+-- { writable:true, enumerable:false, configurable:false }".
+-- We set both the raw value (so direct lookup returns 0) and the descriptor
+-- (so Object.getOwnPropertyDescriptor reports correct attributes).
+-- ---------------------------------------------------------------------------
+rawset(Array.prototype, "length", 0)
+_ljs_set_desc(Array.prototype, "length", {
+  value = 0,
+  writable = true,
+  enumerable = false,
+  configurable = false,
+})
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for Array static method slots.
+-- Per ES spec §23.1.2 + §18, each static is a non-enumerable, writable,
+-- configurable data property of the Array constructor.
+-- ---------------------------------------------------------------------------
+for _, _m in ipairs({ "isArray", "from", "of" }) do
+  _ljs_set_desc(Array, _m, {
+    value = rawget(Array, _m),
     writable = true,
     enumerable = false,
     configurable = true,
