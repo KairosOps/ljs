@@ -703,7 +703,7 @@ local String = _ljs_fn(function(_ljs_this, ...)
   end
   _ljs_this._ljs_string_data = value
   return _ljs_this
-end)
+end, "String", 1)
 String.prototype = _ljs_string_prototype
 _ljs_string_prototype.constructor = String
 
@@ -725,7 +725,7 @@ String.fromCharCode = _ljs_fn(function(_ljs_this, ...)
     end
   end
   return table.concat(chars)
-end)
+end, "fromCharCode", 1)
 
 -- ---------------------------------------------------------------------------
 -- Property descriptors for String.prototype methods.
@@ -749,3 +749,38 @@ for _, _m in ipairs({
     configurable = true,
   })
 end
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for String constructor static, String.prototype.constructor,
+-- and String.prototype.length (#1107).
+-- Per ES spec §22.1.1, §22.1.2, §22.1.3 + §18 (built-in objects rule):
+--   * String.prototype.constructor slot: {writable:true, enumerable:false, configurable:true}
+--     (value = the String constructor; identity already correct via line 708)
+--   * String.prototype.length: {value:0, writable:false, enumerable:false, configurable:false}
+--     (§22.1.3 explicit override — note writable:FALSE, unlike Array.prototype.length)
+--     The rawset makes direct read access return 0 (without it the prototype-chain
+--     walk returns garbage); the descriptor fixes Object.getOwnPropertyDescriptor.
+--   * String.fromCharCode slot: {writable:true, enumerable:false, configurable:true}
+--     (§18 default for static data properties)
+-- ---------------------------------------------------------------------------
+_ljs_set_desc(String.prototype, "constructor", {
+  value = String,
+  writable = true,
+  enumerable = false,
+  configurable = true,
+})
+
+rawset(String.prototype, "length", 0)
+_ljs_set_desc(String.prototype, "length", {
+  value = 0,
+  writable = false,
+  enumerable = false,
+  configurable = false,
+})
+
+_ljs_set_desc(String, "fromCharCode", {
+  value = rawget(String, "fromCharCode"),
+  writable = true,
+  enumerable = false,
+  configurable = true,
+})
