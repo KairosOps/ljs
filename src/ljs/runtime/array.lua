@@ -53,22 +53,24 @@ Array = _ljs_ctor(function(_ljs_this, ...)
 end, "Array", 1)
 -- push supports multiple arguments (matching JS Array.prototype.push semantics).
 Array.prototype.push = _ljs_fn(function(_ljs_this, ...)
+  local O = _ljs_to_object(_ljs_this)
   local n = select("#", ...)
-  local len = _ljs_to_length(_ljs_this.length)
+  local len = _ljs_to_length(O.length)
   for i = 1, n do
-    rawset(_ljs_this, len + i, select(i, ...))
+    rawset(O, len + i, select(i, ...))
   end
-  rawset(_ljs_this, "length", len + n)
+  rawset(O, "length", len + n)
   return len + n
 end, "push", 1)
 Array.prototype.pop = _ljs_fn(function(_ljs_this)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   if len == 0 then
     return _ljs_undefined
   end
-  local val = _ljs_this[len]
-  rawset(_ljs_this, len, nil)
-  rawset(_ljs_this, "length", len - 1)
+  local val = O[len]
+  rawset(O, len, nil)
+  rawset(O, "length", len - 1)
   return val
 end, "pop", 0)
 
@@ -79,16 +81,19 @@ Array.prototype.map = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   if len > 0xFFFFFFFF then
     _ljs_range_error("Invalid array length")
   end
   local result = _ljs_new(Array)
   for i = 1, len do
-    if _ljs_has_property(_ljs_this, i) then
-      local v = _ljs_this[i]
-      if v == nil then v = _ljs_undefined end
-      local mapped = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      local mapped = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
       rawset(result, i, mapped)
     end
   end
@@ -103,12 +108,15 @@ Array.prototype.forEach = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   for i = 1, len do
-    if _ljs_has_property(_ljs_this, i) then
-      local v = _ljs_this[i]
-      if v == nil then v = _ljs_undefined end
-      _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
     end
   end
   return _ljs_undefined
@@ -121,14 +129,17 @@ Array.prototype.filter = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local result = _ljs_new(Array)
   local to = 1
   for i = 1, len do
-    if _ljs_has_property(_ljs_this, i) then
-      local v = _ljs_this[i]
-      if v == nil then v = _ljs_undefined end
-      local selected = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      local selected = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
       if _ljs_to_boolean(selected) then
         rawset(result, to, v)
         to = to + 1
@@ -146,7 +157,8 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local accumulator
   local k = 1
   if initialValue ~= nil then
@@ -157,9 +169,11 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     end
     local found = false
     while k <= len do
-      if _ljs_has_property(_ljs_this, k) then
-        local v = _ljs_this[k]
-        if v == nil then v = _ljs_undefined end
+      if _ljs_has_property(O, k) then
+        local v = O[k]
+        if v == nil then
+          v = _ljs_undefined
+        end
         accumulator = v
         found = true
         k = k + 1
@@ -172,10 +186,12 @@ Array.prototype.reduce = _ljs_fn(function(_ljs_this, callbackFn, initialValue)
     end
   end
   while k <= len do
-    if _ljs_has_property(_ljs_this, k) then
-      local v = _ljs_this[k]
-      if v == nil then v = _ljs_undefined end
-      accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, _ljs_this)
+    if _ljs_has_property(O, k) then
+      local v = O[k]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, O)
     end
     k = k + 1
   end
@@ -189,7 +205,8 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local accumulator
   local k = len
   if initialValue ~= nil then
@@ -200,9 +217,11 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     end
     local found = false
     while k >= 1 do
-      if _ljs_has_property(_ljs_this, k) then
-        local v = _ljs_this[k]
-        if v == nil then v = _ljs_undefined end
+      if _ljs_has_property(O, k) then
+        local v = O[k]
+        if v == nil then
+          v = _ljs_undefined
+        end
         accumulator = v
         found = true
         k = k - 1
@@ -215,10 +234,12 @@ Array.prototype.reduceRight = _ljs_fn(function(_ljs_this, callbackFn, initialVal
     end
   end
   while k >= 1 do
-    if _ljs_has_property(_ljs_this, k) then
-      local v = _ljs_this[k]
-      if v == nil then v = _ljs_undefined end
-      accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, _ljs_this)
+    if _ljs_has_property(O, k) then
+      local v = O[k]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      accumulator = _ljs_call_member(callbackFn, "call", nil, accumulator, v, k - 1, O)
     end
     k = k - 1
   end
@@ -244,12 +265,12 @@ local function _ljs_array_iterator_next(_ljs_this)
   if kind == "key" then
     return { value = idx, done = false }
   elseif kind == "value" then
-    local v = rawget(arr, idx + 1)
+    local v = arr[idx + 1]
     return { value = v == nil and _ljs_undefined or v, done = false }
   else
     local pair = _ljs_new(Array)
     rawset(pair, 1, idx)
-    local ev = rawget(arr, idx + 1)
+    local ev = arr[idx + 1]
     rawset(pair, 2, ev == nil and _ljs_undefined or ev)
     rawset(pair, "length", 2)
     return { value = pair, done = false }
@@ -275,21 +296,24 @@ end
 -- Array.prototype.keys
 -- ---------------------------------------------------------------------------
 Array.prototype.keys = _ljs_fn(function(_ljs_this)
-  return _ljs_create_array_iterator(_ljs_this, "key")
+  local O = _ljs_to_object(_ljs_this)
+  return _ljs_create_array_iterator(O, "key")
 end, "keys", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.values
 -- ---------------------------------------------------------------------------
 Array.prototype.values = _ljs_fn(function(_ljs_this)
-  return _ljs_create_array_iterator(_ljs_this, "value")
+  local O = _ljs_to_object(_ljs_this)
+  return _ljs_create_array_iterator(O, "value")
 end, "values", 0)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.entries
 -- ---------------------------------------------------------------------------
 Array.prototype.entries = _ljs_fn(function(_ljs_this)
-  return _ljs_create_array_iterator(_ljs_this, "key+value")
+  local O = _ljs_to_object(_ljs_this)
+  return _ljs_create_array_iterator(O, "key+value")
 end, "entries", 0)
 
 -- ---------------------------------------------------------------------------
@@ -298,8 +322,11 @@ end, "entries", 0)
 local function flatten_into_array(target, source, source_len, start, depth, mapper, thisArg)
   local target_idx = start
   for i = 1, source_len do
-    local v = rawget(source, i)
-    if v ~= nil then
+    if _ljs_has_property(source, i) then
+      local v = source[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
       if mapper ~= nil then
         v = _ljs_call_member(mapper, "call", thisArg, v, i - 1, source)
       end
@@ -319,7 +346,8 @@ end
 -- Array.prototype.flat
 -- ---------------------------------------------------------------------------
 Array.prototype.flat = _ljs_fn(function(_ljs_this, depth_val)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local depth
   if depth_val == nil or _ljs_is_undef(depth_val) then
     depth = 1
@@ -339,7 +367,7 @@ Array.prototype.flat = _ljs_fn(function(_ljs_this, depth_val)
     end
   end
   local result = _ljs_new(Array)
-  local final_idx = flatten_into_array(result, _ljs_this, len, 1, depth, nil, nil)
+  local final_idx = flatten_into_array(result, O, len, 1, depth, nil, nil)
   rawset(result, "length", final_idx - 1)
   return result
 end, "flat", 0)
@@ -351,9 +379,10 @@ Array.prototype.flatMap = _ljs_fn(function(_ljs_this, mapperFunction, thisArg)
   if not _ljs_is_function(mapperFunction) then
     _ljs_type_error(_ljs_value_repr(mapperFunction) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local result = _ljs_new(Array)
-  local final_idx = flatten_into_array(result, _ljs_this, len, 1, 1, mapperFunction, thisArg)
+  local final_idx = flatten_into_array(result, O, len, 1, 1, mapperFunction, thisArg)
   rawset(result, "length", final_idx - 1)
   return result
 end, "flatMap", 1)
@@ -365,12 +394,15 @@ Array.prototype.some = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   for i = 1, len do
-    if _ljs_has_property(_ljs_this, i) then
-      local v = _ljs_this[i]
-      if v == nil then v = _ljs_undefined end
-      local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
       if _ljs_to_boolean(testResult) then
         return true
       end
@@ -386,12 +418,15 @@ Array.prototype.every = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   for i = 1, len do
-    if _ljs_has_property(_ljs_this, i) then
-      local v = _ljs_this[i]
-      if v == nil then v = _ljs_undefined end
-      local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
+      local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
       if not _ljs_to_boolean(testResult) then
         return false
       end
@@ -404,7 +439,8 @@ end, "every", 1)
 -- Array.prototype.slice
 -- ---------------------------------------------------------------------------
 Array.prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local function to_int(v)
     if v == nil then
       return 0
@@ -445,9 +481,8 @@ Array.prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
   local result = _ljs_new(Array)
   local ri = 1
   for i = k + 1, final_ do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
-      rawset(result, ri, v)
+    if _ljs_has_property(O, i) then
+      rawset(result, ri, O[i])
     end
     ri = ri + 1
   end
@@ -459,6 +494,7 @@ end, "slice", 2)
 -- Array.prototype.concat
 -- ---------------------------------------------------------------------------
 Array.prototype.concat = _ljs_fn(function(_ljs_this, ...)
+  local O = _ljs_to_object(_ljs_this)
   local result = _ljs_new(Array)
   local next_idx = 1
 
@@ -479,7 +515,9 @@ Array.prototype.concat = _ljs_fn(function(_ljs_this, ...)
       for i = 1, item_len do
         if _ljs_has_property(item, i) then
           local v = item[i]
-          if v == nil then v = _ljs_undefined end
+          if v == nil then
+            v = _ljs_undefined
+          end
           rawset(result, next_idx, v)
         end
         next_idx = next_idx + 1
@@ -490,7 +528,7 @@ Array.prototype.concat = _ljs_fn(function(_ljs_this, ...)
     end
   end
 
-  append_item(_ljs_this)
+  append_item(O)
 
   local n = select("#", ...)
   for i = 1, n do
@@ -505,7 +543,8 @@ end, "concat", 1)
 -- Array.prototype.at
 -- ---------------------------------------------------------------------------
 Array.prototype.at = _ljs_fn(function(_ljs_this, index_val)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local relative_index
   if index_val == nil then
     relative_index = 0
@@ -528,7 +567,7 @@ Array.prototype.at = _ljs_fn(function(_ljs_this, index_val)
   if k < 0 or k >= len then
     return _ljs_undefined
   end
-  local v = rawget(_ljs_this, k + 1)
+  local v = O[k + 1]
   if v == nil then
     v = _ljs_undefined
   end
@@ -539,10 +578,11 @@ end, "at", 1)
 -- Array.prototype.indexOf
 -- ---------------------------------------------------------------------------
 Array.prototype.indexOf = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
+  local O = _ljs_to_object(_ljs_this)
   if searchElement == nil then
     searchElement = _ljs_undefined
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local len = _ljs_to_length(O.length)
   if len == 0 then
     return -1
   end
@@ -571,8 +611,11 @@ Array.prototype.indexOf = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
     k = 0
   end
   for i = k + 1, len do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
       if v == searchElement then
         return i - 1
       end
@@ -585,10 +628,11 @@ end, "indexOf", 1)
 -- Array.prototype.lastIndexOf
 -- ---------------------------------------------------------------------------
 Array.prototype.lastIndexOf = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
+  local O = _ljs_to_object(_ljs_this)
   if searchElement == nil then
     searchElement = _ljs_undefined
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local len = _ljs_to_length(O.length)
   if len == 0 then
     return -1
   end
@@ -614,8 +658,11 @@ Array.prototype.lastIndexOf = _ljs_fn(function(_ljs_this, searchElement, fromInd
     k = len + n
   end
   for i = k + 1, 1, -1 do
-    local v = rawget(_ljs_this, i)
-    if v ~= nil then
+    if _ljs_has_property(O, i) then
+      local v = O[i]
+      if v == nil then
+        v = _ljs_undefined
+      end
       if v == searchElement then
         return i - 1
       end
@@ -641,7 +688,8 @@ local function _ljs_same_value_zero(x, y)
 end
 
 Array.prototype.includes = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   if len == 0 then
     return false
   end
@@ -670,7 +718,7 @@ Array.prototype.includes = _ljs_fn(function(_ljs_this, searchElement, fromIndex)
     k = 0
   end
   for i = k + 1, len do
-    local v = rawget(_ljs_this, i)
+    local v = O[i]
     if _ljs_same_value_zero(searchElement, v) then
       return true
     end
@@ -685,13 +733,14 @@ Array.prototype.find = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
+    local v = O[i]
     if v == nil then
       v = _ljs_undefined
     end
-    local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
     if _ljs_to_boolean(testResult) then
       return v
     end
@@ -706,13 +755,14 @@ Array.prototype.findIndex = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
   if not _ljs_is_function(callbackFn) then
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   for i = 1, len do
-    local v = rawget(_ljs_this, i)
+    local v = O[i]
     if v == nil then
       v = _ljs_undefined
     end
-    local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, _ljs_this)
+    local testResult = _ljs_call_member(callbackFn, "call", thisArg, v, i - 1, O)
     if _ljs_to_boolean(testResult) then
       return i - 1
     end
@@ -724,32 +774,33 @@ end, "findIndex", 1)
 -- Array.prototype.reverse
 -- ---------------------------------------------------------------------------
 Array.prototype.reverse = _ljs_fn(function(_ljs_this)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local middle = math.floor(len / 2)
   local lower = 0
   while lower ~= middle do
     local upper = len - lower - 1
     local lower_lua = lower + 1
     local upper_lua = upper + 1
-    local lower_exists = rawget(_ljs_this, lower_lua) ~= nil
-    local upper_exists = rawget(_ljs_this, upper_lua) ~= nil
+    local lower_exists = rawget(O, lower_lua) ~= nil
+    local upper_exists = rawget(O, upper_lua) ~= nil
     if lower_exists and upper_exists then
-      local lv = rawget(_ljs_this, lower_lua)
-      local uv = rawget(_ljs_this, upper_lua)
-      rawset(_ljs_this, lower_lua, uv)
-      rawset(_ljs_this, upper_lua, lv)
+      local lv = rawget(O, lower_lua)
+      local uv = rawget(O, upper_lua)
+      rawset(O, lower_lua, uv)
+      rawset(O, upper_lua, lv)
     elseif not lower_exists and upper_exists then
-      local uv = rawget(_ljs_this, upper_lua)
-      rawset(_ljs_this, lower_lua, uv)
-      rawset(_ljs_this, upper_lua, nil)
+      local uv = rawget(O, upper_lua)
+      rawset(O, lower_lua, uv)
+      rawset(O, upper_lua, nil)
     elseif lower_exists and not upper_exists then
-      local lv = rawget(_ljs_this, lower_lua)
-      rawset(_ljs_this, upper_lua, lv)
-      rawset(_ljs_this, lower_lua, nil)
+      local lv = rawget(O, lower_lua)
+      rawset(O, upper_lua, lv)
+      rawset(O, lower_lua, nil)
     end
     lower = lower + 1
   end
-  return _ljs_this
+  return O
 end, "reverse", 0)
 
 -- ---------------------------------------------------------------------------
@@ -773,10 +824,11 @@ local function _to_integer_or_inf(v, default)
 end
 
 Array.prototype.fill = _ljs_fn(function(_ljs_this, value, start_val, end_val)
+  local O = _ljs_to_object(_ljs_this)
   if value == nil then
     value = _ljs_undefined
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local len = _ljs_to_length(O.length)
   local relative_start = _to_integer_or_inf(start_val)
   local k
   if relative_start == -math.huge then
@@ -801,16 +853,17 @@ Array.prototype.fill = _ljs_fn(function(_ljs_this, value, start_val, end_val)
     final_ = math.min(relative_end, len)
   end
   for i = k + 1, final_ do
-    rawset(_ljs_this, i, value)
+    rawset(O, i, value)
   end
-  return _ljs_this
+  return O
 end, "fill", 1)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.copyWithin
 -- ---------------------------------------------------------------------------
 Array.prototype.copyWithin = _ljs_fn(function(_ljs_this, target, start, end_val)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local relativeTarget = _to_integer_or_inf(target)
   local to_
   if relativeTarget == -math.huge then
@@ -855,42 +908,43 @@ Array.prototype.copyWithin = _ljs_fn(function(_ljs_this, target, start, end_val)
   while count > 0 do
     local from_lua = from_ + 1
     local to_lua = to_ + 1
-    local from_present = rawget(_ljs_this, from_lua) ~= nil
+    local from_present = rawget(O, from_lua) ~= nil
     if from_present then
-      rawset(_ljs_this, to_lua, rawget(_ljs_this, from_lua))
+      rawset(O, to_lua, rawget(O, from_lua))
     else
-      rawset(_ljs_this, to_lua, nil)
+      rawset(O, to_lua, nil)
     end
     from_ = from_ + direction
     to_ = to_ + direction
     count = count - 1
   end
-  return _ljs_this
+  return O
 end, "copyWithin", 2)
 
 -- ---------------------------------------------------------------------------
 -- Array.prototype.shift
 -- ---------------------------------------------------------------------------
 Array.prototype.shift = _ljs_fn(function(_ljs_this)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   if len == 0 then
-    rawset(_ljs_this, "length", 0)
+    rawset(O, "length", 0)
     return _ljs_undefined
   end
-  local first = rawget(_ljs_this, 1)
+  local first = rawget(O, 1)
   if first == nil then
     first = _ljs_undefined
   end
   for k = 2, len do
-    local v = rawget(_ljs_this, k)
+    local v = rawget(O, k)
     if v ~= nil then
-      rawset(_ljs_this, k - 1, v)
+      rawset(O, k - 1, v)
     else
-      rawset(_ljs_this, k - 1, nil)
+      rawset(O, k - 1, nil)
     end
   end
-  rawset(_ljs_this, len, nil)
-  rawset(_ljs_this, "length", len - 1)
+  rawset(O, len, nil)
+  rawset(O, "length", len - 1)
   return first
 end, "shift", 0)
 
@@ -898,22 +952,23 @@ end, "shift", 0)
 -- Array.prototype.unshift
 -- ---------------------------------------------------------------------------
 Array.prototype.unshift = _ljs_fn(function(_ljs_this, ...)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local arg_count = select("#", ...)
   if arg_count > 0 then
     for k = len, 1, -1 do
-      local v = rawget(_ljs_this, k)
+      local v = rawget(O, k)
       if v ~= nil then
-        rawset(_ljs_this, k + arg_count, v)
+        rawset(O, k + arg_count, v)
       else
-        rawset(_ljs_this, k + arg_count, nil)
+        rawset(O, k + arg_count, nil)
       end
     end
     for j = 1, arg_count do
-      rawset(_ljs_this, j, select(j, ...))
+      rawset(O, j, select(j, ...))
     end
   end
-  rawset(_ljs_this, "length", len + arg_count)
+  rawset(O, "length", len + arg_count)
   return len + arg_count
 end, "unshift", 1)
 
@@ -921,7 +976,8 @@ end, "unshift", 1)
 -- Array.prototype.splice
 -- ---------------------------------------------------------------------------
 Array.prototype.splice = _ljs_fn(function(_ljs_this, start, deleteCount, ...)
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local relative_start = _to_integer_or_inf(start)
   local actual_start
   if relative_start == -math.huge then
@@ -946,7 +1002,7 @@ Array.prototype.splice = _ljs_fn(function(_ljs_this, start, deleteCount, ...)
   end
   local deleted = _ljs_new(Array)
   for k = 0, actual_delete_count - 1 do
-    local v = rawget(_ljs_this, actual_start + k + 1)
+    local v = rawget(O, actual_start + k + 1)
     if v ~= nil then
       rawset(deleted, k + 1, v)
     end
@@ -955,33 +1011,33 @@ Array.prototype.splice = _ljs_fn(function(_ljs_this, start, deleteCount, ...)
   if item_count < actual_delete_count then
     local k = actual_start
     while k < (len - actual_delete_count) do
-      local from_val = rawget(_ljs_this, k + actual_delete_count + 1)
+      local from_val = rawget(O, k + actual_delete_count + 1)
       if from_val ~= nil then
-        rawset(_ljs_this, k + item_count + 1, from_val)
+        rawset(O, k + item_count + 1, from_val)
       else
-        rawset(_ljs_this, k + item_count + 1, nil)
+        rawset(O, k + item_count + 1, nil)
       end
       k = k + 1
     end
     for k2 = len, len - actual_delete_count + item_count + 1, -1 do
-      rawset(_ljs_this, k2, nil)
+      rawset(O, k2, nil)
     end
   elseif item_count > actual_delete_count then
     local k = len - actual_delete_count
     while k > actual_start do
-      local from_val = rawget(_ljs_this, k + actual_delete_count - 1 + 1)
+      local from_val = rawget(O, k + actual_delete_count - 1 + 1)
       if from_val ~= nil then
-        rawset(_ljs_this, k + item_count - 1 + 1, from_val)
+        rawset(O, k + item_count - 1 + 1, from_val)
       else
-        rawset(_ljs_this, k + item_count - 1 + 1, nil)
+        rawset(O, k + item_count - 1 + 1, nil)
       end
       k = k - 1
     end
   end
   for j = 1, item_count do
-    rawset(_ljs_this, actual_start + j, select(j, ...))
+    rawset(O, actual_start + j, select(j, ...))
   end
-  rawset(_ljs_this, "length", len - actual_delete_count + item_count)
+  rawset(O, "length", len - actual_delete_count + item_count)
   return deleted
 end, "splice", 2)
 
@@ -1032,10 +1088,11 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
   if comparator ~= nil and not _ljs_is_function(comparator) then
     _ljs_type_error(_ljs_value_repr(comparator) .. " is not a function")
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local O = _ljs_to_object(_ljs_this)
+  local len = _ljs_to_length(O.length)
   local items = {}
   for k = 1, len do
-    local v = rawget(_ljs_this, k)
+    local v = rawget(O, k)
     if v ~= nil then
       items[#items + 1] = v
     end
@@ -1085,12 +1142,12 @@ Array.prototype.sort = _ljs_fn(function(_ljs_this, comparator)
   end
   items = _merge_sort(items, compare)
   for j = 1, #items do
-    rawset(_ljs_this, j, items[j])
+    rawset(O, j, items[j])
   end
   for j = #items + 1, len do
-    rawset(_ljs_this, j, nil)
+    rawset(O, j, nil)
   end
-  return _ljs_this
+  return O
 end, "sort", 1)
 
 -- ---------------------------------------------------------------------------
@@ -1099,18 +1156,19 @@ end, "sort", 1)
 -- Converts each element to a string (using tostring; nil/undefined → ""),
 -- then concatenates with the given separator (default ",").
 Array.prototype.join = _ljs_fn(function(_ljs_this, sep)
+  local O = _ljs_to_object(_ljs_this)
   if _ljs_is_undef(sep) then
     sep = ","
   else
     sep = _ljs_tostring(sep)
   end
-  local len = _ljs_to_length(_ljs_this.length)
+  local len = _ljs_to_length(O.length)
   if len == 0 then
     return ""
   end
   local parts = {}
   for i = 1, len do
-    local v = _ljs_this[i]
+    local v = O[i]
     if _ljs_is_nilish(v) then
       parts[i] = ""
     else
@@ -1229,11 +1287,38 @@ end, "of", 0)
 -- Object.getOwnPropertyDescriptor / Object.keys report correct attributes.
 -- ---------------------------------------------------------------------------
 for _, _m in ipairs({
-  "at", "concat", "copyWithin", "entries", "every", "fill", "filter",
-  "find", "findIndex", "flat", "flatMap", "forEach", "includes",
-  "indexOf", "join", "keys", "lastIndexOf", "map", "pop", "push",
-  "reduce", "reduceRight", "reverse", "shift", "slice", "some", "sort",
-  "splice", "toLocaleString", "toString", "unshift", "values",
+  "at",
+  "concat",
+  "copyWithin",
+  "entries",
+  "every",
+  "fill",
+  "filter",
+  "find",
+  "findIndex",
+  "flat",
+  "flatMap",
+  "forEach",
+  "includes",
+  "indexOf",
+  "join",
+  "keys",
+  "lastIndexOf",
+  "map",
+  "pop",
+  "push",
+  "reduce",
+  "reduceRight",
+  "reverse",
+  "shift",
+  "slice",
+  "some",
+  "sort",
+  "splice",
+  "toLocaleString",
+  "toString",
+  "unshift",
+  "values",
 }) do
   _ljs_set_desc(Array.prototype, _m, {
     value = rawget(Array.prototype, _m),
