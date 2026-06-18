@@ -523,3 +523,25 @@ Number.MAX_SAFE_INTEGER = 9007199254740991
 Number.MIN_SAFE_INTEGER = -9007199254740991
 Number.EPSILON = 2.220446049250313e-016
 Number.NaN = (0 / 0)
+
+-- ---------------------------------------------------------------------------
+-- Property descriptors for Number static constants.
+-- Per ES spec §21.1.2 (each constant's subclause states the attribute triplet
+-- verbatim), all Number constants are non-writable, non-enumerable, and
+-- non-configurable: { [[Writable]]: false, [[Enumerable]]: false,
+-- [[Configurable]]: false }. The raw value stays in the table for direct
+-- lookup; the descriptor makes Object.getOwnPropertyDescriptor / Object.keys
+-- report correct attributes. (Distinct from method slots, which use
+-- {writable:true, enumerable:false, configurable:true} per §18.)
+-- ---------------------------------------------------------------------------
+for _, _c in ipairs({
+  "POSITIVE_INFINITY", "NEGATIVE_INFINITY", "MAX_VALUE", "MIN_VALUE",
+  "MAX_SAFE_INTEGER", "MIN_SAFE_INTEGER", "EPSILON", "NaN",
+}) do
+  _ljs_set_desc(Number, _c, {
+    value = rawget(Number, _c),
+    writable = false,
+    enumerable = false,
+    configurable = false,
+  })
+end
