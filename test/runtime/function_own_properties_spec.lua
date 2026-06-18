@@ -144,3 +144,47 @@ it("bound function hasOwnProperty('length') returns true", function()
     exec_js([[return (function(a, b, c) {}).bind(null).hasOwnProperty("length");]])
   )
 end)
+
+-- ============================================================================
+-- Function.prototype method .length / .name / slot descriptors (#1099)
+-- Per ES spec §20.2.3 + §18 (built-in objects rule):
+--   * each method slot: {writable:true, enumerable:false, configurable:true}
+--   * method.length/name: {writable:false, enumerable:false, configurable:true}
+--   * apply.length is 2 (both thisArg and argArray required per §20.2.3.1);
+--     call.length and bind.length are 1; toString.length is 0.
+-- ============================================================================
+describe("Function.prototype method .length/.name/descriptors (#1099)", function()
+  local methods = {
+    { "call", 1 },
+    { "apply", 2 },
+    { "bind", 1 },
+    { "toString", 0 },
+  }
+  for _, t in ipairs(methods) do
+    local name, len = t[1], t[2]
+
+    it("Function.prototype." .. name .. ".length === " .. len, function()
+      assert.are.equal(len, exec_js("return Function.prototype." .. name .. ".length;"))
+    end)
+
+    it("Function.prototype." .. name .. '.name === "' .. name .. '"', function()
+      assert.are.equal(name, exec_js("return Function.prototype." .. name .. ".name;"))
+    end)
+
+    it("Function.prototype." .. name .. " slot is writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Function.prototype,'"
+        .. name
+        .. "');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+      assert.are.equal("true,false,true", exec_js(js))
+    end)
+
+    it(name .. ".length descriptor is non-writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Function.prototype."
+        .. name
+        .. ",'length');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+      assert.are.equal("false,false,true," .. len, exec_js(js))
+    end)
+  end
+end)
