@@ -1040,3 +1040,62 @@ it("Math method names are set correctly", function()
   assert.are.equal("min", eval_js("Math.min.name"))
   assert.are.equal("abs", eval_js("Math.abs.name"))
 end)
+
+-- ============================================================================
+-- Math method slot + .length/.name descriptors (issue #1098, spec §21.3 + §18)
+-- Per §18 the default data-property attributes are
+-- { Writable:true, Enumerable:false, Configurable:true }. The method's own
+-- .length/.name descriptors are { false,false,true } (spec §18 — built-in fn).
+-- ============================================================================
+
+describe("Math method slot + .length/.name descriptors (#1098)", function()
+  local methods = {
+    { "abs", 1 },
+    { "ceil", 1 },
+    { "floor", 1 },
+    { "round", 1 },
+    { "trunc", 1 },
+    { "sign", 1 },
+    { "min", 2 },
+    { "max", 2 },
+    { "random", 0 },
+    { "pow", 2 },
+    { "sqrt", 1 },
+    { "log", 1 },
+    { "exp", 1 },
+    { "sin", 1 },
+    { "cos", 1 },
+    { "tan", 1 },
+    { "asin", 1 },
+    { "acos", 1 },
+    { "atan", 1 },
+    { "atan2", 2 },
+    { "log2", 1 },
+    { "log10", 1 },
+    { "cbrt", 1 },
+    { "hypot", 2 },
+    { "expm1", 1 },
+    { "log1p", 1 },
+    { "imul", 2 },
+    { "clz32", 1 },
+  }
+  for _, t in ipairs(methods) do
+    local name, len = t[1], t[2]
+
+    it("Math." .. name .. " slot is writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Math,'"
+        .. name
+        .. "');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+      assert.are.equal("true,false,true", exec_js(js))
+    end)
+
+    it(name .. ".length descriptor is non-writable/non-enum/configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Math."
+        .. name
+        .. ",'length');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+      assert.are.equal("false,false,true," .. len, exec_js(js))
+    end)
+  end
+end)
