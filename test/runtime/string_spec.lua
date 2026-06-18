@@ -629,3 +629,93 @@ describe("String.prototype method .length/.name/descriptors (#1038)", function()
     end)
   end
 end)
+
+-- ============================================================================
+-- String constructor / String.fromCharCode / String.prototype.{constructor,length}
+-- descriptor + name/length values (#1107)
+-- Per ES spec §22.1.1, §22.1.2, §22.1.2.1, §22.1.3 + §18:
+--   * String.name === "String", String.length === 1
+--   * String.prototype.constructor slot: {writable:true, enumerable:false, configurable:true}
+--   * String.prototype.length: {value:0, writable:false, enumerable:false, configurable:false}
+--     (writable:FALSE — distinct from Array.prototype.length which is writable:true)
+--   * String.fromCharCode: name "fromCharCode", length 1,
+--     slot {writable:true, enumerable:false, configurable:true}
+-- ============================================================================
+
+describe("String constructor name/length descriptors (#1107)", function()
+  it("String.name === 'String'", function()
+    assert.are.equal("String", exec_js("return String.name;"))
+  end)
+  it("String.length === 1", function()
+    assert.are.equal(1, exec_js("return String.length;"))
+  end)
+  it("String.length slot is non-writable/non-enum/configurable, value 1", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(String,'length');"
+      .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+    assert.are.equal("false,false,true,1", exec_js(js))
+  end)
+end)
+
+describe("String.prototype.constructor descriptor (#1107)", function()
+  it("String.prototype.constructor === String", function()
+    assert.are.equal(true, exec_js("return String.prototype.constructor === String;"))
+  end)
+  it("String.prototype.constructor slot is writable/non-enum/configurable", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(String.prototype,'constructor');"
+      .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+    assert.are.equal("true,false,true", exec_js(js))
+  end)
+end)
+
+describe("String.prototype.length descriptor (#1107)", function()
+  it("String.prototype.length === 0", function()
+    assert.are.equal(0, exec_js("return String.prototype.length;"))
+  end)
+  it("String.prototype.length slot is NON-writable/non-enum/NON-configurable, value 0", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(String.prototype,'length');"
+      .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+    assert.are.equal("false,false,false,0", exec_js(js))
+  end)
+  -- Regression guard: primitive/call-form length must still come from the
+  -- autobox _ljs_string_box_index (intercepts "length" before prototype
+  -- fallback), NOT from the prototype's length (which is now 0).
+  -- NOTE: `new String("abc").length` (instance own-length) is a SEPARATE
+  -- pre-existing bug — String instances lack an own .length — tracked
+  -- separately; not in #1107's descriptor scope.
+  it("string primitive .length is unaffected by prototype length", function()
+    assert.are.equal(5, exec_js('return "hello".length;'))
+  end)
+  it("String('abc').length (call-form primitive) is unaffected by prototype length", function()
+    assert.are.equal(3, exec_js('return String("abc").length;'))
+  end)
+end)
+
+describe("String.fromCharCode name/length/slot descriptors (#1107)", function()
+  it("String.fromCharCode.name === 'fromCharCode'", function()
+    assert.are.equal("fromCharCode", exec_js("return String.fromCharCode.name;"))
+  end)
+  it("String.fromCharCode.length === 1", function()
+    assert.are.equal(1, exec_js("return String.fromCharCode.length;"))
+  end)
+  it("String.fromCharCode slot is writable/non-enum/configurable", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(String,'fromCharCode');"
+      .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+    assert.are.equal("true,false,true", exec_js(js))
+  end)
+  it("fromCharCode.length slot is non-writable/non-enum/configurable, value 1", function()
+    local js = "var d=Object.getOwnPropertyDescriptor(String.fromCharCode,'length');"
+      .. "return d.writable + ',' + d.enumerable + ',' + d.configurable + ',' + d.value;"
+    assert.are.equal("false,false,true,1", exec_js(js))
+  end)
+end)
+
+-- Integration: after the fix, all String.prototype own props + String statics
+-- are non-enumerable, matching Node (Object.keys returns []).
+describe("String enumeration integration (#1107)", function()
+  it("Object.keys(String.prototype) is empty", function()
+    assert.are.equal(0, exec_js("return Object.keys(String.prototype).length;"))
+  end)
+  it("Object.keys(String) is empty", function()
+    assert.are.equal(0, exec_js("return Object.keys(String).length;"))
+  end)
+end)
