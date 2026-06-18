@@ -295,6 +295,18 @@ it("Array.from([1, 2], x => x * 2) -> [2, 4]", function()
   assert.are.equal(4, arr[2])
 end)
 
+it("Array.from throws RangeError when length >= 2^32 with element (#1186)", function()
+  local ok, err = pcall(eval_js, "Array.from({0:12,length:4294967296});")
+  assert(not ok, "expected RangeError")
+  assert(err.name == "RangeError", "expected RangeError in: " .. tostring(err.name))
+end)
+
+it("Array.from throws RangeError when length >= 2^32 sparse (#1186)", function()
+  local ok, err = pcall(eval_js, "Array.from({length:4294967296});")
+  assert(not ok, "expected RangeError")
+  assert(err.name == "RangeError", "expected RangeError in: " .. tostring(err.name))
+end)
+
 -- ============================================================================
 -- Array.of
 -- ============================================================================
@@ -572,6 +584,15 @@ it("map with arrow function callback", function()
   assert.are.equal(6, arr[3])
 end)
 
+it("map throws RangeError when length >= 2^32 (#1186)", function()
+  local ok1, err1 = pcall(eval_js, "Array.prototype.map.call({0:12,length:4294967296}, function(v,i,o){return v>10})")
+  assert(not ok1, "expected RangeError for length 2^32")
+  assert(err1.name == "RangeError", "expected RangeError in: " .. tostring(err1.name))
+  local ok2, err2 = pcall(eval_js, "Array.prototype.map.call({length:4294967297}, function(v,i,o){return v>10})")
+  assert(not ok2, "expected RangeError for length 2^32+1")
+  assert(err2.name == "RangeError", "expected RangeError in: " .. tostring(err2.name))
+end)
+
 -- ============================================================================
 -- Array.prototype.slice
 -- ============================================================================
@@ -659,6 +680,12 @@ it("slice result is independent of original", function()
   ]=])
   assert.are.equal(2, arr[1])
   assert.are.equal(99, arr[2])
+end)
+
+it("slice throws RangeError when length >= 2^32 (#1186)", function()
+  local ok, err = pcall(eval_js, "Array.prototype.slice.call({0:12,length:4294967296})")
+  assert(not ok, "expected RangeError")
+  assert(err.name == "RangeError", "expected RangeError in: " .. tostring(err.name))
 end)
 
 -- ============================================================================
@@ -2241,6 +2268,12 @@ it("splice at end inserts", function()
   assert.are.equal(1, arr[1])
   assert.are.equal(2, arr[2])
   assert.are.equal(3, arr[3])
+end)
+
+it("splice throws RangeError when length >= 2^32 (#1186)", function()
+  local ok, err = pcall(eval_js, "Array.prototype.splice.call({0:12,length:4294967296}, 0)")
+  assert(not ok, "expected RangeError")
+  assert(err.name == "RangeError", "expected RangeError in: " .. tostring(err.name))
 end)
 
 -- ============================================================================

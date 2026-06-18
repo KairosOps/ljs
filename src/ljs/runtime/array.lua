@@ -80,6 +80,9 @@ Array.prototype.map = _ljs_fn(function(_ljs_this, callbackFn, thisArg)
     _ljs_type_error(_ljs_value_repr(callbackFn) .. " is not a function")
   end
   local len = _ljs_to_length(_ljs_this.length)
+  if len > 0xFFFFFFFF then
+    _ljs_range_error("Invalid array length")
+  end
   local result = _ljs_new(Array)
   for i = 1, len do
     if _ljs_has_property(_ljs_this, i) then
@@ -434,6 +437,11 @@ Array.prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
     final_ = math.min(relative_end, len)
   end
 
+  local count = math.max(final_ - k, 0)
+  if count > 0xFFFFFFFF then
+    _ljs_range_error("Invalid array length")
+  end
+
   local result = _ljs_new(Array)
   local ri = 1
   for i = k + 1, final_ do
@@ -443,7 +451,7 @@ Array.prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
     end
     ri = ri + 1
   end
-  rawset(result, "length", math.max(final_ - k, 0))
+  rawset(result, "length", count)
   return result
 end, "slice", 2)
 
@@ -933,6 +941,9 @@ Array.prototype.splice = _ljs_fn(function(_ljs_this, start, deleteCount, ...)
     local dc = _to_integer_or_inf(deleteCount)
     actual_delete_count = math.max(0, math.min(dc, len - actual_start))
   end
+  if actual_delete_count > 0xFFFFFFFF then
+    _ljs_range_error("Invalid array length")
+  end
   local deleted = _ljs_new(Array)
   for k = 0, actual_delete_count - 1 do
     local v = rawget(_ljs_this, actual_start + k + 1)
@@ -1187,6 +1198,9 @@ Array.from = _ljs_fn(function(_ljs_this, source, mapFn, thisArg)
   end
   if type(source) == "table" then
     local len = _ljs_to_length(source.length)
+    if len > 0xFFFFFFFF then
+      _ljs_range_error("Invalid array length")
+    end
     for i = 1, len do
       local val = source[i]
       if mapping then
