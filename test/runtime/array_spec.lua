@@ -1201,6 +1201,55 @@ it("includes does not use strict equality for NaN", function()
 end)
 
 -- ============================================================================
+-- indexOf/lastIndexOf/includes fromIndex coercion (issue #1191)
+-- fromIndex must go through ToNumber (via _ljs_to_number), not Lua tonumber
+-- ============================================================================
+
+it("indexOf string 'Infinity' fromIndex returns -1", function()
+  assert.are.equal(-1, exec_js('return [1,2,3].indexOf(1, "Infinity");'))
+end)
+
+it("indexOf string '+Infinity' fromIndex returns -1", function()
+  assert.are.equal(-1, exec_js('return [1,2,3].indexOf(1, "+Infinity");'))
+end)
+
+it("indexOf string '-Infinity' fromIndex treated as 0", function()
+  assert.are.equal(0, exec_js('return [1,2,3].indexOf(1, "-Infinity");'))
+end)
+
+it("indexOf boolean true fromIndex treated as 1", function()
+  assert.are.equal(2, exec_js("return [1,2,3].indexOf(3, true);"))
+end)
+
+it("indexOf boolean false fromIndex treated as 0", function()
+  assert.are.equal(0, exec_js("return [1,2,3].indexOf(1, false);"))
+end)
+
+it("lastIndexOf string 'Infinity' fromIndex searches from end", function()
+  assert.are.equal(2, exec_js('return [1,2,3].lastIndexOf(3, "Infinity");'))
+end)
+
+it("lastIndexOf string '-Infinity' fromIndex returns -1", function()
+  assert.are.equal(-1, exec_js('return [1,2,3].lastIndexOf(1, "-Infinity");'))
+end)
+
+it("lastIndexOf boolean true fromIndex treated as 1", function()
+  assert.are.equal(1, exec_js("return [1,2,1].lastIndexOf(2, true);"))
+end)
+
+it("includes string 'Infinity' fromIndex returns false", function()
+  assert.are.equal(false, exec_js('return [1,2,3].includes(1, "Infinity");'))
+end)
+
+it("includes boolean true fromIndex starts at 1", function()
+  assert.are.equal(false, exec_js("return [42,43].includes(42, true);"))
+end)
+
+it("includes object fromIndex coerces via valueOf", function()
+  assert.are.equal(true, exec_js("return [42,43].includes(43, {valueOf:function(){return 1;}});"))
+end)
+
+-- ============================================================================
 -- Array.prototype.find
 -- ============================================================================
 
