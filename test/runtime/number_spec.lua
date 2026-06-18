@@ -419,3 +419,76 @@ it("Number subclassing", function()
     ]])
   )
 end)
+
+-- ============================================================================
+-- Number static constant descriptors (#1062)
+-- Per ES spec §21.1.2.x (each constant states its attribute triplet verbatim),
+-- every Number constant is {writable:false, enumerable:false, configurable:false}.
+-- Values verified against Node.js.
+-- ============================================================================
+describe("Number constant descriptors (#1062)", function()
+  local consts = {
+    { "EPSILON", 2.220446049250313e-16 },
+    { "MAX_SAFE_INTEGER", 9007199254740991 },
+    { "MAX_VALUE", 1.7976931348623157e+308 },
+    { "MIN_SAFE_INTEGER", -9007199254740991 },
+    { "MIN_VALUE", 5e-324 },
+    { "NaN", "(0/0)" }, -- special-cased below
+    { "NEGATIVE_INFINITY", "(math.huge)" }, -- special-cased below
+    { "POSITIVE_INFINITY", "(math.huge)" }, -- special-cased below
+  }
+
+  for _, t in ipairs(consts) do
+    local name = t[1]
+
+    it("Number." .. name .. " descriptor is non-writable/non-enum/non-configurable", function()
+      local js = "var d=Object.getOwnPropertyDescriptor(Number,'"
+        .. name
+        .. "');"
+        .. "return d.writable + ',' + d.enumerable + ',' + d.configurable;"
+      assert.are.equal("false,false,false", exec_js(js))
+    end)
+  end
+
+  -- Value-correctness guards (regression: descriptors must not corrupt the value).
+  it("Number.EPSILON value is unchanged", function()
+    assert.are.equal(2.220446049250313e-16, exec_js("return Number.EPSILON;"))
+  end)
+  it("Number.MAX_SAFE_INTEGER value is unchanged", function()
+    assert.are.equal(9007199254740991, exec_js("return Number.MAX_SAFE_INTEGER;"))
+  end)
+  it("Number.MAX_VALUE value is unchanged", function()
+    assert.are.equal(1.7976931348623157e+308, exec_js("return Number.MAX_VALUE;"))
+  end)
+  it("Number.MIN_SAFE_INTEGER value is unchanged", function()
+    assert.are.equal(-9007199254740991, exec_js("return Number.MIN_SAFE_INTEGER;"))
+  end)
+  it("Number.MIN_VALUE value is unchanged", function()
+    assert.are.equal(5e-324, exec_js("return Number.MIN_VALUE;"))
+  end)
+  it("Number.NaN value is NaN", function()
+    assert.are.equal(true, exec_js("return Number.NaN !== Number.NaN;"))
+  end)
+  it("Number.NEGATIVE_INFINITY value is -Infinity", function()
+    assert.are.equal(true, exec_js("return Number.NEGATIVE_INFINITY === -Infinity;"))
+  end)
+  it("Number.POSITIVE_INFINITY value is Infinity", function()
+    assert.are.equal(true, exec_js("return Number.POSITIVE_INFINITY === Infinity;"))
+  end)
+
+  -- Enumeration guard: constants must not appear in Object.keys(Number).
+  -- (Note: Number.isNaN/isFinite/isInteger are still enumerable today — tracked
+  -- by #1184, out of scope here. So Object.keys(Number) is NOT empty; we only
+  -- assert the constants are absent.)
+  it("Number constants are not enumerable", function()
+    assert.are.equal(
+      true,
+      exec_js([[
+      var keys = Object.keys(Number);
+      return ["EPSILON","MAX_SAFE_INTEGER","MAX_VALUE","MIN_SAFE_INTEGER",
+              "MIN_VALUE","NaN","NEGATIVE_INFINITY","POSITIVE_INFINITY"]
+        .every(function(c) { return keys.indexOf(c) === -1; });
+    ]])
+    )
+  end)
+end)
