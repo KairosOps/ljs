@@ -14,19 +14,25 @@ local lfs = require("lfs")
 local function make_fake_engine(suite_to_tests)
   local by_path = {}
   for _, tests in pairs(suite_to_tests) do
-    for _, t in ipairs(tests) do by_path[t.path] = t end
+    for _, t in ipairs(tests) do
+      by_path[t.path] = t
+    end
   end
   return {
     discover_suites = function()
       local out = {}
-      for suite in pairs(suite_to_tests) do out[#out + 1] = suite end
+      for suite in pairs(suite_to_tests) do
+        out[#out + 1] = suite
+      end
       table.sort(out)
       return out
     end,
     discover_tests = function(suite)
       return suite_to_tests[suite]
     end,
-    should_skip = function(meta) return meta._skip == true end,
+    should_skip = function(meta)
+      return meta._skip == true
+    end,
     run_single_test = function(payload)
       local t = by_path[payload.path]
       return t._status, t._detail
@@ -35,7 +41,9 @@ local function make_fake_engine(suite_to_tests)
       -- Mirror engine.lua: each path segment becomes a #tag, leading "test" dropped.
       local segs = {}
       for seg in parent:gmatch("[^/]+") do
-        if seg ~= "test" then segs[#segs + 1] = "#" .. seg end
+        if seg ~= "test" then
+          segs[#segs + 1] = "#" .. seg
+        end
       end
       return table.concat(segs, " ")
     end,
@@ -82,7 +90,9 @@ local function make_tmp_files(spec)
   end
   local function cleanup()
     for _, tests in pairs(suite_to_tests) do
-      for _, t in ipairs(tests) do os.remove(t.path) end
+      for _, t in ipairs(tests) do
+        os.remove(t.path)
+      end
     end
     lfs.rmdir(tmpdir)
   end
@@ -103,7 +113,9 @@ end
 local function with_cleanup(cleanup, body)
   local ok, err = pcall(body)
   cleanup()
-  if not ok then error(err) end
+  if not ok then
+    error(err)
+  end
 end
 
 describe("runner.suite.test262", function()
@@ -177,7 +189,12 @@ describe("runner.suite.test262", function()
     it("drops syntax-skipped tests (SYNTAXSKIP)", function()
       local suite_to_tests, cleanup = make_tmp_files({
         { suite = "test/dir1", name = "keep.js", status = "pass", content = "" },
-        { suite = "test/dir1", name = "synskip.js", status = "pass", content = "function* gen(){} SYNTAXSKIP" },
+        {
+          suite = "test/dir1",
+          name = "synskip.js",
+          status = "pass",
+          content = "function* gen(){} SYNTAXSKIP",
+        },
       })
       with_cleanup(cleanup, function()
         local m = require("runner.suite.test262").make_suite({
@@ -188,6 +205,118 @@ describe("runner.suite.test262", function()
         local items = m.discover({})
         assert.are.equal(1, #items)
         assert.is_truthy(items[1].id:find("keep.js"))
+      end)
+    end)
+  end)
+
+  describe("discover: tag/filter pre-filter (#1195)", function()
+    -- Counting frontmatter: wraps FakeFM, increments a counter per parse.
+    -- frontmatter.parse is called exactly once per file actually read in
+    -- test262.discover (it sits inside the io.open block), so parse_count
+    -- == files_read. This is the precise signal that path-decidable filters
+    -- are applied BEFORE the file is opened.
+    local function counting_fm()
+      local count = 0
+      local fm = {
+        parse = function(source)
+          count = count + 1
+          return FakeFM.parse(source)
+        end,
+      }
+      return fm, function()
+        return count
+      end
+    end
+
+    -- Standard 4-file setup across 2 suites: test/dir1/{a,b}.js,
+    -- test/dir2/{a,b}.js. All pass (no frontmatter/syntax skip). dir1 files
+    -- carry tag "dir1", dir2 carry "dir2" (path-derived via
+    -- make_fake_engine.path_to_tags, mirroring engine.lua).
+    local function make_4file_suite()
+      local suite_to_tests, cleanup = make_tmp_files({
+        { suite = "test/dir1", name = "a.js", status = "pass", content = "" },
+        { suite = "test/dir1", name = "b.js", status = "pass", content = "" },
+        { suite = "test/dir2", name = "a.js", status = "pass", content = "" },
+        { suite = "test/dir2", name = "b.js", status = "pass", content = "" },
+      })
+      local fm, parse_count = counting_fm()
+      local m = require("runner.suite.test262").make_suite({
+        engine = make_fake_engine(suite_to_tests),
+        syntax_filter = FakeFilter,
+        frontmatter = fm,
+      })
+      return m, parse_count, cleanup
+    end
+
+    local function sorted_ids(items)
+      local out = {}
+      for _, wi in ipairs(items) do
+        out[#out + 1] = wi.id
+      end
+      table.sort(out)
+      return out
+    end
+
+    it("tag non-match skips the file read (only matching files read)", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({ tags = { { "dir1" } } })
+        assert.are.same({ "test/dir1/a.js", "test/dir1/b.js" }, sorted_ids(items))
+        assert.are.equal(2, parse_count())
+      end)
+    end)
+
+    it("tag match reads the matching files", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({ tags = { { "dir2" } } })
+        assert.are.same({ "test/dir2/a.js", "test/dir2/b.js" }, sorted_ids(items))
+        assert.are.equal(2, parse_count())
+      end)
+    end)
+
+    it("exclude-tags skips the file read (excluded files not read)", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({ exclude_tags = { { "dir1" } } })
+        assert.are.same({ "test/dir2/a.js", "test/dir2/b.js" }, sorted_ids(items))
+        assert.are.equal(2, parse_count())
+      end)
+    end)
+
+    it("path-based --filter skips the file read", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({ filter = "dir1" })
+        assert.are.same({ "test/dir1/a.js", "test/dir1/b.js" }, sorted_ids(items))
+        assert.are.equal(2, parse_count())
+      end)
+    end)
+
+    it("path-based --filter-out skips the file read", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({ filter_out = "dir1" })
+        assert.are.same({ "test/dir2/a.js", "test/dir2/b.js" }, sorted_ids(items))
+        assert.are.equal(2, parse_count())
+      end)
+    end)
+
+    it("no-filter baseline reads every file", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({})
+        assert.are.equal(4, #items)
+        assert.are.equal(4, parse_count())
+      end)
+    end)
+
+    it("combined tag AND filter: both predicates applied before the read", function()
+      local m, parse_count, cleanup = make_4file_suite()
+      with_cleanup(cleanup, function()
+        local items = m.discover({ tags = { { "dir1" } }, filter = "a.js" })
+        assert.are.same({ "test/dir1/a.js" }, sorted_ids(items))
+        assert.are.equal(1, parse_count())
       end)
     end)
   end)
