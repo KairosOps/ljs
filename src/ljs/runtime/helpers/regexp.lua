@@ -1,62 +1,6 @@
 local RegExp
 do
-  local js_to_lua =
-    { ["d"] = "%d", ["D"] = "%D", ["s"] = "%s", ["S"] = "%S", ["w"] = "%w", ["W"] = "%W" }
-
-  local function convert_pattern(pattern)
-    local result = {}
-    local i = 1
-    local n = #pattern
-    while i <= n do
-      local c = pattern:sub(i, i)
-      if c == "\\" then
-        if i + 1 <= n then
-          local nc = pattern:sub(i + 1, i + 1)
-          local lc = js_to_lua[nc]
-          if lc then
-            result[#result + 1] = lc
-          else
-            result[#result + 1] = c
-            result[#result + 1] = nc
-          end
-          i = i + 2
-        else
-          result[#result + 1] = c
-          i = i + 1
-        end
-      elseif c == "[" then
-        result[#result + 1] = c
-        i = i + 1
-        if i <= n and pattern:sub(i, i) == "^" then
-          result[#result + 1] = "^"
-          i = i + 1
-        end
-        if i <= n and pattern:sub(i, i) == "]" then
-          result[#result + 1] = "]"
-          i = i + 1
-        end
-        while i <= n do
-          local cc = pattern:sub(i, i)
-          if cc == "]" then
-            result[#result + 1] = cc
-            i = i + 1
-            break
-          elseif cc == "%" then
-            result[#result + 1] = "%%"
-            i = i + 1
-          else
-            local lcc = js_to_lua[cc]
-            result[#result + 1] = lcc or cc
-            i = i + 1
-          end
-        end
-      else
-        result[#result + 1] = c:match("[%(%)%.%%%+%-%*%?%[%]%^%$]") and ("%" .. c) or c
-        i = i + 1
-      end
-    end
-    return table.concat(result)
-  end
+  local _ljs_regex = require("ljs.runtime.helpers.regexp_engine")
 
   -- §22.2.6.4.1 RegExpHasFlag
   local function reg_exp_has_flag(regexp, code_unit)
@@ -128,6 +72,16 @@ do
     return table.concat(result)
   end
 
+  -- Compile a pattern+flags via the engine; on failure throws a Lua error
+  -- (proper SyntaxError wiring is #1203, depends on #1201).
+  local function compile_engine(pattern, flags)
+    local matcher = _ljs_regex.compile(pattern, flags)
+    if not matcher then
+      error(("Invalid regular expression: %s"):format(pattern), 0)
+    end
+    return matcher
+  end
+
   -- Instance __index: preserves the original receiver when delegating to prototype accessors.
   -- Known gap (out of scope, see #1204): Object.create(RegExp.prototype) bypasses this shim and
   -- reads prototype accessors with the prototype as receiver, so its flag getters return undefined
@@ -136,7 +90,7 @@ do
 
   RegExp = _ljs_ctor(function(_ljs_this, pattern, flags)
     -- RegExp(regexpObj) without flags → return same object (spec §22.2.4.1 step 2.1.2)
-    if type(pattern) == "table" and rawget(pattern, "_lua_pattern") and flags == nil then
+    if type(pattern) == "table" and rawget(pattern, "_matcher") and flags == nil then
       return pattern
     end
     -- Coerce pattern to string, default to "(?:)"
@@ -147,7 +101,7 @@ do
     end
     flags = flags ~= nil and _ljs_tostring(flags) or ""
 
-    local lua_pat = convert_pattern(pattern)
+    local matcher = compile_engine(pattern, flags)
 
     if _ljs_this == nil then
       -- Called without new — create new object
@@ -155,8 +109,7 @@ do
         _original_source = pattern,
         _original_flags = flags,
         lastIndex = 0,
-        _lua_pattern = lua_pat,
-        _lua_anchored = "^" .. lua_pat .. "$",
+        _matcher = matcher,
       }, { __index = regexp_instance_index, __ljs_proto = RegExp.prototype })
     end
 
@@ -164,8 +117,7 @@ do
     _ljs_this._original_source = pattern
     _ljs_this._original_flags = flags
     _ljs_this.lastIndex = 0
-    _ljs_this._lua_pattern = lua_pat
-    _ljs_this._lua_anchored = "^" .. lua_pat .. "$"
+    _ljs_this._matcher = matcher
     -- _ljs_new sets a plain __index=RegExp.prototype; replace with the receiver-aware shim.
     setmetatable(_ljs_this, { __index = regexp_instance_index, __ljs_proto = RegExp.prototype })
     return _ljs_this
@@ -195,33 +147,56 @@ do
     return "/" .. _ljs_this.source .. "/" .. _ljs_this.flags
   end)
 
+  -- Minimal exec/test wiring via the new engine. Full RegExpBuiltinExec
+  -- semantics (lastIndex advancing for g/y, sticky, result-array index/input/
+  -- groups/indices) is #1202 — here we just find the first match by scanning
+  -- start positions 1..#s+1 and return a basic result array.
   RegExp.prototype.test = _ljs_fn(function(_ljs_this, str)
     local s = _ljs_tostring(str)
-    return _ljs_strict_eq(string.match(s, _ljs_this._lua_anchored), s) and true or false
+    local matcher = _ljs_this._matcher
+    local chars = _ljs_regex.to_chars(s)
+    for start = 1, #chars + 1 do
+      if matcher(chars, start) then
+        return true
+      end
+    end
+    return false
   end)
 
   RegExp.prototype.exec = _ljs_fn(function(_ljs_this, str)
     local s = _ljs_tostring(str)
-    local matches = { string.match(s, _ljs_this._lua_pattern) }
-    if #matches == 0 then
+    local matcher = _ljs_this._matcher
+    local chars = _ljs_regex.to_chars(s)
+    local start, state
+    for i = 1, #chars + 1 do
+      local st = matcher(chars, i)
+      if st then
+        start, state = i, st
+        break
+      end
+    end
+    if not state then
       return _ljs_null
     end
-    local result = { matches[1], index = string.find(s, _ljs_this._lua_pattern) }
-    for k, v in ipairs(matches) do
-      result[k] = v
+    local matched = _ljs_regex.matched_substring(state)
+    local result = { matched }
+    for i = 1, matcher.n_caps do
+      local cap_str = _ljs_regex.capture_substring(state, i)
+      result[i + 1] = cap_str or _ljs_undefined
     end
+    result.index = start - 1
+    result.input = s
     return result
   end)
 
-  -- Keep _ljs_new_regexp for regex literals — reuses convert_pattern, uses same prototype
+  -- Keep _ljs_new_regexp for regex literals — uses the same engine + prototype.
   _ljs_new_regexp = _ljs_fn(function(_ljs_this, pattern, flags)
-    local lua_pat = convert_pattern(pattern)
+    local matcher = compile_engine(pattern, flags or "")
     return setmetatable({
       _original_source = pattern,
       _original_flags = flags or "",
       lastIndex = 0,
-      _lua_pattern = lua_pat,
-      _lua_anchored = "^" .. lua_pat .. "$",
+      _matcher = matcher,
     }, { __index = regexp_instance_index, __ljs_proto = RegExp.prototype })
   end)
 

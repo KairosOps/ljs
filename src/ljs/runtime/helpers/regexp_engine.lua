@@ -990,9 +990,11 @@ end
 -- §22.2.2.2 CompilePattern: returns a top-level matcher closure.
 -- Signature: matcher(input_chars, start_index) → MatchState | nil.
 -- On success, the returned MatchState has `.s` set to start_index (1-based).
-local function compile_pattern(ast, record)
+-- The returned matcher is a callable table carrying `.n_caps` (total capturing
+-- groups) so consumers (e.g. exec building a result array) know the cap count.
+local function compile_pattern(ast, record, total_parens)
   local m = compile_node(ast, record)
-  return function(input_chars, start_index)
+  local function run(input_chars, start_index)
     local cap = {}
     local x = { input = input_chars, e = start_index, cap = cap }
     local function c(y) return y end
@@ -1002,6 +1004,7 @@ local function compile_pattern(ast, record)
     end
     return result
   end
+  return setmetatable({ n_caps = total_parens }, { __call = function(_, ...) return run(...) end })
 end
 
 local function make_record(flags, total_parens)
@@ -1019,7 +1022,7 @@ function M.compile(pattern, flags)
   local ok, result = pcall(function()
     local ast, total_parens = Parser.new(pattern):parse()
     local record = make_record(flags, total_parens)
-    return compile_pattern(ast, record)
+    return compile_pattern(ast, record, total_parens)
   end)
   if ok then
     return result
