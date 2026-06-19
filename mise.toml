@@ -1,4 +1,8 @@
 [tools]
 just = "latest"
-lua = "latest"
+# Pinned to 5.5: ljs needs 17-significant-digit float formatting (tostring/%g)
+# to match JavaScript's Number-to-string semantics. Lua 5.4 truncates to 14
+# digits, breaking number precision tests. Pinning prevents drift to a future
+# version that might change this again.
+lua = "5.5"
 lua-language-server = "latest"
