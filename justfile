@@ -6,9 +6,10 @@ _rockspec := "rockspec/ljs-0.6.1-1.rockspec"
 default:
   @just --list
 
-# Run all tests (ljs + test262), natively parallel. Selectors pass through.
+# Run ljs test suite (default) or filter with --suite/--tags/--filter.
+# To run test262: just test --suite=test262
 test *ARGS:
-  @LUA_PATH="src/?.lua;test/?.lua;runner/?.lua;${LUA_PATH:-};" lua bin/runner {{ ARGS }}
+  @LUA_PATH="src/?.lua;test/?.lua;runner/?.lua;${LUA_PATH:-};" lua bin/runner --suite=ljs {{ ARGS }}
 
 # Run lua-language-server type checking
 lint:
