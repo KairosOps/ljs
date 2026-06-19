@@ -27,6 +27,7 @@ jobs:
 
       - name: Run tests
         run: |
+          set -o pipefail
           eval $(luarocks path)
           just test 2>&1 | tee test-output.txt
 
