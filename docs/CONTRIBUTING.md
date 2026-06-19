@@ -32,15 +32,18 @@ for isolation. A per-item hang watchdog cancels any spec that runs longer than
 ERROR record and the run continues with the remaining items.
 
 `just test` requires **Lua Lanes 4.0.0** (used by the lanes-based dispatcher).
-The released `luarocks install lanes` (3.17.2) is broken on Lua 5.5; install
-4.0.0 explicitly:
+The runner uses 4.0.0's API (`lanes.linda{ name=… }`, `lanes.gen("*", …)`);
+published 3.17.2 is incompatible. 4.0.0 isn't on the luarocks manifest yet —
+install it from the `v4.0.0` tag:
 
 ```sh
-luarocks install lanes CC=g++ CFLAGS="-O2 -fPIC -std=c++20"
+luarocks install https://raw.githubusercontent.com/LuaLanes/lanes/v4.0.0/lanes-4.0.0-0.rockspec CC=g++ LD=g++ CFLAGS="-O2 -fPIC -std=c++20"
 ```
 
-(The 4.0.0 rockspec omits the C++20 flags its sources require, so `CC=g++` and
-`CFLAGS="-O2 -fPIC -std=c++20"` must be supplied on the command line.)
+`CC=g++` compiles the C++20 source; `LD=g++` links via g++ so libstdc++ is
+pulled in (luarocks defaults `LD=gcc`, which omits it and produces a `.so`
+with unresolved C++ ABI symbols). The rockspec omits both, so they must be
+supplied on the command line.
 
 ### Parallelism and isolation
 
