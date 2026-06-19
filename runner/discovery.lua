@@ -14,6 +14,17 @@
 -- per-it); consistent with #1117 Decision 3 (ljs granularity = file) and with
 -- discovery's contract (work items, not its).
 --
+-- Public helper: `passes_filters(tags, id, opts)` is the ONE definition of the
+-- per-item filter decision (tags → exclude_tags → filter → filter_out).
+-- `apply_filters` calls it centrally on the discovered work-item list (the
+-- byte-identical safety net for ANY flag combination). Suites whose tags/ids
+-- are cheaply computable from the PATH (test262: tags via engine.path_to_tags,
+-- id == rel) may OPT IN by calling passes_filters inside discover() to reject
+-- non-matching paths BEFORE the file is opened (#1195) — skipping io.open +
+-- frontmatter + syntax work. Such a pre-filter can only OVER-read (the central
+-- apply_filters re-applies on the result), never UNDER-read. Filter LOGIC
+-- stays here; suites only ASK, never duplicate it.
+--
 -- Pure stdlib + runner.suite only. NO ljs.* imports (layering rule).
 
 local suite_mod = require("runner.suite")
@@ -56,27 +67,32 @@ local function passes_exclude_filter(tags, groups)
   return false -- every group matched → excluded
 end
 
+--- Public pure helper: does an item with `tags` and `id` survive all
+--- cross-cutting filters in `opts` (tags → exclude_tags → filter → filter_out)?
+--- Used centrally by apply_filters AND opt-in by suites whose tags/ids are
+--- cheaply computable from the path (e.g. test262) so they can skip the file
+--- read entirely when the item would be filtered out. Returns true when no
+--- filter is set (opts = nil or all filter fields nil/empty). Filter logic
+--- lives here, in runner.discovery — suites only ASK, never duplicate it.
+function M.passes_filters(tags, id, opts)
+  opts = opts or {}
+  if not passes_tag_filter(tags, opts.tags or {}) then return false end
+  if not passes_exclude_filter(tags, opts.exclude_tags or {}) then return false end
+  if opts.filter and not id:find(opts.filter) then return false end
+  if opts.filter_out and id:find(opts.filter_out) then return false end
+  return true
+end
+
 --- Apply cross-cutting filters (tags → exclude_tags → filter → filter_out) to a
 --- list of work items. Tags are fetched per-item via the owning suite's
---- tags_for.
+--- tags_for. Delegates the per-item decision to M.passes_filters so the filter
+--- precedence is defined in exactly one place.
 local function apply_filters(items, opts)
-  local tag_groups = opts.tags or {}
-  local exclude_groups = opts.exclude_tags or {}
-  local filter_in = opts.filter
-  local filter_out = opts.filter_out
   local out = {}
   for _, wi in ipairs(items) do
     local suite = suite_mod.get(wi.suite)
     local tags = suite and suite.tags_for(wi) or {}
-    if not passes_tag_filter(tags, tag_groups) then
-      -- omitted
-    elseif not passes_exclude_filter(tags, exclude_groups) then
-      -- omitted
-    elseif filter_in and not wi.id:find(filter_in) then
-      -- omitted (Lua pattern via string.find)
-    elseif filter_out and wi.id:find(filter_out) then
-      -- omitted
-    else
+    if M.passes_filters(tags, wi.id, opts) then
       out[#out + 1] = wi
     end
   end
