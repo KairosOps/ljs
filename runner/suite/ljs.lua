@@ -12,6 +12,11 @@
 -- discover opts (passed through from discovery.collect):
 --   ljs_root    — discovery root (default "test")
 --   ljs_pattern — file pattern, Lua regex (default "_spec%.lua$")
+--
+-- #1195 note: discover() deliberately does NOT opt in to the path-based
+-- pre-filter — it does no io.open (only lfs.attributes metadata in walk), so
+-- there is no file read to skip. The central runner.discovery.apply_filters
+-- handles --tags/--filter for ljs as usual; tags_for always returns {} here.
 
 local lfs = require("lfs")
 

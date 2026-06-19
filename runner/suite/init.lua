@@ -6,6 +6,16 @@
 --   register = function(work_item, env)   -> nil           (builds a describe/it tree via env)
 --   tags_for = function(work_item)        -> tagset        ({ [tag] = true, ... })
 --
+-- discover(opts): opts may carry the cross-cutting filter fields (tags,
+-- exclude_tags, filter, filter_out) PLUS suite-local fields (ljs_root,
+-- ljs_pattern). A suite is FREE to ignore opts entirely (ljs does: its discover
+-- does no io.open, so there is nothing to pre-filter) — the central
+-- runner.discovery.apply_filters always re-applies on the returned list. A
+-- PATH-DECIDABLE suite (test262: tags + id derivable from the path alone) may
+-- OPT IN by calling runner.discovery.passes_filters inside discover() to skip
+-- the file read for paths that would be filtered out anyway (#1195); this is a
+-- pure optimization and does not change collect()'s output.
+--
 -- Built-in suites ("ljs", "test262") are LAZY-loaded on first access via get().
 -- Requiring this module loads NEITHER built-in: the test262 suite transitively
 -- imports ljs.transpile via test/test262/engine.lua, and lazy-load isolates the

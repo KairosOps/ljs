@@ -32,6 +32,17 @@
 -- skip does leak through, its record carries the reason as `message` (the
 -- output handler renders `message` for skip → no rendering impact) and
 -- `trace=nil`, aiding diagnosis.
+--
+-- discover(opts) path-based pre-filter (#1195): test262 tags are PURELY
+-- path-derived (tags_for_rel → suite_label_for + engine.path_to_tags) and the
+-- work-item id IS the rel, so --tags/--exclude-tags/--filter/--filter-out are
+-- all decidable WITHOUT opening a file. discover() calls
+-- runner.discovery.passes_filters(tags_for_rel(rel), rel, opts) BEFORE io.open
+-- and skips non-matching paths entirely. This is an OPT-IN optimization: the
+-- central apply_filters in runner.discovery.collect re-applies on the result,
+-- so collect() stays byte-identical for any flag combination (a buggy pre-
+-- filter can only over-read, never under-read). tags_for delegates to the same
+-- tags_for_rel so the path-derived tag set cannot drift between the two.
 
 local default_executor = require("runner.executor")
 local discovery = require("runner.discovery")

@@ -14,6 +14,17 @@
 -- per-it); consistent with #1117 Decision 3 (ljs granularity = file) and with
 -- discovery's contract (work items, not its).
 --
+-- Public helper: `passes_filters(tags, id, opts)` is the ONE definition of the
+-- per-item filter decision (tags → exclude_tags → filter → filter_out).
+-- `apply_filters` calls it centrally on the discovered work-item list (the
+-- byte-identical safety net for ANY flag combination). Suites whose tags/ids
+-- are cheaply computable from the PATH (test262: tags via engine.path_to_tags,
+-- id == rel) may OPT IN by calling passes_filters inside discover() to reject
+-- non-matching paths BEFORE the file is opened (#1195) — skipping io.open +
+-- frontmatter + syntax work. Such a pre-filter can only OVER-read (the central
+-- apply_filters re-applies on the result), never UNDER-read. Filter LOGIC
+-- stays here; suites only ASK, never duplicate it.
+--
 -- Pure stdlib + runner.suite only. NO ljs.* imports (layering rule).
 
 local suite_mod = require("runner.suite")
