@@ -645,4 +645,416 @@ function M.parse(pattern)
   return Parser.new(pattern):parse()
 end
 
+-- ============================================================================
+-- Compiler: AST → CPS matcher closures (§22.2.2)
+-- ============================================================================
+--
+-- A Matcher is `function(x, c) -> MatchState | nil` where x is the current
+-- MatchState and c is a continuation `function(y) -> MatchState | nil`.
+-- MatchState = { input=, e=<1-based cursor>, cap={ [i]={s=,e=}|nil } }.
+--
+-- Closures mirror the spec's Matcher/MatcherContinuation structure 1:1.
+-- Tail calls (`return m(...)`) bound stack depth for the common case;
+-- pathological `()*` chains may hit Lua's ~200-deep call limit — mitigation
+-- is explicitly deferred (see docs/ARCHITECTURE.md).
+
+-- §22.2.2.7.3 Canonicalize (BMP / ~UnicodeMode): ASCII-only case folding.
+-- For ASCII a-z under IgnoreCase: fold to A-Z. All other chars unchanged.
+-- This matches step 9 (ch≥128 ∧ cu<128 → return ch) implicitly because we
+-- never fold non-ASCII to ASCII.
+local function canonicalize(ch, record)
+  if not record.ignore_case then return ch end
+  local b = string.byte(ch)
+  if b >= 97 and b <= 122 then
+    return string.char(b - 32)
+  end
+  return ch
+end
+
+-- §22.2.2.4.1 IsWordChar (1-based): e=0 or e=#input+1 → false; else ASCII word char.
+local function is_word_char(input, e)
+  if e < 1 or e > #input then return false end
+  local b = string.byte(input[e])
+  return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95
+end
+
+local LINE_TERMINATORS = { ["\n"] = true, ["\r"] = true, ["\u{2028}"] = true, ["\u{2029}"] = true }
+local function is_line_terminator(ch)
+  return LINE_TERMINATORS[ch] == true
+end
+
+-- §22.2.2.9 WordCharacters (~UnicodeMode): [A-Za-z0-9_]
+local function matches_class_escape(kind, ch)
+  local b = string.byte(ch)
+  if kind == "d" then
+    return b >= 48 and b <= 57
+  elseif kind == "D" then
+    return not (b >= 48 and b <= 57)
+  elseif kind == "w" then
+    return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95
+  elseif kind == "W" then
+    return not ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95)
+  elseif kind == "s" then
+    return ch == " " or ch == "\t" or ch == "\n" or ch == "\v" or ch == "\f" or ch == "\r"
+  elseif kind == "S" then
+    return not (ch == " " or ch == "\t" or ch == "\n" or ch == "\v" or ch == "\f" or ch == "\r")
+  end
+  return false
+end
+
+-- Copy a captures list up to record.capturing_groups_count (entries may be nil).
+local function copy_captures(cap, record)
+  local out = {}
+  for i = 1, record.capturing_groups_count do
+    out[i] = cap[i]
+  end
+  return out
+end
+
+-- §22.2.2.7.1 CharacterSetMatcher (forward only; backward deferred with lookbehind).
+-- Returns a Matcher that tests the input char at x.e against a predicate.
+-- The predicate receives the canonicalized input char.
+local function character_set_matcher(record, char_pred, invert)
+  return function(x, c)
+    local input = x.input
+    local e = x.e
+    if e > #input then return nil end
+    local ch = input[e]
+    local cc = canonicalize(ch, record)
+    local found = char_pred(cc, ch)
+    if invert then found = not found end
+    if not found then return nil end
+    local y = { input = input, e = e + 1, cap = x.cap }
+    return c(y)
+  end
+end
+
+local compile_node
+
+-- §22.2.2.3.4 MatchSequence (forward).
+local function compile_concat(terms, record)
+  if #terms == 0 then
+    return function(x, c) return c(x) end
+  end
+  local matchers = {}
+  for i, t in ipairs(terms) do
+    matchers[i] = compile_node(t, record)
+  end
+  local function run(idx, x, c)
+    if idx > #matchers then return c(x) end
+    local function d(y) return run(idx + 1, y, c) end
+    return matchers[idx](x, d)
+  end
+  return function(x, c) return run(1, x, c) end
+end
+
+-- §22.2.2.3.3 MatchTwoAlternatives.
+local function compile_disjunction(alts, record)
+  if #alts == 1 then
+    return compile_node(alts[1], record)
+  end
+  local matchers = {}
+  for i, alt in ipairs(alts) do
+    matchers[i] = compile_node(alt, record)
+  end
+  return function(x, c)
+    for _, m in ipairs(matchers) do
+      local r = m(x, c)
+      if r then return r end
+    end
+    return nil
+  end
+end
+
+-- §22.2.2.7 Atom :: `(` GroupSpecifier? Disjunction `)` (forward direction).
+local function compile_group(node, record)
+  local m = compile_node(node.child, record)
+  if not node.capture then
+    return m
+  end
+  local paren_index = node.paren_index  -- 0-based; cap slot = paren_index + 1
+  return function(x, c)
+    local function d(y)
+      local cap = copy_captures(y.cap, record)
+      cap[paren_index + 1] = { s = x.e, e = y.e }
+      local z = { input = y.input, e = y.e, cap = cap }
+      return c(z)
+    end
+    return m(x, d)
+  end
+end
+
+-- §22.2.2.3.1 RepeatMatcher — greedy + lazy. Implements step
+-- "repeatmatcher-done" (empty-match guard) and "repeatmatcher-clear-captures".
+local function compile_quant(node, record)
+  local m = compile_node(node.child, record)
+  local min = node.min
+  local max = node.max
+  local greedy = node.greedy
+  local paren_index = node.paren_index
+  local paren_count = node.paren_count
+
+  local function repeat_matcher(min_, max_, match_state, continue_)
+    if max_ == 0 then return continue_(match_state) end
+    -- Continuation d: recurse with one fewer repetition remaining.
+    local function d(y)
+      -- step "repeatmatcher-done": prevent infinite loop on empty repetitions.
+      if min_ == 0 and y.e == match_state.e then return nil end
+      local min2 = (min_ == 0) and 0 or (min_ - 1)
+      local max2 = (max_ == math.huge) and math.huge or (max_ - 1)
+      return repeat_matcher(min2, max2, y, continue_)
+    end
+    -- step "repeatmatcher-clear-captures"
+    local cap = copy_captures(match_state.cap, record)
+    for k = paren_index + 1, paren_index + paren_count do
+      cap[k] = nil
+    end
+    local xr = { input = match_state.input, e = match_state.e, cap = cap }
+    if min_ ~= 0 then
+      return m(xr, d)
+    end
+    if not greedy then
+      local z = continue_(match_state)
+      if z then return z end
+      return m(xr, d)
+    end
+    -- greedy
+    local z = m(xr, d)
+    if z then return z end
+    return continue_(match_state)
+  end
+
+  return function(x, c) return repeat_matcher(min, max, x, c) end
+end
+
+-- §22.2.2.4 CompileAssertion.
+local function compile_anchor(kind, record)
+  if kind == "^" then
+    return function(x, c)
+      local e = x.e
+      if e == 1 then return c(x) end
+      if record.multiline and is_line_terminator(x.input[e - 1]) then
+        return c(x)
+      end
+      return nil
+    end
+  elseif kind == "$" then
+    return function(x, c)
+      local e = x.e
+      if e == #x.input + 1 then return c(x) end
+      if record.multiline and is_line_terminator(x.input[e]) then
+        return c(x)
+      end
+      return nil
+    end
+  elseif kind == "\\b" then
+    return function(x, c)
+      local a = is_word_char(x.input, x.e - 1)
+      local b = is_word_char(x.input, x.e)
+      if a ~= b then return c(x) end
+      return nil
+    end
+  elseif kind == "\\B" then
+    return function(x, c)
+      local a = is_word_char(x.input, x.e - 1)
+      local b = is_word_char(x.input, x.e)
+      if a == b then return c(x) end
+      return nil
+    end
+  end
+  error("regexp: unknown anchor " .. kind, 0)
+end
+
+-- §22.2.2.7 Atom :: `.` (DotAll-aware).
+local function compile_dot(record)
+  return function(x, c)
+    local input = x.input
+    local e = x.e
+    if e > #input then return nil end
+    local ch = input[e]
+    if not record.dot_all and is_line_terminator(ch) then
+      return nil
+    end
+    local y = { input = input, e = e + 1, cap = x.cap }
+    return c(y)
+  end
+end
+
+-- §22.2.2.7.2 BackreferenceMatcher (forward only).
+local function compile_backref(n, record)
+  return function(x, c)
+    local cap = x.cap
+    local r = cap[n]
+    if r == nil then
+      return c(x)  -- undefined capture → succeed without consuming
+    end
+    local input = x.input
+    local e = x.e
+    local rs, re = r.s, r.e
+    local len = re - rs
+    local f = e + len
+    if f > #input + 1 then return nil end
+    for i = 0, len - 1 do
+      local a = input[rs + i]
+      local b = input[e + i]
+      if canonicalize(a, record) ~= canonicalize(b, record) then
+        return nil
+      end
+    end
+    local y = { input = input, e = f, cap = cap }
+    return c(y)
+  end
+end
+
+-- Build a per-item predicate for a CharacterClass node, applied to the
+-- canonicalized input char. Returns (predicate, negated).
+local function compile_class_items(node, record)
+  local items = node.items
+  local negated = node.negated
+  -- Pre-canonicalize range endpoints once.
+  local compiled = {}
+  for _, item in ipairs(items) do
+    if item.kind == "char" then
+      compiled[#compiled + 1] = { kind = "char", c = canonicalize(item.c, record) }
+    elseif item.kind == "range" then
+      compiled[#compiled + 1] = {
+        kind = "range",
+        from_b = string.byte(item.from),
+        to_b = string.byte(item.to),
+        from_canon_b = string.byte(canonicalize(item.from, record)),
+        to_canon_b = string.byte(canonicalize(item.to, record)),
+      }
+    elseif item.kind == "class" then
+      compiled[#compiled + 1] = { kind = "class", class = item.class }
+    end
+  end
+  local function pred(cc)
+    local cc_b = string.byte(cc)
+    for _, item in ipairs(compiled) do
+      if item.kind == "char" then
+        if item.c == cc then return true end
+      elseif item.kind == "range" then
+        -- Char is in the original range OR in the canonicalized range.
+        if cc_b >= item.from_b and cc_b <= item.to_b then return true end
+        if cc_b >= item.from_canon_b and cc_b <= item.to_canon_b then return true end
+      elseif item.kind == "class" then
+        if matches_class_escape(item.class, cc) then return true end
+      end
+    end
+    return false
+  end
+  return pred, negated
+end
+
+local function compile_class_node(node, record)
+  local pred, negated = compile_class_items(node, record)
+  return character_set_matcher(record, pred, negated)
+end
+
+local function compile_class_escape_node(node, record)
+  local kind = node.kind
+  local function pred(cc) return matches_class_escape(kind, cc) end
+  return character_set_matcher(record, pred, false)
+end
+
+compile_node = function(node, record)
+  local t = node.type
+  if t == "char" then
+    local c_canon = canonicalize(node.c, record)
+    local function pred(cc) return cc == c_canon end
+    return character_set_matcher(record, pred, false)
+  elseif t == "dot" then
+    return compile_dot(record)
+  elseif t == "concat" then
+    return compile_concat(node.terms, record)
+  elseif t == "disjunction" then
+    return compile_disjunction(node.alts, record)
+  elseif t == "group" then
+    return compile_group(node, record)
+  elseif t == "quant" then
+    return compile_quant(node, record)
+  elseif t == "anchor" then
+    return compile_anchor(node.kind, record)
+  elseif t == "class" then
+    return compile_class_node(node, record)
+  elseif t == "class_escape" then
+    return compile_class_escape_node(node, record)
+  elseif t == "backref" then
+    return compile_backref(node.n, record)
+  elseif t == "empty" then
+    return function(x, c) return c(x) end
+  end
+  error("regexp: unknown node type " .. t, 0)
+end
+
+-- §22.2.2.2 CompilePattern: returns a top-level matcher closure.
+-- Signature: matcher(input_chars, start_index) → MatchState | nil.
+-- On success, the returned MatchState has `.s` set to start_index (1-based).
+local function compile_pattern(ast, record)
+  local m = compile_node(ast, record)
+  return function(input_chars, start_index)
+    local cap = {}
+    local x = { input = input_chars, e = start_index, cap = cap }
+    local function c(y) return y end
+    local result = m(x, c)
+    if result then
+      result.s = start_index
+    end
+    return result
+  end
+end
+
+local function make_record(flags, total_parens)
+  flags = flags or ""
+  return {
+    ignore_case = flags:find("i", 1, true) ~= nil,
+    multiline = flags:find("m", 1, true) ~= nil,
+    dot_all = flags:find("s", 1, true) ~= nil,
+    capturing_groups_count = total_parens,
+  }
+end
+
+-- Public compile entry. Returns matcher_fn or (nil, err_msg).
+function M.compile(pattern, flags)
+  local ok, result = pcall(function()
+    local ast, total_parens = Parser.new(pattern):parse()
+    local record = make_record(flags, total_parens)
+    return compile_pattern(ast, record)
+  end)
+  if ok then
+    return result
+  end
+  return nil, result
+end
+
+-- Convenience: run a compiled matcher on a Lua string.
+-- Returns MatchState | nil. start_index defaults to 1.
+function M.run(matcher_fn, input_str, start_index)
+  local chars = M.to_chars(input_str)
+  return matcher_fn(chars, start_index or 1)
+end
+
+-- Helper: extract the matched substring from a MatchState.
+function M.matched_substring(state)
+  if not state then return nil end
+  local parts = {}
+  for i = state.s, state.e - 1 do
+    parts[#parts + 1] = state.input[i]
+  end
+  return table.concat(parts)
+end
+
+-- Helper: extract a captured substring (1-based capture index).
+-- Returns the substring or nil (for undefined captures).
+function M.capture_substring(state, n)
+  if not state then return nil end
+  local r = state.cap[n]
+  if r == nil then return nil end
+  local parts = {}
+  for i = r.s, r.e - 1 do
+    parts[#parts + 1] = state.input[i]
+  end
+  return table.concat(parts)
+end
+
 return M

@@ -509,3 +509,128 @@ it("parser: a|b inside group preserves disjunction", function()
   assert.are.equal("disjunction", ast.child.type)
   assert.are.equal(2, #ast.child.alts)
 end)
+
+-- ============================================================================
+-- S2: CPS compiler — literals, concat, alternation, char classes
+-- ============================================================================
+
+local function match_at(pat, input, start, flags)
+  local m = engine.compile(pat, flags)
+  assert.is_not_nil(m, ("compile %q failed"):format(pat))
+  return engine.run(m, input, start)
+end
+
+-- Find the first match by scanning start positions 1..#input+1 (mirrors exec).
+local function match_first(pat, input, flags)
+  local m = engine.compile(pat, flags)
+  assert.is_not_nil(m, ("compile %q failed"):format(pat))
+  for start = 1, #input + 1 do
+    local state = engine.run(m, input, start)
+    if state then return state end
+  end
+  return nil
+end
+
+local function matched(pat, input, flags)
+  local state = match_first(pat, input, flags)
+  return state and engine.matched_substring(state) or nil
+end
+
+local function cap_at(pat, input, n, flags)
+  local state = match_first(pat, input, flags)
+  return state and engine.capture_substring(state, n) or nil
+end
+
+it("compile: /abc/ matches 'abc'", function()
+  assert.are.equal("abc", matched("abc", "abc"))
+end)
+
+it("compile: /abc/ matches inside 'xabcy'", function()
+  assert.are.equal("abc", matched("abc", "xabcy"))
+end)
+
+it("compile: /abc/ no match in 'xyz'", function()
+  assert.is_nil(match_first("abc", "xyz"))
+end)
+
+it("compile: /a|b/ on 'xb' matches 'b'", function()
+  assert.are.equal("b", matched("a|b", "xb"))
+end)
+
+it("compile: /a|b/ on 'ab' matches 'a' (left alternative first)", function()
+  assert.are.equal("a", matched("a|b", "ab"))
+end)
+
+it("compile: /(ab)/ captures 'ab'", function()
+  assert.are.equal("ab", cap_at("(ab)", "ab", 1))
+  assert.are.equal("ab", matched("(ab)", "ab"))
+end)
+
+it("compile: /(a)(b)/ captures two groups", function()
+  assert.are.equal("a", cap_at("(a)(b)", "ab", 1))
+  assert.are.equal("b", cap_at("(a)(b)", "ab", 2))
+end)
+
+it("compile: /(?:ab)/ does not capture", function()
+  -- Non-capturing group; cap[1] should be nil
+  local state = match_first("(?:ab)", "ab")
+  assert.is_not_nil(state)
+  assert.are.equal("ab", engine.matched_substring(state))
+  assert.is_nil(engine.capture_substring(state, 1))
+end)
+
+it("compile: /[a-z]/ on 'A0b' matches 'b' (first lowercase)", function()
+  -- Scanning should skip 'A' and '0', matching 'b' at index 3.
+  assert.are.equal("b", matched("[a-z]", "A0b"))
+end)
+
+it("compile: /[a-z]/ matches 'a' at start", function()
+  assert.are.equal("a", matched("[a-z]", "a"))
+end)
+
+it("compile: /[^0-9]/ matches non-digit", function()
+  assert.are.equal("a", matched("[^0-9]", "a"))
+  assert.is_nil(match_first("[^0-9]", "5"))
+end)
+
+it("compile: /.x/ on '\\nx' fails (default dot excludes LineTerminator)", function()
+  assert.is_nil(match_first(".x", "\nx"))
+end)
+
+it("compile: /.x/ on 'ax' matches", function()
+  assert.are.equal("ax", matched(".x", "ax"))
+end)
+
+it("compile: /ab/i on 'AB' matches (ignoreCase, ASCII fold)", function()
+  assert.are.equal("AB", matched("ab", "AB", "i"))
+end)
+
+it("compile: /[a-z]/i matches uppercase with i flag", function()
+  assert.are.equal("A", matched("[a-z]", "A", "i"))
+end)
+
+it("compile: empty pattern matches empty string", function()
+  assert.are.equal("", matched("", ""))
+end)
+
+it("compile: /(?:)/ matches empty", function()
+  assert.are.equal("", matched("(?:)", "abc"))
+end)
+
+it("compile: compile returns nil + error on bad pattern", function()
+  local m, err = engine.compile("(unclosed")
+  assert.is_nil(m)
+  assert.is_string(err)
+end)
+
+it("compile: /\\d/ matches digit", function()
+  assert.are.equal("5", matched("\\d", "5"))
+end)
+
+it("compile: /\\w/ matches word char", function()
+  assert.are.equal("_", matched("\\w", "_"))
+end)
+
+it("compile: /\\s/ matches space", function()
+  assert.are.equal(" ", matched("\\s", " "))
+end)
