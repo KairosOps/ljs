@@ -634,3 +634,146 @@ end)
 it("compile: /\\s/ matches space", function()
   assert.are.equal(" ", matched("\\s", " "))
 end)
+
+-- ============================================================================
+-- S3: RepeatMatcher (greedy + lazy) + backreferences
+-- ============================================================================
+-- All expected values verified against Node.js.
+
+local function matched_full(pat, input, flags)
+  -- Returns: matched_substring, {cap1, cap2, ...}
+  local state = match_first(pat, input, flags)
+  if not state then return nil end
+  return engine.matched_substring(state), state
+end
+
+it("quant: /(ab)+/ on 'ababab' → 'ababab' + cap 'ab'", function()
+  local s, state = matched_full("(ab)+", "ababab")
+  assert.are.equal("ababab", s)
+  assert.are.equal("ab", engine.capture_substring(state, 1))
+end)
+
+it("quant: /a{2,3}/ on 'aaaa' → 'aaa'", function()
+  assert.are.equal("aaa", matched("a{2,3}", "aaaa"))
+end)
+
+it("quant: /a{2}/ on 'aaaa' → 'aa'", function()
+  assert.are.equal("aa", matched("a{2}", "aaaa"))
+end)
+
+it("quant: /a{2,}/ on 'aaaaa' → 'aaaaa'", function()
+  assert.are.equal("aaaaa", matched("a{2,}", "aaaaa"))
+end)
+
+it("quant: /a*/ on 'aaa' → 'aaa' (greedy)", function()
+  assert.are.equal("aaa", matched("a*", "aaa"))
+end)
+
+it("quant: /a*/ on 'b' → '' (zero matches)", function()
+  assert.are.equal("", matched("a*", "b"))
+end)
+
+it("quant: /a+/ on 'b' → no match", function()
+  assert.is_nil(match_first("a+", "b"))
+end)
+
+it("quant: /a?/ on 'a' → 'a'", function()
+  assert.are.equal("a", matched("a?", "a"))
+end)
+
+it("quant: /a?/ on 'b' → '' (zero matches)", function()
+  assert.are.equal("", matched("a?", "b"))
+end)
+
+it("quant: lazy /a.*?b/ on 'axxb' → 'axxb'", function()
+  assert.are.equal("axxb", matched("a.*?b", "axxb"))
+end)
+
+it("quant: lazy /a.+?b/ on 'aXXbYYb' → 'aXXb' (lazy stops at first b)", function()
+  assert.are.equal("aXXb", matched("a.+?b", "aXXbYYb"))
+end)
+
+it("quant: greedy /a.+b/ on 'aXXbYYb' → 'aXXbYYb' (greedy)", function()
+  assert.are.equal("aXXbYYb", matched("a.+b", "aXXbYYb"))
+end)
+
+it("quant: lazy /a{2,3}?/ on 'aaaa' → 'aa'", function()
+  assert.are.equal("aa", matched("a{2,3}?", "aaaa"))
+end)
+
+it("quant: /(a|b)+/ on 'aba' → 'aba' + last cap 'a'", function()
+  local s, state = matched_full("(a|b)+", "aba")
+  assert.are.equal("aba", s)
+  assert.are.equal("a", engine.capture_substring(state, 1))
+end)
+
+it("quant: /(a*)*/ on 'b' terminates (no infinite loop) → ''", function()
+  -- Spec §22.2.2.3.1 step "repeatmatcher-done": empty-match guard.
+  local s, state = matched_full("(a*)*", "b")
+  assert.are.equal("", s)
+end)
+
+it("quant: /(z)((a+)?(b+)?(c))*/ canonical spec example", function()
+  -- §22.2.2.3.1 Note: capture-clearing semantics.
+  local s, state = matched_full("(z)((a+)?(b+)?(c))*", "zaacbbbcac")
+  assert.are.equal("zaacbbbcac", s)
+  assert.are.equal("z", engine.capture_substring(state, 1))
+  assert.are.equal("ac", engine.capture_substring(state, 2))
+  assert.are.equal("a", engine.capture_substring(state, 3))
+  assert.is_nil(engine.capture_substring(state, 4))  -- undefined
+  assert.are.equal("c", engine.capture_substring(state, 5))
+end)
+
+it("quant: /(a*)b\\1+/ spec example → 'b' + cap ''", function()
+  -- §22.2.2.3.1: /(a*)b\1+/.exec("baaaac") returns ["b", ""].
+  local s, state = matched_full("(a*)b\\1+", "baaaac")
+  assert.are.equal("b", s)
+  assert.are.equal("", engine.capture_substring(state, 1))
+end)
+
+it("quant: /(aa|aabaac|ba|b|c)*/ spec example", function()
+  -- §22.2.2.3.1: returns ["aaba","ba"] not ["aabaac", ...].
+  local s, state = matched_full("(aa|aabaac|ba|b|c)*", "aabaac")
+  assert.are.equal("aaba", s)
+  assert.are.equal("ba", engine.capture_substring(state, 1))
+end)
+
+it("quant: /a[a-z]{2,4}/ vs /a[a-z]{2,4}?/ spec example", function()
+  assert.are.equal("abcde", matched("a[a-z]{2,4}", "abcdefghi"))
+  assert.are.equal("abc", matched("a[a-z]{2,4}?", "abcdefghi"))
+end)
+
+-- ============================================================================
+-- Backreferences
+-- ============================================================================
+
+it("backref: /(\\w)\\1/ on 'aa' → 'aa' + cap 'a'", function()
+  local s, state = matched_full("(\\w)\\1", "aa")
+  assert.are.equal("aa", s)
+  assert.are.equal("a", engine.capture_substring(state, 1))
+end)
+
+it("backref: /(\\w)\\1/ on 'ab' → no match", function()
+  assert.is_nil(match_first("(\\w)\\1", "ab"))
+end)
+
+it("backref: /(ab)\\1/ on 'abab' → 'abab'", function()
+  assert.are.equal("abab", matched("(ab)\\1", "abab"))
+end)
+
+it("backref: undefined capture matches empty (\\1 with no capture yet)", function()
+  -- /(a)|(b)\1/ matching "b" — group 1 is undefined, so \1 matches empty.
+  -- Actually \1 with undefined cap succeeds without consuming.
+  local state = match_first("(a)?(b)\\1", "b")
+  assert.is_not_nil(state)
+end)
+
+it("backref: /(.)\\1/ on 'aab' → 'aa' + cap 'a'", function()
+  local s, state = matched_full("(.)\\1", "aab")
+  assert.are.equal("aa", s)
+  assert.are.equal("a", engine.capture_substring(state, 1))
+end)
+
+it("backref with i flag: /(\\w)\\1/i on 'aA' → 'aA'", function()
+  assert.are.equal("aA", matched("(\\w)\\1", "aA", "i"))
+end)
