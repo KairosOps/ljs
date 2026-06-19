@@ -20,16 +20,16 @@ git commit -m "feat(transpile): transpile foo expressions"
 ## Running tests
 
 ```sh
-just test
+just test                          # ljs suite only (default)
+just test --suite=test262          # test262 conformance suite
+just test --suite=ljs,test262      # both suites (union)
 ```
 
-All tests must pass (exit code 0). The runner discovers `*_spec.lua` files under
-`test/` (the ljs suite) plus the test262 conformance suite (if the submodule is
-checked out). Runs natively parallel across `--jobs` lanes (OS threads, default:
-4); each work item runs in its own lane (fresh Lua state) for isolation. A
-per-item hang watchdog cancels any spec that runs longer than `--timeout`
-(default: 300s); the cancelled item yields one synthetic `<hang>` ERROR record
-and the run continues with the remaining items.
+All tests must pass (exit code 0). Runs natively parallel across `--jobs` lanes
+(OS threads, default: 4); each work item runs in its own lane (fresh Lua state)
+for isolation. A per-item hang watchdog cancels any spec that runs longer than
+`--timeout` (default: 300s); the cancelled item yields one synthetic `<hang>`
+ERROR record and the run continues with the remaining items.
 
 `just test` requires **Lua Lanes 4.0.0** (used by the lanes-based dispatcher).
 The released `luarocks install lanes` (3.17.2) is broken on Lua 5.5; install
@@ -60,8 +60,9 @@ consequences for spec authors:
 ### Selectors
 
 ```sh
-just test --suite=ljs             # only the ljs spec suite
+just test --suite=ljs             # only the ljs spec suite (explicit)
 just test --suite=test262         # only test262
+just test --suite=ljs,test262     # both suites (union)
 just test --tags=Math             # tag selection (comma = OR, repeat = AND)
 just test --exclude-tags=slow
 just test --filter=parser         # Lua pattern on work-item id (file/test path)
@@ -82,19 +83,25 @@ badge.
 ### test262
 
 test262 is an external ECMAScript conformance suite checked in as a git
-submodule. First-time setup:
+submodule (~1.5 GB). You are encouraged to run test262 when making changes that
+affect JavaScript semantics, but because the full suite takes **hours** to run,
+narrow your focus:
 
 ```sh
-git submodule update --init   # ~1.5 GB
+git submodule update --init                                    # first-time checkout
+just test --suite=test262 --tags=Math                          # by feature tag
+just test --suite=test262 --filter=for-in                      # by path pattern
+just test --suite=test262 --filter=Array.prototype.slice       # specific tests
+just test --suite=test262 --tags=stmt --exclude-tags=annex     # union filters
 ```
+
+Feature tags are derived from the test path (e.g. `#Math`, `#for-in`, `#stmt`)
+and listed as `#tag` comments within `test/test262/engine.lua`. Combine with
+`--exclude-tags` and `--filter` to quickly isolate relevant tests without
+running the full suite.
 
 With the submodule absent, `just test` runs the ljs suite only (test262
-contributes 0 tests). Narrow test262 with tags/filters:
-
-```sh
-just test --suite=test262 --tags=Math
-just test --suite=test262 --filter=for-in
-```
+contributes 0 tests).
 
 ## Test structure
 
