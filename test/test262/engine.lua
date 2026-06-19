@@ -44,7 +44,6 @@ local UNSUPPORTED_FEATURES = {
   ["regexp-unicode-property-escapes"] = true,
   ["regexp-v-flag"] = true,
   ["regexp-modifiers"] = true,
-  ["regexp-dotall"] = true,
   ["regexp-lookbehind"] = true,
   ["regexp-backwards-compat"] = true,
   ["Promise"] = true,
