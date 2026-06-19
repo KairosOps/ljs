@@ -128,6 +128,8 @@ do
     _ljs_this.lastIndex = 0
     _ljs_this._lua_pattern = lua_pat
     _ljs_this._lua_anchored = "^" .. lua_pat .. "$"
+    -- _ljs_new sets a plain __index=RegExp.prototype; replace with the receiver-aware shim.
+    setmetatable(_ljs_this, { __index = regexp_instance_index, __ljs_proto = RegExp.prototype })
     return _ljs_this
   end, "RegExp", 2)
 
@@ -135,6 +137,12 @@ do
     local d = _ljs_get_desc(RegExp.prototype, k)
     if d then
       if d.get then
+        if type(d.get) == "table" then
+          local raw = rawget(d.get, "_ljs_raw")
+          if raw then
+            return raw(t)
+          end
+        end
         return d.get(t)
       end
       if d.value ~= nil then
