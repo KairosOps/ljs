@@ -81,13 +81,51 @@ do
     return false
   end
 
-  -- §22.2.6.13.1 EscapeRegExpPattern (pragmatic: empty → "(?:)", escape `/` and line terminators)
-  local line_terminator_or_slash = { ["\n"] = "\\n", ["\r"] = "\\r", ["/"] = "\\/" }
+  -- §22.2.6.13.1 EscapeRegExpPattern (pragmatic: empty → "(?:)", escape unescaped `/` and line terminators).
+  -- ljs stores OriginalSource verbatim from the literal/ctor arg, so `/` may already be escaped (`\/`)
+  -- and line terminators may already be in escape form (`\n`). Walk the string and only escape the
+  -- unescaped code points. U+2028/U+2029 (3 UTF-8 bytes each) are also escaped to `\u2028`/`\u2029`.
   local function escape_reg_exp_pattern(pattern)
     if pattern == "" then
       return "(?:)"
     end
-    return (pattern:gsub("[\n\r/]", line_terminator_or_slash))
+    local result = {}
+    local i = 1
+    local n = #pattern
+    while i <= n do
+      local c = pattern:sub(i, i)
+      if c == "\\" and i + 1 <= n then
+        result[#result + 1] = "\\"
+        result[#result + 1] = pattern:sub(i + 1, i + 1)
+        i = i + 2
+      elseif c == "/" then
+        result[#result + 1] = "\\/"
+        i = i + 1
+      elseif c == "\n" then
+        result[#result + 1] = "\\n"
+        i = i + 1
+      elseif c == "\r" then
+        result[#result + 1] = "\\r"
+        i = i + 1
+      elseif c == "\226" and i + 2 <= n then
+        local b2 = pattern:sub(i + 1, i + 1)
+        local b3 = pattern:sub(i + 2, i + 2)
+        if b2 == "\128" and b3 == "\168" then
+          result[#result + 1] = "\\u2028"
+          i = i + 3
+        elseif b2 == "\128" and b3 == "\169" then
+          result[#result + 1] = "\\u2029"
+          i = i + 3
+        else
+          result[#result + 1] = c
+          i = i + 1
+        end
+      else
+        result[#result + 1] = c
+        i = i + 1
+      end
+    end
+    return table.concat(result)
   end
 
   -- Instance __index: preserves the original receiver when delegating to prototype accessors.
