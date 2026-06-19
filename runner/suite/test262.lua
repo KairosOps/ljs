@@ -34,6 +34,7 @@
 -- `trace=nil`, aiding diagnosis.
 
 local default_executor = require("runner.executor")
+local discovery = require("runner.discovery")
 
 local function make_suite(opts)
   opts = opts or {}
@@ -44,44 +45,65 @@ local function make_suite(opts)
 
   local M = { name = "test262" }
 
-  --- Discover runnable test262 tests. Walks engine.discover_suites /
-  --- discover_tests, reads each test file once, parses frontmatter, and applies
-  --- engine.should_skip + syntax_filter.should_skip_by_syntax (#970: skipped
-  --- tests never become work items). Mirrors the ~5-line skip check in
-  --- engine.lua's run_single_test using public APIs only — engine.lua is
-  --- UNCHANGED (issue constraint: "do not rewrite").
-   --@param _opts (table|nil) ignored by this suite
-   --@return table array of work items
-  function M.discover(_opts)
-    local items = {}
-    for _, suite_path in ipairs(engine.discover_suites()) do
-      for _, test in ipairs(engine.discover_tests(suite_path)) do
-        local f = io.open(test.path, "r")
-        if f then
-          local source = f:read("*a")
-          f:close()
-          local meta = frontmatter.parse(source)
-          local skip_fm = engine.should_skip(meta)
-          local skip_syntax = syntax_filter.should_skip_by_syntax(source)
-          if not (skip_fm or skip_syntax) then
-            items[#items + 1] = {
-              suite = "test262",
-              id = test.rel,
-              payload = { path = test.path, rel = test.rel },
-            }
-          end
-        end
-      end
-    end
-    return items
-  end
-
   --- Derive the inner describe label from a test rel: parent dir with leading
   --- "test/" stripped (e.g. "test/language/expressions/call/foo.js" →
   --- "language/expressions/call").
   local function suite_label_for(rel)
     local parent = rel:match("^(.+)/[^/]+$") or rel
     return parent:gsub("^test/", "")
+  end
+
+  --- Tags for a test262 path (rel). Pure function of the path — no file read.
+  --- Synthetic "test262" + path-derived segments via engine.path_to_tags.
+  --- Shared by discover (path-decidable pre-filter) and tags_for so the two
+  --- cannot drift.
+  local function tags_for_rel(rel)
+    local parent = suite_label_for(rel)
+    local tags = { test262 = true }
+    for tag in engine.path_to_tags(parent):gmatch("#(%S+)") do
+      tags[tag] = true
+    end
+    return tags
+  end
+
+  --- Discover runnable test262 tests. Walks engine.discover_suites /
+  --- discover_tests. When `opts` carries a path-decidable filter (--tags,
+  --- --exclude-tags, --filter, --filter-out), the filter is applied to the
+  --- path-derived tags + rel BEFORE the file is opened (#1195) — non-matching
+  --- paths skip io.open + frontmatter.parse + syntax_filter entirely. The
+  --- cross-cutting apply_filters in runner.discovery.collect runs again
+  --- centrally on the result as a safety fallback (a no-op for test262 items
+  --- pre-filtered here: the pre-filter can only over-read, never under-read).
+  --- After the read, engine.should_skip + syntax_filter.should_skip_by_syntax
+  --- still drop frontmatter/syntax-skipped tests (#970).
+   --@param opts (table|nil) { tags, exclude_tags, filter, filter_out, ... }
+   --@return table array of work items
+  function M.discover(opts)
+    opts = opts or {}
+    local items = {}
+    for _, suite_path in ipairs(engine.discover_suites()) do
+      for _, test in ipairs(engine.discover_tests(suite_path)) do
+        local tags = tags_for_rel(test.rel)
+        if discovery.passes_filters(tags, test.rel, opts) then
+          local f = io.open(test.path, "r")
+          if f then
+            local source = f:read("*a")
+            f:close()
+            local meta = frontmatter.parse(source)
+            local skip_fm = engine.should_skip(meta)
+            local skip_syntax = syntax_filter.should_skip_by_syntax(source)
+            if not (skip_fm or skip_syntax) then
+              items[#items + 1] = {
+                suite = "test262",
+                id = test.rel,
+                payload = { path = test.path, rel = test.rel },
+              }
+            end
+          end
+        end
+      end
+    end
+    return items
   end
 
   --- Register a single test262 test as describe("test262") →
@@ -113,16 +135,13 @@ local function make_suite(opts)
 
   --- Tags for a test262 work item: synthetic "test262" + path-derived segments
   --- (engine.path_to_tags), parsed into a set. Caller (discovery) uses this for
-  --- --tags / --exclude-tags filtering at discovery time.
+  --- --tags / --exclude-tags filtering at discovery time. Delegates to
+  --- tags_for_rel so the path-derived tag set is identical to the one used for
+  --- the discover-time pre-filter (#1195).
    --@param work_item (table) { payload = { rel } }
    --@return table { [tag] = true, ... }
   function M.tags_for(work_item)
-    local parent = suite_label_for(work_item.payload.rel)
-    local tags = { test262 = true }
-    for tag in engine.path_to_tags(parent):gmatch("#(%S+)") do
-      tags[tag] = true
-    end
-    return tags
+    return tags_for_rel(work_item.payload.rel)
   end
 
   return M

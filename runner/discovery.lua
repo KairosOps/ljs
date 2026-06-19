@@ -56,27 +56,32 @@ local function passes_exclude_filter(tags, groups)
   return false -- every group matched → excluded
 end
 
+--- Public pure helper: does an item with `tags` and `id` survive all
+--- cross-cutting filters in `opts` (tags → exclude_tags → filter → filter_out)?
+--- Used centrally by apply_filters AND opt-in by suites whose tags/ids are
+--- cheaply computable from the path (e.g. test262) so they can skip the file
+--- read entirely when the item would be filtered out. Returns true when no
+--- filter is set (opts = nil or all filter fields nil/empty). Filter logic
+--- lives here, in runner.discovery — suites only ASK, never duplicate it.
+function M.passes_filters(tags, id, opts)
+  opts = opts or {}
+  if not passes_tag_filter(tags, opts.tags or {}) then return false end
+  if not passes_exclude_filter(tags, opts.exclude_tags or {}) then return false end
+  if opts.filter and not id:find(opts.filter) then return false end
+  if opts.filter_out and id:find(opts.filter_out) then return false end
+  return true
+end
+
 --- Apply cross-cutting filters (tags → exclude_tags → filter → filter_out) to a
 --- list of work items. Tags are fetched per-item via the owning suite's
---- tags_for.
+--- tags_for. Delegates the per-item decision to M.passes_filters so the filter
+--- precedence is defined in exactly one place.
 local function apply_filters(items, opts)
-  local tag_groups = opts.tags or {}
-  local exclude_groups = opts.exclude_tags or {}
-  local filter_in = opts.filter
-  local filter_out = opts.filter_out
   local out = {}
   for _, wi in ipairs(items) do
     local suite = suite_mod.get(wi.suite)
     local tags = suite and suite.tags_for(wi) or {}
-    if not passes_tag_filter(tags, tag_groups) then
-      -- omitted
-    elseif not passes_exclude_filter(tags, exclude_groups) then
-      -- omitted
-    elseif filter_in and not wi.id:find(filter_in) then
-      -- omitted (Lua pattern via string.find)
-    elseif filter_out and wi.id:find(filter_out) then
-      -- omitted
-    else
+    if M.passes_filters(tags, wi.id, opts) then
       out[#out + 1] = wi
     end
   end
