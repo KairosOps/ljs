@@ -23,7 +23,7 @@ jobs:
           echo "$(luarocks path --lr-bin)" >> $GITHUB_PATH
 
       - name: Install Lua Lanes (test runner parallelism)
-        run: luarocks install https://raw.githubusercontent.com/LuaLanes/lanes/v4.0.0/lanes-4.0.0-0.rockspec CC=gcc CFLAGS="-O2 -fPIC"
+        run: luarocks install https://raw.githubusercontent.com/LuaLanes/lanes/v4.0.0/lanes-4.0.0-0.rockspec CC=g++ CFLAGS="-O2 -fPIC -std=c++20"
 
       - name: Run tests
         run: |
