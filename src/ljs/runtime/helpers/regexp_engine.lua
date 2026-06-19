@@ -62,6 +62,12 @@ local function is_hex_digit(c)
   return c and ((c >= "0" and c <= "9") or (c >= "a" and c <= "f") or (c >= "A" and c <= "F"))
 end
 
+local function is_ascii_letter(c)
+  if not c or c == "" then return false end
+  local b = string.byte(c)
+  return (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
+end
+
 -- ============================================================================
 -- Parser (recursive descent, ~UnicodeMode / Annex B §B.1.2)
 -- ============================================================================
@@ -297,6 +303,15 @@ function Parser:parse_extended_atom()
   end
 
   if c == "\\" then
+    -- Annex B ExtendedAtom :: `\` [lookahead == `c`] production: when `\c`
+    -- is NOT followed by an AsciiLetter, the `\` is a literal backslash
+    -- ExtendedAtom and `c` becomes the next atom. This makes /\c/ valid.
+    local nxt = self:peek(1)
+    local nxt2 = self:peek(2)
+    if nxt == "c" and not is_ascii_letter(nxt2) then
+      self:advance()  -- consume only the `\`
+      return { type = "char", c = "\\" }
+    end
     return self:parse_atom_escape()
   end
 
@@ -438,7 +453,8 @@ function Parser:parse_char_escape_char()
       self.pos = self.pos + 2
       return string.char(tonumber(h, 16))
     end
-    self:err("invalid \\x escape")
+    -- Annex B: invalid `\x` falls through to IdentityEscape of `x`.
+    return "x"
   end
   if c == "u" then
     self:advance()
@@ -459,7 +475,8 @@ function Parser:parse_char_escape_char()
       self.pos = self.pos + 4
       return cp_to_utf8(tonumber(h, 16))
     end
-    self:err("invalid \\u escape")
+    -- Annex B: invalid `\u` falls through to IdentityEscape of `u`.
+    return "u"
   end
   -- IdentityEscape: any SourceCharacter (in ~UnicodeMode)
   self:advance()
@@ -521,22 +538,18 @@ function Parser:parse_class_atom()
     end
     -- \cX or \c<control> inside class
     if e == "c" then
-      self:advance()
-      if self:eof() then
-        return { kind = "char", c = "\\" }
-      end -- `\c` at end: literal backslash (Annex B)
-      local ctrl = self:peek()
-      local b = string.byte(ctrl)
-      if (b >= 65 and b <= 90) or (b >= 97 and b <= 122) then
-        self:advance()
-        return { kind = "char", c = string.char(b % 32) }
-      elseif (b >= 48 and b <= 57) or b == 95 then
-        -- ClassControlLetter: digit or '_' → b % 32
-        self:advance()
+      -- Annex B ClassEscape `c ClassControlLetter` (digit/_) or
+      -- CharacterEscape `c AsciiLetter` (letter): consume `\c<next>` and
+      -- produce a control char (b % 32). Otherwise (eof or non-letter/digit/_),
+      -- Annex B ClassAtomNoDash `\` [lookahead == 'c'] produces a literal
+      -- backslash and leaves `c` for the next ClassAtom.
+      local ctrl = self:peek(1)  -- char after 'c'
+      local b = ctrl ~= "" and string.byte(ctrl) or nil
+      if b and ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95) then
+        self.pos = self.pos + 2  -- consume 'c' and ctrl
         return { kind = "char", c = string.char(b % 32) }
       end
-      -- `\c` not followed by letter/digit/_ → literal backslash (Annex B ClassAtomNoDash `\` [lookahead == 'c'])
-      -- Don't consume ctrl — only the 'c' was the lookahead.
+      -- Literal backslash; do NOT consume 'c' (it becomes the next ClassAtom).
       return { kind = "char", c = "\\" }
     end
     -- Other escapes: parse via parse_char_escape_char (handles \f \n \r \t \v

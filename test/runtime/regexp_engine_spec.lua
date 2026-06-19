@@ -290,8 +290,13 @@ end)
 it("parser: \\cX → control char", function()
   local ast = parse_ok("\\cM")
   assert.are.equal("char", ast.type)
-  assert.are.equal(string.char(13), ast.c) -- M (77) % 32 = 13
+  assert.are.equal(string.char(13), ast.c)  -- M (77) % 32 = 13
 end)
+
+-- ============================================================================
+-- Annex B invalid-escape web-reality (matched against Node)
+-- (Tests are defined later, after the compile/matched helpers.)
+-- ============================================================================
 
 -- ============================================================================
 -- Anchors
@@ -633,6 +638,53 @@ end)
 
 it("compile: /\\s/ matches space", function()
   assert.are.equal(" ", matched("\\s", " "))
+end)
+
+-- ============================================================================
+-- Annex B invalid-escape web-reality (matched against Node)
+-- ============================================================================
+
+it("Annex B: \\c not followed by letter → literal backslash + c", function()
+  -- /\c/ matches the 2-char string "\c"
+  assert.are.equal("\\c", matched("\\c", "\\c"))
+  assert.is_nil(match_first("\\c", "c"))
+end)
+
+it("Annex B: \\c followed by letter → control char", function()
+  -- /\cM/ matches "\r" (M = 77, 77 % 32 = 13 = \r)
+  assert.are.equal("\r", matched("\\cM", "\r"))
+end)
+
+it("Annex B: \\c0 (digit) → identity in atom (NOT control)", function()
+  -- Atom: \c followed by non-letter is literal-backslash. \c0 → "\" then "c0".
+  assert.are.equal("\\c0", matched("\\c0", "\\c0"))
+end)
+
+it("Annex B: \\x not followed by 2 hex → identity escape of x", function()
+  -- /\xZZ/ matches "xZZ" (identity x + literal ZZ)
+  assert.are.equal("xZZ", matched("\\xZZ", "xZZ"))
+end)
+
+it("Annex B: \\x41 still works as valid hex escape", function()
+  assert.are.equal("A", matched("\\x41", "A"))
+end)
+
+it("Annex B: \\u not followed by 4 hex → identity escape of u", function()
+  -- /\uZZZZ/ matches "uZZZZ"
+  assert.are.equal("uZZZZ", matched("\\uZZZZ", "uZZZZ"))
+end)
+
+it("Annex B: \\u0041 still works as valid unicode escape", function()
+  assert.are.equal("A", matched("\\u0041", "A"))
+end)
+
+it("Annex B: [\\c] matches both \\ and c", function()
+  assert.are.equal("\\", matched("[\\c]", "\\"))
+  assert.are.equal("c", matched("[\\c]", "c"))
+end)
+
+it("Annex B: [\\cA] matches \\cA control (\\x01) in class", function()
+  assert.are.equal("\x01", matched("[\\cA]", "\x01"))
 end)
 
 -- ============================================================================
