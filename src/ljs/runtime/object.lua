@@ -169,6 +169,9 @@ function _ljs_install_descriptor_hooks(obj)
   mt._ljs_desc_hooks = true
   local orig_index = mt.__index
   local orig_newindex = mt.__newindex
+  if type(orig_index) == "table" then
+    mt.__ljs_proto = orig_index
+  end
   mt.__index = function(t, k)
     local pm = rawget(t, "_ljs_param_map")
     if pm then
