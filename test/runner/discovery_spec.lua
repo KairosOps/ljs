@@ -223,6 +223,69 @@ describe("runner.discovery", function()
     end)
   end)
 
+  describe("passes_filters (public helper)", function()
+    -- The pure per-item predicate backing apply_filters, exposed so path-
+    -- decidable suites (test262) can opt in to pre-read pruning (#1195).
+    -- These specs pin the helper's contract directly; the collect-level
+    -- precedence test above pins that apply_filters delegates to it.
+
+    it("returns true when opts is nil", function()
+      assert.is_true(discovery.passes_filters({ A = true }, "x", nil))
+    end)
+
+    it("returns true when opts is empty", function()
+      assert.is_true(discovery.passes_filters({ A = true }, "x", {}))
+    end)
+
+    it("tag filter: keeps only items whose tags satisfy every group", function()
+      assert.is_true(discovery.passes_filters({ A = true }, "x", { tags = { { "A" } } }))
+      assert.is_false(discovery.passes_filters({ B = true }, "x", { tags = { { "A" } } }))
+    end)
+
+    it("exclude_tags filter: drops items whose tags hit every group", function()
+      assert.is_false(discovery.passes_filters({ A = true }, "x", { exclude_tags = { { "A" } } }))
+      assert.is_true(discovery.passes_filters({ B = true }, "x", { exclude_tags = { { "A" } } }))
+    end)
+
+    it("filter: keeps only items whose id matches the Lua pattern", function()
+      assert.is_true(discovery.passes_filters({}, "alpha", { filter = "alph" }))
+      assert.is_false(discovery.passes_filters({}, "beta", { filter = "alph" }))
+    end)
+
+    it("filter_out: drops items whose id matches the Lua pattern", function()
+      assert.is_false(discovery.passes_filters({}, "alpha", { filter_out = "alph" }))
+      assert.is_true(discovery.passes_filters({}, "beta", { filter_out = "alph" }))
+    end)
+
+    it("precedence: tags -> exclude_tags -> filter -> filter_out (matches apply_filters)", function()
+      -- tags rejects before filter is consulted.
+      assert.is_false(discovery.passes_filters(
+        { B = true }, "alpha",
+        { tags = { { "A" } }, filter = "alph" }
+      ))
+      -- exclude_tags rejects a tag-survivor before filter is consulted.
+      assert.is_false(discovery.passes_filters(
+        { A = true, drop = true }, "alpha",
+        { tags = { { "A" } }, exclude_tags = { { "drop" } }, filter = "alph" }
+      ))
+      -- filter rejects a tag/exclude-survivor.
+      assert.is_false(discovery.passes_filters(
+        { A = true }, "beta",
+        { tags = { { "A" } }, filter = "alph" }
+      ))
+      -- filter_out drops a filter survivor.
+      assert.is_false(discovery.passes_filters(
+        { A = true }, "alpha",
+        { tags = { { "A" } }, filter = "alph", filter_out = "alpha" }
+      ))
+      -- all four pass.
+      assert.is_true(discovery.passes_filters(
+        { A = true, keep = true }, "alpha",
+        { tags = { { "A" } }, exclude_tags = { { "drop" } }, filter = "alph", filter_out = "zzz" }
+      ))
+    end)
+  end)
+
   describe("collect: shard slice", function()
     -- Lifted to a describe-local (replaces busted before_each): built once.
     local items = (function()
