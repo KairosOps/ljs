@@ -82,70 +82,138 @@ do
     return matcher
   end
 
-  -- Instance __index: preserves the original receiver when delegating to prototype accessors.
-  -- Known gap (out of scope, see #1204): Object.create(RegExp.prototype) bypasses this shim and
-  -- reads prototype accessors with the prototype as receiver, so its flag getters return undefined
-  -- instead of throwing. No test262 coverage for that case.
+  -- Instance __index: preserves the original receiver when delegating to prototype accessors,
+  -- and walks the instance's prototype chain via __ljs_proto so subclass instances still
+  -- resolve properties on their own prototype (e.g. R.prototype) before falling through
+  -- to RegExp.prototype. Known gap (out of scope, see #1204): Object.create(RegExp.prototype)
+  -- bypasses this shim and reads prototype accessors with the prototype as receiver, so its
+  -- flag getters return undefined instead of throwing. No test262 coverage for that case.
   local regexp_instance_index
 
-  RegExp = _ljs_ctor(function(_ljs_this, pattern, flags)
-    -- RegExp(regexpObj) without flags → return same object (spec §22.2.4.1 step 2.1.2)
-    if type(pattern) == "table" and rawget(pattern, "_matcher") and flags == nil then
-      return pattern
+  -- Walks the prototype chain starting from `proto`, mirroring _ljs_instanceof semantics:
+  -- `__index` (table) wins, else `__ljs_proto` fallback (for descriptor-aware protos).
+  local function next_proto(proto)
+    local mt = getmetatable(proto)
+    if not mt then
+      return nil
     end
-    -- Coerce pattern to string, default to "(?:)"
-    if pattern ~= nil then
-      pattern = _ljs_tostring(pattern)
+    local idx = mt.__index
+    if type(idx) == "table" then
+      return idx
+    end
+    return mt.__ljs_proto
+  end
+
+  RegExp = _ljs_ctor(function(_ljs_this, pattern, flags)
+    -- §22.2.4 step 1
+    local pattern_is_regexp = _ljs_is_regexp(pattern)
+
+    -- §22.2.4 step 2 (NewTarget is undefined — called without `new`):
+    -- newTarget = active function object = RegExp. Step 2.1.2 same-object return.
+    if _ljs_this == nil then
+      if pattern_is_regexp and flags == nil then
+        local pattern_ctor = pattern.constructor
+        if pattern_ctor == RegExp then
+          return pattern
+        end
+      end
+    end
+
+    -- §22.2.4 steps 4–6: derive patternSource + (possibly defaulted) flags.
+    local pattern_source
+    if type(pattern) == "table" and rawget(pattern, "_matcher") ~= nil then
+      -- step 4: real RegExp object → use [[OriginalSource]]; default flags from [[OriginalFlags]].
+      pattern_source = rawget(pattern, "_original_source")
+      if flags == nil then
+        flags = rawget(pattern, "_original_flags")
+      end
+    elseif pattern_is_regexp then
+      -- step 5: RegExp-like (not a real RegExp object) → Get(source)/Get(flags).
+      pattern_source = pattern.source
+      if flags == nil then
+        flags = pattern.flags
+      end
     else
-      pattern = "(?:)"
+      -- step 6: plain pattern.
+      pattern_source = pattern
+    end
+
+    -- RegExpInitialize — ToString pattern/flags, recompile, set internal slots.
+    if pattern_source ~= nil then
+      pattern_source = _ljs_tostring(pattern_source)
+    else
+      pattern_source = "(?:)"
     end
     flags = flags ~= nil and _ljs_tostring(flags) or ""
 
-    local matcher = compile_engine(pattern, flags)
+    local matcher = compile_engine(pattern_source, flags)
 
     if _ljs_this == nil then
-      -- Called without new — create new object
+      -- §22.2.4 step 7 (no `new`): RegExpAlloc(RegExp) → fresh object with RegExp.prototype.
       return setmetatable({
-        _original_source = pattern,
+        _original_source = pattern_source,
         _original_flags = flags,
         lastIndex = 0,
         _matcher = matcher,
       }, { __index = regexp_instance_index, __ljs_proto = RegExp.prototype })
     end
 
-    -- Called with new — set fields on the instance created by _ljs_new
-    _ljs_this._original_source = pattern
+    -- §22.2.4 step 7 (with `new`): use the instance _ljs_new allocated. Its metatable
+    -- was { __index = newTarget.prototype }; preserve that prototype so subclasses work.
+    local existing_mt = getmetatable(_ljs_this)
+    local subclass_proto = existing_mt and existing_mt.__index or RegExp.prototype
+    _ljs_this._original_source = pattern_source
     _ljs_this._original_flags = flags
     _ljs_this.lastIndex = 0
     _ljs_this._matcher = matcher
-    -- _ljs_new sets a plain __index=RegExp.prototype; replace with the receiver-aware shim.
-    setmetatable(_ljs_this, { __index = regexp_instance_index, __ljs_proto = RegExp.prototype })
+    setmetatable(_ljs_this, { __index = regexp_instance_index, __ljs_proto = subclass_proto })
     return _ljs_this
   end, "RegExp", 2)
 
   function regexp_instance_index(t, k)
-    local d = _ljs_get_desc(RegExp.prototype, k)
-    if d then
-      if d.get then
-        if type(d.get) == "table" then
-          local raw = rawget(d.get, "_ljs_raw")
-          if raw then
-            return raw(t)
+    local proto = getmetatable(t).__ljs_proto
+    while proto ~= nil do
+      -- Accessor/data descriptors on this proto (e.g. RegExp.prototype source/flags).
+      local d = _ljs_get_desc(proto, k)
+      if d then
+        if d.get then
+          if type(d.get) == "table" then
+            local raw = rawget(d.get, "_ljs_raw")
+            if raw then
+              return raw(t)
+            end
           end
+          return d.get(t)
         end
-        return d.get(t)
+        if d.value ~= nil then
+          return d.value
+        end
       end
-      if d.value ~= nil then
-        return d.value
+      -- Plain value on this proto (e.g. constructor, methods assigned directly).
+      local v = rawget(proto, k)
+      if v ~= nil then
+        return v
       end
+      proto = next_proto(proto)
     end
-    return RegExp.prototype[k]
+    return nil
   end
 
   -- Prototype methods
+  -- §22.2.6.17 RegExp.prototype.toString — reads source/flags via Get (getter-aware).
   RegExp.prototype.toString = _ljs_fn(function(_ljs_this)
-    return "/" .. _ljs_this.source .. "/" .. _ljs_this.flags
-  end)
+    if
+      type(_ljs_this) ~= "table"
+      or _ljs_this == _ljs_null
+      or _ljs_is_undef(_ljs_this)
+      or _ljs_is_symbol(_ljs_this)
+    then
+      _ljs_type_error("RegExp.prototype.toString called on incompatible receiver")
+    end
+    local pattern = _ljs_tostring(_ljs_this.source)
+    local flags = _ljs_tostring(_ljs_this.flags)
+    return "/" .. pattern .. "/" .. flags
+  end, "toString", 0)
 
   -- §22.2.7.8 MakeMatchIndicesIndexPairArray (no named groups: hasGroups=false → groups=undefined).
   -- `indices_list` is 1-based: index 1 is the full-match record {s=,e=}, 2..n+1 are capture
@@ -414,4 +482,17 @@ do
   install_accessor("flags", flags_getter)
   install_accessor("source", source_getter)
   _ljs_install_descriptor_hooks(RegExp.prototype)
+
+  -- §22.2.5.3 get RegExp[Symbol.species] — accessor on the constructor itself.
+  -- Returns the this value (so a subclass R[Symbol.species] === R via proto-chain lookup).
+  local species_getter = _ljs_fn(function(_ljs_this)
+    return _ljs_this
+  end, "get [Symbol.species]", 0)
+  _ljs_set_desc(RegExp, Symbol.species, {
+    get = species_getter,
+    set = nil,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_install_descriptor_hooks(RegExp)
 end

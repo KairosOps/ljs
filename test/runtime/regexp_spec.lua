@@ -362,3 +362,206 @@ it("#1202 empty-match pattern does not loop forever", function()
   assert.are.equal(0, eval_js("/(?:)/.exec('ab').index"))
   assert.are.equal("", eval_js("/(?:)/.exec('ab')[0]"))
 end)
+
+-- ============================================================================
+-- #1201 — Constructor §22.2.4 (same-object, recompile, RegExp-like pattern)
+-- ============================================================================
+
+it("#1201 RegExp(/a/g) === same object (no flags)", function()
+  assert.are.equal(true, exec_js("var r = /a/g; return RegExp(r) === r;"))
+end)
+
+it("#1201 RegExp(/a/g, 'i') recompiles with new flags", function()
+  local js = [[
+    var src = /a/g;
+    var r = RegExp(src, 'i');
+    return r !== src && r.flags === 'i' && r.source === 'a'
+      && r.global === false && r.ignoreCase === true
+      && src.flags === 'g' ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 RegExp(/a/g) preserves matcher behavior after same-object return", function()
+  assert.are.equal(true, exec_js("var r = /a/g; return RegExp(r).test('a');"))
+end)
+
+it("#1201 RegExp(/a/g, 'i') matcher works after recompile", function()
+  assert.are.equal(true, exec_js("var r = RegExp(/a/g, 'i'); return r.test('A');"))
+end)
+
+it("#1201 RegExp(regexpLike) reads source/flags via Get", function()
+  local js = [[
+    var like = {source: 'xy', flags: 'g'};
+    like[Symbol.match] = true;
+    var r = RegExp(like);
+    return r.source === 'xy' && r.flags === 'g' && r.global === true ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 RegExp(regexpLike, 'i') overrides flags from arg", function()
+  local js = [[
+    var like = {source: 'xy', flags: 'g'};
+    like[Symbol.match] = true;
+    var r = RegExp(like, 'i');
+    return r.flags === 'i' && r.global === false && r.ignoreCase === true ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 RegExp(re) same-object honors pattern.constructor === RegExp", function()
+  local js = [[
+    var r = /a/g;
+    return r.constructor === RegExp && RegExp(r) === r ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+-- ============================================================================
+-- #1201 — toString §22.2.6.17 (TypeError on non-object, reads via getters)
+-- ============================================================================
+
+it("#1201 RegExp.prototype.toString.call(undefined) throws TypeError", function()
+  local js = [[
+    try { RegExp.prototype.toString.call(undefined); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other:' + e; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1201 RegExp.prototype.toString.call(null) throws TypeError", function()
+  local js = [[
+    try { RegExp.prototype.toString.call(null); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other'; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1201 RegExp.prototype.toString.call('str') throws TypeError", function()
+  local js = [[
+    try { RegExp.prototype.toString.call('str'); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other'; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1201 RegExp.prototype.toString.call(5) throws TypeError", function()
+  local js = [[
+    try { RegExp.prototype.toString.call(5); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other'; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1201 /a/g.toString() returns '/a/g'", function()
+  assert_js("/a/g.toString()", "/a/g")
+end)
+
+it("#1201 toString reads source/flags via getters on plain object", function()
+  local js = [[
+    var o = {source: 'foo', flags: 'gi'};
+    return RegExp.prototype.toString.call(o);
+  ]]
+  assert.are.equal("/foo/gi", exec_js(js))
+end)
+
+it("#1201 toString on RegExp.prototype returns '/(?:)/'", function()
+  assert.are.equal("/(?:)/", exec_js("return RegExp.prototype.toString.call(RegExp.prototype);"))
+end)
+
+-- ============================================================================
+-- #1201 — Symbol.species §22.2.5.3
+-- ============================================================================
+
+it("#1201 RegExp[Symbol.species] === RegExp", function()
+  assert.are.equal(true, eval_js("RegExp[Symbol.species] === RegExp"))
+end)
+
+it("#1201 Symbol.species descriptor (get/set/enumerable/configurable)", function()
+  local js = [[
+    var d = Object.getOwnPropertyDescriptor(RegExp, Symbol.species);
+    return d.set === undefined && typeof d.get === 'function'
+      && d.enumerable === false && d.configurable === true ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 Symbol.species getter returns this", function()
+  local js = [[
+    var getter = Object.getOwnPropertyDescriptor(RegExp, Symbol.species).get;
+    var o = {};
+    return getter.call(o) === o ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 Symbol.species getter name is 'get [Symbol.species]'", function()
+  assert.are.equal("get [Symbol.species]",
+    eval_js("Object.getOwnPropertyDescriptor(RegExp, Symbol.species).get.name"))
+end)
+
+it("#1201 Symbol.species getter length is 0", function()
+  assert.are.equal(0,
+    eval_js("Object.getOwnPropertyDescriptor(RegExp, Symbol.species).get.length"))
+end)
+
+it("#1201 Symbol.species subclass lookup returns subclass", function()
+  -- Blocked by #1159 (class B extends A doesn't wire B → A static chain).
+  -- Once #1159 lands, R[Symbol.species] will resolve via proto-chain lookup
+  -- to the RegExp[Symbol.species] getter installed here, which returns this (= R).
+  local js = [[
+    class R extends RegExp {}
+    var getter = Object.getOwnPropertyDescriptor(RegExp, Symbol.species).get;
+    return getter.call(R) === R ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+-- ============================================================================
+-- #1201 — Subclassing §22.2.4 (NewTarget → subclass prototype)
+-- ============================================================================
+
+it("#1201 class R extends RegExp {}; new R('a') instanceof R", function()
+  assert.are.equal(true, exec_js("class R extends RegExp {} return new R('a') instanceof R;"))
+end)
+
+it("#1201 new R('a') instanceof RegExp (chain intact)", function()
+  assert.are.equal(true, exec_js("class R extends RegExp {} return new R('a') instanceof RegExp;"))
+end)
+
+it("#1201 new R('a') inherits RegExp.prototype methods (test/exec)", function()
+  local js = [[
+    class R extends RegExp {}
+    var r = new R('a');
+    return r.test('a') === true && r.exec('a')[0] === 'a' ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 new R('a').source / .flags inherited via getter chain", function()
+  local js = [[
+    class R extends RegExp {}
+    var r = new R('ab', 'gi');
+    return r.source === 'ab' && r.flags === 'gi' && r.global === true && r.ignoreCase === true
+      ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 new R('a').constructor === R", function()
+  local js = [[
+    class R extends RegExp {}
+    return new R('a').constructor === R ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1201 new R(/a/g) recompile respects subclass proto", function()
+  local js = [[
+    class R extends RegExp {}
+    var r = new R(/a/g, 'i');
+    return r instanceof R && r.flags === 'i' && r.source === 'a' ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)

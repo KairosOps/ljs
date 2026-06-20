@@ -11,8 +11,8 @@ local function _ljs_trunc(n)
   return n >= 0 and math.floor(n) or -math.floor(-n)
 end
 
--- §7.2.6 IsRegExp
-local function _ljs_is_regexp(arg)
+-- §7.2.6 IsRegExp — shared global (helpers/regexp.lua ctor depends on it).
+_ljs_is_regexp = function(arg)
   if type(arg) ~= "table" then
     return false
   end
@@ -25,6 +25,7 @@ local function _ljs_is_regexp(arg)
   end
   return false
 end
+local _ljs_is_regexp = _ljs_is_regexp
 
 setmetatable(_ljs_string_prototype, { __index = _ljs_object_prototype })
 
