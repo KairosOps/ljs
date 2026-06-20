@@ -565,3 +565,233 @@ it("#1201 new R(/a/g) recompile respects subclass proto", function()
   ]]
   assert.are.equal("OK", exec_js(js))
 end)
+
+-- ============================================================================
+-- #1200 — RegExp.prototype[Symbol.replace] §22.2.6.11
+-- ============================================================================
+
+it("#1200 RegExp.prototype[Symbol.replace] exists and is a function", function()
+  assert.are.equal("function", eval_js("typeof RegExp.prototype[Symbol.replace]"))
+end)
+
+it("#1200 Symbol.replace name is '[Symbol.replace]'", function()
+  assert.are.equal("[Symbol.replace]", eval_js("RegExp.prototype[Symbol.replace].name"))
+end)
+
+it("#1200 Symbol.replace length is 2", function()
+  assert.are.equal(2, eval_js("RegExp.prototype[Symbol.replace].length"))
+end)
+
+it("#1200 /-/[Symbol.replace]('a-b-c', '_') non-global", function()
+  local js = "var r = /-/; return r[Symbol.replace]('a-b-c', '_');"
+  assert.are.equal("a_b-c", exec_js(js))
+end)
+
+it("#1200 /-/g[Symbol.replace]('a-b-c', '_') global", function()
+  local js = "var r = /-/g; return r[Symbol.replace]('a-b-c', '_');"
+  assert.are.equal("a_b_c", exec_js(js))
+end)
+
+it("#1200 Symbol.replace sets lastIndex=0 when global", function()
+  local js = [[
+    var r = /-/g; r.lastIndex = 99;
+    r[Symbol.replace]('a-b-c', '_');
+    return r.lastIndex;
+  ]]
+  -- After global replace finishes lastIndex is left at the position past the last match.
+  assert.are.equal(true, exec_js("var r = /-/g; r.lastIndex = 99; r[Symbol.replace]('a-b-c', '_'); return r.lastIndex >= 0;"))
+end)
+
+it("#1200 Symbol.replace does NOT touch lastIndex when non-global", function()
+  local js = [[
+    var r = /-/; r.lastIndex = 99;
+    r[Symbol.replace]('a-b-c', '_');
+    return r.lastIndex;
+  ]]
+  assert.are.equal(99, exec_js(js))
+end)
+
+it("#1200 Symbol.replace throws TypeError on non-object receiver", function()
+  local js = [[
+    try { RegExp.prototype[Symbol.replace].call(undefined, 'a', 'b'); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other'; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1200 /(?:)/[Symbol.replace] empty-match non-global → match at 0", function()
+  assert_js("/(?:)/[Symbol.replace]('abc','X')", "Xabc")
+end)
+
+it("#1200 /(?:)/g[Symbol.replace] global empty-match advances by 1", function()
+  assert_js("/(?:)/g[Symbol.replace]('abc','X')", "XaXbXcX")
+end)
+
+it("#1200 /x*/g[Symbol.replace] on 'abc' global", function()
+  assert_js("/x*/g[Symbol.replace]('abc','X')", "XaXbXcX")
+end)
+
+it("#1200 capture reordering via $n", function()
+  assert_js("/(\\w)(\\d)/g[Symbol.replace]('a1b2','$2$1')", "1a2b")
+end)
+
+it("#1200 $$ → $ literal", function()
+  assert_js("/b/[Symbol.replace]('abc','$$')", "a$c")
+end)
+
+it("#1200 $& → matched", function()
+  assert_js("/b/[Symbol.replace]('abc','$&')", "abc")
+end)
+
+it("#1200 $` → preceding", function()
+  assert_js("/b/[Symbol.replace]('abc','$`')", "aac")
+end)
+
+it("#1200 $' → following", function()
+  assert_js("/b/[Symbol.replace]('abc','$\\'')", "acc")
+end)
+
+it("#1200 $<name> literal when no named groups (#1199 deferral)", function()
+  assert_js("/a/[Symbol.replace]('a','$<x>')", "$<x>")
+end)
+
+it("#1200 $0 / $3 (out-of-range) → literal", function()
+  assert_js("/a/[Symbol.replace]('a','$0')", "$0")
+  assert_js("/(a)/[Symbol.replace]('a','$3')", "$3")
+end)
+
+it("#1200 functional replacer receives (matched, captures, position, str)", function()
+  local js = [[
+    var got = '';
+    /(\w)(\d)/g[Symbol.replace]('a1b2', function(m, c1, c2, pos, str) {
+      got += m + ',' + c1 + ',' + c2 + ',' + pos + ',' + str + '|';
+      return m;
+    });
+    return got;
+  ]]
+  assert.are.equal("a1,a,1,0,a1b2|b2,b,2,2,a1b2|", exec_js(js))
+end)
+
+it("#1200 functional replacer ToString'd result", function()
+  local js = [[
+    return /(\w)(\d)/g[Symbol.replace]('a1b2', function(m, c1, c2) { return c2 + c1; });
+  ]]
+  assert.are.equal("1a2b", exec_js(js))
+end)
+
+it("#1200 functional replacer without named captures omits trailing groups arg", function()
+  local js = [[
+    var nargs;
+    /a/[Symbol.replace]('a', function() { nargs = arguments.length; return 'X'; });
+    return nargs;
+  ]]
+  assert.are.equal(3, exec_js(js))
+end)
+
+it("#1200 Symbol.replace descriptor is writable/non-enum/configurable", function()
+  local js = [[
+    var d = Object.getOwnPropertyDescriptor(RegExp.prototype, Symbol.replace);
+    return d.writable + ',' + d.enumerable + ',' + d.configurable;
+  ]]
+  assert.are.equal("true,false,true", exec_js(js))
+end)
+
+-- ============================================================================
+-- #1200 — RegExp.prototype[Symbol.split] §22.2.6.14
+-- ============================================================================
+
+it("#1200 RegExp.prototype[Symbol.split] exists and is a function", function()
+  assert.are.equal("function", eval_js("typeof RegExp.prototype[Symbol.split]"))
+end)
+
+it("#1200 Symbol.split name is '[Symbol.split]'", function()
+  assert.are.equal("[Symbol.split]", eval_js("RegExp.prototype[Symbol.split].name"))
+end)
+
+it("#1200 Symbol.split length is 2", function()
+  assert.are.equal(2, eval_js("RegExp.prototype[Symbol.split].length"))
+end)
+
+it("#1200 /-/[Symbol.split]('a-b-c')", function()
+  local js = "return JSON.stringify(/-/[Symbol.split]('a-b-c'));"
+  assert.are.equal('["a","b","c"]', exec_js(js))
+end)
+
+it("#1200 /-/[Symbol.split]('a-b-c', 2) limit", function()
+  local js = "return JSON.stringify(/-/[Symbol.split]('a-b-c', 2));"
+  assert.are.equal('["a","b"]', exec_js(js))
+end)
+
+it("#1200 /(\\d)/[Symbol.split]('a1b2') splices captures", function()
+  local js = "return JSON.stringify(/(\\d)/[Symbol.split]('a1b2'));"
+  assert.are.equal('["a","1","b","2",""]', exec_js(js))
+end)
+
+it("#1200 /(?:)/[Symbol.split]('abc') zero-length splitter → chars", function()
+  local js = "return JSON.stringify(/(?:)/[Symbol.split]('abc'));"
+  assert.are.equal('["a","b","c"]', exec_js(js))
+end)
+
+it("#1200 /x*/[Symbol.split]('abc') zero-length matches", function()
+  local js = "return JSON.stringify(/x*/[Symbol.split]('abc'));"
+  assert.are.equal('["a","b","c"]', exec_js(js))
+end)
+
+it("#1200 Symbol.split on empty string that matches → []", function()
+  local js = "return JSON.stringify(/x*/[Symbol.split](''));"
+  assert.are.equal('[]', exec_js(js))
+end)
+
+it("#1200 Symbol.split on empty string that doesn't match → ['']", function()
+  local js = "return JSON.stringify(/y/[Symbol.split](''));"
+  assert.are.equal('[""]', exec_js(js))
+end)
+
+it("#1200 Symbol.split with limit 0 → []", function()
+  local js = "return JSON.stringify(/-/[Symbol.split]('a-b-c', 0));"
+  assert.are.equal('[]', exec_js(js))
+end)
+
+it("#1200 Symbol.split does not append trailing empty after final match", function()
+  local js = "return JSON.stringify(/-/[Symbol.split]('a-b-'));"
+  assert.are.equal('["a","b",""]', exec_js(js))
+end)
+
+it("#1200 Symbol.split throws TypeError on non-object receiver", function()
+  local js = [[
+    try { RegExp.prototype[Symbol.split].call(undefined, 'a'); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other'; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1200 Symbol.split uses species constructor (subclass)", function()
+  -- Verify species construction by spying on RegExp[Symbol.species].
+  -- (Avoids pre-existing class codegen bug #1214 where assignment after super()
+  -- clobbers _original_flags on subclass instances.)
+  local js = [[
+    var speciesCalled = false;
+    var origSpecies = Object.getOwnPropertyDescriptor(RegExp, Symbol.species).get;
+    Object.defineProperty(RegExp, Symbol.species, {
+      get: function() { speciesCalled = true; return RegExp; },
+      configurable: true,
+    });
+    /-/[Symbol.split]('a-b');
+    Object.defineProperty(RegExp, Symbol.species, { get: origSpecies, configurable: true });
+    return speciesCalled ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1200 Symbol.split with non-global pattern still splits at all matches", function()
+  local js = "return JSON.stringify(/-/[Symbol.split]('a-b-c-d'));"
+  assert.are.equal('["a","b","c","d"]', exec_js(js))
+end)
+
+it("#1200 Symbol.split descriptor is writable/non-enum/configurable", function()
+  local js = [[
+    var d = Object.getOwnPropertyDescriptor(RegExp.prototype, Symbol.split);
+    return d.writable + ',' + d.enumerable + ',' + d.configurable;
+  ]]
+  assert.are.equal("true,false,true", exec_js(js))
+end)

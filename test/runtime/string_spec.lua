@@ -544,6 +544,141 @@ it("split by separator on UTF-8 multibyte", function()
   assert.are.equal("b", exec_js('return "a\\u00e9b".split("\\u00e9")[1];'))
 end)
 
+-- ============================================================================
+-- #1200 — String.prototype.{replace, replaceAll, split} with RegExp / function
+-- ============================================================================
+
+it("#1200 'a-b-c'.replace(/-/g, '_') replaces all", function()
+  assert_js('"a-b-c".replace(/-/g, "_")', "a_b_c")
+end)
+
+it("#1200 'a-b-c'.replace(/-/, '_') replaces first only", function()
+  assert_js('"a-b-c".replace(/-/, "_")', "a_b-c")
+end)
+
+it("#1200 'a1b2'.replace(/(\\w)(\\d)/g, '$2$1') capture reorder", function()
+  assert_js('"a1b2".replace(/(\\w)(\\d)/g, "$2$1")', "1a2b")
+end)
+
+it("#1200 'abc'.replace(/(?:)/g, 'X') zero-length matches", function()
+  assert_js('"abc".replace(/(?:)/g, "X")', "XaXbXcX")
+end)
+
+it("#1200 'aaa'.replace(/a/g, m => m.toUpperCase()) function replacer", function()
+  assert_js('"aaa".replace(/a/g, function(m) { return m.toUpperCase(); })', "AAA")
+end)
+
+it("#1200 'x'.replace('x', '$$') honours GetSubstitution on string search", function()
+  assert_js('"x".replace("x", "$$")', "$")
+end)
+
+it("#1200 'abc'.replace('b', '$&')", function()
+  assert_js('"abc".replace("b", "$&")', "abc")
+end)
+
+it("#1200 'abc'.replace('b', '$`')", function()
+  assert_js('"abc".replace("b", "$`")', "aac")
+end)
+
+it("#1200 'abc'.replace('b', \"$'\")", function()
+  assert_js("\"abc\".replace(\"b\", \"$'\")", "acc")
+end)
+
+it("#1200 String.prototype.replace delegates via Symbol.replace when present", function()
+  local js = [[
+    var o = {};
+    o[Symbol.replace] = function(str, repl) { return 'delegated:' + str + ':' + repl; };
+    return "anything".replace(o, "X");
+  ]]
+  assert.are.equal("delegated:anything:X", exec_js(js))
+end)
+
+it("#1200 String.prototype.replaceAll exists and is a function", function()
+  assert.are.equal("function", eval_js("typeof String.prototype.replaceAll"))
+end)
+
+it("#1200 replaceAll.length === 2", function()
+  assert.are.equal(2, eval_js("String.prototype.replaceAll.length"))
+end)
+
+it("#1200 'aaa'.replaceAll('a', 'b') string search", function()
+  assert_js('"aaa".replaceAll("a", "b")', "bbb")
+end)
+
+it("#1200 'a-b-a'.replaceAll('-', '_')", function()
+  assert_js('"a-b-a".replaceAll("-", "_")', "a_b_a")
+end)
+
+it("#1200 'aaa'.replaceAll(/a/g, 'b') regex global", function()
+  assert_js('"aaa".replaceAll(/a/g, "b")', "bbb")
+end)
+
+it("#1200 'aaa'.replaceAll(/a/, 'b') throws TypeError (regex without g)", function()
+  local js = [[
+    try { "aaa".replaceAll(/a/, "b"); return 'no-throw'; }
+    catch (e) { return e instanceof TypeError ? 'TypeError' : 'other:' + e; }
+  ]]
+  assert.are.equal("TypeError", exec_js(js))
+end)
+
+it("#1200 ''.replaceAll('', 'X') empty searchString", function()
+  assert_js('"".replaceAll("", "X")', "X")
+end)
+
+it("#1200 'abc'.replaceAll('', 'X') empty searchString advances by 1", function()
+  assert_js('"abc".replaceAll("", "X")', "XaXbXcX")
+end)
+
+it("#1200 replaceAll string search honours $$", function()
+  assert_js('"aa".replaceAll("a", "$$")', "$$")
+end)
+
+it("#1200 replaceAll functional replacer", function()
+  local js = [[
+    return "a1b2".replaceAll(/(\d)/g, function(m) { return '[' + m + ']'; });
+  ]]
+  assert.are.equal("a[1]b[2]", exec_js(js))
+end)
+
+it("#1200 'a-b-c'.split(/-/) splits via Symbol.split", function()
+  local js = 'return JSON.stringify("a-b-c".split(/-/));'
+  assert.are.equal('["a","b","c"]', exec_js(js))
+end)
+
+it("#1200 'a1b2'.split(/(\\d)/) splices captures", function()
+  local js = 'return JSON.stringify("a1b2".split(/(\\d)/));'
+  assert.are.equal('["a","1","b","2",""]', exec_js(js))
+end)
+
+it("#1200 'a,b,c,d'.split(/,/, 2) honours limit", function()
+  local js = 'return JSON.stringify("a,b,c,d".split(/,/, 2));'
+  assert.are.equal('["a","b"]', exec_js(js))
+end)
+
+it("#1200 'abc'.split(/(?:)/) char-split", function()
+  local js = 'return JSON.stringify("abc".split(/(?:)/));'
+  assert.are.equal('["a","b","c"]', exec_js(js))
+end)
+
+it("#1200 'a-b-'.split(/-/) no trailing empty after final match", function()
+  local js = 'return JSON.stringify("a-b-".split(/-/));'
+  assert.are.equal('["a","b",""]', exec_js(js))
+end)
+
+it("#1200 String.prototype.split delegates via Symbol.split when present", function()
+  local js = [[
+    var o = {};
+    o[Symbol.split] = function(str, lim) { return ['delegated', str, lim]; };
+    return JSON.stringify("anything".split(o, 5));
+  ]]
+  assert.are.equal('["delegated","anything",5]', exec_js(js))
+end)
+
+it("#1200 String.prototype.split string separator still works (no delegation)", function()
+  local js = 'return JSON.stringify("a,b,c".split(",", 2));'
+  assert.are.equal('["a","b"]', exec_js(js))
+end)
+
 -- UTF-8 multibyte for indexOf, trim, toUpperCase, toLowerCase
 it("indexOf within CJK string", function()
   assert_js('"\\u65e5\\u672c\\u8a9e".indexOf("\\u8a9e")', 2)

@@ -382,6 +382,220 @@ do
     return match ~= _ljs_null
   end, "test", 1)
 
+  -- §22.2.7.3 AdvanceStringIndex — codepoint +1 (u/v mode surrogate-pair logic
+  -- deferred pending #1199/#1218; ljs strings are codepoint-indexed already).
+  local function advance_string_index(str, index, full_unicode)
+    if full_unicode then
+      return index + 1
+    end
+    return index + 1
+  end
+
+  -- §22.2.6.11 RegExp.prototype[Symbol.replace] (string, replaceValue).
+  -- Spec-correct per ecma262: reuses the SAME regexp instance (no species
+  -- construction), only Set(lastIndex,0,true) when global.
+  RegExp.prototype[Symbol.replace] = _ljs_fn(function(_ljs_this, string, replaceValue)
+    local regexp = _ljs_this
+    -- step 2
+    if
+      type(regexp) ~= "table"
+      or regexp == _ljs_null
+      or _ljs_is_undef(regexp)
+      or _ljs_is_symbol(regexp)
+    then
+      _ljs_type_error("RegExp.prototype[Symbol.replace] called on incompatible receiver")
+    end
+    local str = _ljs_tostring(string)
+    local length_s = _ljs_utf8_len(str)
+    local functional_replace = _ljs_is_function(replaceValue)
+    if not functional_replace then
+      if replaceValue == nil or _ljs_is_undef(replaceValue) then
+        replaceValue = "undefined"
+      else
+        replaceValue = _ljs_tostring(replaceValue)
+      end
+    end
+    local flags = _ljs_tostring(regexp.flags)
+    local global = flags:find("g", 1, true) ~= nil
+    local full_unicode = flags:find("u", 1, true) ~= nil or flags:find("v", 1, true) ~= nil
+    if global then
+      _ljs_put_strict(regexp, "lastIndex", 0)
+    end
+    -- step 10-12: collect match results
+    local results = {}
+    while true do
+      local result = reg_exp_exec(regexp, str)
+      if result == _ljs_null then
+        break
+      end
+      results[#results + 1] = result
+      if not global then
+        break
+      end
+      local matched = _ljs_tostring(result[1])
+      if matched == "" then
+        local this_index = _ljs_to_length(regexp.lastIndex)
+        local next_index = advance_string_index(str, this_index, full_unicode)
+        _ljs_put_strict(regexp, "lastIndex", next_index)
+      end
+    end
+    -- step 13-15: build accumulated result
+    local accumulated = {}
+    local next_source_position = 0
+    for _, result in ipairs(results) do
+      local result_length = _ljs_to_length(result.length)
+      local n_captures = math.max(result_length - 1, 0)
+      local matched = _ljs_tostring(result[1])
+      local match_length = _ljs_utf8_len(matched)
+      local position = _ljs_to_length(result.index)
+      if position < 0 then
+        position = 0
+      elseif position > length_s then
+        position = length_s
+      end
+      local captures = {}
+      for capture_number = 1, n_captures do
+        local cap_n = result[capture_number + 1]
+        if cap_n ~= nil and not _ljs_is_undef(cap_n) then
+          captures[capture_number] = _ljs_tostring(cap_n)
+        else
+          captures[capture_number] = _ljs_undefined
+        end
+      end
+      local named_captures = result.groups
+      local replacement_string
+      if functional_replace then
+        local args = { matched }
+        for i = 1, n_captures do
+          args[#args + 1] = captures[i] == _ljs_undefined and _ljs_undefined or captures[i]
+        end
+        args[#args + 1] = position
+        args[#args + 1] = str
+        if named_captures ~= nil and not _ljs_is_undef(named_captures) then
+          args[#args + 1] = named_captures
+        end
+        replacement_string = _ljs_tostring(_ljs_call(replaceValue, (unpack or table.unpack)(args)))
+      else
+        local nc = named_captures
+        if nc ~= nil and not _ljs_is_undef(nc) then
+          nc = _ljs_to_object(nc)
+        end
+        replacement_string = _ljs_get_substitution(matched, str, position, captures, nc, replaceValue)
+      end
+      if position >= next_source_position then
+        accumulated[#accumulated + 1] = _ljs_str_slice_by_cp(str, next_source_position, position)
+        accumulated[#accumulated + 1] = replacement_string
+        next_source_position = position + match_length
+      end
+    end
+    if next_source_position >= length_s then
+      return table.concat(accumulated)
+    end
+    accumulated[#accumulated + 1] = _ljs_str_slice_by_cp(str, next_source_position, length_s)
+    return table.concat(accumulated)
+  end, "[Symbol.replace]", 2)
+
+  -- §22.2.6.14 RegExp.prototype[Symbol.split] (string, limit).
+  -- Per spec: uses SpeciesConstructor to build a fresh splitter with `y` flag
+  -- appended, and uses RegExpExec (dynamic dispatch) for each match attempt.
+  RegExp.prototype[Symbol.split] = _ljs_fn(function(_ljs_this, string, limit)
+    local regexp = _ljs_this
+    if
+      type(regexp) ~= "table"
+      or regexp == _ljs_null
+      or _ljs_is_undef(regexp)
+      or _ljs_is_symbol(regexp)
+    then
+      _ljs_type_error("RegExp.prototype[Symbol.split] called on incompatible receiver")
+    end
+    local str = _ljs_tostring(string)
+    -- step 4: SpeciesConstructor(regexp, %RegExp%) §7.3.22
+    local ctor = regexp.constructor
+    local species
+    if ctor == nil or _ljs_is_undef(ctor) then
+      species = RegExp
+    else
+      local species_slot = ctor[Symbol.species]
+      if species_slot == nil or species_slot == _ljs_null or _ljs_is_undef(species_slot) then
+        species = RegExp
+      else
+        species = species_slot
+      end
+    end
+    local flags = _ljs_tostring(regexp.flags)
+    local unicode_matching = flags:find("u", 1, true) ~= nil or flags:find("v", 1, true) ~= nil
+    local new_flags = flags:find("y", 1, true) ~= nil and flags or flags .. "y"
+    local splitter = _ljs_new(species, regexp, new_flags)
+    local array = _ljs_new(Array)
+    rawset(array, "length", 0)
+    local length_a = 0
+    local lim
+    if limit == nil or _ljs_is_undef(limit) then
+      lim = 4294967295
+    else
+      lim = _ljs_to_uint32(limit)
+    end
+    if lim == 0 then
+      return array
+    end
+    if str == "" then
+      local match_result = reg_exp_exec(splitter, str)
+      if match_result ~= _ljs_null then
+        return array
+      end
+      rawset(array, 1, str)
+      rawset(array, "length", 1)
+      return array
+    end
+    local size = _ljs_utf8_len(str)
+    local last_match_end = 0
+    local search_index = 0
+    while search_index < size do
+      _ljs_put_strict(splitter, "lastIndex", search_index)
+      local match_result = reg_exp_exec(splitter, str)
+      if match_result == _ljs_null then
+        search_index = advance_string_index(str, search_index, unicode_matching)
+      else
+        local match_end = _ljs_to_length(splitter.lastIndex)
+        if match_end > size then
+          match_end = size
+        end
+        if match_end == last_match_end then
+          search_index = advance_string_index(str, search_index, unicode_matching)
+        else
+          length_a = length_a + 1
+          rawset(array, length_a, _ljs_str_slice_by_cp(str, last_match_end, search_index))
+          if length_a == lim then
+            rawset(array, "length", length_a)
+            return array
+          end
+          last_match_end = match_end
+          local number_of_captures = _ljs_to_length(match_result.length) - 1
+          if number_of_captures < 0 then
+            number_of_captures = 0
+          end
+          for capture_index = 1, number_of_captures do
+            local next_capture = match_result[capture_index + 1]
+            if next_capture == nil then
+              next_capture = _ljs_undefined
+            end
+            length_a = length_a + 1
+            rawset(array, length_a, next_capture)
+            if length_a == lim then
+              rawset(array, "length", length_a)
+              return array
+            end
+          end
+          search_index = last_match_end
+        end
+      end
+    end
+    length_a = length_a + 1
+    rawset(array, length_a, _ljs_str_slice_by_cp(str, last_match_end, size))
+    rawset(array, "length", length_a)
+    return array
+  end, "[Symbol.split]", 2)
+
   -- Keep _ljs_new_regexp for regex literals — uses the same engine + prototype.
   _ljs_new_regexp = _ljs_fn(function(_ljs_this, pattern, flags)
     local matcher = compile_engine(pattern, flags or "")
@@ -481,6 +695,24 @@ do
   install_accessor("unicodeSets", unicode_sets_getter)
   install_accessor("flags", flags_getter)
   install_accessor("source", source_getter)
+  -- §22.2.6.11 / §22.2.6.14 — install Symbol.replace and Symbol.split as
+  -- non-enumerable, writable, configurable data properties (matching the
+  -- descriptor shape used by other RegExp.prototype methods). The methods
+  -- themselves were assigned to RegExp.prototype[Symbol.replace] etc. above
+  -- via direct table assignment; the descriptor here makes the attributes
+  -- reported by Object.getOwnPropertyDescriptor spec-correct.
+  _ljs_set_desc(RegExp.prototype, Symbol.replace, {
+    value = RegExp.prototype[Symbol.replace],
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
+  _ljs_set_desc(RegExp.prototype, Symbol.split, {
+    value = RegExp.prototype[Symbol.split],
+    writable = true,
+    enumerable = false,
+    configurable = true,
+  })
   _ljs_install_descriptor_hooks(RegExp.prototype)
 
   -- §22.2.5.3 get RegExp[Symbol.species] — accessor on the constructor itself.

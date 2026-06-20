@@ -152,6 +152,151 @@ local function _ljs_codepoint_at(s, cp_index)
   return s:sub(byte_pos, byte_pos + width - 1)
 end
 
+-- Slice `s` by 0-based codepoint indices [from, to). Returns "" if empty.
+local function _ljs_str_slice_by_cp(s, from, to_)
+  local len = _ljs_utf8_len(s)
+  if from < 0 then
+    from = 0
+  end
+  if to_ > len then
+    to_ = len
+  end
+  if from >= to_ then
+    return ""
+  end
+  local bfrom = _ljs_cp_to_byte(s, from)
+  local bto = _ljs_cp_to_byte(s, to_)
+  return s:sub(bfrom, bto - 1)
+end
+_ljs_str_slice = _ljs_str_slice_by_cp
+
+-- §6.1.4.1 StringIndexOf (string, searchValue, fromIndex) — codepoint-aware.
+-- Returns 0-based codepoint index or -1 for ~not-found~.
+local function _ljs_str_index_of(s, searchValue, from_index)
+  local s_len = _ljs_utf8_len(s)
+  if from_index < 0 then
+    from_index = 0
+  end
+  local search_len = _ljs_utf8_len(searchValue)
+  if search_len == 0 then
+    -- step 2: empty searchValue found at fromIndex iff fromIndex ≤ s_len.
+    if from_index <= s_len then
+      return from_index
+    end
+    return -1
+  end
+  if from_index + search_len > s_len then
+    return -1
+  end
+  local byte_pos = _ljs_cp_to_byte(s, from_index)
+  local found = s:find(searchValue, byte_pos, true)
+  if not found then
+    return -1
+  end
+  local cp_index = from_index
+  local i = byte_pos
+  while i < found do
+    i = i + _ljs_utf8_byte_width(s:byte(i))
+    cp_index = cp_index + 1
+  end
+  return cp_index
+end
+_ljs_str_index_of = _ljs_str_index_of
+
+-- §22.1.3.21.1 GetSubstitution — shared between String.prototype.{replace, replaceAll}
+-- (§22.1.3.19/§22.1.3.20, empty captures) and RegExp.prototype[Symbol.replace]
+-- (§22.2.6.11, real captures + namedCaptures). Exposed as a global so regexp.lua
+-- (loaded after string.lua) can use it directly.
+-- `captures` is a 1-based Lua array of strings-or-_ljs_undefined (one entry per
+-- capture). `position` is a 0-based codepoint index into `str`. `named_captures`
+-- is _ljs_undefined or a JS object. $<name> parsing is implemented so literal
+-- "$<x>" survives when there are no named groups; full resolution deferred to #1199.
+_ljs_get_substitution = function(matched, str, position, captures, named_captures, template)
+  local str_len = _ljs_utf8_len(str)
+  local match_len = _ljs_utf8_len(matched)
+  local result = {}
+  local cap_n = #captures
+  local i = 1
+  local n = #template
+  while i <= n do
+    local c = template:sub(i, i)
+    if c ~= "$" then
+      result[#result + 1] = c
+      i = i + 1
+    elseif i == n then
+      result[#result + 1] = "$"
+      i = i + 1
+    else
+      local nx = template:sub(i + 1, i + 1)
+      if nx == "$" then
+        result[#result + 1] = "$"
+        i = i + 2
+      elseif nx == "`" then
+        result[#result + 1] = _ljs_str_slice_by_cp(str, 0, position)
+        i = i + 2
+      elseif nx == "&" then
+        result[#result + 1] = matched
+        i = i + 2
+      elseif nx == "'" then
+        local tail_pos = position + match_len
+        if tail_pos > str_len then
+          tail_pos = str_len
+        end
+        result[#result + 1] = _ljs_str_slice_by_cp(str, tail_pos, str_len)
+        i = i + 2
+      elseif nx == "<" then
+        local gt_rel = template:find(">", i + 2, true)
+        if not gt_rel or named_captures == nil or _ljs_is_undef(named_captures) then
+          result[#result + 1] = "$<"
+          i = i + 2
+        else
+          -- TODO #1199: thread named-capture resolution once result.groups
+          -- carries the groups object. Until then this branch is unreachable
+          -- (RegExpBuiltinExec sets groups to _ljs_undefined), but kept for
+          -- forward compatibility.
+          local group_name = template:sub(i + 2, gt_rel - 1)
+          local cap_val = named_captures[group_name]
+          if cap_val == nil or _ljs_is_undef(cap_val) then
+            -- undefined capture → empty
+          else
+            result[#result + 1] = _ljs_tostring(cap_val)
+          end
+          i = gt_rel + 1
+        end
+      elseif nx:byte() and nx:byte() >= 48 and nx:byte() <= 57 then
+        local digit_count = 1
+        local third = template:sub(i + 2, i + 2)
+        if third ~= "" and third:byte() >= 48 and third:byte() <= 57 then
+          digit_count = 2
+        end
+        local digits = template:sub(i + 1, i + digit_count)
+        local idx = tonumber(digits)
+        if idx > cap_n and digit_count == 2 then
+          digit_count = 1
+          digits = template:sub(i + 1, i + 1)
+          idx = tonumber(digits)
+        end
+        local ref = template:sub(i, i + digit_count)
+        if idx >= 1 and idx <= cap_n then
+          local cap = captures[idx]
+          if cap == nil or _ljs_is_undef(cap) then
+            -- undefined capture → empty
+          else
+            result[#result + 1] = cap
+          end
+        else
+          result[#result + 1] = ref
+        end
+        i = i + 1 + digit_count
+      else
+        result[#result + 1] = "$"
+        i = i + 1
+      end
+    end
+  end
+  return table.concat(result)
+end
+
 _ljs_string_prototype.slice = _ljs_fn(function(_ljs_this, start_val, end_val)
   _ljs_require_string_receiver(_ljs_this, "slice")
   local s = _ljs_this._ljs_string_data
@@ -290,7 +435,25 @@ end, "toLowerCase", 0)
 
 _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   _ljs_require_string_receiver(_ljs_this, "split")
+  -- step 3: if separator is an Object exposing Symbol.split, delegate.
+  if type(separator) == "table" and separator ~= _ljs_null and not _ljs_is_undef(separator) then
+    local splitter = separator[Symbol.split]
+    if splitter ~= nil and splitter ~= _ljs_null and not _ljs_is_undef(splitter) then
+      if not _ljs_is_function(splitter) then
+        _ljs_type_error("Symbol.split is not a function")
+      end
+      local mt = getmetatable(_ljs_this)
+      local this_val = _ljs_this
+      if mt and mt.__index == _ljs_string_box_index then
+        this_val = rawget(_ljs_this, "_ljs_string_data")
+      end
+      return _ljs_call_member(splitter, "call", separator, this_val, limit)
+    end
+  end
   local s = _ljs_this._ljs_string_data
+  if s == nil or _ljs_is_undef(s) then
+    s = _ljs_tostring(_ljs_this)
+  end
   if limit ~= nil then
     limit = tonumber(limit)
     if limit == nil or limit ~= limit or limit == math.huge or limit == -math.huge then
@@ -307,7 +470,7 @@ _ljs_string_prototype.split = _ljs_fn(function(_ljs_this, separator, limit)
   if limit == 0 then
     return _ljs_new(Array)
   end
-  if separator == nil then
+  if separator == nil or _ljs_is_undef(separator) then
     local arr = _ljs_new(Array)
     rawset(arr, 1, s)
     rawset(arr, "length", 1)
@@ -360,30 +523,132 @@ end, "split", 2)
 
 _ljs_string_prototype.replace = _ljs_fn(function(_ljs_this, searchValue, replaceValue)
   _ljs_require_string_receiver(_ljs_this, "replace")
+  -- step 3: if searchValue is an Object exposing Symbol.replace, delegate.
+  if type(searchValue) == "table" and searchValue ~= _ljs_null and not _ljs_is_undef(searchValue) then
+    local replacer = searchValue[Symbol.replace]
+    if replacer ~= nil and replacer ~= _ljs_null and not _ljs_is_undef(replacer) then
+      if not _ljs_is_function(replacer) then
+        _ljs_type_error("Symbol.replace is not a function")
+      end
+      -- Spec step 3.c.i passes «thisValue» to replacer. For primitive receivers
+      -- ljs autoboxes via _ljs_call_member; pass the underlying primitive so
+      -- the replacer sees the primitive, not the box. For String instances and
+      -- other objects, pass _ljs_this unchanged.
+      local mt = getmetatable(_ljs_this)
+      local this_val = _ljs_this
+      if mt and mt.__index == _ljs_string_box_index then
+        this_val = rawget(_ljs_this, "_ljs_string_data")
+      end
+      return _ljs_call_member(replacer, "call", searchValue, this_val, replaceValue)
+    end
+  end
+  -- step 4-5
   local s = _ljs_this._ljs_string_data
+  if s == nil or _ljs_is_undef(s) then
+    s = _ljs_tostring(_ljs_this)
+  end
   local searchString
-  if searchValue == nil then
+  if searchValue == nil or _ljs_is_undef(searchValue) then
     searchString = "undefined"
   else
     searchString = _ljs_tostring(searchValue)
   end
+  -- step 6-7: functional replace vs ToString
+  local functional = _ljs_is_function(replaceValue)
   local replaceString
-  if replaceValue == nil then
-    replaceString = "undefined"
-  else
-    replaceString = _ljs_tostring(replaceValue)
+  if not functional then
+    if replaceValue == nil or _ljs_is_undef(replaceValue) then
+      replaceString = "undefined"
+    else
+      replaceString = _ljs_tostring(replaceValue)
+    end
   end
-  if searchString == "" then
-    return replaceString .. s
-  end
-  local found = s:find(searchString, 1, true)
-  if not found then
+  -- step 9: first occurrence (codepoint-aware)
+  local search_len = _ljs_utf8_len(searchString)
+  local position = _ljs_str_index_of(s, searchString, 0)
+  if position == -1 then
     return s
   end
-  local preceding = s:sub(1, found - 1)
-  local following = s:sub(found + #searchString)
-  return preceding .. replaceString .. following
+  local preceding = _ljs_str_slice_by_cp(s, 0, position)
+  local following = _ljs_str_slice_by_cp(s, position + search_len, _ljs_utf8_len(s))
+  local replacement
+  if functional then
+    replacement = _ljs_tostring(_ljs_call(replaceValue, searchString, position, s))
+  else
+    replacement = _ljs_get_substitution(searchString, s, position, {}, _ljs_undefined, replaceString)
+  end
+  return preceding .. replacement .. following
 end, "replace", 2)
+
+_ljs_string_prototype.replaceAll = _ljs_fn(function(_ljs_this, searchValue, replaceValue)
+  _ljs_require_string_receiver(_ljs_this, "replaceAll")
+  -- step 3: if searchValue is an Object, check Symbol.replace + IsRegExp(g flag)
+  if type(searchValue) == "table" and searchValue ~= _ljs_null and not _ljs_is_undef(searchValue) then
+    if _ljs_is_regexp(searchValue) then
+      local flags = _ljs_tostring(searchValue.flags)
+      if flags:find("g", 1, true) == nil then
+        _ljs_type_error("String.prototype.replaceAll called with a non-global RegExp argument")
+      end
+    end
+    local replacer = searchValue[Symbol.replace]
+    if replacer ~= nil and replacer ~= _ljs_null and not _ljs_is_undef(replacer) then
+      if not _ljs_is_function(replacer) then
+        _ljs_type_error("Symbol.replace is not a function")
+      end
+      local mt = getmetatable(_ljs_this)
+      local this_val = _ljs_this
+      if mt and mt.__index == _ljs_string_box_index then
+        this_val = rawget(_ljs_this, "_ljs_string_data")
+      end
+      return _ljs_call_member(replacer, "call", searchValue, this_val, replaceValue)
+    end
+  end
+  local s = _ljs_this._ljs_string_data
+  if s == nil or _ljs_is_undef(s) then
+    s = _ljs_tostring(_ljs_this)
+  end
+  local searchString
+  if searchValue == nil or _ljs_is_undef(searchValue) then
+    searchString = "undefined"
+  else
+    searchString = _ljs_tostring(searchValue)
+  end
+  local functional = _ljs_is_function(replaceValue)
+  local replaceString
+  if not functional then
+    if replaceValue == nil or _ljs_is_undef(replaceValue) then
+      replaceString = "undefined"
+    else
+      replaceString = _ljs_tostring(replaceValue)
+    end
+  end
+  local search_len = _ljs_utf8_len(searchString)
+  local advance_by = math.max(1, search_len)
+  -- step 11-12: collect match positions
+  local positions = {}
+  local pos = _ljs_str_index_of(s, searchString, 0)
+  while pos ~= -1 do
+    positions[#positions + 1] = pos
+    pos = _ljs_str_index_of(s, searchString, pos + advance_by)
+  end
+  local end_of_last = 0
+  local out = {}
+  for _, match_pos in ipairs(positions) do
+    out[#out + 1] = _ljs_str_slice_by_cp(s, end_of_last, match_pos)
+    local replacement
+    if functional then
+      replacement = _ljs_tostring(_ljs_call(replaceValue, searchString, match_pos, s))
+    else
+      replacement = _ljs_get_substitution(searchString, s, match_pos, {}, _ljs_undefined, replaceString)
+    end
+    out[#out + 1] = replacement
+    end_of_last = match_pos + search_len
+  end
+  if end_of_last < _ljs_utf8_len(s) then
+    out[#out + 1] = _ljs_str_slice_by_cp(s, end_of_last, _ljs_utf8_len(s))
+  end
+  return table.concat(out)
+end, "replaceAll", 2)
 
 _ljs_string_prototype.charAt = _ljs_fn(function(_ljs_this, pos)
   _ljs_require_string_receiver(_ljs_this, "charAt")
@@ -738,8 +1003,8 @@ end, "fromCharCode", 1)
 for _, _m in ipairs({
   "anchor", "big", "blink", "bold", "charAt", "charCodeAt", "concat",
   "endsWith", "fixed", "fontcolor", "fontsize", "includes", "indexOf",
-  "italics", "link", "padEnd", "padStart", "repeat", "replace", "slice",
-  "small", "split", "strike", "sub", "substr", "substring", "sup",
+  "italics", "link", "padEnd", "padStart", "repeat", "replace", "replaceAll",
+  "slice", "small", "split", "strike", "sub", "substr", "substring", "sup",
   "toLowerCase", "toString", "toUpperCase", "trim", "valueOf",
   "startsWith",
 }) do
