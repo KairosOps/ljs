@@ -20,7 +20,7 @@ local function _ljs_is_regexp(arg)
   if matcher ~= nil and not _ljs_is_undef(matcher) then
     return _ljs_to_boolean(matcher)
   end
-  if rawget(arg, "_lua_pattern") ~= nil then
+  if rawget(arg, "_matcher") ~= nil then
     return true
   end
   return false

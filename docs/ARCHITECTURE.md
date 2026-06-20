@@ -196,3 +196,21 @@ Internal operator/expression helpers (e.g. `_ljs_add`, `_ljs_ctor`, `_ljs_bnot`)
 - `ljs.transpile(source)` — `parse + preamble() + emit(ast)`
 
 **Multi-file pattern:** `ljs.preamble()` once + `ljs.emit(ast)` per file — no helper duplication.
+
+## RegExp engine
+
+`src/ljs/runtime/helpers/regexp_engine.lua` is a **pure-Lua regex engine** (no `_ljs_*` deps; standard Lua only) implementing the ECMAScript §22.2.2 `~UnicodeMode` pattern subset. It is `require`d by `runtime/helpers/regexp.lua` (the thin JS-facing wrapper). The engine is unit-testable in isolation via `require("ljs.runtime.helpers.regexp_engine")` — no JS transpile needed.
+
+**Design — CPS closures (Option A).** Each grammar node compiles to a Lua closure mirroring the spec's Matcher/MatcherContinuation structure 1:1. `MatchState = { input=, e=<1-based cursor>, cap={ [i]={s=,e=}|nil } }`. A Matcher is `function(x, c) -> MatchState | nil`; a Continuation is `function(y) -> MatchState | nil`. `nil` is `~failure~`. Lua tail calls (`return m(...)`) bound stack depth for the common case.
+
+**Why CPS over a bytecode VM:** spec fidelity (the hardest correctness risks — RepeatMatcher choice-point ordering, capture-clearing, the empty-repetition guard — are *exactly* the spec's recursive closure structure, auditable line-by-line); ~2× less code than a VM; each grammar node is independently unit-testable. **Trade-off:** pathological `()*` chains may hit Lua's ~200-deep call limit on catastrophic backtracking — mitigation (depth counter, `debug.sethook` budget) is explicitly deferred (#1198 scope; out of scope per the issue).
+
+**Canonicalize (§22.2.2.7.3):** ASCII-only folding for the `i` flag — `a-z` ↔ `A-Z`. This is the correct minimum for `~UnicodeMode` per step 9 (the Kelvin/long-S exception is explicitly excluded); full Unicode case-folding is deferred with Unicode mode.
+
+**Annex B (§B.1.2) web-reality grammar:** invalid-braced quantifiers (`/a{}/`, `/a{x}/`, `/a{2,1}/`) are literals, not errors; identity escapes (`/\:/` → `:`); bare `{`/`}`/`]` as literals; leading `]` inside classes literal; dangling dash as literal. The base §22.2.1 grammar is the Unicode-mode path (deferred).
+
+**Matcher contract (1-based):** `matcher(input_chars, start_index) → MatchState | nil`. `input_chars` is a 1-based Lua array of single-character strings; `start_index` ∈ [1, #input+1]; the returned MatchState has `.s` set to the start index. 0-based conversion happens at the JS boundary in #1202. The matcher is a callable table with `.n_caps` (total capturing groups) so `exec` can size its result array.
+
+**Phase-1 scope (delivered in #1198):** disjunction; concatenation; capturing/non-capturing groups; greedy + lazy quantifiers (`* + ? {n} {n,} {n,m}`); anchors `^ $ \b \B` (m-aware); `.` (s-aware); character classes with ranges/negation/class-escapes; predefined class escapes; backreferences `\1`..`\9`; flags `i m s`.
+
+**Deferred (tracked as separate issues):** named groups (#1199), lookahead/lookbehind, Unicode `u`/`v` mode, property escapes, full `RegExpBuiltinExec` (lastIndex/g/y, indices/groups — #1202), SyntaxError-on-construct validation (#1203), catastrophic-backtracking mitigation.
