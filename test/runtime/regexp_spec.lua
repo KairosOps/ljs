@@ -209,8 +209,8 @@ it("#1202 g-flag returns null when lastIndex beyond length", function()
 end)
 
 it("#1202 sticky y matches at lastIndex only", function()
-  assert.are.equal("a", eval_js("var r=/a/y; r.lastIndex=1; r.exec('xa')[0]"))
-  assert.are.equal(2, eval_js("var r=/a/y; r.lastIndex=1; r.exec('xa'); r.lastIndex"))
+  assert.are.equal("a", exec_js("var r=/a/y; r.lastIndex=1; return r.exec('xa')[0];"))
+  assert.are.equal(2, exec_js("var r=/a/y; r.lastIndex=1; r.exec('xa'); return r.lastIndex;"))
 end)
 
 it("#1202 sticky y returns null+0 on match failure", function()
@@ -234,16 +234,16 @@ it("#1202 non-g/y does not touch lastIndex", function()
 end)
 
 it("#1202 ToLength coerces lastIndex (negative → 0)", function()
-  assert.are.equal(0, eval_js("var r=/(?:ab|cd)\\d?/g; r.lastIndex=-1; r.exec('aacd22 ').index"))
-  assert.are.equal(5, eval_js("var r=/(?:ab|cd)\\d?/g; r.lastIndex=-1; r.exec('aacd22 '); r.lastIndex"))
+  assert.are.equal(2, exec_js("var r=/(?:ab|cd)\\d?/g; r.lastIndex=-1; return r.exec('aacd22 ').index;"))
+  assert.are.equal(5, exec_js("var r=/(?:ab|cd)\\d?/g; r.lastIndex=-1; r.exec('aacd22 '); return r.lastIndex;"))
 end)
 
 it("#1202 ToLength coerces lastIndex (NaN → 0)", function()
-  assert.are.equal(0, eval_js("var r=/a/g; r.lastIndex=NaN; r.exec('abc').index"))
+  assert.are.equal(0, exec_js("var r=/a/g; r.lastIndex=NaN; return r.exec('abc').index;"))
 end)
 
 it("#1202 ToLength coerces lastIndex (string → number)", function()
-  assert.are.equal(2, eval_js("var r=/a/g; r.lastIndex='1'; r.exec('aba').index"))
+  assert.are.equal(2, exec_js("var r=/a/g; r.lastIndex='1'; return r.exec('aba').index;"))
 end)
 
 it("#1202 lastIndex valueOf fires once on Get", function()
@@ -329,7 +329,7 @@ end)
 
 it("#1202 d-flag indices array basic shape", function()
   local js = [[
-    var m = /(\\w)(\\d)/d.exec('a1');
+    var m = /(\w)(\d)/d.exec('a1');
     return Array.isArray(m.indices)
       && m.indices.length === 3
       && m.indices[0][0] === 0 && m.indices[0][1] === 2
