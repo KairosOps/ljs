@@ -290,7 +290,7 @@ end)
 it("parser: \\cX → control char", function()
   local ast = parse_ok("\\cM")
   assert.are.equal("char", ast.type)
-  assert.are.equal(string.char(13), ast.c)  -- M (77) % 32 = 13
+  assert.are.equal(string.char(13), ast.c) -- M (77) % 32 = 13
 end)
 
 -- ============================================================================
@@ -386,11 +386,18 @@ it("parser: [-a] → leading dash as literal", function()
   assert.are.equal(2, #ast.items)
 end)
 
-it("parser: []a] → leading ] as literal", function()
-  local ast = parse_ok("[]a]")
+it("parser: [] → empty class (never matches)", function()
+  local ast = parse_ok("[]")
   assert.are.equal("class", ast.type)
-  -- ']' and 'a' as chars (leading ] is literal in Annex B)
-  assert.are.equal(2, #ast.items)
+  assert.is_false(ast.negated)
+  assert.are.equal(0, #ast.items)
+end)
+
+it("parser: [^] → negated empty class (matches any, incl. line terminators)", function()
+  local ast = parse_ok("[^]")
+  assert.are.equal("class", ast.type)
+  assert.is_true(ast.negated)
+  assert.are.equal(0, #ast.items)
 end)
 
 it("parser: [\\b] → backspace in class", function()
@@ -531,7 +538,9 @@ local function match_first(pat, input, flags)
   assert.is_not_nil(m, ("compile %q failed"):format(pat))
   for start = 1, #input + 1 do
     local state = engine.run(m, input, start)
-    if state then return state end
+    if state then
+      return state
+    end
   end
   return nil
 end
@@ -545,6 +554,21 @@ local function cap_at(pat, input, n, flags)
   local state = match_first(pat, input, flags)
   return state and engine.capture_substring(state, n) or nil
 end
+
+it("compile: [] empty class never matches (Node-verified)", function()
+  assert.is_nil(match_first("[]", "a"))
+  assert.is_nil(match_first("[]", "]"))
+end)
+
+it("compile: [^] negated empty class matches any incl. line terminators (Node-verified)", function()
+  assert.are.equal("a", matched("[^]", "a"))
+  assert.are.equal("\n", matched("[^]", "\n"))
+end)
+
+it("compile: []a] → empty class then literal 'a]', never matches (Node-verified)", function()
+  assert.is_nil(match_first("[]a]", "a]"))
+  assert.is_nil(match_first("[]a]", "]"))
+end)
 
 it("compile: /abc/ matches 'abc'", function()
   assert.are.equal("abc", matched("abc", "abc"))
@@ -695,7 +719,9 @@ end)
 local function matched_full(pat, input, flags)
   -- Returns: matched_substring, {cap1, cap2, ...}
   local state = match_first(pat, input, flags)
-  if not state then return nil end
+  if not state then
+    return nil
+  end
   return engine.matched_substring(state), state
 end
 
@@ -772,7 +798,7 @@ it("quant: /(z)((a+)?(b+)?(c))*/ canonical spec example", function()
   assert.are.equal("z", engine.capture_substring(state, 1))
   assert.are.equal("ac", engine.capture_substring(state, 2))
   assert.are.equal("a", engine.capture_substring(state, 3))
-  assert.is_nil(engine.capture_substring(state, 4))  -- undefined
+  assert.is_nil(engine.capture_substring(state, 4)) -- undefined
   assert.are.equal("c", engine.capture_substring(state, 5))
 end)
 

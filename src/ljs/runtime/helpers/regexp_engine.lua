@@ -63,7 +63,9 @@ local function is_hex_digit(c)
 end
 
 local function is_ascii_letter(c)
-  if not c or c == "" then return false end
+  if not c or c == "" then
+    return false
+  end
   local b = string.byte(c)
   return (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
 end
@@ -309,7 +311,7 @@ function Parser:parse_extended_atom()
     local nxt = self:peek(1)
     local nxt2 = self:peek(2)
     if nxt == "c" and not is_ascii_letter(nxt2) then
-      self:advance()  -- consume only the `\`
+      self:advance() -- consume only the `\`
       return { type = "char", c = "\\" }
     end
     return self:parse_atom_escape()
@@ -491,11 +493,9 @@ function Parser:parse_char_class()
     self:advance()
   end
   local items = {}
-  -- Annex B: a leading ']' (immediately after '[' or '[^') is a literal ']'.
-  if self:peek() == "]" then
-    items[#items + 1] = { kind = "char", c = "]" }
-    self:advance()
-  end
+  -- Per Annex B §B.1.2, ']' is excluded from ClassAtomNoDash, so a ']'
+  -- immediately after '[' or '[^' terminates an EMPTY class: `[]` never
+  -- matches and `[^]` matches any character (incl. line terminators).
   while not self:eof() and self:peek() ~= "]" do
     local atom1 = self:parse_class_atom()
     if self:peek() == "-" and self:peek(1) ~= "" and self:peek(1) ~= "]" then
@@ -543,10 +543,12 @@ function Parser:parse_class_atom()
       -- produce a control char (b % 32). Otherwise (eof or non-letter/digit/_),
       -- Annex B ClassAtomNoDash `\` [lookahead == 'c'] produces a literal
       -- backslash and leaves `c` for the next ClassAtom.
-      local ctrl = self:peek(1)  -- char after 'c'
+      local ctrl = self:peek(1) -- char after 'c'
       local b = ctrl ~= "" and string.byte(ctrl) or nil
-      if b and ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95) then
-        self.pos = self.pos + 2  -- consume 'c' and ctrl
+      if
+        b and ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95)
+      then
+        self.pos = self.pos + 2 -- consume 'c' and ctrl
         return { kind = "char", c = string.char(b % 32) }
       end
       -- Literal backslash; do NOT consume 'c' (it becomes the next ClassAtom).
@@ -676,7 +678,9 @@ end
 -- This matches step 9 (ch≥128 ∧ cu<128 → return ch) implicitly because we
 -- never fold non-ASCII to ASCII.
 local function canonicalize(ch, record)
-  if not record.ignore_case then return ch end
+  if not record.ignore_case then
+    return ch
+  end
   local b = string.byte(ch)
   if b >= 97 and b <= 122 then
     return string.char(b - 32)
@@ -686,7 +690,9 @@ end
 
 -- §22.2.2.4.1 IsWordChar (1-based): e=0 or e=#input+1 → false; else ASCII word char.
 local function is_word_char(input, e)
-  if e < 1 or e > #input then return false end
+  if e < 1 or e > #input then
+    return false
+  end
   local b = string.byte(input[e])
   return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95
 end
@@ -731,12 +737,18 @@ local function character_set_matcher(record, char_pred, invert)
   return function(x, c)
     local input = x.input
     local e = x.e
-    if e > #input then return nil end
+    if e > #input then
+      return nil
+    end
     local ch = input[e]
     local cc = canonicalize(ch, record)
     local found = char_pred(cc, ch)
-    if invert then found = not found end
-    if not found then return nil end
+    if invert then
+      found = not found
+    end
+    if not found then
+      return nil
+    end
     local y = { input = input, e = e + 1, cap = x.cap }
     return c(y)
   end
@@ -747,18 +759,26 @@ local compile_node
 -- §22.2.2.3.4 MatchSequence (forward).
 local function compile_concat(terms, record)
   if #terms == 0 then
-    return function(x, c) return c(x) end
+    return function(x, c)
+      return c(x)
+    end
   end
   local matchers = {}
   for i, t in ipairs(terms) do
     matchers[i] = compile_node(t, record)
   end
   local function run(idx, x, c)
-    if idx > #matchers then return c(x) end
-    local function d(y) return run(idx + 1, y, c) end
+    if idx > #matchers then
+      return c(x)
+    end
+    local function d(y)
+      return run(idx + 1, y, c)
+    end
     return matchers[idx](x, d)
   end
-  return function(x, c) return run(1, x, c) end
+  return function(x, c)
+    return run(1, x, c)
+  end
 end
 
 -- §22.2.2.3.3 MatchTwoAlternatives.
@@ -773,7 +793,9 @@ local function compile_disjunction(alts, record)
   return function(x, c)
     for _, m in ipairs(matchers) do
       local r = m(x, c)
-      if r then return r end
+      if r then
+        return r
+      end
     end
     return nil
   end
@@ -785,7 +807,7 @@ local function compile_group(node, record)
   if not node.capture then
     return m
   end
-  local paren_index = node.paren_index  -- 0-based; cap slot = paren_index + 1
+  local paren_index = node.paren_index -- 0-based; cap slot = paren_index + 1
   return function(x, c)
     local function d(y)
       local cap = copy_captures(y.cap, record)
@@ -808,11 +830,15 @@ local function compile_quant(node, record)
   local paren_count = node.paren_count
 
   local function repeat_matcher(min_, max_, match_state, continue_)
-    if max_ == 0 then return continue_(match_state) end
+    if max_ == 0 then
+      return continue_(match_state)
+    end
     -- Continuation d: recurse with one fewer repetition remaining.
     local function d(y)
       -- step "repeatmatcher-done": prevent infinite loop on empty repetitions.
-      if min_ == 0 and y.e == match_state.e then return nil end
+      if min_ == 0 and y.e == match_state.e then
+        return nil
+      end
       local min2 = (min_ == 0) and 0 or (min_ - 1)
       local max2 = (max_ == math.huge) and math.huge or (max_ - 1)
       return repeat_matcher(min2, max2, y, continue_)
@@ -828,16 +854,22 @@ local function compile_quant(node, record)
     end
     if not greedy then
       local z = continue_(match_state)
-      if z then return z end
+      if z then
+        return z
+      end
       return m(xr, d)
     end
     -- greedy
     local z = m(xr, d)
-    if z then return z end
+    if z then
+      return z
+    end
     return continue_(match_state)
   end
 
-  return function(x, c) return repeat_matcher(min, max, x, c) end
+  return function(x, c)
+    return repeat_matcher(min, max, x, c)
+  end
 end
 
 -- §22.2.2.4 CompileAssertion.
@@ -845,7 +877,9 @@ local function compile_anchor(kind, record)
   if kind == "^" then
     return function(x, c)
       local e = x.e
-      if e == 1 then return c(x) end
+      if e == 1 then
+        return c(x)
+      end
       if record.multiline and is_line_terminator(x.input[e - 1]) then
         return c(x)
       end
@@ -854,7 +888,9 @@ local function compile_anchor(kind, record)
   elseif kind == "$" then
     return function(x, c)
       local e = x.e
-      if e == #x.input + 1 then return c(x) end
+      if e == #x.input + 1 then
+        return c(x)
+      end
       if record.multiline and is_line_terminator(x.input[e]) then
         return c(x)
       end
@@ -864,14 +900,18 @@ local function compile_anchor(kind, record)
     return function(x, c)
       local a = is_word_char(x.input, x.e - 1)
       local b = is_word_char(x.input, x.e)
-      if a ~= b then return c(x) end
+      if a ~= b then
+        return c(x)
+      end
       return nil
     end
   elseif kind == "\\B" then
     return function(x, c)
       local a = is_word_char(x.input, x.e - 1)
       local b = is_word_char(x.input, x.e)
-      if a == b then return c(x) end
+      if a == b then
+        return c(x)
+      end
       return nil
     end
   end
@@ -883,7 +923,9 @@ local function compile_dot(record)
   return function(x, c)
     local input = x.input
     local e = x.e
-    if e > #input then return nil end
+    if e > #input then
+      return nil
+    end
     local ch = input[e]
     if not record.dot_all and is_line_terminator(ch) then
       return nil
@@ -899,14 +941,16 @@ local function compile_backref(n, record)
     local cap = x.cap
     local r = cap[n]
     if r == nil then
-      return c(x)  -- undefined capture → succeed without consuming
+      return c(x) -- undefined capture → succeed without consuming
     end
     local input = x.input
     local e = x.e
     local rs, re = r.s, r.e
     local len = re - rs
     local f = e + len
-    if f > #input + 1 then return nil end
+    if f > #input + 1 then
+      return nil
+    end
     for i = 0, len - 1 do
       local a = input[rs + i]
       local b = input[e + i]
@@ -945,13 +989,21 @@ local function compile_class_items(node, record)
     local cc_b = string.byte(cc)
     for _, item in ipairs(compiled) do
       if item.kind == "char" then
-        if item.c == cc then return true end
+        if item.c == cc then
+          return true
+        end
       elseif item.kind == "range" then
         -- Char is in the original range OR in the canonicalized range.
-        if cc_b >= item.from_b and cc_b <= item.to_b then return true end
-        if cc_b >= item.from_canon_b and cc_b <= item.to_canon_b then return true end
+        if cc_b >= item.from_b and cc_b <= item.to_b then
+          return true
+        end
+        if cc_b >= item.from_canon_b and cc_b <= item.to_canon_b then
+          return true
+        end
       elseif item.kind == "class" then
-        if matches_class_escape(item.class, cc) then return true end
+        if matches_class_escape(item.class, cc) then
+          return true
+        end
       end
     end
     return false
@@ -966,7 +1018,9 @@ end
 
 local function compile_class_escape_node(node, record)
   local kind = node.kind
-  local function pred(cc) return matches_class_escape(kind, cc) end
+  local function pred(cc)
+    return matches_class_escape(kind, cc)
+  end
   return character_set_matcher(record, pred, false)
 end
 
@@ -974,7 +1028,9 @@ compile_node = function(node, record)
   local t = node.type
   if t == "char" then
     local c_canon = canonicalize(node.c, record)
-    local function pred(cc) return cc == c_canon end
+    local function pred(cc)
+      return cc == c_canon
+    end
     return character_set_matcher(record, pred, false)
   elseif t == "dot" then
     return compile_dot(record)
@@ -995,7 +1051,9 @@ compile_node = function(node, record)
   elseif t == "backref" then
     return compile_backref(node.n, record)
   elseif t == "empty" then
-    return function(x, c) return c(x) end
+    return function(x, c)
+      return c(x)
+    end
   end
   error("regexp: unknown node type " .. t, 0)
 end
@@ -1010,14 +1068,20 @@ local function compile_pattern(ast, record, total_parens)
   local function run(input_chars, start_index)
     local cap = {}
     local x = { input = input_chars, e = start_index, cap = cap }
-    local function c(y) return y end
+    local function c(y)
+      return y
+    end
     local result = m(x, c)
     if result then
       result.s = start_index
     end
     return result
   end
-  return setmetatable({ n_caps = total_parens }, { __call = function(_, ...) return run(...) end })
+  return setmetatable({ n_caps = total_parens }, {
+    __call = function(_, ...)
+      return run(...)
+    end,
+  })
 end
 
 local function make_record(flags, total_parens)
@@ -1052,7 +1116,9 @@ end
 
 -- Helper: extract the matched substring from a MatchState.
 function M.matched_substring(state)
-  if not state then return nil end
+  if not state then
+    return nil
+  end
   local parts = {}
   for i = state.s, state.e - 1 do
     parts[#parts + 1] = state.input[i]
@@ -1063,9 +1129,13 @@ end
 -- Helper: extract a captured substring (1-based capture index).
 -- Returns the substring or nil (for undefined captures).
 function M.capture_substring(state, n)
-  if not state then return nil end
+  if not state then
+    return nil
+  end
   local r = state.cap[n]
-  if r == nil then return nil end
+  if r == nil then
+    return nil
+  end
   local parts = {}
   for i = r.s, r.e - 1 do
     parts[#parts + 1] = state.input[i]
