@@ -147,47 +147,172 @@ do
     return "/" .. _ljs_this.source .. "/" .. _ljs_this.flags
   end)
 
-  -- Minimal exec/test wiring via the new engine. Full RegExpBuiltinExec
-  -- semantics (lastIndex advancing for g/y, sticky, result-array index/input/
-  -- groups/indices) is #1202 — here we just find the first match by scanning
-  -- start positions 1..#s+1 and return a basic result array.
-  RegExp.prototype.test = _ljs_fn(function(_ljs_this, str)
-    local s = _ljs_tostring(str)
-    local matcher = _ljs_this._matcher
-    local chars = _ljs_regex.to_chars(s)
-    for start = 1, #chars + 1 do
-      if matcher(chars, start) then
-        return true
+  -- §22.2.7.8 MakeMatchIndicesIndexPairArray (no named groups: hasGroups=false → groups=undefined).
+  -- `indices_list` is 1-based: index 1 is the full-match record {s=,e=}, 2..n+1 are capture
+  -- records (or _ljs_undefined for unmatched captures). s/e are 0-based per spec.
+  local function make_match_indices_index_pair_array(indices_list)
+    local n = #indices_list
+    local arr = _ljs_new(Array, n)
+    for i = 1, n do
+      local entry = indices_list[i]
+      if entry == _ljs_undefined then
+        rawset(arr, i, _ljs_undefined)
+      else
+        local pair = _ljs_new(Array, 2)
+        rawset(pair, 1, entry.s)
+        rawset(pair, 2, entry.e)
+        rawset(arr, i, pair)
       end
     end
-    return false
-  end)
+    rawset(arr, "groups", _ljs_undefined)
+    return arr
+  end
 
-  RegExp.prototype.exec = _ljs_fn(function(_ljs_this, str)
-    local s = _ljs_tostring(str)
-    local matcher = _ljs_this._matcher
-    local chars = _ljs_regex.to_chars(s)
-    local start, state
-    for i = 1, #chars + 1 do
-      local st = matcher(chars, i)
-      if st then
-        start, state = i, st
+  -- §22.2.7.2 RegExpBuiltinExec (matcher is 1-based; spec/JS boundary is 0-based).
+  -- Conversion happens ONLY here (see handoff §2): lastIndex is 0-based, matcher takes +1.
+  local function reg_exp_builtin_exec(regexp, str)
+    local input_chars = _ljs_regex.to_chars(str)
+    local length = #input_chars
+
+    -- step 2: Get(lastIndex) is unconditional (valueOf must fire), then ToLength.
+    local lastIndex = _ljs_to_length(regexp.lastIndex)
+
+    local flags = rawget(regexp, "_original_flags") or ""
+    local global = flags:find("g", 1, true) ~= nil
+    local sticky = flags:find("y", 1, true) ~= nil
+    local has_indices = flags:find("d", 1, true) ~= nil
+
+    -- step 7: discard lastIndex iff neither g nor y.
+    if not global and not sticky then
+      lastIndex = 0
+    end
+
+    local matcher = rawget(regexp, "_matcher")
+    -- step 9: fullUnicode — engine has no u/v mode yet (deferred); plain +1 advance below.
+
+    -- step 13 loop. Note: no empty-match guard (spec has none; Node confirms).
+    local r
+    while true do
+      if lastIndex > length then
+        if global or sticky then
+          -- step 13.1.1.1: Set(lastIndex, +0, true) — throws on non-writable.
+          _ljs_put_strict(regexp, "lastIndex", 0)
+        end
+        return _ljs_null
+      end
+      -- step 13.2: matcher is 1-based → +1.
+      r = matcher(input_chars, lastIndex + 1)
+      if r == nil then
+        if sticky then
+          -- step 13.4.2.1.1: Set(lastIndex, +0, true) — throws on non-writable.
+          _ljs_put_strict(regexp, "lastIndex", 0)
+          return _ljs_null
+        end
+        -- step 13.4.2.2: AdvanceStringIndex (fullUnicode=false → plain +1).
+        lastIndex = lastIndex + 1
+      else
         break
       end
     end
-    if not state then
-      return _ljs_null
+
+    -- step 14: endIndex (0-based exclusive). Matcher's `e` is 1-based exclusive → -1.
+    local endIndex = r.e - 1
+
+    -- step 16: Set lastIndex on success iff g or y (throws on non-writable).
+    if global or sticky then
+      _ljs_put_strict(regexp, "lastIndex", endIndex)
     end
-    local matched = _ljs_regex.matched_substring(state)
-    local result = { matched }
-    for i = 1, matcher.n_caps do
-      local cap_str = _ljs_regex.capture_substring(state, i)
-      result[i + 1] = cap_str or _ljs_undefined
+
+    -- step 17-21: build the result Array via _ljs_new(Array, n+1) so it is instanceof Array.
+    local n = matcher.n_caps
+    local array = _ljs_new(Array, n + 1)
+    -- step 22-23: index (0-based = the lastIndex at the match) and input.
+    rawset(array, "index", lastIndex)
+    rawset(array, "input", str)
+
+    -- step 24-29: matched substring at index 0.
+    rawset(array, 1, _ljs_regex.matched_substring(r))
+
+    -- step 30-32: groups — no named groups yet (#1199) → undefined.
+    rawset(array, "groups", _ljs_undefined)
+
+    -- step 25-27: indices list (only built if d flag).
+    local indices_list
+    if has_indices then
+      indices_list = { { s = lastIndex, e = endIndex } }
     end
-    result.index = start - 1
-    result.input = s
-    return result
-  end)
+
+    -- step 34: captures [1..n].
+    for i = 1, n do
+      local cap = r.cap[i]
+      if cap == nil then
+        -- step 34.2: undefined capture.
+        rawset(array, i + 1, _ljs_undefined)
+        if has_indices then
+          indices_list[i + 1] = _ljs_undefined
+        end
+      else
+        local captured = _ljs_regex.capture_substring(r, i)
+        rawset(array, i + 1, captured)
+        if has_indices then
+          -- 0-based exclusive ends (cap.s/cap.e are 1-based exclusive).
+          indices_list[i + 1] = { s = cap.s - 1, e = cap.e - 1 }
+        end
+      end
+    end
+
+    -- step 35: indices array (MakeMatchIndicesIndexPairArray) under `d` flag.
+    if has_indices then
+      rawset(array, "indices", make_match_indices_index_pair_array(indices_list))
+    end
+
+    return array
+  end
+
+  -- §22.2.6.2 RegExp.prototype.exec — DIRECT call to RegExpBuiltinExec (avoids
+  -- RegExpExec dispatch's infinite recursion when this.exec resolves to this method).
+  RegExp.prototype.exec = _ljs_fn(function(_ljs_this, string)
+    -- step 2: RequireInternalSlot([[RegExpMatcher]]).
+    if type(_ljs_this) ~= "table" or _ljs_this == _ljs_null or rawget(_ljs_this, "_matcher") == nil then
+      _ljs_type_error("RegExp.prototype.exec called on incompatible receiver")
+    end
+    local str = _ljs_tostring(string)
+    return reg_exp_builtin_exec(_ljs_this, str)
+  end, "exec", 1)
+
+  -- §22.2.7.1 RegExpExec — dynamic dispatch honoring a callable `exec` override.
+  local function reg_exp_exec(regexp, str)
+    local exec = regexp.exec
+    if _ljs_is_function(exec) then
+      -- step 2.1: Call(exec, regexp, «str»).
+      local result = _ljs_call_member(exec, "call", regexp, str)
+      if result ~= _ljs_null and not (type(result) == "table" and result ~= _ljs_null) then
+        _ljs_type_error("exec did not return an object or null")
+      end
+      return result
+    end
+    -- step 3: RequireInternalSlot([[RegExpMatcher]]).
+    if type(regexp) ~= "table" or regexp == _ljs_null or rawget(regexp, "_matcher") == nil then
+      _ljs_type_error("RegExpExec called on a non-RegExp object")
+    end
+    return reg_exp_builtin_exec(regexp, str)
+  end
+
+  -- §22.2.6.16 RegExp.prototype.test — uses RegExpExec (dynamic dispatch).
+  RegExp.prototype.test = _ljs_fn(function(_ljs_this, str)
+    -- step 2: only Object-ness (no RequireInternalSlot before ToString).
+    if
+      type(_ljs_this) ~= "table"
+      or _ljs_this == _ljs_null
+      or _ljs_is_undef(_ljs_this)
+      or _ljs_is_symbol(_ljs_this)
+    then
+      _ljs_type_error("RegExp.prototype.test called on incompatible receiver")
+    end
+    local string = _ljs_tostring(str)
+    local match = reg_exp_exec(_ljs_this, string)
+    return match ~= _ljs_null
+  end, "test", 1)
 
   -- Keep _ljs_new_regexp for regex literals — uses the same engine + prototype.
   _ljs_new_regexp = _ljs_fn(function(_ljs_this, pattern, flags)
