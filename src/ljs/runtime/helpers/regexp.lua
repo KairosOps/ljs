@@ -286,7 +286,7 @@ do
     if _ljs_is_function(exec) then
       -- step 2.1: Call(exec, regexp, «str»).
       local result = _ljs_call_member(exec, "call", regexp, str)
-      if result ~= _ljs_null and not _ljs_is_object(result) then
+      if result ~= _ljs_null and not (type(result) == "table" and result ~= _ljs_null) then
         _ljs_type_error("exec did not return an object or null")
       end
       return result
