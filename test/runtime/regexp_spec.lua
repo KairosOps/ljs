@@ -405,7 +405,7 @@ end)
 it("#1199 \\k<name> backreference with duplicate-name alternation (staging)", function()
   local js = [[
     var r = /(?:(?:(?<a>x)|(?<a>y))\k<a>){2}/;
-    return r.test('xyyx');
+    return r.test('xxyy');
   ]]
   assert.are.equal(true, exec_js(js))
 end)
