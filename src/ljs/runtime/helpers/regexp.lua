@@ -111,7 +111,7 @@ do
     -- §22.2.4 step 2 (NewTarget is undefined — called without `new`):
     -- newTarget = active function object = RegExp. Step 2.1.2 same-object return.
     if _ljs_this == nil then
-      if pattern_is_regexp and flags == nil then
+      if pattern_is_regexp and _ljs_is_undef(flags) then
         local pattern_ctor = pattern.constructor
         if pattern_ctor == RegExp then
           return pattern
@@ -124,13 +124,13 @@ do
     if type(pattern) == "table" and rawget(pattern, "_matcher") ~= nil then
       -- step 4: real RegExp object → use [[OriginalSource]]; default flags from [[OriginalFlags]].
       pattern_source = rawget(pattern, "_original_source")
-      if flags == nil then
+      if _ljs_is_undef(flags) then
         flags = rawget(pattern, "_original_flags")
       end
     elseif pattern_is_regexp then
       -- step 5: RegExp-like (not a real RegExp object) → Get(source)/Get(flags).
       pattern_source = pattern.source
-      if flags == nil then
+      if _ljs_is_undef(flags) then
         flags = pattern.flags
       end
     else
@@ -139,12 +139,12 @@ do
     end
 
     -- RegExpInitialize — ToString pattern/flags, recompile, set internal slots.
-    if pattern_source ~= nil then
-      pattern_source = _ljs_tostring(pattern_source)
-    else
+    if _ljs_is_undef(pattern_source) then
       pattern_source = "(?:)"
+    else
+      pattern_source = _ljs_tostring(pattern_source)
     end
-    flags = flags ~= nil and _ljs_tostring(flags) or ""
+    flags = _ljs_is_undef(flags) and "" or _ljs_tostring(flags)
 
     local matcher = compile_engine(pattern_source, flags)
 

@@ -33,6 +33,25 @@ it("new RegExp().source is (?:)", function()
   assert.are.equal("(?:)", exec_js("return new RegExp().source;"))
 end)
 
+it("new RegExp(undefined).source is (?:)", function()
+  assert.are.equal("(?:)", exec_js("return new RegExp(undefined).source;"))
+end)
+
+it("new RegExp(undefined, undefined) defaults source and flags", function()
+  assert.are.equal(
+    true,
+    exec_js("var r = new RegExp(undefined, undefined); return r.source === '(?:)' && r.flags === '';")
+  )
+end)
+
+it("new RegExp(pattern, undefined) defaults flags to empty string", function()
+  assert.are.equal("", exec_js("return new RegExp('abc', undefined).flags;"))
+end)
+
+it("RegExp(undefined) without new uses the empty pattern source", function()
+  assert.are.equal("(?:)", exec_js("return RegExp(undefined).source;"))
+end)
+
 it("RegExp.prototype is an object", function()
   assert.are.equal("object", eval_js("typeof RegExp.prototype"))
 end)
