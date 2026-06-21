@@ -358,6 +358,115 @@ it("#1202 no d-flag → no indices property", function()
   assert.are.equal(true, eval_js("/a/.exec('a').indices === undefined"))
 end)
 
+-- ============================================================================
+-- #1199 — Named capture groups: result.groups + indices.groups + duplicates
+-- ============================================================================
+
+it("#1199 basic named group: /(?<y>\\d+)/.exec('2024') → groups.y === '2024'", function()
+  assert.are.equal("2024", exec_js("return /(?<y>\\d+)/.exec('2024').groups.y;"))
+end)
+
+it("#1199 multiple named groups: /(?<y>\\d+)-(?<m>\\d+)/.exec('2024-01')", function()
+  local js = [[
+    var g = /(?<y>\d+)-(?<m>\d+)/.exec('2024-01').groups;
+    return g.y + ',' + g.m;
+  ]]
+  assert.are.equal("2024,01", exec_js(js))
+end)
+
+it("#1199 result.groups has null prototype", function()
+  assert.are.equal(true, eval_js("Object.getPrototypeOf(/(?<y>\\d+)/.exec('2024').groups) === null"))
+end)
+
+it("#1199 result.groups is undefined when no named groups", function()
+  assert.are.equal(true, eval_js("/(\\w)/.exec('a').groups === undefined"))
+end)
+
+it("#1199 unmatched optional named group still appears as undefined key", function()
+  local js = [[
+    var g = /(?<l>\w)(?<n>\d)?/.exec('a').groups;
+    return g.l + ',' + (g.n === undefined) + ',' + ('n' in g);
+  ]]
+  assert.are.equal("a,true,true", exec_js(js))
+end)
+
+it("#1199 duplicate name (a|b) on 'a' → groups.x === 'a'", function()
+  assert.are.equal("a", exec_js("return /(?<x>a)|(?<x>b)/.exec('a').groups.x;"))
+end)
+
+it("#1199 duplicate name (a|b) on 'b' → groups.x === 'b'", function()
+  assert.are.equal("b", exec_js("return /(?<x>a)|(?<x>b)/.exec('b').groups.x;"))
+end)
+
+it("#1199 \\k<name> backreference: /(?<x>a)\\k<x>/.exec('aa')[0] === 'aa'", function()
+  assert.are.equal("aa", exec_js("return /(?<x>a)\\k<x>/.exec('aa')[0];"))
+end)
+
+it("#1199 \\k<name> backreference with duplicate-name alternation (staging)", function()
+  local js = [[
+    var r = /(?:(?:(?<a>x)|(?<a>y))\k<a>){2}/;
+    return r.test('xyyx');
+  ]]
+  assert.are.equal(true, exec_js(js))
+end)
+
+it("#1199 \\k<name> backreference mismatch: /(?<x>a)\\k<x>/.test('ab') === false", function()
+  assert.are.equal(false, eval_js("/(?<x>a)\\k<x>/.test('ab')"))
+end)
+
+it("#1199 result.groups is configurable/writable/enumerable data property", function()
+  local js = [[
+    var d = Object.getOwnPropertyDescriptor(/(?<l>\w)/.exec('a'), 'groups');
+    return d.writable + ',' + d.enumerable + ',' + d.configurable;
+  ]]
+  assert.are.equal("true,true,true", exec_js(js))
+end)
+
+it("#1199 d-flag: indices.groups basic", function()
+  local js = [[
+    var m = /(?<y>\d+)/d.exec('2024');
+    var g = m.indices.groups;
+    return typeof g === 'object'
+      && g.y[0] === 0
+      && g.y[1] === 4
+      ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1199 d-flag: indices.groups is undefined when no named groups", function()
+  assert.are.equal(true, eval_js("/(\\w)/d.exec('a').indices.groups === undefined"))
+end)
+
+it("#1199 d-flag: indices.groups has null prototype", function()
+  assert.are.equal(true, eval_js("Object.getPrototypeOf(/(?<x>\\w)/d.exec('a').indices.groups) === null"))
+end)
+
+it("#1199 d-flag: duplicate name on 'a' → indices.groups.x = [0,1]", function()
+  local js = [[
+    var m = /(?<x>a)|(?<x>b)/d.exec('a');
+    return m.indices.groups.x[0] === 0 && m.indices.groups.x[1] === 1 ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1199 d-flag: duplicate name on 'b' → indices.groups.x = [0,1]", function()
+  local js = [[
+    var m = /(?<x>a)|(?<x>b)/d.exec('b');
+    return m.indices.groups.x[0] === 0 && m.indices.groups.x[1] === 1 ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
+it("#1199 d-flag: unmatched optional named capture indices.groups entry is undefined", function()
+  local js = [[
+    var m = /(?<l>\w)(?<n>\d)?/d.exec('a');
+    return m.indices.groups.l[0] === 0 && m.indices.groups.l[1] === 1
+      && m.indices.groups.n === undefined ? 'OK' : 'fail';
+  ]]
+  assert.are.equal("OK", exec_js(js))
+end)
+
 it("#1202 empty-match pattern does not loop forever", function()
   assert.are.equal(0, eval_js("/(?:)/.exec('ab').index"))
   assert.are.equal("", eval_js("/(?:)/.exec('ab')[0]"))

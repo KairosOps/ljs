@@ -215,24 +215,49 @@ do
     return "/" .. pattern .. "/" .. flags
   end, "toString", 0)
 
-  -- §22.2.7.8 MakeMatchIndicesIndexPairArray (no named groups: hasGroups=false → groups=undefined).
+  -- §22.2.7.8 MakeMatchIndicesIndexPairArray.
   -- `indices_list` is 1-based: index 1 is the full-match record {s=,e=}, 2..n+1 are capture
   -- records (or _ljs_undefined for unmatched captures). s/e are 0-based per spec.
-  local function make_match_indices_index_pair_array(indices_list)
+  -- `group_names` is parallel to captures (length n): group_names[i] = name|nil for capture i+1.
+  -- `has_groups` is true iff the pattern has any named groups (→ groups object on indices).
+  local function make_match_indices_index_pair_array(indices_list, group_names, has_groups)
     local n = #indices_list
     local arr = _ljs_new(Array, n)
+    local groups
+    if has_groups then
+      -- §22.2.7.8 step 6.1: OrdinaryObjectCreate(null).
+      groups = setmetatable({}, {
+        __index = function(t, k)
+          return _ljs_undefined
+        end,
+      })
+    else
+      groups = _ljs_undefined
+    end
     for i = 1, n do
       local entry = indices_list[i]
+      local pair
       if entry == _ljs_undefined then
         rawset(arr, i, _ljs_undefined)
+        pair = _ljs_undefined
       else
-        local pair = _ljs_new(Array, 2)
+        pair = _ljs_new(Array, 2)
         rawset(pair, 1, entry.s)
         rawset(pair, 2, entry.e)
         rawset(arr, i, pair)
       end
+      -- §22.2.7.8 step 9.5: i > 0 (i.e. i ≥ 2 in 1-based Lua) → check groupNames[i-2].
+      -- group_names is 1-based with entries for captures 1..n-1; group_names[i-1] aligns
+      -- with indices_list[i] (since indices_list[1] is the full match).
+      if i > 1 and has_groups then
+        local name = group_names and group_names[i - 1]
+        if name ~= nil then
+          -- Spec NOTE: later matched value overwrites earlier undefined write.
+          rawset(groups, name, pair)
+        end
+      end
     end
-    rawset(arr, "groups", _ljs_undefined)
+    rawset(arr, "groups", groups)
     return arr
   end
 
@@ -301,8 +326,19 @@ do
     -- step 24-29: matched substring at index 0.
     rawset(array, 1, _ljs_regex.matched_substring(r))
 
-    -- step 30-32: groups — no named groups yet (#1199) → undefined.
-    rawset(array, "groups", _ljs_undefined)
+    -- step 30-32: groups — OrdinaryObjectCreate(null) iff any named groups.
+    local has_named = matcher.has_named
+    local groups
+    if has_named then
+      groups = setmetatable({}, {
+        __index = function(t, k)
+          return _ljs_undefined
+        end,
+      })
+    else
+      groups = _ljs_undefined
+    end
+    rawset(array, "groups", groups)
 
     -- step 25-27: indices list (only built if d flag).
     local indices_list
@@ -310,28 +346,53 @@ do
       indices_list = { { s = lastIndex, e = endIndex } }
     end
 
-    -- step 34: captures [1..n].
+    -- §22.2.7.2 step 33: matchedGroupNames — set of names already matched.
+    -- step 34: captures [1..n]. group_names is parallel to captures (built
+    -- unconditionally so we can hand it to MakeMatchIndicesIndexPairArray).
+    local matched_group_names = {}
+    local group_names = {}
+    local names = matcher.names
     for i = 1, n do
       local cap = r.cap[i]
+      local captured
       if cap == nil then
         -- step 34.2: undefined capture.
+        captured = _ljs_undefined
         rawset(array, i + 1, _ljs_undefined)
         if has_indices then
           indices_list[i + 1] = _ljs_undefined
         end
       else
-        local captured = _ljs_regex.capture_substring(r, i)
+        captured = _ljs_regex.capture_substring(r, i)
         rawset(array, i + 1, captured)
         if has_indices then
           -- 0-based exclusive ends (cap.s/cap.e are 1-based exclusive).
           indices_list[i + 1] = { s = cap.s - 1, e = cap.e - 1 }
         end
       end
+      -- step 34.5: duplicate-name resolution.
+      local name = names and names[i] or nil
+      if name then
+        if matched_group_names[name] then
+          -- step 34.5.2: later duplicate in unmatched alternative (asserted).
+          group_names[i] = nil
+        else
+          if captured ~= _ljs_undefined then
+            matched_group_names[name] = true
+          end
+          -- Spec NOTE: may overwrite an earlier undefined write (later matched
+          -- value always comes after earlier unmatched duplicates in cap order).
+          rawset(groups, name, captured)
+          group_names[i] = name
+        end
+      else
+        group_names[i] = nil
+      end
     end
 
     -- step 35: indices array (MakeMatchIndicesIndexPairArray) under `d` flag.
     if has_indices then
-      rawset(array, "indices", make_match_indices_index_pair_array(indices_list))
+      rawset(array, "indices", make_match_indices_index_pair_array(indices_list, group_names, has_named))
     end
 
     return array
