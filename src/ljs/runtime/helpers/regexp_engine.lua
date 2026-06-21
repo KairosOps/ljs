@@ -70,6 +70,30 @@ local function is_ascii_letter(c)
   return (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
 end
 
+-- §22.2.1.11 RegExpIdentifierStart (ASCII-only subset; full Unicode deferred).
+-- Allowed start chars: `[$A-Za-z_]` (ljs default per #1199 handoff §6).
+local function is_regexp_ident_start(c)
+  if not c or c == "" then
+    return false
+  end
+  local b = string.byte(c)
+  return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95 or b == 36
+end
+
+-- §22.2.1.11 RegExpIdentifierPart (ASCII-only subset).
+-- Allowed part chars: `[$A-Za-z0-9_]`.
+local function is_regexp_ident_part(c)
+  if not c or c == "" then
+    return false
+  end
+  local b = string.byte(c)
+  return (b >= 65 and b <= 90)
+    or (b >= 97 and b <= 122)
+    or (b >= 48 and b <= 57)
+    or b == 95
+    or b == 36
+end
+
 -- ============================================================================
 -- Parser (recursive descent, ~UnicodeMode / Annex B §B.1.2)
 -- ============================================================================
@@ -78,7 +102,8 @@ end
 --   { type="disjunction", alts={Concat,...} }
 --   { type="concat",      terms={Term,...} }
 --   { type="empty" }
---   { type="group",       child=Disjunction, capture=bool, paren_index=int (0-based) }
+--   { type="group",       child=Disjunction, capture=bool, paren_index=int (0-based),
+--                         name=string|nil (set for named captures only) }
 --   { type="quant",       child=Atom, min=int, max=int|huge, greedy=bool,
 --                         paren_index=int (groups before), paren_count=int (groups within) }
 --   { type="char",        c=string }
@@ -88,6 +113,7 @@ end
 --   { type="class_escape",kind="d"|"D"|"s"|"S"|"w"|"W" }
 --   { type="backref",     n=int }
 --   { type="backref_pending", digits=string }  -- resolved in post-pass
+--   { type="named_backref_pending", name=string }  -- resolved in post-pass
 
 local Parser = {}
 Parser.__index = Parser
@@ -145,7 +171,110 @@ function Parser:parse()
   if not self:eof() then
     self:err("unexpected '" .. self:peek() .. "'")
   end
-  return self:resolve_backrefs(ast), self.paren_count
+  -- Build paren_index+1 → name map (and the name→paren_index map for backrefs).
+  local names = {}
+  local name_to_index = {}
+  self:collect_names(ast, names, name_to_index)
+  -- Early error: duplicate GroupName in the same alternative (#1199).
+  self:check_duplicate_named_groups(ast)
+  -- Resolve backrefs now that name→index map is known.
+  ast = self:resolve_backrefs(ast, name_to_index)
+  local has_named = next(names) ~= nil
+  return ast, self.paren_count, names, has_named
+end
+
+-- Walk the AST collecting every named capturing group into:
+--   names[paren_index+1] = name  (1-based capture slot → name)
+--   name_to_index[name] = paren_index+1  (FIRST occurrence wins; later
+--     duplicates across alternatives map to the same index but each
+--     capturing group node retains its own paren_index)
+function Parser:collect_names(node, names, name_to_index)
+  if type(node) ~= "table" then
+    return
+  end
+  local t = node.type
+  if t == "group" then
+    if node.name then
+      names[node.paren_index + 1] = node.name
+      if name_to_index[node.name] == nil then
+        name_to_index[node.name] = node.paren_index + 1
+      end
+    end
+    self:collect_names(node.child, names, name_to_index)
+  elseif t == "concat" then
+    for _, term in ipairs(node.terms) do
+      self:collect_names(term, names, name_to_index)
+    end
+  elseif t == "disjunction" then
+    for _, alt in ipairs(node.alts) do
+      self:collect_names(alt, names, name_to_index)
+    end
+  elseif t == "quant" then
+    self:collect_names(node.child, names, name_to_index)
+  end
+end
+
+-- Collect named-group names within a single alternative, treating nested
+-- disjunctions as opaque (those are checked separately via check_dup).
+-- Errors on a duplicate name within the visited subtree.
+function Parser:collect_alt_names(node, names)
+  if type(node) ~= "table" then
+    return
+  end
+  local t = node.type
+  if t == "disjunction" then
+    return
+  end
+  if t == "group" then
+    if node.name then
+      if names[node.name] then
+        error("regexp: duplicate named group '" .. node.name .. "' in same alternative", 0)
+      end
+      names[node.name] = true
+    end
+    self:collect_alt_names(node.child, names)
+  elseif t == "concat" then
+    for _, term in ipairs(node.terms) do
+      self:collect_alt_names(term, names)
+    end
+  elseif t == "quant" then
+    self:collect_alt_names(node.child, names)
+  end
+end
+
+-- Walk the AST; for every disjunction encountered (incl. nested), check each
+-- alternative for same-alt duplicate named groups. The top-level single
+-- alternative (when the AST is not a Disjunction) is also checked.
+function Parser:check_duplicate_named_groups(ast)
+  if type(ast) ~= "table" then
+    return
+  end
+  if ast.type ~= "disjunction" then
+    -- Treat the top level as a single alternative.
+    self:collect_alt_names(ast, {})
+  end
+  self:walk_check_dup(ast)
+end
+
+function Parser:walk_check_dup(node)
+  if type(node) ~= "table" then
+    return
+  end
+  local t = node.type
+  if t == "disjunction" then
+    for _, alt in ipairs(node.alts) do
+      self:collect_alt_names(alt, {})
+      self:walk_check_dup(alt)
+    end
+  elseif t == "concat" then
+    for _, term in ipairs(node.terms) do
+      self:walk_check_dup(term)
+    end
+  elseif t == "group" then
+    self:walk_check_dup(node.child)
+  elseif t == "quant" then
+    self:walk_check_dup(node.child)
+  end
 end
 
 function Parser:parse_disjunction()
@@ -352,11 +481,49 @@ function Parser:parse_group()
       self.pos = self.pos + 2
       local child = self:parse_disjunction()
       self:expect(")")
-      return { type = "group", child = child, capture = false, paren_index = -1 }
+      return { type = "group", child = child, capture = false, paren_index = -1, name = nil }
     elseif nxt == "=" or nxt == "!" then
       self:err("lookahead not supported in this phase")
     elseif nxt == "<" then
-      self:err("lookbehind/named groups not supported in this phase")
+      -- Disambiguate by the char after '<': `(?<=`/`(?<!` is lookbehind (deferred),
+      -- `(?<` RegExpIdentifierStart is a named capture, `(?<>` is an early error.
+      local after_lt = self:peek(2)
+      if after_lt == "=" or after_lt == "!" then
+        self:err("lookbehind not supported in this phase")
+      end
+      if after_lt == "" or after_lt == ">" or not is_regexp_ident_start(after_lt) then
+        -- (?<> empty groupname OR (?<9... digit start → SyntaxError.
+        self:err("invalid group name")
+      end
+      -- Parse GroupName: `<` RegExpIdentifierName `>`.
+      self.pos = self.pos + 2 -- consume `?<`
+      local name_start = self.pos
+      while not self:eof() do
+        local c = self:peek()
+        if c == ">" then
+          break
+        end
+        if not is_regexp_ident_part(c) then
+          self:err("invalid character in group name")
+        end
+        self:advance()
+      end
+      if self:peek() ~= ">" then
+        self:err("unterminated group name")
+      end
+      local name = self.s:sub(name_start, self.pos - 1)
+      self:advance() -- consume '>'
+      local my_paren_index = self.paren_count
+      self.paren_count = self.paren_count + 1
+      local child = self:parse_disjunction()
+      self:expect(")")
+      return {
+        type = "group",
+        child = child,
+        capture = true,
+        paren_index = my_paren_index,
+        name = name,
+      }
     else
       self:err("invalid group syntax")
     end
@@ -366,7 +533,7 @@ function Parser:parse_group()
   self.paren_count = self.paren_count + 1
   local child = self:parse_disjunction()
   self:expect(")")
-  return { type = "group", child = child, capture = true, paren_index = my_paren_index }
+  return { type = "group", child = child, capture = true, paren_index = my_paren_index, name = nil }
 end
 
 -- Parse `\` AtomEscape (in atom position, not in class).
@@ -376,6 +543,34 @@ function Parser:parse_atom_escape()
     self:err("trailing backslash")
   end
   local c = self:peek()
+
+  -- Named backreference `\k<GroupName>` (AtomEscape :: `k` GroupName).
+  -- Only recognized when `<` follows; otherwise `\k` falls through to
+  -- IdentityEscape (literal 'k') in ~UnicodeMode.
+  if c == "k" and self:peek(1) == "<" then
+    local after_lt = self:peek(2)
+    if after_lt == "" or after_lt == ">" or not is_regexp_ident_start(after_lt) then
+      self:err("invalid group name in named backreference")
+    end
+    self.pos = self.pos + 2 -- consume `k<`
+    local name_start = self.pos
+    while not self:eof() do
+      local ch = self:peek()
+      if ch == ">" then
+        break
+      end
+      if not is_regexp_ident_part(ch) then
+        self:err("invalid character in named backreference")
+      end
+      self:advance()
+    end
+    if self:peek() ~= ">" then
+      self:err("unterminated named backreference")
+    end
+    local name = self.s:sub(name_start, self.pos - 1)
+    self:advance() -- consume '>'
+    return { type = "named_backref_pending", name = name }
+  end
 
   -- DecimalEscape: \N where N starts with NonZeroDigit 1-9.
   -- Greedily parse digits; resolved to backref-vs-octal in post-pass.
@@ -596,8 +791,9 @@ function Parser:parse_octal_escape_in_class()
   return string.char(first)
 end
 
--- Post-pass: resolve backref_pending nodes now that we know total paren count.
-function Parser:resolve_backrefs(node)
+-- Post-pass: resolve backref_pending nodes now that we know total paren count,
+-- and named_backref_pending nodes against the name→index map.
+function Parser:resolve_backrefs(node, name_to_index)
   if type(node) ~= "table" then
     return node
   end
@@ -610,19 +806,26 @@ function Parser:resolve_backrefs(node)
     -- Not a backref: octal/decimal fallback. Split into literal chars (best-effort).
     return self:octal_fallback(node.digits)
   end
+  if t == "named_backref_pending" then
+    local idx = name_to_index and name_to_index[node.name]
+    if not idx then
+      self:err("named backreference '" .. node.name .. "' has no matching group")
+    end
+    return { type = "backref", n = idx }
+  end
   -- Recurse into known child fields
   if t == "disjunction" then
     for i, alt in ipairs(node.alts) do
-      node.alts[i] = self:resolve_backrefs(alt)
+      node.alts[i] = self:resolve_backrefs(alt, name_to_index)
     end
   elseif t == "concat" then
     for i, term in ipairs(node.terms) do
-      node.terms[i] = self:resolve_backrefs(term)
+      node.terms[i] = self:resolve_backrefs(term, name_to_index)
     end
   elseif t == "group" then
-    node.child = self:resolve_backrefs(node.child)
+    node.child = self:resolve_backrefs(node.child, name_to_index)
   elseif t == "quant" then
-    node.child = self:resolve_backrefs(node.child)
+    node.child = self:resolve_backrefs(node.child, name_to_index)
   end
   return node
 end
@@ -655,7 +858,9 @@ function Parser:octal_fallback(digits)
   return { type = "concat", terms = terms }
 end
 
--- Public parse entry: returns (ast, total_capturing_groups) or throws.
+-- Public parse entry: returns (ast, total_capturing_groups, names, has_named)
+-- where names[paren_index+1] = name for named groups (1-based capture slot →
+-- name), and has_named is true iff any capturing group has a name.
 function M.parse(pattern)
   return Parser.new(pattern):parse()
 end
@@ -1061,9 +1266,12 @@ end
 -- §22.2.2.2 CompilePattern: returns a top-level matcher closure.
 -- Signature: matcher(input_chars, start_index) → MatchState | nil.
 -- On success, the returned MatchState has `.s` set to start_index (1-based).
--- The returned matcher is a callable table carrying `.n_caps` (total capturing
--- groups) so consumers (e.g. exec building a result array) know the cap count.
-local function compile_pattern(ast, record, total_parens)
+-- The returned matcher is a callable table carrying:
+--   .n_caps     : total capturing groups
+--   .names      : names[paren_index+1] = name for named groups (1-based)
+--   .has_named  : true iff any capturing group has a name
+-- so consumers (e.g. exec building result.groups) can do duplicate resolution.
+local function compile_pattern(ast, record, total_parens, names, has_named)
   local m = compile_node(ast, record)
   local function run(input_chars, start_index)
     local cap = {}
@@ -1077,7 +1285,11 @@ local function compile_pattern(ast, record, total_parens)
     end
     return result
   end
-  return setmetatable({ n_caps = total_parens }, {
+  return setmetatable({
+    n_caps = total_parens,
+    names = names or {},
+    has_named = has_named or false,
+  }, {
     __call = function(_, ...)
       return run(...)
     end,
@@ -1097,9 +1309,9 @@ end
 -- Public compile entry. Returns matcher_fn or (nil, err_msg).
 function M.compile(pattern, flags)
   local ok, result = pcall(function()
-    local ast, total_parens = Parser.new(pattern):parse()
+    local ast, total_parens, names, has_named = Parser.new(pattern):parse()
     local record = make_record(flags, total_parens)
-    return compile_pattern(ast, record, total_parens)
+    return compile_pattern(ast, record, total_parens, names, has_named)
   end)
   if ok then
     return result

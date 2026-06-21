@@ -4,8 +4,8 @@
 local engine = require("ljs.runtime.helpers.regexp_engine")
 
 local function parse_ok(pat)
-  local ast, n = engine.parse(pat)
-  return ast, n
+  local ast, n, names, has_named = engine.parse(pat)
+  return ast, n, names, has_named
 end
 
 local function node_type(ast)
@@ -50,14 +50,14 @@ local function ast_to_string(node, depth)
 end
 
 local function assert_ast_eq(pat, expected_type, extra_check)
-  local ast, n = parse_ok(pat)
+  local ast, n, names, has_named = parse_ok(pat)
   assert.are.equal(
     expected_type,
     node_type(ast),
     ("pattern %q: expected %s, got:\n%s"):format(pat, expected_type, ast_to_string(ast))
   )
   if extra_check then
-    extra_check(ast, n)
+    extra_check(ast, n, names, has_named)
   end
 end
 
@@ -138,6 +138,132 @@ it("parser: nested groups ((a)(b)) → paren_index increments correctly", functi
     assert.are.equal(1, ast.child.terms[1].paren_index)
     assert.are.equal(2, ast.child.terms[2].paren_index)
   end)
+end)
+
+-- ============================================================================
+-- Named capture groups #1199
+-- ============================================================================
+
+it("parser #1199: (?<x>ab) → group with name='x', capture=true, paren_index=0", function()
+  assert_ast_eq("(?<x>ab)", "group", function(ast, n, names, has_named)
+    assert.is_true(ast.capture)
+    assert.are.equal(0, ast.paren_index)
+    assert.are.equal("x", ast.name)
+    assert.are.equal(1, n)
+    assert.are.equal("x", names[1])
+    assert.is_true(has_named)
+  end)
+end)
+
+it("parser #1199: (?<x>a)(?<y>b) → two named groups, names[1]='x', names[2]='y'", function()
+  assert_ast_eq("(?<x>a)(?<y>b)", "concat", function(ast, n, names, has_named)
+    assert.are.equal(2, n)
+    assert.are.equal("x", ast.terms[1].name)
+    assert.are.equal("y", ast.terms[2].name)
+    assert.are.equal("x", names[1])
+    assert.are.equal("y", names[2])
+    assert.is_true(has_named)
+  end)
+end)
+
+it("parser #1199: (a)(?<x>b) → unnamed then named; names[1]=nil, names[2]='x'", function()
+  local ast, n, names, has_named = parse_ok("(a)(?<x>b)")
+  assert.are.equal(2, n)
+  assert.is_nil(ast.terms[1].name)
+  assert.are.equal("x", ast.terms[2].name)
+  assert.is_nil(names[1])
+  assert.are.equal("x", names[2])
+  assert.is_true(has_named)
+end)
+
+it("parser #1199: (?<x>a)|(?<x>b) → both named 'x' across alts is valid", function()
+  local ast, n, names, has_named = parse_ok("(?<x>a)|(?<x>b)")
+  assert.are.equal("disjunction", ast.type)
+  assert.are.equal(2, n)
+  assert.are.equal("x", ast.alts[1].name)
+  assert.are.equal("x", ast.alts[2].name)
+  assert.are.equal(0, ast.alts[1].paren_index)
+  assert.are.equal(1, ast.alts[2].paren_index)
+  assert.are.equal("x", names[1])
+  assert.are.equal("x", names[2])
+  assert.is_true(has_named)
+end)
+
+it("parser #1199: (?<y>\\d+) has name y on group", function()
+  local ast = parse_ok("(?<y>\\d+)")
+  assert.are.equal("group", ast.type)
+  assert.are.equal("y", ast.name)
+  assert.is_true(ast.capture)
+end)
+
+it("parser #1199: no named groups → has_named=false, names is empty", function()
+  local ast, n, names, has_named = parse_ok("(a)(b)")
+  assert.are.equal(2, n)
+  assert.is_nil(names[1])
+  assert.is_nil(names[2])
+  assert.is_false(has_named)
+end)
+
+it("parser #1199: (?<_x>a) and (?<$x>a) accept $ and _ in identifier", function()
+  local ast = parse_ok("(?<_x>a)(?<$y>b)")
+  assert.are.equal("_x", ast.terms[1].name)
+  assert.are.equal("$y", ast.terms[2].name)
+end)
+
+it("parser #1199: (?<a1>b) digit allowed after first char", function()
+  local ast = parse_ok("(?<a1>b)")
+  assert.are.equal("a1", ast.name)
+end)
+
+-- Named backreference \k<name>
+it("parser #1199: \\k<x> after (?<x>...) → resolves to backref n=1", function()
+  local ast = parse_ok("(?<x>a)\\k<x>")
+  assert.are.equal("concat", ast.type)
+  assert.are.equal("backref", ast.terms[2].type)
+  assert.are.equal(1, ast.terms[2].n)
+end)
+
+it("parser #1199: \\k<x> with no matching group is SyntaxError (early error)", function()
+  -- AtomEscape :: k GroupName — GroupSpecifiersThatMatch returns empty → SyntaxError.
+  assert.has_error(function()
+    engine.parse("\\k<x>")
+  end)
+end)
+
+it("parser #1199: \\k without < → identity escape of k (literal 'k')", function()
+  local ast = parse_ok("\\k")
+  assert.are.equal("char", ast.type)
+  assert.are.equal("k", ast.c)
+end)
+
+-- Early errors
+it("parser #1199: (?<>a) empty groupname → SyntaxError", function()
+  assert.has_error(function()
+    engine.parse("(?<>a)")
+  end)
+end)
+
+it("parser #1199: (?<1a>) digit start → SyntaxError", function()
+  assert.has_error(function()
+    engine.parse("(?<1a>b)")
+  end)
+end)
+
+it("parser #1199: (?<a>a)(?<a>a) duplicate in same alt → SyntaxError", function()
+  assert.has_error(function()
+    engine.parse("(?<a>a)(?<a>a)")
+  end)
+end)
+
+it("parser #1199: (?<a>a)(?<a>a) dup in same alt within nested group → SyntaxError", function()
+  assert.has_error(function()
+    engine.parse("((?<a>a)(?<a>a))")
+  end)
+end)
+
+it("parser #1199: (?<a>a)|(?<a>b) dup across alts is allowed (no error)", function()
+  local ast = parse_ok("(?<a>a)|(?<a>b)")
+  assert.is_not_nil(ast)
 end)
 
 -- ============================================================================
