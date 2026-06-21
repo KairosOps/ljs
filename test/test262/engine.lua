@@ -38,7 +38,6 @@ local UNSUPPORTED_FEATURES = {
   ["Symbol.toPrimitive"] = true,
   ["Symbol.toStringTag"] = true,
   ["Symbol.unscopables"] = true,
-  ["regexp-named-groups"] = true,
   ["regexp-unicode-property-escapes"] = true,
   ["regexp-v-flag"] = true,
   ["regexp-modifiers"] = true,
