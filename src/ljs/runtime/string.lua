@@ -250,10 +250,9 @@ _ljs_get_substitution = function(matched, str, position, captures, named_capture
           result[#result + 1] = "$<"
           i = i + 2
         else
-          -- TODO #1199: thread named-capture resolution once result.groups
-          -- carries the groups object. Until then this branch is unreachable
-          -- (RegExpBuiltinExec sets groups to _ljs_undefined), but kept for
-          -- forward compatibility.
+          -- §22.1.3.21.1 GetSubstitution step 5.7: Get(namedCaptures, groupName).
+          -- namedCaptures is the null-prototype groups object from exec; absent
+          -- keys return undefined → empty-string replacement.
           local group_name = template:sub(i + 2, gt_rel - 1)
           local cap_val = named_captures[group_name]
           if cap_val == nil or _ljs_is_undef(cap_val) then

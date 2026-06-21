@@ -760,8 +760,28 @@ it("#1200 $' → following", function()
   assert_js("/b/[Symbol.replace]('abc','$\\'')", "acc")
 end)
 
-it("#1200 $<name> literal when no named groups (#1199 deferral)", function()
+it("#1199 $<name> literal when no named groups", function()
   assert_js("/a/[Symbol.replace]('a','$<x>')", "$<x>")
+end)
+
+it("#1199 $<name> resolves to named capture value", function()
+  assert_js("/(?<l>\\w)(?<n>\\d)/[Symbol.replace]('a1','$<n>$<l>')", "1a")
+end)
+
+it("#1199 $<name> with undefined capture → empty string", function()
+  assert_js("/(?<l>\\w)\\w/[Symbol.replace]('ab','$<missing>')", "")
+end)
+
+it("#1199 $<name> with unmatched optional named capture → empty string", function()
+  assert_js("/(?<l>\\w)(?<n>\\d)?/[Symbol.replace]('a','$<n>')", "")
+end)
+
+it("#1199 $<name> global replace iterates all matches", function()
+  assert_js("/(?<d>\\d)(?<s>\\w)/g[Symbol.replace]('1a2b','$<s>$<d>')", "a1b2")
+end)
+
+it("#1199 $<name> missing '>' → literal $<...", function()
+  assert_js("/a/[Symbol.replace]('a','$<x')", "$<x")
 end)
 
 it("#1200 $0 / $3 (out-of-range) → literal", function()
