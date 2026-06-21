@@ -111,7 +111,7 @@ end
 --   { type="anchor",      kind="^"|"$"|"\\b"|"\\B" }
 --   { type="class",       negated=bool, items={ {kind="char",c=}|{kind="range",from=,to=,from_canon=,to_canon=}|{kind="class",class=}, ... } }
 --   { type="class_escape",kind="d"|"D"|"s"|"S"|"w"|"W" }
---   { type="backref",     n=int }
+--   { type="backref",     ns={int,...} }   -- 1-based capture slots (list; first defined wins)
 --   { type="backref_pending", digits=string }  -- resolved in post-pass
 --   { type="named_backref_pending", name=string }  -- resolved in post-pass
 
@@ -171,46 +171,52 @@ function Parser:parse()
   if not self:eof() then
     self:err("unexpected '" .. self:peek() .. "'")
   end
-  -- Build paren_index+1 → name map (and the name→paren_index map for backrefs).
+  -- Build paren_index+1 → name map (and the name→indices list for backrefs).
   local names = {}
-  local name_to_index = {}
-  self:collect_names(ast, names, name_to_index)
+  local name_to_indices = {}
+  self:collect_names(ast, names, name_to_indices)
+  local has_named = next(names) ~= nil
   -- Early error: duplicate GroupName in the same alternative (#1199).
   self:check_duplicate_named_groups(ast)
-  -- Resolve backrefs now that name→index map is known.
-  ast = self:resolve_backrefs(ast, name_to_index)
-  local has_named = next(names) ~= nil
+  -- Resolve backrefs now that name→indices map is known. In ~UnicodeMode
+  -- (Annex B B.1.2.9 step 4), \k<name> only resolves to a named backref when
+  -- the pattern contains at least one GroupName; otherwise \k is the identity
+  -- escape of literal 'k' (handled in resolve_backrefs via demotion).
+  ast = self:resolve_backrefs(ast, name_to_indices, has_named)
   return ast, self.paren_count, names, has_named
 end
 
 -- Walk the AST collecting every named capturing group into:
 --   names[paren_index+1] = name  (1-based capture slot → name)
---   name_to_index[name] = paren_index+1  (FIRST occurrence wins; later
---     duplicates across alternatives map to the same index but each
---     capturing group node retains its own paren_index)
-function Parser:collect_names(node, names, name_to_index)
+--   name_to_indices[name] = {idx1, idx2, ...}  (list of all capture slots
+--     with that name, in source order; used by \k<name> multi-backref)
+function Parser:collect_names(node, names, name_to_indices)
   if type(node) ~= "table" then
     return
   end
   local t = node.type
   if t == "group" then
     if node.name then
-      names[node.paren_index + 1] = node.name
-      if name_to_index[node.name] == nil then
-        name_to_index[node.name] = node.paren_index + 1
+      local slot = node.paren_index + 1
+      names[slot] = node.name
+      local list = name_to_indices[node.name]
+      if list == nil then
+        list = {}
+        name_to_indices[node.name] = list
       end
+      list[#list + 1] = slot
     end
-    self:collect_names(node.child, names, name_to_index)
+    self:collect_names(node.child, names, name_to_indices)
   elseif t == "concat" then
     for _, term in ipairs(node.terms) do
-      self:collect_names(term, names, name_to_index)
+      self:collect_names(term, names, name_to_indices)
     end
   elseif t == "disjunction" then
     for _, alt in ipairs(node.alts) do
-      self:collect_names(alt, names, name_to_index)
+      self:collect_names(alt, names, name_to_indices)
     end
   elseif t == "quant" then
-    self:collect_names(node.child, names, name_to_index)
+    self:collect_names(node.child, names, name_to_indices)
   end
 end
 
@@ -545,31 +551,44 @@ function Parser:parse_atom_escape()
   local c = self:peek()
 
   -- Named backreference `\k<GroupName>` (AtomEscape :: `k` GroupName).
-  -- Only recognized when `<` follows; otherwise `\k` falls through to
-  -- IdentityEscape (literal 'k') in ~UnicodeMode.
+  -- Recognized only when `<` follows AND a well-formed `<RegExpIdentifierName>`
+  -- (closed by `>`) is present. Otherwise `\k` falls through to IdentityEscape
+  -- (literal 'k') in ~UnicodeMode. The final demote-when-no-named-groups
+  -- decision happens in resolve_backrefs (Annex B B.1.2.9 step 4: if the
+  -- pattern contains no GroupName, all \k<name> nodes are demoted further to
+  -- literal 'k<name>').
   if c == "k" and self:peek(1) == "<" then
-    local after_lt = self:peek(2)
-    if after_lt == "" or after_lt == ">" or not is_regexp_ident_start(after_lt) then
-      self:err("invalid group name in named backreference")
-    end
-    self.pos = self.pos + 2 -- consume `k<`
-    local name_start = self.pos
-    while not self:eof() do
-      local ch = self:peek()
-      if ch == ">" then
-        break
+    -- Validate GroupName shape without committing: `<` IdentStart IdentPart* `>`.
+    local scan = self.pos + 2 -- index of char after `k<`
+    local ch = self.s:sub(scan, scan)
+    if ch ~= "" and ch ~= ">" and is_regexp_ident_start(ch) then
+      scan = scan + 1
+      while true do
+        local p = self.s:sub(scan, scan)
+        if p == ">" then
+          -- Well-formed `\k<GroupName>`: commit and parse it.
+          self.pos = self.pos + 2 -- consume `k<`
+          local name_start = self.pos
+          while not self:eof() do
+            local c2 = self:peek()
+            if c2 == ">" then
+              break
+            end
+            self:advance()
+          end
+          local name = self.s:sub(name_start, self.pos - 1)
+          self:advance() -- consume '>'
+          return { type = "named_backref_pending", name = name }
+        elseif p ~= "" and is_regexp_ident_part(p) then
+          scan = scan + 1
+        else
+          break -- malformed (no closing `>` or invalid char) → fall through
+        end
       end
-      if not is_regexp_ident_part(ch) then
-        self:err("invalid character in named backreference")
-      end
-      self:advance()
     end
-    if self:peek() ~= ">" then
-      self:err("unterminated named backreference")
-    end
-    local name = self.s:sub(name_start, self.pos - 1)
-    self:advance() -- consume '>'
-    return { type = "named_backref_pending", name = name }
+    -- Demote: `\k` is IdentityEscape of literal 'k'. The `<...` becomes literals.
+    self:advance() -- consume 'k' only
+    return { type = "char", c = "k" }
   end
 
   -- DecimalEscape: \N where N starts with NonZeroDigit 1-9.
@@ -792,8 +811,11 @@ function Parser:parse_octal_escape_in_class()
 end
 
 -- Post-pass: resolve backref_pending nodes now that we know total paren count,
--- and named_backref_pending nodes against the name→index map.
-function Parser:resolve_backrefs(node, name_to_index)
+-- and named_backref_pending nodes against the name→indices map.
+-- has_named: whether the pattern contains any GroupName. Under Annex B
+-- ~UnicodeMode, \k<name> with no GroupName anywhere is demoted to the identity
+-- escape `\k` (literal 'k') followed by the literal chars `<name>`.
+function Parser:resolve_backrefs(node, name_to_indices, has_named)
   if type(node) ~= "table" then
     return node
   end
@@ -801,33 +823,51 @@ function Parser:resolve_backrefs(node, name_to_index)
   if t == "backref_pending" then
     local n_val = tonumber(node.digits)
     if n_val and n_val <= self.paren_count then
-      return { type = "backref", n = n_val }
+      return { type = "backref", ns = { n_val } }
     end
     -- Not a backref: octal/decimal fallback. Split into literal chars (best-effort).
     return self:octal_fallback(node.digits)
   end
   if t == "named_backref_pending" then
-    local idx = name_to_index and name_to_index[node.name]
-    if not idx then
+    if not has_named then
+      -- Annex B: demote \k to identity escape; <, name, > stay literal.
+      return self:named_backref_demote(node.name)
+    end
+    local indices = name_to_indices and name_to_indices[node.name]
+    if not indices or #indices == 0 then
       self:err("named backreference '" .. node.name .. "' has no matching group")
     end
-    return { type = "backref", n = idx }
+    return { type = "backref", ns = indices }
   end
   -- Recurse into known child fields
   if t == "disjunction" then
     for i, alt in ipairs(node.alts) do
-      node.alts[i] = self:resolve_backrefs(alt, name_to_index)
+      node.alts[i] = self:resolve_backrefs(alt, name_to_indices, has_named)
     end
   elseif t == "concat" then
     for i, term in ipairs(node.terms) do
-      node.terms[i] = self:resolve_backrefs(term, name_to_index)
+      node.terms[i] = self:resolve_backrefs(term, name_to_indices, has_named)
     end
   elseif t == "group" then
-    node.child = self:resolve_backrefs(node.child, name_to_index)
+    node.child = self:resolve_backrefs(node.child, name_to_indices, has_named)
   elseif t == "quant" then
-    node.child = self:resolve_backrefs(node.child, name_to_index)
+    node.child = self:resolve_backrefs(node.child, name_to_indices, has_named)
   end
   return node
+end
+
+-- Demote `\k<name>` (no GroupName in pattern) to a Concat of literal chars:
+-- 'k', '<', name chars, '>'.
+function Parser:named_backref_demote(name)
+  local terms = {
+    { type = "char", c = "k" },
+    { type = "char", c = "<" },
+  }
+  for i = 1, #name do
+    terms[#terms + 1] = { type = "char", c = name:sub(i, i) }
+  end
+  terms[#terms + 1] = { type = "char", c = ">" }
+  return { type = "concat", terms = terms }
 end
 
 -- Best-effort LegacyOctalEscapeSequence fallback for `\d+` that wasn't a backref.
@@ -1141,12 +1181,23 @@ local function compile_dot(record)
 end
 
 -- §22.2.2.7.2 BackreferenceMatcher (forward only).
-local function compile_backref(n, record)
+-- `ns` is a list of capture slots (1-based); at runtime, the FIRST defined
+-- capture wins (per CompileAtom for `k` GroupName: iterate GroupSpecifiersThatMatch
+-- and use the first non-undefined capture). If all are undefined → succeed
+-- without consuming (matches spec BackreferenceMatcher step "if r is undefined").
+local function compile_backref(ns, record)
   return function(x, c)
     local cap = x.cap
-    local r = cap[n]
+    local r
+    for i = 1, #ns do
+      local cand = cap[ns[i]]
+      if cand ~= nil then
+        r = cand
+        break
+      end
+    end
     if r == nil then
-      return c(x) -- undefined capture → succeed without consuming
+      return c(x) -- no defined capture → succeed without consuming
     end
     local input = x.input
     local e = x.e
@@ -1254,7 +1305,7 @@ compile_node = function(node, record)
   elseif t == "class_escape" then
     return compile_class_escape_node(node, record)
   elseif t == "backref" then
-    return compile_backref(node.n, record)
+    return compile_backref(node.ns, record)
   elseif t == "empty" then
     return function(x, c)
       return c(x)

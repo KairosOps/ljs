@@ -324,48 +324,136 @@ local function _ljs_own_keys(obj, enumerable_only)
       end
     end
   else
-    local num_keys = {}
-    local str_keys = {}
-    for k in pairs(obj) do
-      if not seen[k] then
-        seen[k] = true
-        local d = _ljs_get_desc(obj, k)
-        if not (d and enumerable_only and not d.enumerable) then
-          if type(k) == "number" and k >= 1 then
+    local mt = getmetatable(obj)
+    local ordered = mt and mt.__ljs_keys
+    if ordered then
+      -- Source-order enumeration (e.g. groups object on a RegExp match result,
+      -- or an object literal whose keys preserve insertion order). Numeric-index
+      -- keys still come first per spec §7.1.3 OrdinaryOwnPropertyKeys.
+      local num_keys = {}
+      local seen_num = {}
+      for _, k in ipairs(ordered) do
+        local lk = _ljs_index(k)
+        if type(lk) == "number" and lk >= 1 then
+          seen_num[lk] = true
+          num_keys[#num_keys + 1] = lk
+        end
+      end
+      for k in pairs(obj) do
+        if not seen_num[k] and type(k) == "number" and k >= 1 then
+          local d = _ljs_get_desc(obj, k)
+          if not (d and enumerable_only and not d.enumerable) then
+            seen_num[k] = true
             num_keys[#num_keys + 1] = k
-          elseif type(k) == "string" and not _ljs_internal_keys[k] then
-            str_keys[#str_keys + 1] = k
           end
         end
       end
-    end
-    local descs = _ljs_prop_descs[obj]
-    if descs then
-      for k, d in pairs(descs) do
+      local descs = _ljs_prop_descs[obj]
+      if descs then
+        for k, d in pairs(descs) do
+          if not seen_num[k] and type(k) == "number" and k >= 1 then
+            if not (enumerable_only and not d.enumerable) then
+              seen_num[k] = true
+              num_keys[#num_keys + 1] = k
+            end
+          end
+        end
+      end
+      table.sort(num_keys)
+      for i = 1, #num_keys do
+        local k = num_keys[i]
+        if math.floor(k) == k then
+          keys[#keys + 1] = tostring(k - 1)
+        else
+          keys[#keys + 1] = tostring(k)
+        end
+      end
+      local seen_str = {}
+      for _, k in ipairs(ordered) do
+        local lk = _ljs_index(k)
+        if type(lk) ~= "number" then
+          if rawget(obj, lk) ~= nil then
+            local d = _ljs_get_desc(obj, lk)
+            if not (d and enumerable_only and not d.enumerable) then
+              seen_str[k] = true
+              keys[#keys + 1] = k
+            end
+          elseif descs and descs[lk] and not (enumerable_only and not descs[lk].enumerable) then
+            -- Key was added via Object.defineProperty and isn't a raw field.
+            seen_str[k] = true
+            keys[#keys + 1] = k
+          end
+        end
+      end
+      -- Append any string keys added after object-literal creation that aren't
+      -- in __ljs_keys (via direct assignment or Object.defineProperty), sorted
+      -- for determinism (no source order is recoverable for these).
+      local extra_str = {}
+      for k in pairs(obj) do
+        if not seen_str[k] and type(k) == "string" and not _ljs_internal_keys[k] then
+          local d = _ljs_get_desc(obj, k)
+          if not (d and enumerable_only and not d.enumerable) then
+            extra_str[#extra_str + 1] = k
+          end
+        end
+      end
+      if descs then
+        for k, d in pairs(descs) do
+          if not seen_str[k] and type(k) == "string" and not _ljs_internal_keys[k] then
+            if not (enumerable_only and not d.enumerable) then
+              extra_str[#extra_str + 1] = k
+            end
+          end
+        end
+      end
+      table.sort(extra_str)
+      for i = 1, #extra_str do
+        keys[#keys + 1] = extra_str[i]
+      end
+    else
+      local num_keys = {}
+      local str_keys = {}
+      for k in pairs(obj) do
         if not seen[k] then
-          if not (enumerable_only and not d.enumerable) then
+          seen[k] = true
+          local d = _ljs_get_desc(obj, k)
+          if not (d and enumerable_only and not d.enumerable) then
             if type(k) == "number" and k >= 1 then
               num_keys[#num_keys + 1] = k
             elseif type(k) == "string" and not _ljs_internal_keys[k] then
               str_keys[#str_keys + 1] = k
             end
           end
-          seen[k] = true
         end
       end
-    end
-    table.sort(num_keys)
-    for i = 1, #num_keys do
-      local k = num_keys[i]
-      if math.floor(k) == k then
-        keys[#keys + 1] = tostring(k - 1)
-      else
-        keys[#keys + 1] = tostring(k)
+      local descs = _ljs_prop_descs[obj]
+      if descs then
+        for k, d in pairs(descs) do
+          if not seen[k] then
+            if not (enumerable_only and not d.enumerable) then
+              if type(k) == "number" and k >= 1 then
+                num_keys[#num_keys + 1] = k
+              elseif type(k) == "string" and not _ljs_internal_keys[k] then
+                str_keys[#str_keys + 1] = k
+              end
+            end
+            seen[k] = true
+          end
+        end
       end
-    end
-    table.sort(str_keys)
-    for i = 1, #str_keys do
-      keys[#keys + 1] = str_keys[i]
+      table.sort(num_keys)
+      for i = 1, #num_keys do
+        local k = num_keys[i]
+        if math.floor(k) == k then
+          keys[#keys + 1] = tostring(k - 1)
+        else
+          keys[#keys + 1] = tostring(k)
+        end
+      end
+      table.sort(str_keys)
+      for i = 1, #str_keys do
+        keys[#keys + 1] = str_keys[i]
+      end
     end
   end
   return keys

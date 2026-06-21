@@ -224,12 +224,16 @@ do
     local n = #indices_list
     local arr = _ljs_new(Array, n)
     local groups
+    local group_keys
     if has_groups then
-      -- §22.2.7.8 step 6.1: OrdinaryObjectCreate(null).
+      -- §22.2.7.8 step 6.1: OrdinaryObjectCreate(null). Track insertion order
+      -- via __ljs_keys so enumeration matches source order.
+      group_keys = {}
       groups = setmetatable({}, {
         __index = function(t, k)
           return _ljs_undefined
         end,
+        __ljs_keys = group_keys,
       })
     else
       groups = _ljs_undefined
@@ -253,7 +257,11 @@ do
         local name = group_names and group_names[i - 1]
         if name ~= nil then
           -- Spec NOTE: later matched value overwrites earlier undefined write.
+          local is_new = rawget(groups, name) == nil
           rawset(groups, name, pair)
+          if is_new then
+            group_keys[#group_keys + 1] = name
+          end
         end
       end
     end
@@ -327,13 +335,19 @@ do
     rawset(array, 1, _ljs_regex.matched_substring(r))
 
     -- step 30-32: groups — OrdinaryObjectCreate(null) iff any named groups.
+    -- Track insertion order via __ljs_keys so Object.keys / for-in enumerate
+    -- in source order (per spec NOTE on CreateDataPropertyOrThrow; required by
+    -- test262 duplicate-names-group-property-enumeration-order.js).
     local has_named = matcher.has_named
     local groups
+    local group_keys
     if has_named then
+      group_keys = {}
       groups = setmetatable({}, {
         __index = function(t, k)
           return _ljs_undefined
         end,
+        __ljs_keys = group_keys,
       })
     else
       groups = _ljs_undefined
@@ -382,7 +396,11 @@ do
           end
           -- Spec NOTE: may overwrite an earlier undefined write (later matched
           -- value always comes after earlier unmatched duplicates in cap order).
+          local is_new = rawget(groups, name) == nil
           rawset(groups, name, captured)
+          if is_new then
+            group_keys[#group_keys + 1] = name
+          end
           group_names[i] = name
         end
       else

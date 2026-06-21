@@ -32,7 +32,7 @@ local function ast_to_string(node, depth)
   elseif node.type == "group" then
     parts[#parts + 1] = (" capture=%s paren_index=%s"):format(node.capture, node.paren_index)
   elseif node.type == "backref" then
-    parts[#parts + 1] = " n=" .. node.n
+    parts[#parts + 1] = " ns=" .. table.concat(node.ns, ",")
   elseif node.type == "class_escape" then
     parts[#parts + 1] = " kind=" .. node.kind
   end
@@ -216,24 +216,48 @@ it("parser #1199: (?<a1>b) digit allowed after first char", function()
 end)
 
 -- Named backreference \k<name>
-it("parser #1199: \\k<x> after (?<x>...) → resolves to backref n=1", function()
+it("parser #1199: \\k<x> after (?<x>...) → resolves to backref ns={1}", function()
   local ast = parse_ok("(?<x>a)\\k<x>")
   assert.are.equal("concat", ast.type)
   assert.are.equal("backref", ast.terms[2].type)
-  assert.are.equal(1, ast.terms[2].n)
+  assert.are.same({ 1 }, ast.terms[2].ns)
 end)
 
-it("parser #1199: \\k<x> with no matching group is SyntaxError (early error)", function()
-  -- AtomEscape :: k GroupName — GroupSpecifiersThatMatch returns empty → SyntaxError.
-  assert.has_error(function()
-    engine.parse("\\k<x>")
-  end)
+it("parser #1199: \\k<x> with no GroupName in pattern → demoted (Annex B)", function()
+  -- Annex B B.1.2.9 step 4: under ~NamedCaptureGroups (no GroupName in
+  -- pattern), \k is IdentityEscape and <x> are literals. So /\k<x>/ matches
+  -- the literal string "k<x>". This is NOT an early error.
+  local ast = parse_ok("\\k<x>")
+  assert.are.equal("concat", ast.type)
 end)
 
 it("parser #1199: \\k without < → identity escape of k (literal 'k')", function()
   local ast = parse_ok("\\k")
   assert.are.equal("char", ast.type)
   assert.are.equal("k", ast.c)
+end)
+
+it("parser #1199: \\k<x> demoted to literal 'k<x>' when no GroupName exists (Annex B)", function()
+  -- /\\k<x>/ with no named group: Annex B B.1.2.9 step 4 says re-parse under
+  -- ~NamedCaptureGroups, where \\k is IdentityEscape (literal 'k') and <x> are literals.
+  local ast = parse_ok("\\k<x>")
+  assert.are.equal("concat", ast.type)
+  assert.are.equal(4, #ast.terms)
+  assert.are.equal("k", ast.terms[1].c)
+  assert.are.equal("<", ast.terms[2].c)
+  assert.are.equal("x", ast.terms[3].c)
+  assert.are.equal(">", ast.terms[4].c)
+end)
+
+it("parser #1199: \\k<x> with multiple (?<x>...) groups → ns lists all slots", function()
+  local ast = parse_ok("(?<x>a)|(?<x>b)\\k<x>")
+  assert.are.equal("disjunction", ast.type)
+  -- alt 2 is "(?<x>b)\k<x>" → concat
+  local alt2 = ast.alts[2]
+  assert.are.equal("concat", alt2.type)
+  local backref_node = alt2.terms[2]
+  assert.are.equal("backref", backref_node.type)
+  assert.are.same({ 1, 2 }, backref_node.ns)
 end)
 
 -- Early errors
@@ -561,7 +585,7 @@ it("parser: (a)\\1 → backref", function()
   assert.are.equal("concat", ast.type)
   assert.are.equal(2, #ast.terms)
   assert.are.equal("backref", ast.terms[2].type)
-  assert.are.equal(1, ast.terms[2].n)
+  assert.are.same({ 1 }, ast.terms[2].ns)
 end)
 
 it("parser: \\1 with no groups → octal fallback (no backref)", function()
@@ -575,7 +599,7 @@ it("parser: (a)(b)\\2 → backref to group 2", function()
   assert.are.equal("concat", ast.type)
   local last = ast.terms[3]
   assert.are.equal("backref", last.type)
-  assert.are.equal(2, last.n)
+  assert.are.same({ 2 }, last.ns)
 end)
 
 it("parser: CapturingGroupsCount for various patterns", function()
